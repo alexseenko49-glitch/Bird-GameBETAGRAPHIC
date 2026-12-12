@@ -1,0 +1,24 @@
+<Project>
+  <!-- Shared build settings for every BIRD GAME project. -->
+  <PropertyGroup>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Deterministic>true</Deterministic>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);CS1591;NU1701;CA1416</NoWarn>
+    <Version>0.1.0</Version>
+    <InformationalVersion>0.1 Beta</InformationalVersion>
+    <Company>BIRD GAME Project</Company>
+    <Product>BIRD GAME BETA GRAPHICS</Product>
+    <Copyright>BIRD GAME Project</Copyright>
+    <!-- net48 = shipped Windows 7-11 build. net8.0 = Linux/macOS developer build (tests, screenshots). -->
+    <BirdTargets>net48;net8.0</BirdTargets>
+    <IsWindowsHost Condition="'$(OS)' == 'Windows_NT'">true</IsWindowsHost>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <!-- Lets the .NET SDK compile .NET Framework 4.8 on any OS (no Windows SDK needed). -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

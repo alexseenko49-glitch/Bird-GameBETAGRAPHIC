@@ -1,0 +1,57 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{9504A34B-52EF-4C3B-A0BE-C806BA85D2CD}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BirdGame.Common", "src\BirdGame.Common\BirdGame.Common.csproj", "{48EA62D8-C679-4038-8C24-2F8F62C0C4C6}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BirdEngine", "src\BirdEngine\BirdEngine.csproj", "{DF625C7E-3828-403A-B827-19C32C53B3AB}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BirdGame", "src\BirdGame\BirdGame.csproj", "{A83A5EBB-4FDC-435A-B104-7EA6FCF5B6AD}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BirdGame.Launcher", "src\BirdGame.Launcher\BirdGame.Launcher.csproj", "{63BF0390-3B4F-460B-80C9-3331F7198742}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{02AE0A06-D83F-4CA8-AD32-13DEB83C7797}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BirdGame.Tests", "tests\BirdGame.Tests\BirdGame.Tests.csproj", "{96E4A7F6-6F38-4653-9B12-DDB8AEF987B1}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{48EA62D8-C679-4038-8C24-2F8F62C0C4C6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{48EA62D8-C679-4038-8C24-2F8F62C0C4C6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{48EA62D8-C679-4038-8C24-2F8F62C0C4C6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{48EA62D8-C679-4038-8C24-2F8F62C0C4C6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DF625C7E-3828-403A-B827-19C32C53B3AB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DF625C7E-3828-403A-B827-19C32C53B3AB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DF625C7E-3828-403A-B827-19C32C53B3AB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DF625C7E-3828-403A-B827-19C32C53B3AB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A83A5EBB-4FDC-435A-B104-7EA6FCF5B6AD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A83A5EBB-4FDC-435A-B104-7EA6FCF5B6AD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A83A5EBB-4FDC-435A-B104-7EA6FCF5B6AD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A83A5EBB-4FDC-435A-B104-7EA6FCF5B6AD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{63BF0390-3B4F-460B-80C9-3331F7198742}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{63BF0390-3B4F-460B-80C9-3331F7198742}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{63BF0390-3B4F-460B-80C9-3331F7198742}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{63BF0390-3B4F-460B-80C9-3331F7198742}.Release|Any CPU.Build.0 = Release|Any CPU
+		{96E4A7F6-6F38-4653-9B12-DDB8AEF987B1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{96E4A7F6-6F38-4653-9B12-DDB8AEF987B1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{96E4A7F6-6F38-4653-9B12-DDB8AEF987B1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{96E4A7F6-6F38-4653-9B12-DDB8AEF987B1}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{48EA62D8-C679-4038-8C24-2F8F62C0C4C6} = {9504A34B-52EF-4C3B-A0BE-C806BA85D2CD}
+		{DF625C7E-3828-403A-B827-19C32C53B3AB} = {9504A34B-52EF-4C3B-A0BE-C806BA85D2CD}
+		{A83A5EBB-4FDC-435A-B104-7EA6FCF5B6AD} = {9504A34B-52EF-4C3B-A0BE-C806BA85D2CD}
+		{63BF0390-3B4F-460B-80C9-3331F7198742} = {9504A34B-52EF-4C3B-A0BE-C806BA85D2CD}
+		{96E4A7F6-6F38-4653-9B12-DDB8AEF987B1} = {02AE0A06-D83F-4CA8-AD32-13DEB83C7797}
+	EndGlobalSection
+EndGlobal

@@ -1,0 +1,28 @@
+#version 330 core
+in vec2 vUV;
+in vec4 vColor;
+in vec4 vShape;
+uniform sampler2D uTex;
+out vec4 FragColor;
+
+float roundedBox(vec2 p, vec2 halfSize, float r)
+{
+    vec2 q = abs(p) - halfSize + vec2(r);
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+void main()
+{
+    if (vShape.w < 0.5) {
+        FragColor = texture(uTex, vUV) * vColor;
+        return;
+    }
+    vec2 size = vShape.yz;
+    vec2 p = (vUV - 0.5) * size;
+    float d = roundedBox(p, size * 0.5, min(vShape.x, min(size.x, size.y) * 0.5));
+    float aa = 0.75;
+    float a;
+    if (vShape.w < 1.5) a = 1.0 - smoothstep(-aa, aa, d);              // filled
+    else a = 1.0 - smoothstep(0.0, aa * 2.0, abs(d + 0.75) - 0.75);    // 1.5px outline
+    FragColor = vec4(vColor.rgb, vColor.a * a);
+}

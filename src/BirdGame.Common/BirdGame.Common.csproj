@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Shared between the launcher and the game: settings, localization, paths, saves, version. No graphics dependencies. -->
+  <PropertyGroup>
+    <TargetFrameworks>$(BirdTargets)</TargetFrameworks>
+    <RootNamespace>BirdGame.Common</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Text.Json" Version="8.0.5" Condition="'$(TargetFramework)' == 'net48'" />
+  </ItemGroup>
+</Project>

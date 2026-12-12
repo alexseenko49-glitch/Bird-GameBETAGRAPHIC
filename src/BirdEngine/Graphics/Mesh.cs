@@ -1,0 +1,91 @@
+using System;
+using System.Numerics;
+using Silk.NET.OpenGL;
+
+namespace BirdEngine.Graphics
+{
+    /// <summary>
+    /// GPU mesh (VAO + VBO + IBO). Attribute locations: 0 position, 1 normal, 2 uv, 3 color,
+    /// 4..7 per-instance model matrix (only bound when drawing instanced).
+    /// </summary>
+    public sealed unsafe class Mesh : IDisposable
+    {
+        readonly GL _gl;
+        uint _vao, _vbo, _ibo, _instanceVbo;
+        int _instanceCapacity;
+        public int IndexCount { get; private set; }
+        public int VertexCount { get; private set; }
+        /// <summary>Local-space bounding sphere (for frustum culling).</summary>
+        public Vector3 BoundsCenter { get; private set; }
+        public float BoundsRadius { get; private set; }
+        public Vector3 BoundsMin { get; private set; }
+        public Vector3 BoundsMax { get; private set; }
+
+        public Mesh(GL gl, MeshData data)
+        {
+            _gl = gl;
+            _vao = gl.GenVertexArray();
+            gl.BindVertexArray(_vao);
+            _vbo = gl.GenBuffer();
+            gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
+            float[] verts = data.Interleave();
+            fixed (float* p = verts) gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(verts.Length * 4), p, BufferUsageARB.StaticDraw);
+            _ibo = gl.GenBuffer();
+            gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _ibo);
+            uint[] idx = data.Indices.ToArray();
+            fixed (uint* p = idx) gl.BufferData(BufferTargetARB.ElementArrayBuffer, (nuint)(idx.Length * 4), p, BufferUsageARB.StaticDraw);
+            uint stride = 12 * 4;
+            gl.EnableVertexAttribArray(0); gl.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, stride, (void*)0);
+            gl.EnableVertexAttribArray(1); gl.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, stride, (void*)(3 * 4));
+            gl.EnableVertexAttribArray(2); gl.VertexAttribPointer(2, 2, VertexAttribPointerType.Float, false, stride, (void*)(6 * 4));
+            gl.EnableVertexAttribArray(3); gl.VertexAttribPointer(3, 4, VertexAttribPointerType.Float, false, stride, (void*)(8 * 4));
+            gl.BindVertexArray(0);
+            IndexCount = idx.Length;
+            VertexCount = data.VertexCount;
+            Vector3 mn, mx; data.ComputeBounds(out mn, out mx);
+            BoundsMin = mn; BoundsMax = mx;
+            BoundsCenter = (mn + mx) * 0.5f;
+            BoundsRadius = (mx - mn).Length() * 0.5f;
+        }
+
+        public void Draw()
+        {
+            _gl.BindVertexArray(_vao);
+            _gl.DrawElements(PrimitiveType.Triangles, (uint)IndexCount, DrawElementsType.UnsignedInt, (void*)0);
+        }
+
+        /// <summary>Draws `count` instances; transforms are uploaded to attributes 4..7.</summary>
+        public void DrawInstanced(Matrix4x4[] transforms, int count)
+        {
+            if (count <= 0) return;
+            _gl.BindVertexArray(_vao);
+            if (_instanceVbo == 0)
+            {
+                _instanceVbo = _gl.GenBuffer();
+                _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _instanceVbo);
+                for (uint i = 0; i < 4; i++)
+                {
+                    _gl.EnableVertexAttribArray(4 + i);
+                    _gl.VertexAttribPointer(4 + i, 4, VertexAttribPointerType.Float, false, 64, (void*)(i * 16));
+                    _gl.VertexAttribDivisor(4 + i, 1);
+                }
+            }
+            _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _instanceVbo);
+            fixed (Matrix4x4* p = transforms)
+            {
+                if (count > _instanceCapacity)
+                {
+                    _instanceCapacity = Math.Max(count, _instanceCapacity * 2);
+                    _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(_instanceCapacity * 64), null, BufferUsageARB.DynamicDraw);
+                }
+                _gl.BufferSubData(BufferTargetARB.ArrayBuffer, 0, (nuint)(count * 64), p);
+            }
+            _gl.DrawElementsInstanced(PrimitiveType.Triangles, (uint)IndexCount, DrawElementsType.UnsignedInt, (void*)0, (uint)count);
+        }
+
+        public void Dispose()
+        {
+            if (_vao != 0) { _gl.DeleteVertexArray(_vao); _gl.DeleteBuffer(_vbo); _gl.DeleteBuffer(_ibo); if (_instanceVbo != 0) _gl.DeleteBuffer(_instanceVbo); _vao = 0; }
+        }
+    }
+}

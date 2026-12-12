@@ -1,0 +1,13 @@
+bin/
+obj/
+/build/out/
+/build/dist/
+*.user
+*.suo
+.vs/
+.idea/
+*.swp
+/screenshots/tmp/
+__pycache__/
+*.pyc
+TestResults/

@@ -1,0 +1,73 @@
+using System.Collections.Generic;
+using System.Numerics;
+using BirdEngine.Graphics;
+
+namespace BirdGame.Content.Models
+{
+    /// <summary>
+    /// CONTRACT (owned by the 3D Model agent). A bird is a small hierarchy of rigid parts animated by BirdAnimator.
+    /// Standard part names: "body" (root, index 0), "neck", "head", "beak", "tail", "wing_l", "wing_l_tip", "wing_r", "wing_r_tip",
+    /// "leg_l", "leg_r". Accessory parts (cosmetics) are named "acc_*" and parented to head or body.
+    /// Model space: +Y up, +Z forward (beak points +Z), origin on the ground between the feet. Units: metres.
+    /// Vertex colors carry the plumage colors; the feather detail texture (greyscale) is multiplied on top.
+    /// </summary>
+    public sealed class BirdPart
+    {
+        public string Name;
+        /// <summary>Index of the parent part, -1 for the root.</summary>
+        public int Parent = -1;
+        /// <summary>Pivot position in the parent's space (rest pose).</summary>
+        public Vector3 Pivot;
+        /// <summary>Geometry relative to the pivot.</summary>
+        public MeshData Mesh;
+    }
+
+    public sealed class BirdModelData
+    {
+        public string SpeciesId;
+        public readonly List<BirdPart> Parts = new List<BirdPart>();
+        /// <summary>Standing height (m) — used for camera framing and nameplates.</summary>
+        public float Height = 0.3f;
+        /// <summary>Beak-to-tail length (m) — used for collision radius.</summary>
+        public float Length = 0.35f;
+        /// <summary>Wingspan (m).</summary>
+        public float Wingspan = 0.5f;
+
+        public int IndexOf(string name)
+        {
+            for (int i = 0; i < Parts.Count; i++) if (Parts[i].Name == name) return i;
+            return -1;
+        }
+    }
+
+    /// <summary>Cosmetic overrides from the shop (feather colors + accessories).</summary>
+    public sealed class BirdAppearance
+    {
+        /// <summary>Replaces the main plumage color if set.</summary>
+        public Vector4? PrimaryColor;
+        /// <summary>Replaces the secondary (wing/accent) color if set.</summary>
+        public Vector4? SecondaryColor;
+        /// <summary>Accessory ids: acc_top_hat, acc_crown, acc_scarf, acc_sunglasses, acc_bow_tie, acc_flower, acc_headphones, acc_party_hat.</summary>
+        public readonly List<string> Accessories = new List<string>();
+    }
+
+    public enum BirdLocomotion { Idle, Walk, Run, TakeOff, Fly, Glide, Hover, Dive, Land, Peck, Swim, Perched }
+
+    /// <summary>Inputs for BirdAnimator, set by gameplay every frame.</summary>
+    public struct BirdAnimParams
+    {
+        public BirdLocomotion Mode;
+        /// <summary>Horizontal speed in m/s (drives walk cycle rate).</summary>
+        public float Speed;
+        /// <summary>Wing-beat speed multiplier (1 = species default).</summary>
+        public float FlapRate;
+        /// <summary>Banking angle in radians (positive = rolling right).</summary>
+        public float Bank;
+        /// <summary>Body pitch in radians (positive = nose up).</summary>
+        public float Pitch;
+        /// <summary>0..1 alertness: raises head, tightens posture.</summary>
+        public float Alert;
+        /// <summary>Head yaw in radians relative to body (looking around).</summary>
+        public float HeadYaw;
+    }
+}

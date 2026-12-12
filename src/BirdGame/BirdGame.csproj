@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>$(BirdTargets)</TargetFrameworks>
+    <OutputType>Exe</OutputType>
+    <OutputType Condition="'$(TargetFramework)' == 'net48'">WinExe</OutputType>
+    <AssemblyName>BirdGame</AssemblyName>
+    <RootNamespace>BirdGame</RootNamespace>
+    <ApplicationIcon Condition="Exists('..\..\assets\icons\birdgame.ico')">..\..\assets\icons\birdgame.ico</ApplicationIcon>
+    <Prefer32Bit>false</Prefer32Bit>
+    <!-- Linux/macOS dev builds: copy the native GLFW library next to the dll. -->
+    <RuntimeIdentifier Condition="'$(TargetFramework)' == 'net8.0' And '$(IsWindowsHost)' != 'true'">linux-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BirdEngine\BirdEngine.csproj" />
+    <ProjectReference Include="..\BirdGame.Common\BirdGame.Common.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+</Project>

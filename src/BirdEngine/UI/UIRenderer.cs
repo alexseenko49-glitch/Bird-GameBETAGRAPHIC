@@ -1,0 +1,320 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using BirdEngine.Assets;
+using BirdEngine.Graphics;
+using Silk.NET.OpenGL;
+
+namespace BirdEngine.UI
+{
+    /// <summary>
+    /// Batched 2D renderer in screen pixels (origin top-left). Draw between Begin() and End().
+    /// Supports solid/gradient rects, anti-aliased rounded rects and outlines, textures and text.
+    /// UI layouts should be authored for a 1280x720 reference and multiplied by <see cref="Scale"/>.
+    /// </summary>
+    public sealed unsafe class UIRenderer : IDisposable
+    {
+        const int FloatsPerVertex = 12;
+        const int MaxQuads = 8192;
+
+        readonly GL _gl;
+        readonly ShaderProgram _shader;
+        readonly uint _vao, _vbo, _ibo;
+        readonly float[] _verts = new float[MaxQuads * 4 * FloatsPerVertex];
+        int _quadCount;
+        Texture2D _currentTex;
+        readonly Texture2D _white;
+        readonly Stack<RectF> _clips = new Stack<RectF>();
+
+        public Font Regular { get; private set; }
+        public Font Bold { get; private set; }
+        public int Width { get; private set; }
+        public int Height { get; private set; }
+        /// <summary>UI scale relative to a 720p reference layout.</summary>
+        public float Scale { get { return Math.Max(0.5f, Height / 720f); } }
+
+        public UIRenderer(GL gl, AssetManager assets)
+        {
+            _gl = gl;
+            _shader = new ShaderProgram(gl, "ui", assets.Text("shaders/ui.vert"), assets.Text("shaders/ui.frag"));
+            _white = Texture2D.Solid(gl, 255, 255, 255);
+            Regular = new Font(gl, assets.FullPath("fonts/DejaVuSans.ttf"));
+            Bold = new Font(gl, assets.FullPath("fonts/DejaVuSans-Bold.ttf"));
+
+            _vao = gl.GenVertexArray();
+            gl.BindVertexArray(_vao);
+            _vbo = gl.GenBuffer();
+            gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
+            gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(_verts.Length * 4), null, BufferUsageARB.DynamicDraw);
+            var idx = new uint[MaxQuads * 6];
+            for (uint i = 0; i < MaxQuads; i++)
+            {
+                idx[i * 6] = i * 4; idx[i * 6 + 1] = i * 4 + 1; idx[i * 6 + 2] = i * 4 + 2;
+                idx[i * 6 + 3] = i * 4; idx[i * 6 + 4] = i * 4 + 2; idx[i * 6 + 5] = i * 4 + 3;
+            }
+            _ibo = gl.GenBuffer();
+            gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _ibo);
+            fixed (uint* p = idx) gl.BufferData(BufferTargetARB.ElementArrayBuffer, (nuint)(idx.Length * 4), p, BufferUsageARB.StaticDraw);
+            uint stride = FloatsPerVertex * 4;
+            gl.EnableVertexAttribArray(0); gl.VertexAttribPointer(0, 2, VertexAttribPointerType.Float, false, stride, (void*)0);
+            gl.EnableVertexAttribArray(1); gl.VertexAttribPointer(1, 2, VertexAttribPointerType.Float, false, stride, (void*)(2 * 4));
+            gl.EnableVertexAttribArray(2); gl.VertexAttribPointer(2, 4, VertexAttribPointerType.Float, false, stride, (void*)(4 * 4));
+            gl.EnableVertexAttribArray(3); gl.VertexAttribPointer(3, 4, VertexAttribPointerType.Float, false, stride, (void*)(8 * 4));
+            gl.BindVertexArray(0);
+        }
+
+        public void Begin(int width, int height)
+        {
+            Width = width; Height = height;
+            _quadCount = 0; _currentTex = null;
+            _clips.Clear();
+            _gl.Disable(EnableCap.DepthTest);
+            _gl.Disable(EnableCap.CullFace);
+            _gl.Disable(EnableCap.ScissorTest);
+            _gl.Enable(EnableCap.Blend);
+            _gl.BlendFuncSeparate(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha, BlendingFactor.One, BlendingFactor.OneMinusSrcAlpha);
+        }
+
+        public void End()
+        {
+            Flush();
+            _gl.Disable(EnableCap.ScissorTest);
+            _gl.Disable(EnableCap.Blend);
+            _gl.Enable(EnableCap.DepthTest);
+        }
+
+        void Flush()
+        {
+            if (_quadCount == 0) return;
+            _shader.Use();
+            _shader.Set("uScreen", new Vector2(Width, Height));
+            _shader.Set("uTex", 0);
+            (_currentTex ?? _white).Bind(0);
+            _gl.BindVertexArray(_vao);
+            _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
+            fixed (float* p = _verts) _gl.BufferSubData(BufferTargetARB.ArrayBuffer, 0, (nuint)(_quadCount * 4 * FloatsPerVertex * 4), p);
+            _gl.DrawElements(PrimitiveType.Triangles, (uint)(_quadCount * 6), DrawElementsType.UnsignedInt, (void*)0);
+            _quadCount = 0;
+        }
+
+        void SetTexture(Texture2D t)
+        {
+            if (t == null) t = _white;
+            if (_currentTex != t) { Flush(); _currentTex = t; }
+        }
+
+        void Vertex(int i, float x, float y, float u, float v, Vector4 c, Vector4 shape)
+        {
+            int o = i * FloatsPerVertex;
+            _verts[o] = x; _verts[o + 1] = y; _verts[o + 2] = u; _verts[o + 3] = v;
+            _verts[o + 4] = c.X; _verts[o + 5] = c.Y; _verts[o + 6] = c.Z; _verts[o + 7] = c.W;
+            _verts[o + 8] = shape.X; _verts[o + 9] = shape.Y; _verts[o + 10] = shape.Z; _verts[o + 11] = shape.W;
+        }
+
+        void Quad(RectF r, float u0, float v0, float u1, float v1, Vector4 cTop, Vector4 cBottom, Vector4 shape)
+        {
+            if (_quadCount >= MaxQuads) Flush();
+            int b = _quadCount * 4;
+            Vertex(b, r.X, r.Y, u0, v0, cTop, shape);
+            Vertex(b + 1, r.Right, r.Y, u1, v0, cTop, shape);
+            Vertex(b + 2, r.Right, r.Bottom, u1, v1, cBottom, shape);
+            Vertex(b + 3, r.X, r.Bottom, u0, v1, cBottom, shape);
+            _quadCount++;
+        }
+
+        // ---------------- Shapes ----------------
+        public void FillRect(RectF r, Vector4 color) { SetTexture(_white); Quad(r, 0, 0, 1, 1, color, color, Vector4.Zero); }
+
+        public void FillRectGradient(RectF r, Vector4 top, Vector4 bottom) { SetTexture(_white); Quad(r, 0, 0, 1, 1, top, bottom, Vector4.Zero); }
+
+        /// <summary>Anti-aliased rounded rectangle with a vertical gradient.</summary>
+        public void FillRoundedRect(RectF r, float radius, Vector4 top, Vector4 bottom)
+        {
+            SetTexture(_white);
+            var big = r.Inflate(1f);
+            Quad(big, -1f / r.W, -1f / r.H, 1f + 1f / r.W, 1f + 1f / r.H, top, bottom, new Vector4(radius, r.W, r.H, 1f));
+        }
+
+        public void FillRoundedRect(RectF r, float radius, Vector4 color) { FillRoundedRect(r, radius, color, color); }
+
+        /// <summary>Anti-aliased ~1.5px rounded outline.</summary>
+        public void StrokeRoundedRect(RectF r, float radius, Vector4 color)
+        {
+            SetTexture(_white);
+            var big = r.Inflate(2f);
+            Quad(big, -2f / r.W, -2f / r.H, 1f + 2f / r.W, 1f + 2f / r.H, color, color, new Vector4(radius, r.W, r.H, 2f));
+        }
+
+        public void StrokeRect(RectF r, float t, Vector4 color)
+        {
+            FillRect(new RectF(r.X, r.Y, r.W, t), color);
+            FillRect(new RectF(r.X, r.Bottom - t, r.W, t), color);
+            FillRect(new RectF(r.X, r.Y + t, t, r.H - 2 * t), color);
+            FillRect(new RectF(r.Right - t, r.Y + t, t, r.H - 2 * t), color);
+        }
+
+        public void DrawTexture(Texture2D tex, RectF r, Vector4 tint) { DrawTexture(tex, r, tint, new RectF(0, 0, 1, 1)); }
+
+        public void DrawTexture(Texture2D tex, RectF r, Vector4 tint, RectF uv)
+        {
+            SetTexture(tex);
+            Quad(r, uv.X, uv.Y, uv.Right, uv.Bottom, tint, tint, Vector4.Zero);
+        }
+
+        /// <summary>Draws a 2D diamond gem icon (used for the 💎 currency in the shop only).</summary>
+        public void DrawDiamondIcon(Vector2 center, float size)
+        {
+            float s = size * 0.5f;
+            var top = new Vector4(0.75f, 0.95f, 1f, 1f);
+            var mid = new Vector4(0.30f, 0.75f, 1f, 1f);
+            var low = new Vector4(0.10f, 0.40f, 0.90f, 1f);
+            // crown (trapezoid) + pavilion (triangle), built from thin quads
+            int steps = 12;
+            for (int i = 0; i < steps; i++)
+            {
+                float t0 = (float)i / steps, t1 = (float)(i + 1) / steps;
+                float y0 = center.Y - s * 0.55f + t0 * s * 0.4f, y1 = center.Y - s * 0.55f + t1 * s * 0.4f;
+                float w = MathUtil.MathX.Lerp(s * 0.6f, s, t1);
+                FillRectGradient(new RectF(center.X - w, y0, w * 2, y1 - y0 + 0.5f), MathUtil.MathX.Lerp(top, mid, t0), MathUtil.MathX.Lerp(top, mid, t1));
+            }
+            for (int i = 0; i < steps * 2; i++)
+            {
+                float t0 = (float)i / (steps * 2), t1 = (float)(i + 1) / (steps * 2);
+                float y0 = center.Y - s * 0.15f + t0 * s * 1.05f, y1 = center.Y - s * 0.15f + t1 * s * 1.05f;
+                float w = s * (1f - t0);
+                FillRectGradient(new RectF(center.X - w, y0, w * 2, y1 - y0 + 0.5f), MathUtil.MathX.Lerp(mid, low, t0), MathUtil.MathX.Lerp(mid, low, t1));
+            }
+            FillRect(new RectF(center.X - s * 0.35f, center.Y - s * 0.45f, s * 0.25f, s * 0.12f), new Vector4(1, 1, 1, 0.8f));
+        }
+
+        // ---------------- Clipping ----------------
+        public void PushClip(RectF r)
+        {
+            Flush();
+            if (_clips.Count > 0)
+            {
+                var p = _clips.Peek();
+                float x0 = Math.Max(p.X, r.X), y0 = Math.Max(p.Y, r.Y), x1 = Math.Min(p.Right, r.Right), y1 = Math.Min(p.Bottom, r.Bottom);
+                r = new RectF(x0, y0, Math.Max(0, x1 - x0), Math.Max(0, y1 - y0));
+            }
+            _clips.Push(r);
+            ApplyClip();
+        }
+
+        public void PopClip()
+        {
+            Flush();
+            if (_clips.Count > 0) _clips.Pop();
+            ApplyClip();
+        }
+
+        void ApplyClip()
+        {
+            if (_clips.Count == 0) { _gl.Disable(EnableCap.ScissorTest); return; }
+            var r = _clips.Peek();
+            _gl.Enable(EnableCap.ScissorTest);
+            _gl.Scissor((int)r.X, (int)(Height - r.Bottom), (uint)Math.Max(0, r.W), (uint)Math.Max(0, r.H));
+        }
+
+        // ---------------- Text ----------------
+        /// <summary>Draws text. pos is the top-left (or top-center/right per align) of the line box. Supports '\n'.</summary>
+        public void DrawText(string text, Vector2 pos, float size, Vector4 color, TextAlign align = TextAlign.Left, bool bold = false)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            var font = bold ? Bold : Regular;
+            var atlas = font.Get(size);
+            float k = size / atlas.PixelSize;
+            float lineH = (atlas.Ascent - atlas.Descent + atlas.LineGap) * k;
+            SetTexture(atlas.Texture);
+            float y = pos.Y;
+            foreach (string line in text.Split('\n'))
+            {
+                float w = MeasureLine(font, atlas, line) * k;
+                float x = align == TextAlign.Left ? pos.X : align == TextAlign.Center ? pos.X - w * 0.5f : pos.X - w;
+                x = (float)Math.Round(x);
+                float baseline = (float)Math.Round(y + atlas.Ascent * k);
+                int prev = -1;
+                foreach (char ch in line)
+                {
+                    int cp = ch;
+                    Font.Glyph g;
+                    if (!atlas.Glyphs.TryGetValue(cp, out g) && !atlas.Glyphs.TryGetValue('?', out g)) continue;
+                    if (prev >= 0) x += font.Kern(atlas, prev, cp) * k;
+                    if (g.W > 0)
+                    {
+                        var r = new RectF(x + g.XOff * k, baseline + g.YOff * k, g.W * k, g.H * k);
+                        if (_quadCount >= MaxQuads) Flush();
+                        Quad(r, g.U0, g.V0, g.U1, g.V1, color, color, Vector4.Zero);
+                    }
+                    x += g.Advance * k;
+                    prev = cp;
+                }
+                y += lineH;
+            }
+        }
+
+        /// <summary>Text with a soft drop shadow (good over 3D backgrounds).</summary>
+        public void DrawTextShadow(string text, Vector2 pos, float size, Vector4 color, TextAlign align = TextAlign.Left, bool bold = false, float offset = 2f)
+        {
+            DrawText(text, pos + new Vector2(offset, offset), size, new Vector4(0, 0, 0, color.W * 0.55f), align, bold);
+            DrawText(text, pos, size, color, align, bold);
+        }
+
+        public Vector2 MeasureText(string text, float size, bool bold = false)
+        {
+            if (string.IsNullOrEmpty(text)) return Vector2.Zero;
+            var font = bold ? Bold : Regular;
+            var atlas = font.Get(size);
+            float k = size / atlas.PixelSize;
+            float lineH = (atlas.Ascent - atlas.Descent + atlas.LineGap) * k;
+            float maxW = 0; int lines = 0;
+            foreach (string line in text.Split('\n')) { maxW = Math.Max(maxW, MeasureLine(font, atlas, line) * k); lines++; }
+            return new Vector2(maxW, lines * lineH);
+        }
+
+        public float LineHeight(float size, bool bold = false)
+        {
+            var atlas = (bold ? Bold : Regular).Get(size);
+            float k = size / atlas.PixelSize;
+            return (atlas.Ascent - atlas.Descent + atlas.LineGap) * k;
+        }
+
+        static float MeasureLine(Font font, Font.SizedAtlas atlas, string line)
+        {
+            float x = 0; int prev = -1;
+            foreach (char ch in line)
+            {
+                Font.Glyph g;
+                if (!atlas.Glyphs.TryGetValue(ch, out g) && !atlas.Glyphs.TryGetValue('?', out g)) continue;
+                if (prev >= 0) x += font.Kern(atlas, prev, ch);
+                x += g.Advance; prev = ch;
+            }
+            return x;
+        }
+
+        /// <summary>Greedy word wrap to the given width.</summary>
+        public string Wrap(string text, float size, float maxWidth, bool bold = false)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (string para in text.Split('\n'))
+            {
+                string line = "";
+                foreach (string word in para.Split(' '))
+                {
+                    string test = line.Length == 0 ? word : line + " " + word;
+                    if (MeasureText(test, size, bold).X > maxWidth && line.Length > 0) { sb.Append(line).Append('\n'); line = word; }
+                    else line = test;
+                }
+                sb.Append(line).Append('\n');
+            }
+            return sb.ToString().TrimEnd('\n');
+        }
+
+        public void Dispose()
+        {
+            _shader.Dispose();
+            Regular.Dispose(); Bold.Dispose();
+            _gl.DeleteBuffer(_vbo); _gl.DeleteBuffer(_ibo); _gl.DeleteVertexArray(_vao);
+        }
+    }
+}
