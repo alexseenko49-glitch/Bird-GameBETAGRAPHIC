@@ -52,7 +52,7 @@ namespace BirdGame.Launcher
         {
             _title = new Label { Font = Theme.Font(15f, FontStyle.Bold), AutoSize = true, Location = new Point(0, 0), BackColor = Color.Transparent };
             _stepLabel = new Label { AutoSize = true, Location = new Point(0, 30), ForeColor = Theme.TextDim, BackColor = Color.Transparent };
-            _page = new Panel { Location = new Point(0, 56), Size = new Size(852, 300), BackColor = Theme.Background };
+            _page = new Panel { Location = new Point(0, 54), Size = new Size(852, 334), BackColor = Theme.Background };
             _back = new BlueButton { Size = new Size(150, 42), Location = new Point(530, 586) };
             _next = new BlueButton { Size = new Size(190, 42), Location = new Point(690, 586), Big = true };
             _back.Click += (s, e) => { if (_step > 0) { _step--; ShowStep(); } };

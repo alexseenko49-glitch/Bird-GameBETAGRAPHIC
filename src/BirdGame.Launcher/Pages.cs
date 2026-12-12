@@ -52,22 +52,25 @@ namespace BirdGame.Launcher
                 using (var b = new SolidBrush(Theme.TextDim)) g.DrawString("…", Font, b, 8, 44);
                 return;
             }
-            int y = 44;
+            int y = 40;
+            int notes = 0; foreach (var r0 in _results) if (r0.Note != null) notes++;
+            int rowH = Math.Max(22, Math.Min(34, (Height - y - notes * 18 - _results.Count * 4) / Math.Max(1, _results.Count)));
             using (var bold = Theme.Font(9.5f, FontStyle.Bold))
             using (var small = Theme.Font(8.5f))
                 foreach (var r in _results)
                 {
-                    var rowRect = new Rectangle(0, y, Width - 8, r.Note != null ? 52 : 34);
+                    var rowRect = new Rectangle(0, y, Width - 8, r.Note != null ? rowH + 18 : rowH);
+                    int ty = y + (rowH - 18) / 2;
                     Theme.PaintPanel(g, rowRect);
                     Color c = r.Status == CheckStatus.Ok ? Theme.Ok : r.Status == CheckStatus.Warning ? Theme.Warn : Theme.Bad;
-                    using (var cb = new SolidBrush(c)) g.FillEllipse(cb, 12, y + 11, 12, 12);
-                    using (var tb = new SolidBrush(Theme.Text)) g.DrawString(Localization.T(r.NameKey), bold, tb, 34, y + 8);
+                    using (var cb = new SolidBrush(c)) g.FillEllipse(cb, 12, ty + 3, 12, 12);
+                    using (var tb = new SolidBrush(Theme.Text)) g.DrawString(Localization.T(r.NameKey), bold, tb, 34, ty);
                     using (var vb = new SolidBrush(Theme.TextDim))
                     {
-                        g.DrawString(r.Value ?? "", Font, vb, new RectangleF(230, y + 8, Width - 250, 20), new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap });
-                        if (r.Note != null) using (var nb = new SolidBrush(c)) g.DrawString(r.Note, small, nb, new RectangleF(34, y + 29, Width - 60, 20), new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap });
+                        g.DrawString(r.Value ?? "", Font, vb, new RectangleF(230, ty, Width - 250, 20), new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap });
+                        if (r.Note != null) using (var nb = new SolidBrush(c)) g.DrawString(r.Note, small, nb, new RectangleF(34, ty + rowH - 6, Width - 60, 20), new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap });
                     }
-                    y += rowRect.Height + 6;
+                    y += rowRect.Height + 4;
                 }
         }
     }
