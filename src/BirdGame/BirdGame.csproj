@@ -7,6 +7,7 @@
     <RootNamespace>BirdGame</RootNamespace>
     <ApplicationIcon Condition="Exists('..\..\assets\icons\birdgame.ico')">..\..\assets\icons\birdgame.ico</ApplicationIcon>
     <Prefer32Bit>false</Prefer32Bit>
+    <ApplicationManifest Condition="'$(TargetFramework)' == 'net48'">app.manifest</ApplicationManifest>
     <!-- Linux/macOS dev builds: copy the native GLFW library next to the dll. -->
     <RuntimeIdentifier Condition="'$(TargetFramework)' == 'net8.0' And '$(IsWindowsHost)' != 'true'">linux-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>

@@ -8,6 +8,7 @@
     <ApplicationIcon Condition="Exists('..\..\assets\icons\birdgame.ico')">..\..\assets\icons\birdgame.ico</ApplicationIcon>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="System.Windows.Forms" />

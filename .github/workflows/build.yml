@@ -1,0 +1,90 @@
+name: Build BIRD GAME (Windows)
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-build:
+    name: Build, test, package (win-x64 + win-x86)
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      DOTNET_NOLOGO: 1
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      BIRDGAME_DATA_DIR: ${{ github.workspace }}\ci-data
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Restore dependencies
+        run: dotnet restore BirdGame.sln
+
+      - name: Build solution (Release)
+        run: dotnet build BirdGame.sln -c Release --no-restore
+
+      - name: Run automated tests
+        run: dotnet test tests/BirdGame.Tests -c Release --no-build --logger "trx;LogFileName=tests.trx" --results-directory test-results
+
+      - name: Compile game (net48 x64 / x86) and launcher
+        shell: pwsh
+        run: |
+          dotnet build src/BirdGame/BirdGame.csproj -c Release -f net48 -p:PlatformTarget=x64 -o build/out/game-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build src/BirdGame/BirdGame.csproj -c Release -f net48 -p:PlatformTarget=x86 -o build/out/game-x86
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build "src/BirdGame.Launcher/BirdGame.Launcher.csproj" -c Release -o build/out/launcher
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package distributable ZIPs
+        run: |
+          python build/package.py --arch x64 --game build/out/game-x64 --launcher build/out/launcher
+          python build/package.py --arch x86 --game build/out/game-x86 --launcher build/out/launcher
+
+      - name: Smoke test on Windows (software OpenGL, screenshots)
+        id: smoke
+        continue-on-error: true
+        shell: pwsh
+        run: ./build/smoke_test.ps1 -Package "build/dist/BirdGame-0.1-beta-win-x64" -Out "ci-screenshots"
+
+      - name: Upload BIRD GAME win-x64 package
+        uses: actions/upload-artifact@v4
+        with:
+          name: BirdGame-0.1-beta-win-x64
+          path: build/dist/BirdGame-0.1-beta-win-x64/
+          if-no-files-found: error
+
+      - name: Upload BIRD GAME win-x86 package (32-bit Windows 7)
+        uses: actions/upload-artifact@v4
+        with:
+          name: BirdGame-0.1-beta-win-x86
+          path: build/dist/BirdGame-0.1-beta-win-x86/
+          if-no-files-found: error
+
+      - name: Upload test results and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-test-results-and-screenshots
+          path: |
+            test-results/
+            ci-screenshots/
+          if-no-files-found: warn
+
+      - name: Report smoke test outcome
+        if: always()
+        shell: pwsh
+        run: |
+          Write-Host "Smoke test outcome: ${{ steps.smoke.outcome }}"
+          if (Test-Path ci-screenshots/smoke_log.txt) { Get-Content ci-screenshots/smoke_log.txt }

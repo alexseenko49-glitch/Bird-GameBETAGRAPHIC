@@ -10,6 +10,7 @@ namespace BirdGame
         [STAThread]
         public static int Main(string[] args)
         {
+            if (args.Length >= 2 && args[0] == "--probe-gl") return GlProbe.Run(args[1]);
             var gameArgs = GameArgs.Parse(args);
             GameArgs.Current = gameArgs;
             if (!string.IsNullOrEmpty(gameArgs.DataDir)) GamePaths.OverrideDataDirectory(gameArgs.DataDir);

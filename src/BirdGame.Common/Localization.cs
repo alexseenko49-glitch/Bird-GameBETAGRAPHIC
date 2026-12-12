@@ -227,6 +227,7 @@ namespace BirdGame.Common
             { "launcher.sys_cpu", new[] { "Processor", "Процессор", "Процесор" } },
             { "launcher.sys_ram", new[] { "Memory", "Память", "Пам'ять" } },
             { "launcher.sys_gpu", new[] { "Graphics card", "Видеокарта", "Відеокарта" } },
+            { "launcher.sys_gl", new[] { "OpenGL 3.3 driver", "Драйвер OpenGL 3.3", "Драйвер OpenGL 3.3" } },
             { "launcher.sys_disk", new[] { "Free disk space", "Свободное место", "Вільне місце" } },
             { "launcher.sys_files", new[] { "Game files", "Файлы игры", "Файли гри" } },
             { "launcher.sys_ok", new[] { "OK", "OK", "OK" } },
