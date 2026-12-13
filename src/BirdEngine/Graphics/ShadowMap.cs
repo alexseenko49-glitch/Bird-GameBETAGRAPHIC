@@ -13,7 +13,7 @@ namespace BirdEngine.Graphics
     /// </summary>
     public sealed unsafe class ShadowMap : IDisposable
     {
-        public const int MaxCascades = 3;
+        public const int MaxCascades = 4;
         readonly GL _gl;
         uint _tex, _fbo;
         public int Size { get; private set; }
@@ -35,15 +35,15 @@ namespace BirdEngine.Graphics
         /// <summary>(Re)creates GPU resources for a quality level. Returns false (shadows off) if unsupported.</summary>
         public bool Configure(int quality)
         {
-            quality = Math.Max(0, Math.Min(3, quality));
+            quality = Math.Max(0, Math.Min(4, quality));
             if (quality == Quality && (Valid || quality == 0)) return Valid;
             Release();
             Quality = quality;
             if (quality == 0) { Valid = false; Cascades = 0; return false; }
-            Size = quality == 1 ? 1024 : 2048;
-            Cascades = quality == 1 ? 1 : quality == 2 ? 2 : 3;
-            PcfTaps = quality == 1 ? 4 : quality == 2 ? 8 : 16;
-            MaxDistance = quality == 1 ? 70f : quality == 2 ? 140f : 220f;
+            Size = quality == 1 ? 1024 : quality == 4 ? 3072 : 2048;
+            Cascades = quality == 1 ? 1 : quality == 2 ? 2 : quality == 3 ? 3 : 4;
+            PcfTaps = quality == 1 ? 4 : quality == 2 ? 8 : quality == 3 ? 16 : 24;
+            MaxDistance = quality == 1 ? 70f : quality == 2 ? 140f : quality == 3 ? 220f : 340f;
             Size = Math.Min(Size, GLDevice.MaxTextureSize);
             while (_gl.GetError() != GLEnum.NoError) { }
             _tex = _gl.GenTexture();

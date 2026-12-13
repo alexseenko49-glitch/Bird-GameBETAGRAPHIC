@@ -1,10 +1,10 @@
 // BIRD ENGINE - cascaded sun shadow lookup (receiver side). ASCII only.
 uniform sampler2DArrayShadow uShadowMap;
-uniform mat4 uShadowMatrix[3];
+uniform mat4 uShadowMatrix[4];
 uniform vec4 uCascadeFar;      // view depth where each cascade ends
 uniform vec4 uShadowTexel;     // world-space size of one shadow texel per cascade
 uniform int uShadowCount;      // 0 = shadows off
-uniform int uShadowTaps;       // PCF taps (1, 4, 8, 16)
+uniform int uShadowTaps;       // PCF taps (1, 4, 8, 16, 24 = 16 rotated per pixel + wider penumbra)
 uniform float uShadowMapSize;  // texels per side
 uniform vec3 uCamForward;
 
@@ -25,6 +25,17 @@ float sampleCascade(int c, vec3 P, vec3 N)
     if (uShadowTaps <= 1) return texture(uShadowMap, vec4(uvz.xy, layer, uvz.z));
     float radius = 1.35 / uShadowMapSize;
     float sum = 0.0;
+    if (uShadowTaps > 16)
+    {
+        // Super: per-pixel rotated Poisson disk, wider near cascades for soft contact-hardening look.
+        float ang = hash12(gl_FragCoord.xy) * 6.2831853;
+        float ca = cos(ang), sa = sin(ang);
+        mat2 rot = mat2(ca, sa, -sa, ca);
+        float r = radius * (c == 0 ? 2.1 : 1.6);
+        for (int i = 0; i < 16; i++)
+            sum += texture(uShadowMap, vec4(uvz.xy + rot * kPoisson[i] * r, layer, uvz.z));
+        return sum / 16.0;
+    }
     for (int i = 0; i < 16; i++)
     {
         if (i >= uShadowTaps) break;
@@ -41,8 +52,16 @@ float shadowFactor(vec3 P, vec3 N)
     int c = 0;
     if (depth > uCascadeFar.x) c = 1;
     if (depth > uCascadeFar.y) c = 2;
+    if (depth > uCascadeFar.z) c = 3;
     if (c >= uShadowCount) return 1.0;
     float s = sampleCascade(c, P, N);
+    if (uShadowTaps > 16 && c + 1 < uShadowCount)
+    {
+        // Super: blend into the next cascade near the split to hide seams.
+        float cf = uCascadeFar[c];
+        float t = smoothstep(cf * 0.9, cf, depth);
+        if (t > 0.0) s = mix(s, sampleCascade(c + 1, P, N), t);
+    }
     float last = uCascadeFar[uShadowCount - 1];
     return mix(s, 1.0, smoothstep(last * 0.82, last, depth));
 }
