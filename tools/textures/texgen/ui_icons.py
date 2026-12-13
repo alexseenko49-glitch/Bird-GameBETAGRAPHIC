@@ -533,7 +533,7 @@ def _ridge(w, seed, octaves, base, amp, rough=0.5):
     return base - amp * y
 
 
-def launcher_banner(out):
+def launcher_banner(out, subtitle='BETA FULL'):
     W, H = 900, 240
     ss = 2
     w, h = W * ss, H * ss
@@ -641,12 +641,22 @@ def launcher_banner(out):
     ld = ImageDraw.Draw(lay)
     bb = ld.textbbox((0, 0), txt, font=font)
     tx = (W - (bb[2] - bb[0])) // 2 - bb[0]
-    ty = 62 - bb[1]
+    ty = (34 if subtitle else 62) - bb[1]
     sh = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     ImageDraw.Draw(sh).text((tx + 3, ty + 5), txt, font=font, fill=(4, 18, 40, 200), stroke_width=4, stroke_fill=(4, 18, 40, 200))
     sh = sh.filter(ImageFilter.GaussianBlur(5))
     im = Image.alpha_composite(im, sh)
     ld.text((tx, ty), txt, font=font, fill=(255, 255, 255, 255), stroke_width=3, stroke_fill=(20, 70, 140, 255))
+    if subtitle:
+        f2 = ImageFont.truetype(FONT, 30)
+        sub = ' '.join(subtitle)           # letter-spaced
+        b2 = ld.textbbox((0, 0), sub, font=f2)
+        sx = (W - (b2[2] - b2[0])) // 2 - b2[0]
+        sy = ty + bb[3] + 14 - b2[1]
+        sh2 = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(sh2).text((sx + 2, sy + 3), sub, font=f2, fill=(4, 18, 40, 190), stroke_width=3, stroke_fill=(4, 18, 40, 190))
+        im = Image.alpha_composite(im, sh2.filter(ImageFilter.GaussianBlur(3)))
+        ld.text((sx, sy), sub, font=f2, fill=(255, 224, 140, 255), stroke_width=2, stroke_fill=(110, 60, 0, 255))
     im = Image.alpha_composite(im, lay)
     save_image(f'{out}/ui/launcher_banner.png', im.convert('RGB'))
 

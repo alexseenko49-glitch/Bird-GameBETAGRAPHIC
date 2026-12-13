@@ -43,8 +43,8 @@ def thumb(path, box):
 def contact_sheet():
     files = sorted(glob.glob(os.path.join(TEX, '**', '*.png'), recursive=True))
     files += sorted(glob.glob(os.path.join(ICONS, '*.png')))
-    box, pad, lab = 200, 10, 30
-    cols = 8
+    box, pad, lab = 170, 8, 30
+    cols = 11
     rows = (len(files) + cols - 1) // cols
     W = cols * (box + pad) + pad
     H = rows * (box + pad + lab) + pad + 40
@@ -72,12 +72,12 @@ def lit_preview():
         n = a.replace('_albedo.png', '_normal.png')
         if os.path.exists(n):
             pairs.append((a, n))
-    extra = [('birds/feather_detail.png', 'birds/feather_normal.png'), ('birds/wing_feathers.png', 'birds/wing_feathers_normal.png')]
+    extra = [('birds/feather_detail.png', 'birds/feather_normal.png'), ('birds/feather_detail_hi.png', 'birds/feather_normal_hi.png'), ('birds/wing_feathers.png', 'birds/wing_feathers_normal.png')]
     for a, n in extra:
         if os.path.exists(os.path.join(TEX, a)):
             pairs.append((os.path.join(TEX, a), os.path.join(TEX, n)))
-    box, pad = 360, 10
-    cols = 4
+    box, pad = 300, 10
+    cols = 6
     rows = (len(pairs) + cols - 1) // cols
     sheet = Image.new('RGB', (cols * (box + pad) + pad, rows * (box + pad + 18) + pad), (24, 26, 30))
     d = ImageDraw.Draw(sheet)

@@ -318,9 +318,8 @@ def frost_bark(out, W=512, H=1024):
 
 
 def moss_bark(out, W=512, H=1024):
-    """Bark (reuse bark_normal) overgrown with moss: furrows first, patches on ridges, denser toward the bottom."""
+    """Bark (reuse bark_normal) overgrown with moss: furrows first, patches on ridges. Tiles in U and V."""
     col, height, hn, plate = bark_maps(W, H)
-    Y = np.arange(H, dtype=np.float32)[:, None] / H
     patches = spectral_noise(H, W, 8801, beta=2.6, fmin=3, stretch=(1.0, 1.5))
     fine = band_noise(H, W, 8802, 90, 260)
     furrow = 1 - smoothstep(0.15, 0.65, plate)

@@ -15,7 +15,7 @@ are free; see `assets/fonts/DEJAVU_LICENSE.txt`.
 ## Regenerating
 
 ```bash
-python3 tools/textures/generate_textures.py              # everything (~50 s on 4 cores)
+python3 tools/textures/generate_textures.py              # everything (~85 s on 4 cores)
 python3 tools/textures/generate_textures.py --only grass # jobs whose name contains "grass" (repeatable)
 python3 tools/textures/generate_textures.py --list       # job names
 python3 tools/textures/preview_sheet.py                  # screenshots/textures_contact_sheet.png + textures_lit_preview.png
@@ -26,7 +26,8 @@ access are needed.
 Code layout: `texgen/core.py` holds the periodic noise (spectral fBm, band-limited, ridged,
 wrapped Worley, FFT blur, domain warp), the height→normal conversion and PNG IO.
 `texgen/canvas.py` provides supersampled torus-wrapped PIL stamping. The per-area modules are
-`terrain.py`, `nature.py`, `birds.py`, `water_sky.py` and `ui_icons.py`.
+`terrain.py`, `nature.py`, `birds.py`, `water_sky.py` and `ui_icons.py` (0.1), plus `phase2.py`
+(BETA FULL materials) and `ui_phase2.py` (BETA FULL UI).
 
 ## Conventions
 
@@ -94,3 +95,33 @@ In every cell the **twig or stem attaches at the bottom centre** of the cell (u 
 v = cell bottom) and grows upward. Place that point at the branch. Alpha is forced to 0 within 2 px
 of every cell border, so cells never bleed into each other or across the texture wrap (stems are
 trimmed by those 2–3 px at the bottom edge).
+
+## Phase 2 — BETA FULL (0.2) additions
+
+| File | Size | Channels | Purpose / notes |
+|---|---|---|---|
+| `terrain/moss_{albedo,normal}` | 1024² | RGB | Cushion-moss carpet: domed tufts, strand detail, dead brown patches. Use 0.06–0.08 tiles/m (deep forest floor, rocks). |
+| `terrain/leaf_litter_{albedo,normal}` | 1024² | RGB | Fully covering autumn broadleaf litter (2.6k veined, partly curled leaves). Use 0.06–0.08 tiles/m (Endless Forest). |
+| `terrain/snow_fresh_{albedo,normal}` | 1024² | RGB | Fresh powder: brighter and smoother than `snow_*`, with soft lumps and glints. Use 0.05–0.07 tiles/m (Snowy Fall). |
+| `terrain/frozen_dirt_{albedo,normal}` | 1024² | RGB | Frozen soil: hard clods, stones, hoarfrost in hollows, thin dark ice films. Use 0.06–0.08 tiles/m. |
+| `nature/fern_albedo` | 512² | RGBA | **2×2 atlas** of fern fronds (cells as below; cells 0–2 green, 3 yellow-green). The stipe sits at the bottom centre of each cell. Arrange 5–8 cards in a rosette. |
+| `nature/snowy_needles_albedo` | 512² | RGBA | **Same 2×2 layout and the same sprig shapes as `pine_needles_albedo`**, with snow loads on top of the twigs and frost. It is a drop-in swap for snowy trees. |
+| `nature/ivy_albedo` | 512² | RGBA | Climbing ivy (3 vines, 5-lobed leaves). The card **tiles vertically** (stack it up a trunk); left and right margins are transparent. |
+| `nature/frost_bark_albedo` | 512×1024 | RGB | Same geometry as `bark_albedo`, so **use it with `bark_normal`**. Adds hoarfrost on the ridges and snow packed in the furrows. |
+| `nature/moss_bark_albedo` | 512×1024 | RGB | Same geometry as `bark_albedo`, so **use it with `bark_normal`**. Moss sits in the furrows and in patches. |
+| `nature/ancient_bark_{albedo,normal}` | 512×1024 | RGB | Huge old trees: wide, deep, gnarled furrows, burls, grey weathering, moss and lichen. Tiles in U and V. |
+| `birds/feather_detail_hi` | 2048² | L (grey 0.70–1.0) | Hi-res body feathers for High/Super. **Same layout as `feather_detail`** (16×22 feathers, tips toward +v), so it is a drop-in replacement. Adds individual barbs, vane splits and downy bases. It is stored as 8-bit greyscale; the engine expands it to R=G=B. |
+| `birds/feather_normal_hi` | 2048² | RGB | The normal map that matches `feather_detail_hi`. |
+| `ui/abilities/{stoop_strike,silent_swoop,belly_slide,beak_bash}` | 128² | RGBA | Same square glossy frame as the 0.1 abilities. |
+| `ui/combat/{attack,charged,dodge,stun,crit}` | 128² | RGBA | Round glossy frames in the same family. `crit` has a gold frame and gold glow. |
+| `ui/minimap/{player_arrow,other_player,nest,water}` | 64² | RGBA | Minimap markers with a dark outline. **Arrows point UP (north = −v)**; rotate them by the yaw. The player arrow is gold; other players are blue. |
+| `ui/minimap/{npc,npc_hostile,item}` | 32² | RGBA | Small markers: a green dot, a red spiky badge, and a gold sparkle (not a diamond shape). |
+| `ui/minimap/frame` | 512² | RGBA | Circular bezel. The map area is transparent inside **radius 0.86 × half-size** (220 px of 256), with a soft inner shadow. Ticks are at N/E/S/W. |
+| `ui/shop/cat_{colors,accessories,challenges}` | 128² | RGBA | Shop category tabs: a paint palette, a top hat and a trophy, on round glossy frames. |
+| `ui/shop/rarity_{common,rare,epic,legendary}` | 256² | RGBA | Item card borders. The transparent centre is the rounded rect **22..234 px (radius 18)**. The colours are silver, blue, purple and gold, with corner gems; epic and legendary have an outer glow, and legendary also has filigree. Scale them with 9-slice if needed (corners about 40 px). |
+| `ui/shop/banner_bg` | 1024×256 | RGB | Shop header background: deep blue with light rays, bokeh and a gloss line. It contains no text and no diamonds. |
+| `ui/net/{server,lock,players,ping_good,ping_ok,ping_bad,host_crown,lan,direct}` | 64² | RGBA | Server-browser icons. The ping icons use 3, 2 and 1 lit bars in green, yellow and red. |
+| `ui/launcher_banner` | 900×240 | RGB | Now shows the large "BIRD GAME" title with a letter-spaced gold **"BETA FULL"** subtitle underneath. |
+
+The fern atlas uses the same cell UV rects as the other 2×2 atlases (cell 0 top-left, 1 top-right,
+2 bottom-left, 3 bottom-right). Alpha is forced to 0 within 2 px of the cell borders.
