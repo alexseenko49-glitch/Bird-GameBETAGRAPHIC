@@ -101,7 +101,9 @@ namespace BirdEngine.UI
             _time += dt;
             MouseOverWidget = false;
             _hoveredThisFrame = null;
-            if (!_input.MouseDown(0)) _activeId = null;
+            // Keep the pressed widget through the frame in which the button is released: widgets report a click as
+            // "active && MouseReleased". Clearing it on release (MouseDown == false) made every click get lost.
+            if (!_input.MouseDown(0) && !_input.MouseReleased(0)) _activeId = null;
             _modalLastFrame = _modalThisFrame;
             _modalThisFrame = false;
             if (!_modalLastFrame) _modalAnim = 0f;
