@@ -72,13 +72,13 @@ automatically rotates `forest_valley_1..3` with crossfades. `PlayMusicPlaylist(.
 
 | id | Title | Key | BPM / swing | Bars | Length |
 |---|---|---|---|---|---|
-| main_menu | Wings of Morning | D major (Bm) | 120 / 6 % | 104 | ~3:30 |
-| forest_valley_1 | Canopy Run | A minor | 124 / 4 % | 100 | ~3:16 |
-| forest_valley_2 | Frozen Lake Shuffle | F# minor | 118 / 16 % (shuffle) | 92 | ~3:09 |
-| forest_valley_3 | Open Plains Groove | E minor | 128 / straight | 104 | ~3:17 |
-| shop | Shiny Things | C major | 122 / 12 % | 84 | ~2:47 |
+| main_menu | Wings of Morning | D major (Bm) | 120 / 6 % | 104 | 3:30 |
+| forest_valley_1 | Canopy Run | A minor | 124 / 4 % | 100 | 3:16 |
+| forest_valley_2 | Frozen Lake Shuffle | F# minor | 118 / 16 % (shuffle) | 92 | 3:10 |
+| forest_valley_3 | Open Plains Groove | E minor | 128 / straight | 104 | 3:17 |
+| shop | Shiny Things | C major | 122 / 12 % | 84 | 2:48 |
 
-Total ≈ 16 minutes.
+Total 16:01, 17 MB (Vorbis q5). Measured: every track -16.0 LUFS integrated, sample peaks -1.1 to -2.1 dBFS, no DC offset.
 
 ### main_menu — "Wings of Morning"
 * **Mood:** hopeful, airy, uplifting house. The bird-whistle lead is the game's identity sound.
