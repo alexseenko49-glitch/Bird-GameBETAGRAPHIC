@@ -44,9 +44,14 @@ namespace BirdGame.Content.Environment
     public sealed class EnvMaterials
     {
         public Material Bark, BirchBark, DeadBark, Needles, Leaves, BirchLeaves, Grass, TallGrass, Reeds, Bush, Rock, Plain, PlainFoliage, Snow, Ice, Crystal, Terrain, Water, FrozenWater, Wood;
+        // Phase 2 (fall back to tinted 0.1 textures when the Texture agent's files are missing)
+        public Material AncientBark, MossBark, FrostBark, FrostNeedles, Fern, Ivy, Moss, DryGrass, FrostReeds;
+        readonly Engine _e;
+        readonly Dictionary<string, Material> _terrains = new Dictionary<string, Material>();
 
         public EnvMaterials(Engine e)
         {
+            _e = e;
             var a = e.Assets;
             Func<string, Texture2D> T = p => a.Exists(p) ? a.Texture(p, true, false) : null;
             Bark = new Material { Albedo = T("textures/nature/bark_albedo.png"), Normal = T("textures/nature/bark_normal.png"), Roughness = 0.92f, UVScale = 1f };
@@ -75,7 +80,49 @@ namespace BirdGame.Content.Environment
             }
             Terrain.LayerUVScale = new[] { 0.12f, 0.08f, 0.06f, 0.1f };
             Water = new Material { Kind = MaterialKind.Water, Normal = T("textures/water/water_normal.png"), Roughness = 0.1f };
+            var ancient = T("textures/nature/ancient_bark_albedo.png");
+            AncientBark = new Material { Albedo = ancient ?? Bark.Albedo, Normal = T("textures/nature/ancient_bark_normal.png") ?? Bark.Normal, Roughness = 0.95f, Tint = ancient != null ? Vector4.One : new Vector4(0.78f, 0.74f, 0.68f, 1), NormalStrength = 1.3f };
+            var mossBark = T("textures/nature/moss_bark_albedo.png");
+            MossBark = new Material { Albedo = mossBark ?? Bark.Albedo, Normal = Bark.Normal, Roughness = 0.95f, Tint = mossBark != null ? Vector4.One : new Vector4(0.7f, 0.85f, 0.55f, 1) };
+            var frostBark = T("textures/nature/frost_bark_albedo.png");
+            FrostBark = new Material { Albedo = frostBark ?? Bark.Albedo, Normal = Bark.Normal, Roughness = 0.8f, Tint = frostBark != null ? Vector4.One : new Vector4(0.82f, 0.86f, 0.92f, 1), Sparkle = 0.3f };
+            var snowyNeedles = T("textures/nature/snowy_needles_albedo.png");
+            FrostNeedles = Needles.Clone(); if (snowyNeedles != null) FrostNeedles.Albedo = snowyNeedles; else FrostNeedles.Tint = new Vector4(0.8f, 0.92f, 0.95f, 1); FrostNeedles.Sparkle = 0.4f;
+            var fern = T("textures/nature/fern_albedo.png");
+            Fern = new Material { Kind = MaterialKind.Foliage, Albedo = fern ?? Leaves.Albedo, AlphaCutoff = 0.42f, Wind = 0.5f, Roughness = 0.85f, DoubleSided = true, CastShadows = false, Tint = fern != null ? Vector4.One : new Vector4(0.75f, 0.95f, 0.6f, 1) };
+            FernAtlas = fern != null ? 1 : 2;
+            var ivy = T("textures/nature/ivy_albedo.png");
+            Ivy = new Material { Kind = MaterialKind.Foliage, Albedo = ivy ?? Leaves.Albedo, AlphaCutoff = 0.42f, Wind = 0.1f, Roughness = 0.8f, DoubleSided = true, Tint = ivy != null ? Vector4.One : new Vector4(0.55f, 0.75f, 0.45f, 1) };
+            IvyAtlas = ivy != null ? 1 : 2;
+            var moss = T("textures/terrain/moss_albedo.png");
+            Moss = new Material { Albedo = moss ?? T("textures/terrain/grass_albedo.png"), Normal = T("textures/terrain/moss_normal.png"), Roughness = 0.95f, UVScale = 1.5f, Tint = moss != null ? Vector4.One : new Vector4(0.65f, 0.85f, 0.45f, 1) };
+            DryGrass = Grass.Clone(); DryGrass.Tint = new Vector4(1.05f, 0.92f, 0.62f, 1); DryGrass.Wind = 1.2f;
+            FrostReeds = Reeds.Clone(); FrostReeds.Tint = new Vector4(0.9f, 0.9f, 0.85f, 1); FrostReeds.Wind = 0.3f;
             FrozenWater = new Material { Kind = MaterialKind.Water, Frozen = 1f, Albedo = T("textures/water/ice_albedo.png"), Normal = T("textures/water/ice_normal.png"), Roughness = 0.3f, Sparkle = 0.8f };
+        }
+
+        public int FernAtlas = 2, IvyAtlas = 2;
+
+        /// <summary>A terrain material with custom layers, e.g. {"moss","snow","rock","leaf_litter"}; each layer falls back to
+        /// grass/snow/rock/dirt (slot order) when the texture is missing. Slot 1 sparkles like snow in the shader.</summary>
+        public Material TerrainWith(string l0, string l1, string l2, string l3)
+        {
+            string key = l0 + "|" + l1 + "|" + l2 + "|" + l3;
+            Material m;
+            if (_terrains.TryGetValue(key, out m)) return m;
+            var a = _e.Assets;
+            Func<string, Texture2D> T = p => a.Exists(p) ? a.Texture(p, true, false) : null;
+            m = new Material { Kind = MaterialKind.Terrain, Roughness = 0.9f };
+            string[] want = { l0, l1, l2, l3 }, fb = { "grass", "snow", "rock", "dirt" };
+            for (int i = 0; i < 4; i++)
+            {
+                var t = T("textures/terrain/" + want[i] + "_albedo.png");
+                m.Layers[i] = t ?? Terrain.Layers[i];
+                m.LayerNormals[i] = t != null ? T("textures/terrain/" + want[i] + "_normal.png") : Terrain.LayerNormals[i];
+            }
+            m.LayerUVScale = new[] { 0.12f, 0.08f, 0.06f, 0.1f };
+            _terrains[key] = m;
+            return m;
         }
 
         static Texture2D Solid(Engine e, int layer)
@@ -136,6 +183,19 @@ namespace BirdGame.Content.Environment
             Add("mushrooms", 2, i => Mushrooms(9300 + i));
             Add("ice_crystals", 2, i => IceCrystals(9400 + i));
             Add("snow_bush", 2, i => SnowMound(9500 + i));
+            // ---- Phase 2 props (Snowy Fall, Endless Forest)
+            Add("snow_spruce", 3, i => Conifer(2100 + i, true, true, 1));
+            Add("frost_pine", 2, i => Swap(Swap(Conifer(2200 + i, false, i % 2 == 0), Mat.Needles, Mat.FrostNeedles), Mat.Bark, Mat.FrostBark));
+            Add("giant_oak", 3, i => Scaled(Swap(Broadleaf(3100 + i, false), Mat.Bark, Mat.AncientBark), 2.3f + 0.25f * i));
+            Add("giant_pine", 2, i => Scaled(Swap(Conifer(1100 + i, false, false), Mat.Bark, Mat.AncientBark), 1.7f + 0.2f * i));
+            Add("ivy_tree", 2, i => IvyTree(Broadleaf(3200 + i, false), 3200 + i));
+            Add("fern", 3, i => Fern(9600 + i));
+            Add("moss_mound", 2, i => MossMound(9700 + i));
+            Add("big_log", 2, i => Scaled(Swap(Log(9010 + i), Mat.Bark, Mat.MossBark), 2.2f));
+            Add("mossy_log", 2, i => Swap(Log(9020 + i), Mat.Bark, Mat.MossBark));
+            Add("snow_log", 2, i => SnowLog(Swap(Log(9030 + i), Mat.Bark, Mat.FrostBark)));
+            Add("frozen_reeds", 2, i => Swap(Reeds(7250 + i), Mat.Reeds, Mat.FrostReeds));
+            Add("snow_grass", 2, i => Swap(GrassClump(7050 + i, false), Mat.Grass, Mat.DryGrass));
         }
 
         void Add(string name, int count, Func<int, Prefab> build)
@@ -172,6 +232,100 @@ namespace BirdGame.Content.Environment
                 if (md != null && md.VertexCount > 0) l.Parts.Add(new PropPart { Data = md, Material = (Material)pairs[i + 1] });
             }
             return l;
+        }
+
+        // ---------------------------------------------------------------- Phase 2 helpers / props
+        static Prefab Swap(Prefab p, Material from, Material to)
+        {
+            foreach (var l in p.Lods) foreach (var part in l.Parts) if (part.Material == from) part.Material = to;
+            return p;
+        }
+
+        /// <summary>Uniformly scales a prefab (geometry, sizes, perches, nest spots); LOD distances grow with size.</summary>
+        static Prefab Scaled(Prefab p, float k)
+        {
+            var m = Matrix4x4.CreateScale(k);
+            foreach (var l in p.Lods)
+                foreach (var part in l.Parts)
+                    if (part.Data != null)
+                        for (int i = 0; i < part.Data.VertexCount; i++) part.Data.Positions[i] *= k;
+            p.Height *= k; p.BoundRadius *= k; p.CollisionRadius *= k; p.CollisionHeight *= k;
+            for (int i = 0; i < p.Perches.Count; i++) p.Perches[i] *= k;
+            for (int i = 0; i < p.NestSpots.Count; i++) p.NestSpots[i] *= k;
+            if (p.LodDistances != null) for (int i = 0; i < p.LodDistances.Length; i++) p.LodDistances[i] *= Math.Min(2f, (float)Math.Sqrt(k));
+            return p;
+        }
+
+        /// <summary>Broadleaf tree with ivy climbing the trunk (cards spiralling up to the first forks).</summary>
+        Prefab IvyTree(Prefab p, int seed)
+        {
+            var r = new Rng(seed * 3 + 1);
+            float top = p.Height * 0.4f, R = p.CollisionRadius / 1.2f;
+            for (int lod = 0; lod < 2; lod++)
+            {
+                var ivy = new MeshData();
+                int n = lod == 0 ? 26 : 10;
+                for (int i = 0; i < n; i++)
+                {
+                    float t = (i + r.NextFloat()) / n;
+                    float a = t * 9f + r.Range(-0.6f, 0.6f);
+                    float y = t * top;
+                    Vector3 d = new Vector3(F.Cos(a), 0, F.Sin(a));
+                    Vector3 c = d * (R * 1.08f) + Vector3.UnitY * y;
+                    float sz = r.Range(0.45f, 0.75f) * (lod == 0 ? 1f : 1.5f);
+                    Vector3 side = new Vector3(-d.Z, 0, d.X);
+                    var col = F.Mul(Col(0.85f, 1f, 0.8f), r.Range(0.75f, 1.05f) * F.Lerp(0.7f, 1f, t));
+                    ClusterCard(ivy, c + d * 0.05f, side * sz, Vector3.UnitY * sz, Mat.IvyAtlas == 1 ? 0 : r.Range(0, 4), c - d, col, Mat.IvyAtlas);
+                }
+                p.Lods[lod].Parts.Add(new PropPart { Data = ivy, Material = Mat.Ivy });
+            }
+            return p;
+        }
+
+        /// <summary>Fern clump: 7-11 arching fronds (fern atlas or leaf-atlas fallback).</summary>
+        Prefab Fern(int seed)
+        {
+            var r = new Rng(seed);
+            var m = new MeshData();
+            int n = r.Range(7, 12);
+            float L = r.Range(0.6f, 1.0f);
+            for (int i = 0; i < n; i++)
+            {
+                float a = i * F.TwoPi / n + r.Range(-0.3f, 0.3f);
+                Vector3 d = new Vector3(F.Cos(a), 0, F.Sin(a));
+                float len = L * r.Range(0.75f, 1.15f);
+                Vector3 tip = d * len * 0.85f + Vector3.UnitY * len * r.Range(0.35f, 0.6f);
+                Vector3 side = new Vector3(-d.Z, 0, d.X);
+                var cb = F.Mul(Col(0.55f, 0.7f, 0.45f), r.Range(0.85f, 1.05f)); var ct = F.Mul(Col(0.95f, 1.05f, 0.85f), r.Range(0.9f, 1.1f));
+                FoliageCard(m, Vector3.UnitY * 0.02f, tip, side, len * 0.32f, len * 0.22f, Mat.FernAtlas == 1 ? 0 : r.Range(0, 4), new Vector3(0, -0.3f, 0), cb, ct, 3, Mat.FernAtlas);
+            }
+            var prefab = new Prefab { Height = L * 0.7f, Lods = new[] { Lod(m, Mat.Fern) }, LodDistances = new[] { 2000f }, BoundRadius = L };
+            return prefab;
+        }
+
+        /// <summary>Low lumpy moss cushion (moss texture).</summary>
+        Prefab MossMound(int seed)
+        {
+            var r = new Rng(seed);
+            var m = new MeshData();
+            int n = r.Range(2, 4);
+            for (int i = 0; i < n; i++)
+            {
+                float rad = r.Range(0.4f, 0.9f);
+                MeshKit.Ellipsoid(m, new Vector3(r.Range(-0.5f, 0.5f), -rad * 0.15f, r.Range(-0.5f, 0.5f)), new Vector3(rad, rad * r.Range(0.25f, 0.4f), rad * r.Range(0.8f, 1.2f)), F.Mul(Col(0.9f, 1f, 0.85f), r.Range(0.8f, 1f)), 8, 4);
+            }
+            return new Prefab { Height = 0.4f, Lods = new[] { Lod(m, Mat.Moss) }, LodDistances = new[] { 2000f }, BoundRadius = 1.4f };
+        }
+
+        /// <summary>Log with a snow cap along its top.</summary>
+        Prefab SnowLog(Prefab p)
+        {
+            float L = p.BoundRadius / 0.55f, R = p.Height / 2f;
+            var snow = new MeshData();
+            MeshKit.Ellipsoid(snow, new Vector3(0, R * 1.75f, 0), new Vector3(R * 0.95f, R * 0.4f, L * 0.47f), Col(0.95f, 0.97f, 1f), 8, 5);
+            p.Lods[0].Parts.Add(new PropPart { Data = snow, Material = Mat.Snow });
+            p.Height += R * 0.3f;
+            return p;
         }
 
         /// <summary>Draws one of every prop in rows (model viewer).</summary>
@@ -255,7 +409,7 @@ namespace BirdGame.Content.Environment
         // ================================================================== trees
 
         /// <summary>Pine / spruce. spruce = narrow conical crown down low; pine = higher, rounder crown.</summary>
-        Prefab Conifer(int seed, bool snowy, bool spruce)
+        Prefab Conifer(int seed, bool snowy, bool spruce, int style = 0)
         {
             var r = new Rng(seed);
             float H = spruce ? r.Range(16f, 24f) : r.Range(18f, 27f);
@@ -314,7 +468,37 @@ namespace BirdGame.Content.Environment
                             if (whorl % 3 == 1 && rel > 0.2f && rel < 0.75f && b % 3 == 0) prefab.Perches.Add(axis + d * len * 0.45f + Vector3.UnitY * 0.12f);
                         }
                     }
-                    if (snowy)
+                    if (style == 1)
+                    {
+                        // heavy snow: lumpy slabs lying on (most) branches of this whorl
+                        for (int b = 0; b < nb; b++)
+                        {
+                            if (lod == 0 && ((b + whorl) % 3 == 2)) continue;
+                            uint hh = (uint)(seed * 7919 + whorl * 131 + b * 17);
+                            float a = a0 + b * F.TwoPi / nb;
+                            Vector3 d = new Vector3(F.Cos(a), 0, F.Sin(a));
+                            float droop = F.Lerp(0.35f, 0.1f, rel);
+                            Vector3 tip = axis + d * len * 0.9f + Vector3.UnitY * (-droop * len * 0.9f + 0.16f);
+                            Vector3 st = axis + d * Math.Max(0.15f, trunkR) + Vector3.UnitY * 0.18f;
+                            float w = len * (lod == 0 ? 0.62f : 0.95f) * (0.42f + 0.1f * F.Hash((int)hh));
+                            var sp = new List<Vector3> { st, Vector3.Lerp(st, tip, 0.45f) + Vector3.UnitY * 0.05f, tip };
+                            var sr = new List<float> { w * 0.35f, w * 0.5f, w * 0.12f };
+                            int s0 = snow.VertexCount;
+                            MeshKit.Tube(snow, sp, sr, lod == 0 ? 5 : 4, (t, v) => Col(0.95f, 0.97f, 1f), false, true, Vector3.UnitY, 2f, 0.5f);
+                            Vector3 dir = tip - st; float dl = dir.Length(); dir /= Math.Max(1e-4f, dl);
+                            for (int i = s0; i < snow.VertexCount; i++)
+                            {
+                                var p = snow.Positions[i];
+                                float t = F.Clamp01(Vector3.Dot(p - st, dir) / dl);
+                                Vector3 onLine = st + dir * dl * t;
+                                Vector3 off = p - onLine;
+                                off.Y *= 0.38f;
+                                snow.Positions[i] = onLine + off;
+                                if (off.Y < -0.01f) snow.Colors[i] = Col(0.72f, 0.76f, 0.84f);
+                            }
+                        }
+                    }
+                    else if (snowy)
                     {
                         // snow tier: a lumpy flattened white cone resting on the whorl
                         var sp = new List<Vector3>(); var sr = new List<float>();

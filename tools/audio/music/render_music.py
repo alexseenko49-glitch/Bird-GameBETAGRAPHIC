@@ -36,7 +36,8 @@ def render(sid):
 
 def main():
     ids = sys.argv[1:] or list(songs.SONGS)
-    with Pool(min(len(ids), max(1, (os.cpu_count() or 2) - 1))) as p:
+    # each worker can need ~3-4 GB RAM for a 3-minute track; JOBS=1 renders sequentially
+    with Pool(min(len(ids), int(os.environ.get('JOBS', '2')))) as p:
         res = p.map(render, ids)
     print('\n'.join(res))
 

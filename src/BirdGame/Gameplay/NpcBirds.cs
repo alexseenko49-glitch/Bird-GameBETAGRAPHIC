@@ -6,7 +6,7 @@ using BirdGame.World;
 
 namespace BirdGame.Gameplay
 {
-    /// <summary>World data the NPC AI needs (implemented by ValleyNpcWorld on top of ForestValley).</summary>
+    /// <summary>World data the NPC AI needs (implemented by ValleyNpcWorld on top of any GameWorld).</summary>
     public interface INpcWorld
     {
         float GroundHeight(float x, float z);
@@ -21,16 +21,16 @@ namespace BirdGame.Gameplay
 
     public sealed class ValleyNpcWorld : INpcWorld
     {
-        readonly ForestValley _v;
-        public ValleyNpcWorld(ForestValley v) { _v = v; }
+        readonly GameWorld _v;
+        public ValleyNpcWorld(GameWorld v) { _v = v; }
         public float GroundHeight(float x, float z) { return _v.GetGroundHeight(x, z); }
         public Region RegionAt(float x, float z) { return _v.GetRegion(x, z); }
         public bool IsWater(float x, float z) { float h; bool f; return _v.GetWater(x, z, out h, out f) && !f; }
         public IList<Perch> Perches { get { return _v.Perches; } }
         public IList<Nest> Nests { get { return _v.Nests; } }
         public IList<Lake> Lakes { get { return _v.Lakes; } }
-        public float HalfSizeX { get { return ForestValley.HalfSizeX; } }
-        public float HalfSizeZ { get { return ForestValley.HalfSizeZ; } }
+        public float HalfSizeX { get { return _v.HalfSizeX; } }
+        public float HalfSizeZ { get { return _v.HalfSizeZ; } }
     }
 
     public enum NpcState { Perched, Flying, Foraging, Resting, NestVisit, Alert, Flee, Curious, Attack, KnockedOut }
@@ -218,10 +218,14 @@ namespace BirdGame.Gameplay
         float _micCooldown;
         NpcContext _ctx;
 
-        public NpcManager(INpcWorld world, int seed, float density = 1f)
+        readonly string[] _species;
+
+        /// <param name="species">NPC species of the map (MapInfo.NpcSpecies); null = all species that fit the map's regions.</param>
+        public NpcManager(INpcWorld world, int seed, float density = 1f, string[] species = null)
         {
             _world = world;
             _rng = new Rng(seed);
+            _species = species;
             Spawn(density);
         }
 
@@ -232,6 +236,7 @@ namespace BirdGame.Gameplay
             foreach (var def in NpcSpeciesDef.All)
             {
                 if (def.Regions.Length == 0) continue;
+                if (_species != null && Array.IndexOf(_species, def.Id) < 0) continue;
                 int count = Math.Max(def.GroupSize, (int)Math.Round(def.Count * density * BaseDensity));
                 for (int i = 0; i < count; i += def.GroupSize)
                 {

@@ -20,6 +20,8 @@ namespace BirdGame.Gameplay
         public int Version { get; set; } = CurrentVersion;
         public string SavedAt { get; set; }
         public string Bird { get; set; } = "parrot";
+        /// <summary>Map id (MapCatalog). Saves from 0.1 have none and load Forest Valley.</summary>
+        public string Map { get; set; } = "forest_valley";
         public float[] Position { get; set; } = new float[3];
         public float Yaw { get; set; }
         public bool Flying { get; set; }

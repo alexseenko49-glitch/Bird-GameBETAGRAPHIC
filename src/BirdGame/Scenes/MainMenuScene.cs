@@ -10,7 +10,7 @@ using Silk.NET.Input;
 namespace BirdGame.Scenes
 {
     /// <summary>
-    /// MAIN MENU. Animated Forest Valley background, text-only "BIRD GAME / BETA GRAPHICS" logo at the top,
+    /// MAIN MENU. Animated Forest Valley background, text-only "BIRD GAME / <GameInfo.Subtitle>" logo at the top,
     /// one centered column of blue buttons (PLAY, SHOP, MULTIPLAYER, SETTINGS, EXIT), version label bottom-left.
     /// No diamond balance here (diamonds appear only in the shop). Keyboard: Up/Down + Enter.
     /// Automation (--set): menu_ui=0 hides the UI, menu_cam=N picks a vantage, dialog=1 opens the multiplayer
@@ -124,10 +124,27 @@ namespace BirdGame.Scenes
             {
                 case 0: Go("local"); break;
                 case 1: Go("shop"); break;
-                case 2: _showMultiplayer = true; Engine.Audio.PlayUI("ui/open"); break;
+                case 2: OpenMultiplayer(); break;
                 case 3: Go("settings"); break;
                 case 4: Engine.Quit(); break;
             }
+        }
+
+        /// <summary>MULTIPLAYER: the Code agent's server browser ("servers"); if that scene does not exist yet
+        /// (GameApp falls back to the main menu for unknown names) show the "not open yet" dialog instead.</summary>
+        void OpenMultiplayer()
+        {
+            Scene sc = null;
+            try { if (GameApp.Instance != null) sc = GameApp.Instance.CreateScene("servers"); }
+            catch (Exception ex) { Log.Error("Server browser failed to construct", ex); }
+            if (sc == null || sc is MainMenuScene)
+            {
+                _showMultiplayer = true;
+                Engine.Audio.PlayUI("ui/open");
+                return;
+            }
+            _leaving = true;
+            Engine.SetScene(sc);
         }
 
         void Go(string scene)
@@ -220,14 +237,14 @@ namespace BirdGame.Scenes
 
             float sub = 25 * s;
             float sy = y + ui.LineHeight(size, true) - 6 * s;
-            float tw = ui.MeasureTextWidth("BETA GRAPHICS", sub, true, 7 * s);
+            float tw = ui.MeasureTextWidth(GameInfo.Subtitle, sub, true, 7 * s);
             var gold = new Vector4(1f, 0.86f, 0.42f, a);
             var goldLow = new Vector4(0.95f, 0.66f, 0.2f, a);
             float lineY = sy + ui.LineHeight(sub, true) * 0.55f;
             float lw = 70 * s;
             ui.FillRect(new RectF(W * 0.5f - tw * 0.5f - lw - 18 * s, lineY, lw, 2 * s), new Vector4(1f, 0.86f, 0.42f, 0.75f * a));
             ui.FillRect(new RectF(W * 0.5f + tw * 0.5f + 18 * s, lineY, lw, 2 * s), new Vector4(1f, 0.86f, 0.42f, 0.75f * a));
-            ui.DrawTextOutlined("BETA GRAPHICS", new Vector2(W * 0.5f, sy), sub, gold, goldLow, new Vector4(0.12f, 0.06f, 0.0f, 0.85f * a), 1.6f * s, TextAlign.Center, true, 7 * s, 3 * s);
+            ui.DrawTextOutlined(GameInfo.Subtitle, new Vector2(W * 0.5f, sy), sub, gold, goldLow, new Vector4(0.12f, 0.06f, 0.0f, 0.85f * a), 1.6f * s, TextAlign.Center, true, 7 * s, 3 * s);
         }
     }
 }

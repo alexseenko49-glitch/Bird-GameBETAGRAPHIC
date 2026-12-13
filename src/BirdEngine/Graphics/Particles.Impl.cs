@@ -172,6 +172,72 @@ namespace BirdEngine.Graphics
                         }
                     }
                     break;
+                case ParticlePreset.HitSpark:
+                    {
+                        Vector4 hc = col(new Vector4(1f, 0.93f, 0.7f, 1f));
+                        Add(position, Vector3.Zero, new Vector4(hc.X, hc.Y, hc.Z, 0.9f), 0.16f, 0.35f, 4f, 7, false, 0f, 0f);
+                        Add(position, Vector3.Zero, new Vector4(1f, 1f, 1f, 0.7f), 0.22f, 0.12f, 5.5f, 3, false, 0f, 0f);
+                        for (int i = 0, c = n(12); i < c; i++)
+                        {
+                            Vector3 d = RandDir() + dir * 0.8f;
+                            if (d.LengthSquared() < 1e-4f) d = Vector3.UnitY;
+                            d = Vector3.Normalize(d);
+                            Add(position + d * 0.05f, d * Range(4f, 8f), hc, Range(0.12f, 0.25f), 0.02f, 0f, 4, false, 5f, -4f, 0f, Orient.Stretched, d, Range(0.18f, 0.35f));
+                        }
+                    }
+                    break;
+                case ParticlePreset.FeatherBurst:
+                    for (int i = 0, c = n(18); i < c; i++)
+                        Add(position + RandDir() * 0.12f, RandDir() * Range(1.2f, 3.2f) + dir * 2f + new Vector3(0, 0.8f, 0), col(new Vector4(0.92f, 0.9f, 0.86f, 1f)),
+                            Range(2.2f, 3.8f), Range(0.06f, 0.12f), 0f, 1, true, 2.8f, -0.9f, 1.4f);
+                    for (int i = 0, c = n(6); i < c; i++)
+                        Add(position + RandDir() * 0.15f, RandDir() * 0.8f, new Vector4(0.9f, 0.88f, 0.84f, 0.35f), Range(0.5f, 0.8f), Range(0.2f, 0.3f), 0.9f, 0, true, 3f, 0f);
+                    break;
+                case ParticlePreset.StunStars:
+                    for (int i = 0, c = Math.Max(3, count > 0 ? count : 4); i < c; i++)
+                    {
+                        float a = i * 6.283f / c + Range(0f, 0.4f);
+                        Vector3 off = new Vector3((float)Math.Cos(a), 0f, (float)Math.Sin(a)) * 0.28f;
+                        Vector3 tang = new Vector3(-(float)Math.Sin(a), 0f, (float)Math.Cos(a)) * 1.6f;
+                        Add(position + off, tang + new Vector3(0, 0.05f, 0), col(new Vector4(1f, 0.9f, 0.35f, 1f)), 0.65f, Range(0.07f, 0.1f), 0f, 5, false, 2.2f, 0f);
+                    }
+                    break;
+                case ParticlePreset.ChargeGlow:
+                    {
+                        Vector4 gc = col(new Vector4(1f, 0.78f, 0.35f, 0.8f));
+                        for (int i = 0, c = n(8); i < c; i++)
+                        {
+                            Vector3 d = RandDir();
+                            float r = Range(0.5f, 0.9f);
+                            Add(position + d * r, -d * r * 2.6f, gc, 0.38f, Range(0.04f, 0.07f), -0.08f, 7, false, 0f, 0f);
+                        }
+                        Add(position, Vector3.Zero, new Vector4(gc.X, gc.Y, gc.Z, 0.35f), 0.25f, 0.28f, 0.6f, 7, false, 0f, 0f);
+                    }
+                    break;
+                case ParticlePreset.DodgeTrail:
+                    {
+                        Vector3 axis = dir.LengthSquared() > 0 ? dir : Vector3.UnitX;
+                        for (int i = 0, c = n(9); i < c; i++)
+                        {
+                            Vector3 p = position + RandDir() * 0.35f;
+                            Add(p, -axis * Range(2f, 4f), col(new Vector4(0.9f, 0.96f, 1f, 0.4f)), Range(0.2f, 0.35f), 0.03f, 0f, 4, false, 1.5f, 0f, 0f, Orient.Stretched, axis, Range(0.5f, 0.9f));
+                        }
+                        for (int i = 0; i < 3; i++)
+                            Add(position - axis * (0.2f * i), -axis * 0.6f + RandDir() * 0.3f, new Vector4(0.9f, 0.92f, 0.95f, 0.25f), 0.5f, 0.22f, 0.8f, 0, true, 3f, 0f);
+                    }
+                    break;
+                case ParticlePreset.KnockoutPuff:
+                    for (int i = 0, c = n(20); i < c; i++)
+                    {
+                        var d = RandDir(); d.Y = Math.Abs(d.Y) * 0.7f + 0.1f;
+                        Add(position + d * 0.3f, d * Range(1f, 2.6f), col(new Vector4(0.78f, 0.74f, 0.68f, 0.5f)), Range(1.0f, 1.8f), Range(0.25f, 0.42f), Range(0.6f, 1f), 0, true, 2.6f, -0.1f);
+                    }
+                    for (int i = 0, c = n(10); i < c; i++)
+                        Add(position + RandDir() * 0.15f, RandDir() * Range(1f, 2.4f) + new Vector3(0, 1f, 0), new Vector4(0.92f, 0.9f, 0.86f, 1f), Range(2.5f, 4f), Range(0.06f, 0.1f), 0f, 1, true, 2.4f, -0.9f, 1.2f);
+                    Add(position + new Vector3(0, 0.05f, 0), Vector3.Zero, new Vector4(1f, 1f, 1f, 0.45f), 0.7f, 0.3f, 4.5f, 3, true, 0f, 0f, 0f, Orient.Flat);
+                    for (int i = 0; i < 4; i++)
+                        Add(position + new Vector3(0, 0.6f, 0), new Vector3(0, 0.4f, 0), new Vector4(1f, 0.9f, 0.35f, 1f), 0.8f, 0.08f, 0f, 5, false, 1f, 0f, 0f, Orient.Billboard, default(Vector3), 0f, i * 0.12f);
+                    break;
                 case ParticlePreset.Leaves:
                     for (int i = 0, c = n(10); i < c; i++)
                     {

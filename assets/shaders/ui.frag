@@ -3,6 +3,7 @@ in vec2 vUV;
 in vec4 vColor;
 in vec4 vShape;
 uniform sampler2D uTex;
+uniform vec2 uScreen;
 out vec4 FragColor;
 
 float roundedBox(vec2 p, vec2 halfSize, float r)
@@ -15,6 +16,14 @@ void main()
 {
     if (vShape.w < 0.5) {
         FragColor = texture(uTex, vUV) * vColor;
+        return;
+    }
+    if (vShape.w > 3.5)
+    {
+        // 4: textured, masked to a circle (x = radius px, yz = center in UI pixels, top-left origin)
+        vec2 fp = vec2(gl_FragCoord.x, uScreen.y - gl_FragCoord.y);
+        float dc = length(fp - vShape.yz) - vShape.x;
+        FragColor = texture(uTex, vUV) * vColor * vec4(1.0, 1.0, 1.0, 1.0 - smoothstep(-0.75, 0.75, dc));
         return;
     }
     vec2 size = vShape.yz;

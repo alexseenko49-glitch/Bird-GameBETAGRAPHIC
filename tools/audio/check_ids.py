@@ -28,7 +28,14 @@ def required_ids():
     team = open(os.path.join(REPO, 'docs', 'TEAM.md'), encoding='utf-8').read()
     start = team.index('**Required sound ids**')
     end = team.index('### Textures', start)
-    return re.findall(r'`((?:ui|sfx|birds|ambience|music)/[a-z0-9_]+)`', team[start:end])
+    pat = r'`((?:ui|sfx|birds|ambience|music)/[a-z0-9_]+)`'
+    ids = re.findall(pat, team[start:end])
+    # Phase 2 (0.2 BETA FULL) list
+    s2 = team.find('### Sound agent', end)
+    if s2 >= 0:
+        e2 = team.find('### Texture agent', s2)
+        ids += [i for i in re.findall(pat, team[s2:e2 if e2 > 0 else len(team)]) if i not in ids]
+    return ids
 
 
 def main():

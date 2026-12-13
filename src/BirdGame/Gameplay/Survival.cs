@@ -16,9 +16,11 @@ namespace BirdGame.Gameplay
         public bool Flying;
         public bool Exerting;   // sprinting / boosting / flapping
         public bool InWater;    // wading or swimming (cold!)
+        /// <summary>Per-region temperature offset (see SurvivalStats.RegionOffset): snowy forests block the wind, open snowfields do not.</summary>
+        public float RegionOffset;
     }
 
-    public enum DamageCause { None, Starvation, Dehydration, Cold, Impact }
+    public enum DamageCause { None, Starvation, Dehydration, Cold, Impact, Attack }
 
     /// <summary>
     /// HP, hunger, thirst, stamina and body temperature with the survival rules. Pure logic, unit tested.
@@ -79,7 +81,26 @@ namespace BirdGame.Gameplay
             t -= Math.Max(0f, c.Altitude - 50f) * 0.22f;
             if (c.Sheltered) t += 6f;
             if (c.InWater) t -= 15f;
+            t += c.RegionOffset;
             return Math.Max(0f, Math.Min(100f, t));
+        }
+
+        /// <summary>Temperature offset per map region (added to the snow/night/altitude formula).</summary>
+        public static float RegionOffset(BirdGame.World.Region r)
+        {
+            switch (r)
+            {
+                case BirdGame.World.Region.SnowyForest: return 14f;  // snowy, but the trees block the wind: chilly by day, cold at night
+                case BirdGame.World.Region.SnowyPlains: return 4f;   // open, windy snowfields: cold, find warmth (berries/acorns) or shelter
+                case BirdGame.World.Region.DeepForest: return -3f;   // shady old forest, a little cooler than the valley forest
+                default: return 0f;
+            }
+        }
+
+        /// <summary>Regions with tree cover (sheltered bonus).</summary>
+        public static bool IsSheltered(BirdGame.World.Region r)
+        {
+            return r == BirdGame.World.Region.Forest || r == BirdGame.World.Region.DeepForest || r == BirdGame.World.Region.SnowyForest;
         }
 
         public void Update(float dt, SurvivalContext c)

@@ -206,8 +206,117 @@ def rain(r):
     return out + rumble
 
 
+# ---------------------------------------------------------------------------- Phase 2 beds
+
+def creaks(r, count, level=0.15):
+    """Cold tree-trunk creaks: slow stick-slip friction pulses through a narrow wooden resonance."""
+    out = np.zeros((N, 2))
+    for i in range(count):
+        d = r.uniform(0.6, 1.6)
+        m = secs(d)
+        t = np.arange(m) / SR
+        rate = np.cumsum(np.interp(t, [0, d], [r.uniform(15, 30), r.uniform(35, 70)])) / SR
+        pulses = (np.sin(TAU * rate) > 0.95).astype(float) * r.standard_normal(m) * 0.2
+        f0 = r.uniform(180, 420)
+        y = bp(pulses, f0 * 0.9, f0 * 1.1) * 25 + bp(pulses, f0 * 2.4, f0 * 2.6) * 8
+        y *= np.sin(np.pi * t / d)
+        mix_into(out, stereo(lp(y, 2500) * level, r.uniform(-0.8, 0.8)), secs(r.uniform(0, LOOP + XF - d)))
+    return out
+
+
+def snow_slumps(r, count, level=0.25):
+    out = np.zeros((N, 2))
+    for i in range(count):
+        d = r.uniform(0.3, 0.7)
+        m = secs(d)
+        t = np.arange(m) / SR
+        y = lp(white(m, r), r.uniform(500, 900)) * np.exp(-t / (d * 0.35)) * np.minimum(1, t / 0.02)
+        y = convolve_reverb(stereo(y * level, r.uniform(-0.9, 0.9)), outdoor(), wet=0.4)
+        mix_into(out, y, secs(r.uniform(0, LOOP + XF - 1)))
+    return out
+
+
+def insects_buzz(r, level=0.02):
+    out = np.zeros((N, 2))
+    for c in range(2):
+        band = bp(white(N, r), 4500, 7500)
+        am = 0.5 + 0.5 * np.sin(TAU * r.uniform(30, 60) * np.arange(N) / SR)
+        out[:, c] = band * am * smooth_noise(N, 0.1, r, 0.2, 1.0) * level * 4
+    return out
+
+
+def frogs(r, count, level=0.06):
+    out = np.zeros((N, 2))
+    for k in range(count):
+        f0 = r.uniform(300, 600)
+        pan = r.uniform(-0.9, 0.9)
+        t0 = r.uniform(0, 2)
+        period = r.uniform(1.5, 4.0)
+        while t0 < LOOP + XF - 0.5:
+            for p in range(int(r.integers(1, 4))):
+                d = r.uniform(0.08, 0.15)
+                m = secs(d)
+                t = np.arange(m) / SR
+                y = np.sin(TAU * f0 * t) * (0.5 + 0.5 * np.sin(TAU * r.uniform(40, 70) * t)) ** 2
+                y = y * np.sin(np.pi * t / d) + 0.3 * np.sin(TAU * f0 * 2 * t) * np.sin(np.pi * t / d)
+                mix_into(out, stereo(y * level, pan), secs(t0 + p * 0.18))
+            t0 += period * r.uniform(0.8, 1.2)
+    return out
+
+
+def snowy_forest_day(r):
+    wind, gust = wind_bed(r, 220, 700, 0.08, 0.55, 0.35)
+    needles = hp(st_noise(white, r, 0.3), 3500) * (gust ** 1.5)[:, None] * 0.05
+    out = wind + needles + snow_slumps(r, 6) + creaks(r, 3, 0.1)
+    place_calls(out, [birds.snow_bunting, birds.snow_bunting, birds.crow, birds.woodpecker_drum], r, 16, (-24, -12), (3000, 7000))
+    return out
+
+
+def snowy_forest_night(r):
+    wind, gust = wind_bed(r, 180, 500, 0.05, 0.6, 0.25)
+    out = wind + creaks(r, 5, 0.14) + snow_slumps(r, 3, 0.15)
+    place_calls(out, [birds.snowy_owl, birds.snowy_owl, birds.owl], r, 4, (-22, -14), (1200, 2500), wet=0.75)
+    import gen_sfx
+    for i in range(2):
+        ic = lp(gen_sfx.ice_crack(900 + i), 3000) * db(-26)
+        mix_into(out, convolve_reverb(stereo(ic, r.uniform(-0.8, 0.8)), outdoor(), wet=0.7), secs(r.uniform(2, LOOP)))
+    return out
+
+
+def blizzard(r):
+    out = winter_wind(r) * 1.1
+    gust = smooth_noise(N, 0.3, r, 0.5, 1.0) ** 2
+    hiss = hp(st_noise(white, r, 0.15), 2500) * 0.25 * gust[:, None]
+    gr = np.zeros((N, 2))
+    for c in range(2):
+        g = (r.random(N) < 0.02 * gust) * r.standard_normal(N)
+        gr[:, c] = bp(g, 3000, 10000) * 0.6
+    roar = lp(st_noise(pink, r, 0.6), 400) * 0.5 * gust[:, None]
+    return out + hiss + gr + roar
+
+
+def deep_forest_day(r):
+    wind, gust = wind_bed(r, 200, 700, 0.07, 0.5, 0.3)
+    out = wind + leaves(r, gust, 0.18) + insects_buzz(r, 0.012) + crickets(r, 4, 0.012, day=True)
+    place_calls(out, [birds.robin, birds.toucan, birds.toucan, birds.woodpecker_drum, birds.woodpecker_call, birds.magpie,
+                      birds.pigeon, birds.parrot, birds.hummingbird], r, 34, (-27, -14), (2500, 7000), wet=0.6)
+    trickle = np.zeros((N, 2))
+    trickle[:, 0] = bubbles(r, 40, 600, 2500, 0.05)
+    trickle[:, 1] = bubbles(r, 40, 600, 2500, 0.05)
+    return out + lp(trickle, 3000)
+
+
+def deep_forest_night(r):
+    wind, gust = wind_bed(r, 180, 500, 0.05, 0.6, 0.2)
+    out = wind + leaves(r, gust, 0.06) + crickets(r, 12, 0.08) + frogs(r, 5, 0.04)
+    place_calls(out, [birds.owl, birds.owl, birds.snowy_owl], r, 5, (-25, -17), (1200, 2500), wet=0.7)
+    return out
+
+
 BEDS = {'forest_day': forest_day, 'forest_night': forest_night, 'winter_wind': winter_wind,
-        'plains_day': plains_day, 'lake_water': lake_water, 'stream': stream, 'rain': rain}
+        'plains_day': plains_day, 'lake_water': lake_water, 'stream': stream, 'rain': rain,
+        'snowy_forest_day': snowy_forest_day, 'snowy_forest_night': snowy_forest_night, 'blizzard': blizzard,
+        'deep_forest_day': deep_forest_day, 'deep_forest_night': deep_forest_night}
 
 
 def main():

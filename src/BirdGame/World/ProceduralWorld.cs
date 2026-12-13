@@ -127,8 +127,86 @@ namespace BirdGame.World
         // ---------------------------------------------------------------- hooks
         /// <summary>Terrain height before lakes are carved (also used for the far horizon ring).</summary>
         protected abstract float BaseHeight(float x, float z);
-        /// <summary>Extra carving after lakes (streams, paths). Default: none.</summary>
-        protected virtual float ExtraCarve(float x, float z, float h) { return h; }
+        /// <summary>Extra carving after lakes. Default: carves the streams added with AddStream.</summary>
+        protected virtual float ExtraCarve(float x, float z, float h)
+        {
+            for (int i = 0; i < _streams.Count; i++)
+            {
+                var st = _streams[i];
+                float d, w;
+                if (!st.Eval(x, z, out d, out w)) continue;
+                if (d > st.Width + 12f) continue;
+                if (d < st.Width)
+                {
+                    float q = d / st.Width;
+                    h = Math.Min(h, w - 0.35f - st.Depth * (1f - q * q));
+                }
+                else h = Math.Min(h, MathX.Lerp(w + 0.1f, h, S(st.Width, st.Width + 12f, d)));
+            }
+            return h;
+        }
+
+        /// <summary>A stream following center(t) along X (alongX) or Z, sampled every 2 m; water level follows the smoothed terrain.</summary>
+        protected sealed class StreamPath
+        {
+            public bool AlongX, Frozen;
+            public float T0, Step = 2f, Width, Depth;
+            public float[] C, W;
+            public bool Eval(float x, float z, out float d, out float w)
+            {
+                float t = AlongX ? x : z, o = AlongX ? z : x;
+                float f = (t - T0) / Step;
+                d = 0; w = 0;
+                if (f < 0 || f >= C.Length - 1) return false;
+                int i = (int)f; float u = f - i;
+                float c = C[i] + (C[i + 1] - C[i]) * u;
+                float slope = (C[i + 1] - C[i]) / Step;
+                d = Math.Abs(o - c) / (float)Math.Sqrt(1f + slope * slope);
+                w = W[i] + (W[i + 1] - W[i]) * u;
+                return true;
+            }
+        }
+        protected readonly List<StreamPath> _streams = new List<StreamPath>();
+
+        protected StreamPath AddStream(bool alongX, float t0, float t1, Func<float, float> center, float width, float depth, bool frozen)
+        {
+            var st = new StreamPath { AlongX = alongX, T0 = t0, Width = width, Depth = depth, Frozen = frozen };
+            int n = (int)((t1 - t0) / st.Step) + 1;
+            st.C = new float[n]; st.W = new float[n];
+            var raw = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float t = t0 + i * st.Step;
+                st.C[i] = center(t);
+                float x = alongX ? t : st.C[i], z = alongX ? st.C[i] : t;
+                raw[i] = Math.Min(Math.Min(BaseHeight(x, z), BaseHeight(x + width, z)), Math.Min(BaseHeight(x - width, z), Math.Min(BaseHeight(x, z + width), BaseHeight(x, z - width)))) - 0.5f;
+            }
+            // smooth (box 24 m) but never above the raw bed level
+            for (int pass = 0; pass < 2; pass++)
+            {
+                var src = pass == 0 ? raw : (float[])st.W.Clone();
+                for (int i = 0; i < n; i++)
+                {
+                    float sum = 0; int cnt = 0;
+                    for (int k = -6; k <= 6; k++) { int j = Math.Max(0, Math.Min(n - 1, i + k)); sum += src[j]; cnt++; }
+                    st.W[i] = Math.Min(sum / cnt, raw[i]);
+                }
+            }
+            _streams.Add(st);
+            return st;
+        }
+
+        /// <summary>Distance (m) from (x,z) to the nearest stream bank (negative = in the stream). 999 if none near.</summary>
+        protected float StreamDist(float x, float z)
+        {
+            float best = 999f;
+            for (int i = 0; i < _streams.Count; i++)
+            {
+                float d, w;
+                if (_streams[i].Eval(x, z, out d, out w)) best = Math.Min(best, d - _streams[i].Width);
+            }
+            return best;
+        }
         protected abstract void PlaceLakes(Rng rng);
         protected abstract void ChooseSpawn();
         protected abstract void Populate();
@@ -214,8 +292,17 @@ namespace BirdGame.World
             return GetStreamWater(x, z, out waterHeight, out frozen);
         }
 
-        /// <summary>Water outside lakes (streams). Default: none.</summary>
-        protected virtual bool GetStreamWater(float x, float z, out float waterHeight, out bool frozen) { waterHeight = 0; frozen = false; return false; }
+        /// <summary>Water outside lakes (streams added with AddStream).</summary>
+        protected virtual bool GetStreamWater(float x, float z, out float waterHeight, out bool frozen)
+        {
+            for (int i = 0; i < _streams.Count; i++)
+            {
+                float d, w;
+                var st = _streams[i];
+                if (st.Eval(x, z, out d, out w) && d < st.Width * 1.2f && GetHeight(x, z) < w) { waterHeight = w; frozen = st.Frozen; return true; }
+            }
+            waterHeight = 0; frozen = false; return false;
+        }
 
         public override bool ResolveCollision(ref Vector3 position, float radius)
         {
@@ -399,7 +486,9 @@ namespace BirdGame.World
                 {
                     float len = pf != null ? pf.BoundRadius / 0.55f : 3.5f;
                     float r = (pf != null ? pf.CollisionRadius / 1.2f : 0.3f) * it.S;
+                    // log prefabs lie along local Z; 0.1 Forest Valley logs keep their original (X-axis) colliders so that world stays identical
                     float cx = (float)Math.Cos(it.Yaw), cz = -(float)Math.Sin(it.Yaw);
+                    if (t != PT.Log) { cx = (float)Math.Sin(it.Yaw); cz = (float)Math.Cos(it.Yaw); }
                     int segs = t == PT.BigLog ? 3 : 1;
                     for (int k = -segs; k <= segs; k++) AddCol(it.X + cx * k * len * (0.33f / segs) * it.S, it.Z + cz * k * len * (0.33f / segs) * it.S, it.Y, r * 1.1f, r * 2f);
                 }

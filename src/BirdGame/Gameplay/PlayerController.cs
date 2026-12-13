@@ -6,7 +6,7 @@ using BirdGame.World;
 
 namespace BirdGame.Gameplay
 {
-    /// <summary>World queries needed by the bird physics (implemented on top of ForestValley; tests use a flat world).</summary>
+    /// <summary>World queries needed by the bird physics (implemented on top of GameWorld; tests use a flat world).</summary>
     public interface IWorldQuery
     {
         /// <summary>Walkable height (terrain or ice).</summary>
@@ -20,8 +20,8 @@ namespace BirdGame.Gameplay
     /// <summary>IWorldQuery backed by the Forest Valley map.</summary>
     public sealed class ValleyWorld : IWorldQuery
     {
-        readonly ForestValley _v;
-        public ValleyWorld(ForestValley v) { _v = v; }
+        readonly GameWorld _v;
+        public ValleyWorld(GameWorld v) { _v = v; }
         public float GroundHeight(float x, float z) { return _v.GetGroundHeight(x, z); }
         public float TerrainHeight(float x, float z) { return _v.GetHeight(x, z); }
         public bool Water(float x, float z, out float surface, out bool frozen) { return _v.GetWater(x, z, out surface, out frozen); }

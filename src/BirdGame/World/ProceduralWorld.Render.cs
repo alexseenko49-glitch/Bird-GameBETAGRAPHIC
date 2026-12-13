@@ -101,6 +101,13 @@ namespace BirdGame.World
                 _water.Add(new Mesh(gl, BuildWater(l)));
                 _waterMat.Add(l.Frozen ? _env.Mat.FrozenWater : _env.Mat.Water);
             }
+            foreach (var st in _streams)
+            {
+                var md = BuildStream(st);
+                if (md.VertexCount == 0) continue;
+                _water.Add(new Mesh(gl, md));
+                _waterMat.Add(st.Frozen ? _env.Mat.FrozenWater : _env.Mat.Water);
+            }
 
             // ---------------- real prefab data for perches / nests / colliders
             BuildPerchesNestsColliders(_env);
@@ -264,6 +271,30 @@ namespace BirdGame.World
             float snow = S(130f, 200f, h + 40f * _nG.Sample(x / 300f, z / 300f));
             float rock = S(0.85f, 0.6f, nn.Y) * 0.8f + 0.2f;
             return new Vector4(Math.Max(0, 1 - snow - rock), snow, rock, 0);
+        }
+
+        MeshData BuildStream(StreamPath st)
+        {
+            var m = new MeshData();
+            var up = Vector3.UnitY;
+            int n = st.C.Length;
+            int prev = -1;
+            for (int i = 0; i < n; i += 2)
+            {
+                float t = st.T0 + i * st.Step;
+                int i1 = Math.Min(n - 1, i + 1), i0 = Math.Max(0, i - 1);
+                float slope = (st.C[i1] - st.C[i0]) / ((i1 - i0) * st.Step);
+                Vector2 dir = Vector2.Normalize(st.AlongX ? new Vector2(1, slope) : new Vector2(slope, 1));
+                Vector2 nrm = new Vector2(-dir.Y, dir.X) * st.Width * 1.25f;
+                Vector2 c = st.AlongX ? new Vector2(t, st.C[i]) : new Vector2(st.C[i], t);
+                int li; bool inLake = LakeQ(c.X, c.Y, out li) < 1.1f || !InPlay(c.X, c.Y, -40f);
+                if (inLake) { prev = -1; continue; }
+                int a = m.AddVertex(new Vector3(c.X - nrm.X, st.W[i], c.Y - nrm.Y), up, new Vector2(0, t * 0.05f), Vector4.One);
+                int b = m.AddVertex(new Vector3(c.X + nrm.X, st.W[i], c.Y + nrm.Y), up, new Vector2(1, t * 0.05f), Vector4.One);
+                if (prev >= 0) { TriFacing(m, prev, prev + 1, b, up); TriFacing(m, prev, b, a, up); }
+                prev = a;
+            }
+            return m;
         }
 
         MeshData BuildWater(LakeShape l)

@@ -122,6 +122,45 @@ namespace BirdEngine.UI
             _quadCount++;
         }
 
+        /// <summary>Arbitrary textured quad (corners clockwise from top-left), e.g. rotated icons / maps. tex null = white.</summary>
+        public void DrawQuad(Texture2D tex, Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3, Vector2 uv0, Vector2 uv1, Vector2 uv2, Vector2 uv3, Vector4 color)
+        {
+            DrawQuadShape(tex, p0, p1, p2, p3, uv0, uv1, uv2, uv3, color, Vector4.Zero);
+        }
+
+        /// <summary>Textured quad masked to a circle (screen-space center/radius, anti-aliased edge). Used by the minimap.</summary>
+        public void DrawQuadCircleMasked(Texture2D tex, Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3, Vector2 uv0, Vector2 uv1, Vector2 uv2, Vector2 uv3, Vector4 color, Vector2 maskCenter, float maskRadius)
+        {
+            DrawQuadShape(tex, p0, p1, p2, p3, uv0, uv1, uv2, uv3, color, new Vector4(maskRadius, maskCenter.X, maskCenter.Y, 4f));
+        }
+
+        /// <summary>Texture rotated by `angle` radians (clockwise on screen) around `center`.</summary>
+        public void DrawTextureRotated(Texture2D tex, Vector2 center, Vector2 size, float angle, Vector4 tint)
+        {
+            float c = (float)Math.Cos(angle), s = (float)Math.Sin(angle);
+            Vector2 ax = new Vector2(c, s) * (size.X * 0.5f), ay = new Vector2(-s, c) * (size.Y * 0.5f);
+            DrawQuad(tex, center - ax - ay, center + ax - ay, center + ax + ay, center - ax + ay,
+                new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1), tint);
+        }
+
+        /// <summary>Filled triangle (flat color).</summary>
+        public void FillTriangle(Vector2 a, Vector2 b, Vector2 c, Vector4 color)
+        {
+            DrawQuad(null, a, b, c, c, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero, color);
+        }
+
+        void DrawQuadShape(Texture2D tex, Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3, Vector2 uv0, Vector2 uv1, Vector2 uv2, Vector2 uv3, Vector4 color, Vector4 shape)
+        {
+            SetTexture(tex ?? _white);
+            if (_quadCount >= MaxQuads) Flush();
+            int b = _quadCount * 4;
+            Vertex(b, p0.X, p0.Y, uv0.X, uv0.Y, color, shape);
+            Vertex(b + 1, p1.X, p1.Y, uv1.X, uv1.Y, color, shape);
+            Vertex(b + 2, p2.X, p2.Y, uv2.X, uv2.Y, color, shape);
+            Vertex(b + 3, p3.X, p3.Y, uv3.X, uv3.Y, color, shape);
+            _quadCount++;
+        }
+
         // ---------------- Shapes ----------------
         public void FillRect(RectF r, Vector4 color) { SetTexture(_white); Quad(r, 0, 0, 1, 1, color, color, Vector4.Zero); }
 

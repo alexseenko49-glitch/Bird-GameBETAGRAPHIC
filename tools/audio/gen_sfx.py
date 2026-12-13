@@ -28,8 +28,12 @@ def room():
     return _ROOM
 
 
-def verb(x, wet=0.15, ir=None):
-    return mono(convolve_reverb(x, ir if ir is not None else room(), wet=wet))
+def verb(x, wet=0.15, ir=None, wet_hp=150):
+    """Adds room reverb; the send is high-passed so low thumps don't leave a booming tail."""
+    w = mono(convolve_reverb(hp(x, wet_hp) if wet_hp else x, ir if ir is not None else room(), wet=wet, dry=0.0))
+    out = w.copy()
+    out[:len(x)] += x
+    return out
 
 
 def sumpad(*xs):
@@ -473,6 +477,271 @@ def ability_ready(seed):
     return verb(x, 0.2)
 
 
+# ============================================================================ Phase 2: combat, new abilities, footsteps, UI
+
+def impact_body(r, n, f_hi, f_lo, decay, noise_lp=500):
+    tt = np.arange(n) / SR
+    thump = np.sin(phase_from_freq(f_lo + (f_hi - f_lo) * np.exp(-tt / 0.02))) * np.exp(-tt / decay)
+    body = lp(white(n, r), noise_lp) * np.exp(-tt / (decay * 0.4))
+    return thump + body
+
+
+def feather_puff(seed, amt=0.4):
+    r = rng(seed)
+    n = secs(0.5)
+    tt = np.arange(n) / SR
+    x = bp(white(n, r), 1500, 8000) * np.exp(-tt / 0.08) * smooth_noise(n, 60, r, 0.2, 1.0)
+    return x * amt
+
+
+def attack_whoosh(seed):
+    r = rng(seed)
+    d = r.uniform(0.22, 0.3)
+    return verb(whoosh(d, r.uniform(500, 700), r.uniform(3500, 5000), seed, 1.6), 0.06)
+
+
+def attack_whoosh_heavy(seed):
+    r = rng(seed)
+    d = r.uniform(0.4, 0.5)
+    x = whoosh(d, 180, 2200, seed, 1.1)
+    n = len(x)
+    tt = np.arange(n) / SR
+    x += lp(white(n, r), 160) * np.sin(np.pi * tt / d) ** 2 * 0.8
+    return verb(x, 0.08)
+
+
+def hit_light(seed):
+    r = rng(seed)
+    n = secs(0.35)
+    tt = np.arange(n) / SR
+    slap = bp(white(n, r), 800, 5000) * np.exp(-tt / 0.008) * 1.2
+    x = impact_body(r, n, 220, 110, 0.05, 700) * 0.9 + slap
+    x = sumpad(x, feather_puff(seed, 0.35))
+    return verb(soft_clip(x, 1.3), 0.06)
+
+
+def hit_heavy(seed):
+    r = rng(seed)
+    n = secs(0.6)
+    tt = np.arange(n) / SR
+    x = impact_body(r, n, 160, 55, 0.12, 400) * 1.3
+    x += bp(white(n, r), 600, 4000) * np.exp(-tt / 0.015) * 0.9
+    crunch = grains(n, r, 900, 1500, 6000, 0.0012, 0.6) * np.exp(-tt / 0.05)
+    x = sumpad(soft_clip(x + crunch, 1.6), feather_puff(seed + 1, 0.5))
+    return verb(x, 0.1)
+
+
+def hit_critical(seed):
+    r = rng(seed)
+    x = hit_heavy(seed)
+    n = secs(1.2)
+    tt = np.arange(n) / SR
+    ring = sum(a * np.sin(TAU * f * tt) * np.exp(-tt / d) for f, a, d in [(1568, .35, .5), (2349, .25, .35), (3136, .2, .25), (4699, .12, .15)])
+    sub = np.sin(phase_from_freq(40 + 60 * np.exp(-tt / 0.05))) * np.exp(-tt / 0.25) * 0.8
+    return verb(sumpad(x, ring * 0.6 + sub), 0.18)
+
+
+def charge_up(seed):
+    r = rng(seed)
+    d = 1.2
+    n = secs(d)
+    tt = np.arange(n) / SR
+    f = curve_exp([(0, 180), (d, 880)], n)
+    tone = osc_table(f, 'saw') * 0.25 + np.sin(phase_from_freq(f * 2)) * 0.2
+    tone = tv_filter(tone, 'lp', curve_exp([(0, 400), (d, 6000)], n), q=2.0)
+    air = whoosh(d, 300, 6000, seed, 2.0) * 0.5
+    trem = 1 + 0.3 * np.sin(TAU * curve_exp([(0, 6), (d, 24)], n).cumsum() / SR)
+    env = (tt / d) ** 1.5
+    return verb((tone + air) * env * trem, 0.12)
+
+
+def dodge(seed):
+    r = rng(seed)
+    x = whoosh(0.28, 900, 4500, seed, 2.2) * 0.8
+    x = sumpad(x, birds.flap(seed, 0.9, 0.5) * 0.7)
+    return verb(x, 0.06)
+
+
+def stun(seed):
+    r = rng(seed)
+    x = np.zeros(secs(1.8))
+    n = secs(0.12)
+    tt = np.arange(n) / SR
+    mix_into(x, impact_body(r, n, 300, 150, 0.03) * 0.6, 0)
+    notes = [88, 91, 95, 91, 88, 91, 95, 100]
+    for i, m in enumerate(notes):
+        f = 440 * 2 ** ((m - 69) / 12)
+        mix_into(x, glass(f, 0.35, 0.2, seed + i) * 0.3 * (1 - i / 10), secs(0.08 + i * 0.13))
+    ring = np.sin(TAU * 2800 * np.arange(secs(1.6)) / SR) * np.exp(-np.arange(secs(1.6)) / SR / 0.5) * 0.06
+    mix_into(x, ring * (1 + 0.5 * np.sin(TAU * 6 * np.arange(secs(1.6)) / SR)), secs(0.05))
+    return verb(x, 0.2)
+
+
+def knockout(seed):
+    r = rng(seed)
+    x = np.zeros(secs(2.0))
+    mix_into(x, hit_heavy(seed) * 0.9, 0)
+    n = secs(1.0)
+    tt = np.arange(n) / SR
+    fall = osc_harmonic(curve_exp([(0, 900), (1.0, 140)], n), [1, .3, .1]) * np.exp(-tt / 0.6) * 0.25
+    mix_into(x, fall, secs(0.15))
+    for k in range(4):
+        mix_into(x, birds.flap(seed * 5 + k, 0.8, 0.3 * (1 - k / 5)), secs(0.4 + k * 0.15))
+    n2 = secs(0.3)
+    mix_into(x, impact_body(r, n2, 120, 50, 0.08) * 0.7, secs(1.2))
+    return verb(x, 0.2)
+
+
+def respawn(seed):
+    x = np.zeros(secs(1.8))
+    for i, m in enumerate([72, 76, 79, 84, 88, 91]):
+        f = 440 * 2 ** ((m - 69) / 12)
+        mix_into(x, glass(f, 0.9, 0.6, seed + i) * 0.3, secs(i * 0.07))
+    sw = whoosh(1.0, 400, 6000, seed, 1.5) * 0.25
+    mix_into(x, sw, 0)
+    return verb(x, 0.35, make_ir(2.5, 2.0, 41, 8000))
+
+
+def low_health(seed):
+    """Seamless heartbeat loop (2 beats = 1.6 s at 75 bpm), soft and low so it can sit under gameplay."""
+    r = rng(seed)
+    L = 1.6
+    n = secs(L)
+    x = np.zeros(n + secs(0.6))
+    for st, a in [(0.0, 1.0), (0.22, 0.7)]:
+        m = secs(0.25)
+        tt = np.arange(m) / SR
+        beat = np.sin(phase_from_freq(45 + 35 * np.exp(-tt / 0.02))) * np.exp(-tt / 0.07) * a
+        mix_into(x, beat + lp(white(m, r), 120) * np.exp(-tt / 0.03) * 0.4 * a, secs(st))
+    tail = x[n:].copy()
+    y = x[:n]
+    y[:len(tail)] += tail     # wrap the tail into the head => seamless
+    return lp(y, 400)
+
+
+def slide_loop(seed):
+    """Belly slide on snow/ice: friction hiss + crunchy grains, 3 s seamless loop."""
+    from dsp import make_loop
+    r = rng(seed)
+    L, X = 3.0, 0.4
+    n = secs(L + X)
+    hiss = bp(white(n, r), 1200, 7000) * smooth_noise(n, 3, r, 0.6, 1.0) * 0.5
+    crunch = grains(n, r, 500, 1000, 5000, 0.001, 0.5)
+    rumble = lp(white(n, r), 250) * 0.5 * smooth_noise(n, 2, r, 0.5, 1.0)
+    return make_loop(hiss + crunch + rumble, X)
+
+
+def ability_stoop_strike(seed):
+    d = 1.3
+    x = ability_sky_dive(seed)[:secs(d)]
+    x = pad(x, secs(d + 0.8))
+    x[:secs(d)] *= np.linspace(0.5, 1.0, secs(d))
+    mix_into(x, hit_heavy(seed + 3) * 1.2, secs(d - 0.05))
+    return x
+
+
+def ability_silent_swoop(seed):
+    r = rng(seed)
+    d = 1.4
+    n = secs(d)
+    tt = np.arange(n) / SR
+    air = tv_filter(pink(n, r), 'lp', curve_exp([(0, 300), (0.6, 1800), (d, 400)], n), q=0.7)
+    shimmer = sum(np.sin(TAU * f * tt) for f in (1046.5, 1568, 2093)) * 0.03
+    env = np.sin(np.pi * tt / d) ** 2
+    return verb((air + shimmer) * env, 0.35)
+
+
+def ability_belly_slide(seed):
+    r = rng(seed)
+    x = np.zeros(secs(1.4))
+    n = secs(0.25)
+    tt = np.arange(n) / SR
+    mix_into(x, impact_body(r, n, 140, 70, 0.06) * 0.8, 0)
+    mix_into(x, grains(secs(0.3), r, 1500, 1000, 6000, 0.0012, 0.8), 0)
+    sl = slide_loop(seed)[:secs(1.2)] * np.linspace(1, 0.3, secs(1.2))
+    mix_into(x, sl, secs(0.05))
+    mix_into(x, whoosh(0.6, 400, 2500, seed, 1.2) * 0.5, 0)
+    return verb(x, 0.08)
+
+
+def ability_beak_bash(seed):
+    r = rng(seed)
+    x = np.zeros(secs(1.0))
+    mix_into(x, whoosh(0.18, 600, 3000, seed, 1.5) * 0.5, 0)
+    n = secs(0.5)
+    tt = np.arange(n) / SR
+    knock = formant(white(secs(0.003), r) * np.hanning(secs(0.003)), [(380, 25, 1.0), (900, 30, 0.6), (1700, 30, 0.3)]) * 30
+    knock = pad(knock, n)
+    crack = hp(white(n, r), 2000) * np.exp(-tt / 0.006) * 0.8
+    mix_into(x, soft_clip(knock + crack + impact_body(r, n, 200, 80, 0.06) * 0.8, 1.5), secs(0.16))
+    return verb(x, 0.12)
+
+
+def footstep_leaves(seed):
+    r = rng(seed)
+    n = secs(0.3)
+    tt = np.arange(n) / SR
+    env = np.clip(tt / 0.015, 0, 1) * np.exp(-tt / 0.07)
+    crackle = grains(n, r, 1600, 1500, 8000, 0.0009, 1.0) * env
+    rustle = bp(white(n, r), 2000, 8000) * env * 0.3
+    thud = lp(white(n, r), 220) * np.exp(-tt / 0.015) * 0.6
+    return crackle + rustle + thud
+
+
+def footstep_ice(seed):
+    r = rng(seed)
+    n = secs(0.25)
+    tt = np.arange(n) / SR
+    tap = sum(np.sin(TAU * f * r.uniform(0.95, 1.05) * tt) * np.exp(-tt / d) * a
+              for f, a, d in [(1900, .5, .03), (3300, .3, .02), (5200, .2, .012)])
+    click = hp(white(n, r), 3000) * np.exp(-tt / 0.002) * 0.8
+    thud = lp(white(n, r), 300) * np.exp(-tt / 0.012) * 0.7
+    out = tap * 0.6 + click + thud
+    if seed % 3 == 0:  # occasional little slip squeak
+        m = secs(0.08)
+        sq = np.sin(phase_from_freq(curve_exp([(0, 1400), (0.08, 1900)], m))) * np.sin(np.linspace(0, np.pi, m)) * 0.15
+        out = sumpad(out, np.concatenate([np.zeros(secs(0.04)), sq]))
+    return out
+
+
+def ui_player_join(seed):
+    x = np.zeros(secs(0.8))
+    mix_into(x, glass(1174.7, 0.5, 0.3, seed) * 0.45, 0)
+    mix_into(x, glass(1760, 0.6, 0.4, seed + 1) * 0.45, secs(0.09))
+    return verb(x, 0.18)
+
+
+def ui_player_leave(seed):
+    x = np.zeros(secs(0.8))
+    mix_into(x, glass(1568, 0.5, 0.3, seed) * 0.4, 0)
+    mix_into(x, glass(1046.5, 0.6, 0.35, seed + 1) * 0.4, secs(0.1))
+    return verb(lp(x, 5000), 0.18)
+
+
+def ui_server_found(seed):
+    n = secs(0.9)
+    tt = np.arange(n) / SR
+    ping = np.sin(TAU * 1318.5 * tt) * np.exp(-tt / 0.25) * 0.5 + np.sin(TAU * 2637 * tt) * np.exp(-tt / 0.1) * 0.15
+    x = mono(feedback_delay(ping, 0.16, feedback=0.4, taps=4, lp_hz=4000, pingpong=False, mix=0.3))
+    x = pad(x, secs(1.2))
+    mix_into(x, glass(2637, 0.4, 0.25, seed) * 0.2, secs(0.05))
+    return verb(x, 0.2)
+
+
+def ui_notify(seed):
+    x = np.zeros(secs(0.6))
+    mix_into(x, glass(1396.9, 0.5, 0.3, seed) * 0.5, 0)
+    return verb(x, 0.15)
+
+
+def ui_map_select(seed):
+    x = pad(whoosh(0.3, 500, 4000, seed, 1.4) * 0.5, secs(1.0))
+    for i, m in enumerate([67, 71, 74, 79]):
+        f = 440 * 2 ** ((m - 69) / 12)
+        mix_into(x, glass(f, 0.7, 0.45, seed + i) * 0.22, secs(0.18 + i * 0.015))
+    return verb(x, 0.22)
+
+
 # ============================================================================ registry
 # id: (generator, variations, peak dBFS). variations > 1 => files id_01..id_NN
 
@@ -503,7 +772,24 @@ SOUNDS = {
     'birds/flock_takeoff': (birds.flock_takeoff, 3, -2),
 }
 
+SOUNDS.update({
+    'sfx/attack_whoosh': (attack_whoosh, 4, -5), 'sfx/attack_whoosh_heavy': (attack_whoosh_heavy, 3, -4),
+    'sfx/hit_light': (hit_light, 4, -3), 'sfx/hit_heavy': (hit_heavy, 3, -2), 'sfx/hit_critical': (hit_critical, 2, -1.5),
+    'sfx/charge_up': (charge_up, 1, -5), 'sfx/dodge': (dodge, 3, -5), 'sfx/stun': (stun, 1, -5),
+    'sfx/knockout': (knockout, 1, -2), 'sfx/respawn': (respawn, 1, -5), 'sfx/low_health': (low_health, 1, -6),
+    'sfx/ability_stoop_strike': (ability_stoop_strike, 1, -2), 'sfx/ability_silent_swoop': (ability_silent_swoop, 1, -6),
+    'sfx/ability_belly_slide': (ability_belly_slide, 1, -3), 'sfx/ability_beak_bash': (ability_beak_bash, 1, -2),
+    'sfx/slide_loop': (slide_loop, 1, -8),
+    'sfx/footstep_leaves': (footstep_leaves, 6, -9), 'sfx/footstep_ice': (footstep_ice, 6, -10),
+    'birds/falcon': (birds.falcon, 4, -2), 'birds/snowy_owl': (birds.snowy_owl, 4, -3), 'birds/penguin': (birds.penguin, 4, -2),
+    'birds/toucan': (birds.toucan, 4, -3), 'birds/hawk': (birds.hawk, 3, -2), 'birds/hawk_screech': (birds.hawk_screech, 3, -1.5),
+    'birds/crow': (birds.crow, 4, -2), 'birds/snow_bunting': (birds.snow_bunting, 4, -4), 'birds/angry': (birds.angry, 4, -2),
+    'ui/player_join': (ui_player_join, 1, -9), 'ui/player_leave': (ui_player_leave, 1, -10), 'ui/server_found': (ui_server_found, 1, -9),
+    'ui/notify': (ui_notify, 1, -10), 'ui/map_select': (ui_map_select, 1, -8),
+})
+
 STEREO = {'sfx/wind_rush'}
+LOOPS = {'sfx/wind_rush', 'sfx/low_health', 'sfx/slide_loop'}
 LUFS_CAP = -12.0
 
 
@@ -515,10 +801,13 @@ def render(sid, fn, nvar, peak):
         seed = 1000 + v * 7 + sum(map(ord, sid))
         x = fn(seed)
         x = np.nan_to_num(np.asarray(x, dtype=float))
-        if sid not in STEREO:
+        if sid not in STEREO and sid not in LOOPS:
             x = trim_silence(mono(x))
             x = hp(x, 25)
-        x = fade_edges(x, 0.0005, 0.01)
+        if sid not in LOOPS:
+            x = fade_edges(x, 0.0005, 0.01)
+        else:
+            x = x - x.mean(axis=0)  # loops: remove DC without a filter transient at the loop point
         x = normalize_peak(x, peak)
         # loudness cap: bright/tonal sounds can be very loud at a normal peak level
         from dsp import lufs
@@ -528,7 +817,7 @@ def render(sid, fn, nvar, peak):
                 x = x * db(LUFS_CAP - l)
         name = sid + ('_%02d' % (v + 1) if nvar > 1 else '')
         path = os.path.join(ROOT, name + '.ogg')
-        write_ogg(path, x, quality=5)
+        write_ogg(path, x, quality=5, remove_dc=sid not in LOOPS)
         out.append((path, len(x) / SR))
     return out
 
