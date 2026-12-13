@@ -447,7 +447,7 @@ namespace BirdGame.Content.Models
             Matrix4x4 bodyT = bodyRot * Matrix4x4.CreateTranslation(pivot);
             PartTransforms[_body] = bodyT;
             // neck & head (compensate part of the body pitch so the head stays level)
-            float comp = -(o[BP] + o[POST] * _model.PosturePitch) * 0.55f;
+            float comp = -(o[BP] * 0.6f + o[POST] * _model.PosturePitch);
             if (_neck >= 0)
             {
                 Matrix4x4 nT = Matrix4x4.CreateRotationX(-(o[NP] + comp * 0.5f)) * Matrix4x4.CreateRotationY(o[NY]) * Matrix4x4.CreateTranslation(parts[_neck].Pivot) * bodyT;
