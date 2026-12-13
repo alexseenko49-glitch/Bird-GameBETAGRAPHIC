@@ -49,7 +49,7 @@ namespace BirdGame.Tests
             s.Sanitize();
             Assert.Equal("en", s.Language);
             Assert.Equal(1f, s.Audio.Master);
-            Assert.Equal(3, s.Graphics.ShadowQuality);
+            Assert.Equal(4, s.Graphics.ShadowQuality); // 4 = Super (BETA FULL)
         }
 
         [Fact]
@@ -68,6 +68,37 @@ namespace BirdGame.Tests
             var b = ControlSettings.DefaultBindings();
             Assert.Equal("W", b["MoveForward"]); Assert.Equal("Space", b["Fly"]); Assert.Equal("ShiftLeft", b["Sprint"]);
             Assert.Equal("T", b["Chat"]); Assert.Equal("V", b["Voice"]); Assert.Equal("Q", b["Ability"]); Assert.Equal("Tab", b["Inventory"]);
+        }
+
+        [Fact]
+        public void LocalizationKeysAreUniqueAcrossOwnerTablesAndFullyTranslated()
+        {
+            var seen = new System.Collections.Generic.Dictionary<string, string>();
+            foreach (var part in BirdGame.Common.Localization.AllTables())
+                foreach (var kv in part.Value)
+                {
+                    string other;
+                    Assert.False(seen.TryGetValue(kv.Key, out other), "key '" + kv.Key + "' is in table '" + part.Key + "' and '" + other + "'");
+                    seen[kv.Key] = part.Key;
+                    Assert.True(kv.Value.Length == 3, kv.Key + ": needs en, ru, uk");
+                    foreach (var v in kv.Value) Assert.False(string.IsNullOrWhiteSpace(v), kv.Key + ": empty translation");
+                }
+        }
+
+        [Fact]
+        public void SuperPresetAndBetaFullSettingsSanitize()
+        {
+            var g = new BirdGame.Common.GraphicsSettings();
+            g.ApplyPreset(BirdGame.Common.GraphicsPreset.Super);
+            g.Clamp();
+            Assert.Equal(4, g.ShadowQuality);
+            Assert.Equal(3, g.EffectsQuality);
+            var s = new BirdGame.Common.GameSettings { Interface = null, Multiplayer = null };
+            s.Sanitize();
+            Assert.NotNull(s.Interface);
+            Assert.Equal(BirdGame.Common.MinimapPosition.Right, s.Interface.MinimapPosition);
+            Assert.Equal(47777, s.Multiplayer.Port);
+            Assert.Equal("MouseLeft", s.Controls.KeyBindings["Attack"]);
         }
     }
 }

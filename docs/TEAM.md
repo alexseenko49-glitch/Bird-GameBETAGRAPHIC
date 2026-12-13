@@ -125,3 +125,116 @@ Also `EnvironmentModels` (trees, bushes, rocks, grass, nests, item pickups as me
 Flow: Main Menu → PLAY → LOCAL MODE → Bird Selection → Forest Valley → Gameplay.
 Diamonds appear **only** in the SHOP scene. Never in the menu, HUD or survival UI.
 No sleeping system. No fake multiplayer.
+
+---
+
+# Phase 2 — BIRD GAME BETA FULL (Version 0.2 Beta)
+
+Built on BETA GRAPHICS 0.1. Same five agents, same rules (edit only files you own, no commits, net48 + GL 3.3 constraints).
+Branding is done by the Lead: `GameInfo.ReleaseTitle = "BIRD GAME BETA FULL"`, `Subtitle = "BETA FULL"`, `VersionLabel = "Version 0.2 Beta"`.
+Main menu logo: "BIRD GAME" with "BETA FULL" underneath (use `GameInfo.Subtitle`, never a hard-coded string).
+
+## New features (user request)
+1. **Minimap** top-right or top-left (setting `Interface.MinimapPosition` = Right | Left | Off), zoom, rotate/north-up, M = big map.
+2. **Super graphics preset** above Ultra + "made by a whole studio" polish; **more detailed bird models**.
+3. **Map selection** with three maps: `forest_valley` (existing, unchanged — just listed), `snowy_fall` (≈90 % snowy forest, ≈10 % snowy plains),
+   `endless_forest` (mostly forest).
+4. **More NPCs** on maps (≈1.4–1.5× density, far NPCs drawn with LODs).
+5. **Bird Attack System**: LMB attack on the ground and in flight against NPCs/players, aerial combat, some NPCs fight the player openly,
+   plus more (charged attack, dodge, combos, knockback, stun, crits…).
+6. **New birds** (playable): `falcon` (Peregrine Falcon), `snowy_owl`, `penguin` (cannot fly; slides and swims), `toucan`.
+   **New NPC species**: `hawk` (predator, hostile), `crow` (hostile in groups), `snow_bunting` (passive, Snowy Fall).
+7. **Multiplayer**: server list (LAN discovery) or create your own server. The server runs inside the creator's game; it shuts down when the
+   host closes the game / leaves, or when 0 players remain. Joining a server costs the joiner no server CPU. If no server is found the game
+   offers to create one. Tested with real processes where possible.
+8. **Better shop UI**.
+
+## Ownership changes for Phase 2 (override the table above where they differ)
+
+| Area | Owner | Paths |
+|---|---|---|
+| World abstraction + all maps, minimap image, map catalog, map/species names | **3D Model agent** | `src/BirdGame/World/**`, `src/BirdGame/Content/**`, `src/BirdGame.Common/Localization.World.cs` |
+| Super preset, polish, minimap widget, map selection screen, loading screen, shop UI redesign, settings screen | **Graphics agent** | engine Graphics/UI/shaders as before + `src/BirdGame/Scenes/{MainMenuScene,MenuBackground,MapSelectScene,ShopScene}.cs`, `src/BirdGame/UI/{SettingsPanel,Minimap,LoadingScreen}.cs`, `src/BirdGame.Common/Localization.Graphics.cs` |
+| Gameplay, combat, new birds' stats/abilities, NPC AI/aggression/density, HUD, scene flow, multiplayer (network, server browser, host screen), tests | **Code agent** | rest of `src/BirdGame/**` incl. `Net/**`, `tests/BirdGame.Tests/**` (except `SettingsTests.cs`), `src/BirdGame.Common/Localization.Gameplay.cs`, `docs/GAMEPLAY.md`, `docs/MULTIPLAYER.md` |
+| Audio | **Sound agent** | as before, `docs/MUSIC.md` |
+| Textures, icons | **Texture agent** | as before |
+| Common settings/profile/paths, engine core + input, launcher, CI, packaging, root docs | Lead | as before |
+
+Localization: each owner adds keys only to its own table file (`Localization.Gameplay.cs`, `.Graphics.cs`, `.World.cs`). A key may exist
+in only one table (unit test). Existing keys stay where they are; if you must change an existing base key, ask the Lead.
+
+## Phase 2 contracts
+
+### Settings (Lead — done) `BirdGame.Common`
+- `GraphicsPreset { Low, Medium, High, Ultra, Super, Custom }` (stored as string). Super: `ShadowQuality = 4`, `EffectsQuality = 3`,
+  `ViewDistance = 1400`, `AntiAliasing = 4` (8 allowed). Ranges: shadows 0–4, effects 0–3, view 150–1600 m.
+- `GameSettings.Interface`: `MinimapPosition` (Right/Left/Off), `MinimapZoom` (0.5–3), `MinimapRotate`, `ShowDamageNumbers`, `CameraShake` (0–1).
+- `GameSettings.Multiplayer`: `PlayerName` (≤16), `ServerName` (≤32), `Port` (default 47777 TCP), `MaxPlayers` (2–16, default 8),
+  `LastDirectAddress`; `MultiplayerSettings.DefaultDiscoveryPort = 47778` (UDP).
+- New default bindings: `Attack` = `MouseLeft`, `Dodge` = `MouseRight`, `Minimap` = `M`, `PlayerList` = `P`.
+  `InputManager.ActionDown/Pressed/Released` work for mouse-bound actions; `MouseButtonFor(action)`, `BindingName(action)`,
+  `InputManager.MouseButtonFromName(name)`, `InjectMouseButton(button, down)` (automation).
+
+### World (3D Model agent) `BirdGame.World`
+- `abstract class GameWorld : IDisposable` with the **current ForestValley public API** (heights, normals, region, snow, water, collision,
+  spawns, perches, nests, lakes, resource spawns, `LoadGraphics`, `Render`, stats) plus: `string MapId`, `float HalfSizeX/HalfSizeZ`
+  (instance properties), `MinimapImage BuildMinimap(int size)`.
+- `ForestValley : GameWorld` — **must generate the identical world** as in 0.1 for the same seed (do not change it).
+- `SnowyFall : GameWorld`, `EndlessForest : GameWorld`.
+- `Region` enum: append only — `SnowyForest`, `SnowyPlains`, `DeepForest` (keep `Forest, Winter, Plains` values).
+- `MinimapImage { byte[] Rgba; int Size; float MinX, MinZ, MaxX, MaxZ; }` — row 0 = MinZ, column 0 = MinX (document north).
+- `MapCatalog.All` → `MapInfo { Id, NameKey, DescKey, PreviewTexture ("textures/ui/maps/<id>.jpg"), DefaultSeed, ... }`,
+  `MapCatalog.Create(mapId, seed)`. Preview scene supports `--scene valley --set map=<id>` (Lead renders the preview JPGs).
+- Birds: `BirdModels.Build` for the 4 new playable + 3 new NPC ids, LODs, accessories for new birds; more detailed models
+  (a higher-detail tier used on High/Super), fix: parrot beak, pigeon flap, folded wings up close.
+- Animation: combat actions (ground peck, air talon strike, charge wind-up, hit flinch, stunned, knocked-out + recover, dodge hop/barrel
+  roll, penguin belly slide). Document the `BirdAnimParams` additions in your report.
+
+### Graphics agent
+- Super preset (better shadows, SSAO or equivalent, light shafts, better water/reflections, denser grass, more particles, higher LOD
+  distances…) within GL 3.3; Low must stay as fast as in 0.1.
+- New `ParticlePreset` values (append): `HitSpark`, `FeatherBurst`, `StunStars`, `ChargeGlow`, `DodgeTrail`, `KnockoutPuff`, `SnowPuff`.
+- `Minimap.Draw(UIRenderer ui, RectF rect, MinimapImage img, Vector3 playerPos, float playerYaw, bool rotate, float zoom,
+  IList<MinimapMarker> markers)`; `MinimapMarker { Vector3 Position; MinimapMarkerKind Kind; Vector4 Color; string Label; float Yaw }`,
+  `MinimapMarkerKind { Player, OtherPlayer, Npc, HostileNpc, Item, Nest, Water, Objective }`; big-map variant for the M key.
+- `LoadingScreen.Draw(UIRenderer ui, float progress01, string status, string mapId)`.
+- `MapSelectScene(string nextScene)`: shows `MapCatalog.All` with preview, name, description, biome tags; on confirm sets
+  `GameApp.Instance.SelectedMap` and `GameApp.Go(nextScene)` (`"select"` for local play, `"host"` for creating a server).
+- Shop: redesign `ShopScene` visuals (logic stays in `Gameplay/Shop.cs`, owned by the Code agent). Settings screen: Super preset,
+  minimap options (`Interface.*`), damage numbers, camera shake.
+
+### Code agent
+- Flow: Main Menu → PLAY → LOCAL MODE → (New Game) **Map Select** → Bird Select → Loading → Gameplay. Saves store the map id.
+  Main menu MULTIPLAYER → **Server Browser** → Join → Bird Select → Gameplay, or Create Server → Map Select (`"host"`) → host settings
+  (name, max players, PvP on/off) → Bird Select → Gameplay. `GameApp.SelectedMap` (default `forest_valley`).
+- Combat (Bird Attack System), new birds' stats and abilities (`stoop_strike`, `silent_swoop`, `belly_slide`, `beak_bash`), NPC aggression,
+  NPC HP, more NPCs; no gore (defeated birds are knocked out and fly off; the player respawns at a nest/spawn).
+- Multiplayer: host-authoritative server inside the host's game process; TCP 47777 (length-prefixed binary, protocol version check),
+  UDP 47778 LAN discovery; server list with refresh/ping/join, Direct connect (IP[:port]; internet play needs a forwarded port — there is
+  no central server); "No servers found — create your own?"; shutdown on host exit or 0 players; synced players (position, animation,
+  appearance), NPCs, items, combat, chat. Voice stays local (no audio transmission). Must work on net48 and net8.0.
+- Tests: loopback server + 2 clients (join, sync, chat, combat, shutdown). Automation flags for the Lead's 2-process test:
+  `--set mp=host`, `--set mp=join:127.0.0.1:47777`, `--set mpname=NAME` (document all flags in docs/MULTIPLAYER.md).
+
+### Sound agent — new required ids
+- Combat: `sfx/attack_whoosh`, `sfx/attack_whoosh_heavy`, `sfx/hit_light`, `sfx/hit_heavy`, `sfx/hit_critical`, `sfx/charge_up`,
+  `sfx/dodge`, `sfx/stun`, `sfx/knockout`, `sfx/respawn`, `sfx/low_health` (loop)
+- Abilities: `sfx/ability_stoop_strike`, `sfx/ability_silent_swoop`, `sfx/ability_belly_slide`, `sfx/ability_beak_bash`, `sfx/slide_loop`
+- Birds: `birds/falcon`, `birds/snowy_owl`, `birds/penguin`, `birds/toucan`, `birds/hawk`, `birds/hawk_screech`, `birds/crow`,
+  `birds/snow_bunting`, `birds/angry`
+- Footsteps: `sfx/footstep_leaves`, `sfx/footstep_ice` (penguin waddle may reuse snow)
+- UI / multiplayer: `ui/player_join`, `ui/player_leave`, `ui/server_found`, `ui/notify`, `ui/map_select`
+- Ambience: `ambience/snowy_forest_day`, `ambience/snowy_forest_night`, `ambience/blizzard`, `ambience/deep_forest_day`, `ambience/deep_forest_night`
+- Music: `music/snowy_fall_1`, `music/snowy_fall_2`, `music/endless_forest_1`, `music/endless_forest_2` (rotate like forest_valley),
+  `music/combat` (loop, crossfaded in during fights), `music/multiplayer` (server browser / lobby)
+
+### Texture agent — new required files
+- `terrain/{moss,leaf_litter,snow_fresh,frozen_dirt}_{albedo,normal}.png`
+- `nature/{fern_albedo,snowy_needles_albedo,ivy_albedo}.png` (RGBA cutout), `nature/{frost_bark,moss_bark}_albedo.png`,
+  `nature/ancient_bark_{albedo,normal}.png`
+- `birds/feather_detail_hi.png`, `birds/feather_normal_hi.png` (2048², for High/Super)
+- `ui/abilities/{stoop_strike,silent_swoop,belly_slide,beak_bash}.png`; `ui/combat/{attack,charged,dodge,stun,crit}.png`
+- `ui/minimap/{player_arrow,other_player,npc,npc_hostile,item,nest,water,frame}.png`
+- `ui/shop/{cat_colors,cat_accessories,cat_challenges,rarity_common,rarity_rare,rarity_epic,rarity_legendary,banner_bg}.png`
+- `ui/net/{server,lock,players,ping_good,ping_ok,ping_bad,host_crown,lan,direct}.png`
+- `textures/ui/launcher_banner.png` updated with "BETA FULL"

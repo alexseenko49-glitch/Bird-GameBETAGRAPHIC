@@ -11,7 +11,7 @@ writes files.manifest (sha256  size  path) for the launcher's Verify/Repair and 
 import argparse, hashlib, os, shutil, sys, zipfile, glob
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-VERSION = "0.1-beta"
+VERSION = "0.2-beta-full"
 DOCS = ["README.md", "BUILD.md", "WINDOWS_7_COMPATIBILITY.md", "CONTROLS.md", "ARCHITECTURE.md", "ASSET_CREDITS.md"]
 EXCLUDE_EXT = {".pdb", ".so", ".dylib", ".xml"}
 
@@ -80,7 +80,7 @@ def main():
         if os.path.exists(p):
             shutil.copy2(p, os.path.join(stage, "docs", d))
     with open(os.path.join(stage, "README_FIRST.txt"), "w", encoding="utf-8") as f:
-        f.write("BIRD GAME BETA GRAPHICS - Version 0.1 Beta (%s)\r\n\r\n"
+        f.write("BIRD GAME BETA FULL - Version 0.2 Beta (%s)\r\n\r\n"
                 "1. Extract this whole folder anywhere (e.g. Desktop or C:\\Games).\r\n"
                 "2. Start \"BIRD GAME LAUNCHER.exe\".\r\n"
                 "3. Follow the first-time setup, then press PLAY.\r\n\r\n"

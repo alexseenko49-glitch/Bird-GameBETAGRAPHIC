@@ -128,7 +128,7 @@ namespace BirdGame.Launcher
             var g = S.Graphics;
             Heading(T("set.graphics"));
             if (recommended.HasValue) Note(Localization.Format("launcher.recommended", PresetName(recommended.Value)), Theme.Warn);
-            _preset = Row(T("set.preset"), Combo(new[] { T("set.low"), T("set.medium"), T("set.high"), T("set.ultra"), T("set.custom") }, (int)g.Preset));
+            _preset = Row(T("set.preset"), Combo(new[] { T("set.low"), T("set.medium"), T("set.high"), T("set.ultra"), T("set.super"), T("set.custom") }, (int)g.Preset));
             _resolutions = EnumerateResolutions();
             var resNames = new List<string>();
             int resSel = 0;
@@ -140,22 +140,22 @@ namespace BirdGame.Launcher
             _res = Row(T("set.resolution"), Combo(resNames.ToArray(), resSel));
             _mode = Row(T("set.fullscreen") + " / " + T("set.windowed"), Combo(new[] { T("set.fullscreen"), T("set.windowed") }, g.Fullscreen ? 0 : 1));
             _vsync = Row(T("set.vsync"), Check(g.VSync));
-            _shadows = Row(T("set.shadows"), Combo(new[] { T("set.off"), T("set.low"), T("set.medium"), T("set.high") }, g.ShadowQuality));
+            _shadows = Row(T("set.shadows"), Combo(new[] { T("set.off"), T("set.low"), T("set.medium"), T("set.high"), T("set.super") }, g.ShadowQuality));
             _textures = Row(T("set.textures"), Combo(new[] { T("set.low"), T("set.medium"), T("set.high") }, g.TextureQuality));
-            _view = Row(T("set.view_distance"), Slider(150, 1200, (int)g.ViewDistance, 150));
+            _view = Row(T("set.view_distance"), Slider(150, 1600, (int)g.ViewDistance, 150));
             _viewLabel = new Label { AutoSize = true, Location = new Point(_view.Right + 8, _view.Top + 4), ForeColor = Theme.TextDim, BackColor = Color.Transparent };
             Controls.Add(_viewLabel);
-            _aa = Row(T("set.antialiasing"), Combo(new[] { T("set.off"), "FXAA", "MSAA 2×", "MSAA 4×" }, g.AntiAliasing == 0 ? 0 : g.AntiAliasing == 1 ? 1 : g.AntiAliasing == 2 ? 2 : 3));
-            _effects = Row(T("set.effects"), Combo(new[] { T("set.low"), T("set.medium"), T("set.high") }, g.EffectsQuality));
+            _aa = Row(T("set.antialiasing"), Combo(new[] { T("set.off"), "FXAA", "MSAA 2×", "MSAA 4×", "MSAA 8×" }, AaIndex(g.AntiAliasing)));
+            _effects = Row(T("set.effects"), Combo(new[] { T("set.low"), T("set.medium"), T("set.high"), T("set.super") }, g.EffectsQuality));
             Note(T("set.restart_needed"));
 
             _preset.SelectedIndexChanged += (o, e) =>
             {
-                if (_updating || _preset.SelectedIndex == 4) return;
+                if (_updating || _preset.SelectedIndex == (int)GraphicsPreset.Custom) return;
                 g.ApplyPreset((GraphicsPreset)_preset.SelectedIndex);
                 LoadDetails();
             };
-            EventHandler detail = (o, e) => { if (!_updating) { Store(); _updating = true; _preset.SelectedIndex = 4; g.Preset = GraphicsPreset.Custom; _updating = false; } };
+            EventHandler detail = (o, e) => { if (!_updating) { Store(); _updating = true; _preset.SelectedIndex = (int)GraphicsPreset.Custom; g.Preset = GraphicsPreset.Custom; _updating = false; } };
             _shadows.SelectedIndexChanged += detail; _textures.SelectedIndexChanged += detail; _aa.SelectedIndexChanged += detail; _effects.SelectedIndexChanged += detail;
             _view.ValueChanged += (o, e) => { _viewLabel.Text = _view.Value + " m"; detail(o, e); };
             _res.SelectedIndexChanged += (o, e) => Store();
@@ -164,7 +164,9 @@ namespace BirdGame.Launcher
             _viewLabel.Text = _view.Value + " m";
         }
 
-        static string PresetName(GraphicsPreset p) { return T(p == GraphicsPreset.Low ? "set.low" : p == GraphicsPreset.Medium ? "set.medium" : p == GraphicsPreset.High ? "set.high" : p == GraphicsPreset.Ultra ? "set.ultra" : "set.custom"); }
+        static string PresetName(GraphicsPreset p) { return T(p == GraphicsPreset.Low ? "set.low" : p == GraphicsPreset.Medium ? "set.medium" : p == GraphicsPreset.High ? "set.high" : p == GraphicsPreset.Ultra ? "set.ultra" : p == GraphicsPreset.Super ? "set.super" : "set.custom"); }
+
+        static int AaIndex(int aa) { return aa == 0 ? 0 : aa == 1 ? 1 : aa == 2 ? 2 : aa == 4 ? 3 : 4; }
 
         void LoadDetails()
         {
@@ -174,7 +176,7 @@ namespace BirdGame.Launcher
             _textures.SelectedIndex = g.TextureQuality;
             _view.Value = Math.Max(_view.Minimum, Math.Min(_view.Maximum, (int)g.ViewDistance));
             _viewLabel.Text = _view.Value + " m";
-            _aa.SelectedIndex = g.AntiAliasing == 0 ? 0 : g.AntiAliasing == 1 ? 1 : g.AntiAliasing == 2 ? 2 : 3;
+            _aa.SelectedIndex = AaIndex(g.AntiAliasing);
             _effects.SelectedIndex = g.EffectsQuality;
             _updating = false;
         }
@@ -188,7 +190,7 @@ namespace BirdGame.Launcher
             g.ShadowQuality = _shadows.SelectedIndex;
             g.TextureQuality = _textures.SelectedIndex;
             g.ViewDistance = _view.Value;
-            g.AntiAliasing = new[] { 0, 1, 2, 4 }[Math.Max(0, _aa.SelectedIndex)];
+            g.AntiAliasing = new[] { 0, 1, 2, 4, 8 }[Math.Max(0, _aa.SelectedIndex)];
             g.EffectsQuality = _effects.SelectedIndex;
         }
 

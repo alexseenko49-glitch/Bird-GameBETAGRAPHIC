@@ -3,7 +3,8 @@ using System.Collections.Generic;
 
 namespace BirdGame.Common
 {
-    public enum GraphicsPreset { Low, Medium, High, Ultra, Custom }
+    /// <summary>Stored as a string in settings.json. Super (BETA FULL) is above Ultra.</summary>
+    public enum GraphicsPreset { Low, Medium, High, Ultra, Super, Custom }
 
     public sealed class GraphicsSettings
     {
@@ -12,15 +13,15 @@ namespace BirdGame.Common
         public int ResolutionHeight { get; set; } = 720;
         public bool Fullscreen { get; set; } = false;
         public bool VSync { get; set; } = true;
-        /// <summary>0 = off, 1 = low (1024), 2 = medium (2048), 3 = high (4096 + PCF).</summary>
+        /// <summary>0 = off, 1 = low, 2 = medium, 3 = high, 4 = super (renderer decides resolution/cascades/filtering per level).</summary>
         public int ShadowQuality { get; set; } = 2;
         /// <summary>0 = low (half-res textures), 1 = medium, 2 = high (full res + anisotropic).</summary>
         public int TextureQuality { get; set; } = 1;
         /// <summary>Far view distance in metres.</summary>
         public float ViewDistance { get; set; } = 450f;
-        /// <summary>0 = off, 1 = FXAA, 2 = MSAA 2x, 4 = MSAA 4x.</summary>
+        /// <summary>0 = off, 1 = FXAA, 2 = MSAA 2x, 4 = MSAA 4x, 8 = MSAA 8x (clamped to the GPU maximum).</summary>
         public int AntiAliasing { get; set; } = 1;
-        /// <summary>0 = low, 1 = medium, 2 = high (grass density, particles, post-processing).</summary>
+        /// <summary>0 = low, 1 = medium, 2 = high, 3 = super (grass density, particles, post-processing, SSAO, light shafts...).</summary>
         public int EffectsQuality { get; set; } = 1;
         public float FieldOfView { get; set; } = 70f;
 
@@ -37,6 +38,8 @@ namespace BirdGame.Common
                     ShadowQuality = 2; TextureQuality = 2; ViewDistance = 600f; AntiAliasing = 1; EffectsQuality = 2; break;
                 case GraphicsPreset.Ultra:
                     ShadowQuality = 3; TextureQuality = 2; ViewDistance = 900f; AntiAliasing = 4; EffectsQuality = 2; break;
+                case GraphicsPreset.Super:
+                    ShadowQuality = 4; TextureQuality = 2; ViewDistance = 1400f; AntiAliasing = 4; EffectsQuality = 3; break;
             }
         }
 
@@ -44,11 +47,11 @@ namespace BirdGame.Common
         {
             ResolutionWidth = Math.Max(640, Math.Min(7680, ResolutionWidth));
             ResolutionHeight = Math.Max(480, Math.Min(4320, ResolutionHeight));
-            ShadowQuality = Math.Max(0, Math.Min(3, ShadowQuality));
+            ShadowQuality = Math.Max(0, Math.Min(4, ShadowQuality));
             TextureQuality = Math.Max(0, Math.Min(2, TextureQuality));
-            ViewDistance = Math.Max(150f, Math.Min(1200f, ViewDistance));
-            if (AntiAliasing != 0 && AntiAliasing != 1 && AntiAliasing != 2 && AntiAliasing != 4) AntiAliasing = 1;
-            EffectsQuality = Math.Max(0, Math.Min(2, EffectsQuality));
+            ViewDistance = Math.Max(150f, Math.Min(1600f, ViewDistance));
+            if (AntiAliasing != 0 && AntiAliasing != 1 && AntiAliasing != 2 && AntiAliasing != 4 && AntiAliasing != 8) AntiAliasing = 1;
+            EffectsQuality = Math.Max(0, Math.Min(3, EffectsQuality));
             FieldOfView = Math.Max(50f, Math.Min(100f, FieldOfView));
         }
     }
@@ -99,6 +102,11 @@ namespace BirdGame.Common
                 { "Interact", "E" },
                 { "Call", "F" },
                 { "Pause", "Escape" },
+                // BETA FULL
+                { "Attack", "MouseLeft" },
+                { "Dodge", "MouseRight" },
+                { "Minimap", "M" },
+                { "PlayerList", "P" },
             };
         }
 
@@ -110,18 +118,69 @@ namespace BirdGame.Common
         }
     }
 
+    public enum MinimapPosition { Right, Left, Off }
+
+    /// <summary>HUD options (BETA FULL).</summary>
+    public sealed class InterfaceSettings
+    {
+        /// <summary>Minimap corner: top-right (default), top-left, or hidden.</summary>
+        public MinimapPosition MinimapPosition { get; set; } = MinimapPosition.Right;
+        /// <summary>1 = default zoom; 0.5 .. 3.</summary>
+        public float MinimapZoom { get; set; } = 1f;
+        /// <summary>true = map turns with the player (player arrow points up); false = north up.</summary>
+        public bool MinimapRotate { get; set; } = true;
+        public bool ShowDamageNumbers { get; set; } = true;
+        /// <summary>0..1 camera shake strength on hits.</summary>
+        public float CameraShake { get; set; } = 0.7f;
+
+        public void Clamp()
+        {
+            if (float.IsNaN(MinimapZoom)) MinimapZoom = 1f;
+            MinimapZoom = Math.Max(0.5f, Math.Min(3f, MinimapZoom));
+            if (float.IsNaN(CameraShake)) CameraShake = 0.7f;
+            CameraShake = Math.Max(0f, Math.Min(1f, CameraShake));
+        }
+    }
+
+    /// <summary>Multiplayer options (BETA FULL). Servers run inside the host's game; see docs/MULTIPLAYER.md.</summary>
+    public sealed class MultiplayerSettings
+    {
+        public const int DefaultPort = 47777;          // TCP game traffic
+        public const int DefaultDiscoveryPort = 47778; // UDP LAN discovery
+        public string PlayerName { get; set; } = "";
+        public string ServerName { get; set; } = "";
+        public int Port { get; set; } = DefaultPort;
+        public int MaxPlayers { get; set; } = 8;
+        /// <summary>Last address typed in "Direct connect" (host or host:port).</summary>
+        public string LastDirectAddress { get; set; } = "";
+
+        public void Clamp()
+        {
+            if (PlayerName == null) PlayerName = "";
+            PlayerName = PlayerName.Trim();
+            if (PlayerName.Length > 16) PlayerName = PlayerName.Substring(0, 16);
+            if (ServerName == null) ServerName = "";
+            if (ServerName.Length > 32) ServerName = ServerName.Substring(0, 32);
+            if (Port < 1024 || Port > 65535) Port = DefaultPort;
+            MaxPlayers = Math.Max(2, Math.Min(16, MaxPlayers));
+            if (LastDirectAddress == null) LastDirectAddress = "";
+        }
+    }
+
     /// <summary>
     /// All user settings. Stored as JSON in GamePaths.SettingsFile and shared by launcher and game,
     /// so a change made in either one is picked up by the other.
     /// </summary>
     public sealed class GameSettings
     {
-        public int SchemaVersion { get; set; } = 1;
+        public int SchemaVersion { get; set; } = 2;
         public string Language { get; set; } = "en";
         public bool FirstRunCompleted { get; set; } = false;
         public GraphicsSettings Graphics { get; set; } = new GraphicsSettings();
         public AudioSettings Audio { get; set; } = new AudioSettings();
         public ControlSettings Controls { get; set; } = new ControlSettings();
+        public InterfaceSettings Interface { get; set; } = new InterfaceSettings();
+        public MultiplayerSettings Multiplayer { get; set; } = new MultiplayerSettings();
 
         public static GameSettings Load()
         {
@@ -141,6 +200,10 @@ namespace BirdGame.Common
             if (Graphics == null) Graphics = new GraphicsSettings();
             if (Audio == null) Audio = new AudioSettings();
             if (Controls == null) Controls = new ControlSettings();
+            if (Interface == null) Interface = new InterfaceSettings();
+            if (Multiplayer == null) Multiplayer = new MultiplayerSettings();
+            Interface.Clamp();
+            Multiplayer.Clamp();
             if (!Localization.IsSupported(Language)) Language = "en";
             Graphics.Clamp();
             Audio.Clamp();

@@ -5,9 +5,12 @@ namespace BirdGame.Common
     /// <summary>
     /// String tables for English, Russian and Ukrainian. Usage: Localization.T("menu.play").
     /// Missing keys fall back to English, then to the key itself (so gaps are visible, never crash).
-    /// To add a string: add one line to Table with all three translations.
+    /// To add a string: add one line with all three translations to the table of the file you own:
+    ///   Localization.cs (Lead + strings from BETA GRAPHICS), Localization.Gameplay.cs (Code agent),
+    ///   Localization.Graphics.cs (Graphics agent), Localization.World.cs (3D Model agent).
+    /// A key must exist in exactly one table (a unit test checks this).
     /// </summary>
-    public static class Localization
+    public static partial class Localization
     {
         public static readonly string[] Languages = { "en", "ru", "uk" };
         public static readonly string[] LanguageNames = { "English", "Русский", "Українська" };
@@ -34,8 +37,39 @@ namespace BirdGame.Common
         public static bool HasKey(string key) { return Table.ContainsKey(key); }
         public static IEnumerable<string> Keys { get { return Table.Keys; } }
 
-        /// <summary>key -> { en, ru, uk }</summary>
-        static readonly Dictionary<string, string[]> Table = new Dictionary<string, string[]>
+        static Dictionary<string, string[]> _table;
+        static readonly object _tableLock = new object();
+
+        /// <summary>key -> { en, ru, uk }: all owner tables merged (built on first use).</summary>
+        static Dictionary<string, string[]> Table
+        {
+            get
+            {
+                if (_table != null) return _table;
+                lock (_tableLock)
+                {
+                    if (_table == null)
+                    {
+                        var t = new Dictionary<string, string[]>();
+                        foreach (var part in AllTables())
+                            foreach (var kv in part.Value) t[kv.Key] = kv.Value;
+                        _table = t;
+                    }
+                    return _table;
+                }
+            }
+        }
+
+        /// <summary>Every owner table by name (used by the merge and by the duplicate-key unit test).</summary>
+        public static IEnumerable<KeyValuePair<string, Dictionary<string, string[]>>> AllTables()
+        {
+            yield return new KeyValuePair<string, Dictionary<string, string[]>>("base", BaseTable());
+            yield return new KeyValuePair<string, Dictionary<string, string[]>>("gameplay", GameplayTable());
+            yield return new KeyValuePair<string, Dictionary<string, string[]>>("graphics", GraphicsTable());
+            yield return new KeyValuePair<string, Dictionary<string, string[]>>("world", WorldTable());
+        }
+
+        static Dictionary<string, string[]> BaseTable() { return new Dictionary<string, string[]>
         {
             // ---------------- Main menu ----------------
             { "menu.play", new[] { "PLAY", "ИГРАТЬ", "ГРАТИ" } },
@@ -152,6 +186,7 @@ namespace BirdGame.Common
             { "set.medium", new[] { "Medium", "Среднее", "Середня" } },
             { "set.high", new[] { "High", "Высокое", "Висока" } },
             { "set.ultra", new[] { "Ultra", "Ультра", "Ультра" } },
+            { "set.super", new[] { "Super", "Супер", "Супер" } },
             { "set.custom", new[] { "Custom", "Своё", "Власна" } },
             { "set.off", new[] { "Off", "Выкл", "Вимк" } },
             { "set.on", new[] { "On", "Вкл", "Увімк" } },
@@ -362,6 +397,6 @@ namespace BirdGame.Common
             { "launcher.exit_code", new[] { "The game closed with an error (code {0}). See the log: {1}", "Игра закрылась с ошибкой (код {0}). Журнал: {1}", "Гра закрилася з помилкою (код {0}). Журнал: {1}" } },
             { "launcher.open_logs", new[] { "Open data folder", "Открыть папку данных", "Відкрити теку даних" } },
             { "launcher.setup_done", new[] { "Setup complete! Press PLAY to start.", "Настройка завершена! Нажмите ИГРАТЬ.", "Налаштування завершено! Натисніть ГРАТИ." } },
-        };
+        }; }
     }
 }

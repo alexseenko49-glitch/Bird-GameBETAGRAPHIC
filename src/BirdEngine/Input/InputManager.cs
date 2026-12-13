@@ -120,18 +120,44 @@ namespace BirdEngine.Input
         public void RebuildBindings()
         {
             _bindingCache.Clear();
+            _mouseBindingCache.Clear();
             foreach (var kv in _settings.Controls.KeyBindings)
             {
+                int mb = MouseButtonFromName(kv.Value);
+                if (mb >= 0) { _mouseBindingCache[kv.Key] = mb; continue; }
                 Key key;
                 if (Enum.TryParse(kv.Value, true, out key)) _bindingCache[kv.Key] = key;
             }
         }
 
+        readonly Dictionary<string, int> _mouseBindingCache = new Dictionary<string, int>();
+
+        /// <summary>"MouseLeft" = 0, "MouseRight" = 1, "MouseMiddle" = 2, anything else = -1.</summary>
+        public static int MouseButtonFromName(string name)
+        {
+            if (string.Equals(name, "MouseLeft", StringComparison.OrdinalIgnoreCase)) return 0;
+            if (string.Equals(name, "MouseRight", StringComparison.OrdinalIgnoreCase)) return 1;
+            if (string.Equals(name, "MouseMiddle", StringComparison.OrdinalIgnoreCase)) return 2;
+            return -1;
+        }
+
+        /// <summary>Key for an action, or Key.Unknown (also for actions bound to a mouse button: see MouseButtonFor).</summary>
         public Key KeyFor(string action) { Key k; return _bindingCache.TryGetValue(action, out k) ? k : Key.Unknown; }
 
-        public bool ActionDown(string action) { Key k = KeyFor(action); return k != Key.Unknown && IsDown(k); }
-        public bool ActionPressed(string action) { Key k = KeyFor(action); return k != Key.Unknown && WasPressed(k); }
-        public bool ActionReleased(string action) { Key k = KeyFor(action); return k != Key.Unknown && WasReleased(k); }
+        /// <summary>Mouse button (0 left, 1 right, 2 middle) for an action, or -1 when it is bound to a key.</summary>
+        public int MouseButtonFor(string action) { int b; return _mouseBindingCache.TryGetValue(action, out b) ? b : -1; }
+
+        /// <summary>Binding as stored in settings ("W", "Space", "MouseLeft"...), for display in the UI.</summary>
+        public string BindingName(string action)
+        {
+            string v;
+            return _settings.Controls.KeyBindings != null && _settings.Controls.KeyBindings.TryGetValue(action, out v) ? v : "";
+        }
+
+        // Actions may be bound to a key or to a mouse button ("MouseLeft"/"MouseRight"/"MouseMiddle").
+        public bool ActionDown(string action) { int m = MouseButtonFor(action); if (m >= 0) return _mouseDown[m]; Key k = KeyFor(action); return k != Key.Unknown && IsDown(k); }
+        public bool ActionPressed(string action) { int m = MouseButtonFor(action); if (m >= 0) return _mousePressed[m]; Key k = KeyFor(action); return k != Key.Unknown && WasPressed(k); }
+        public bool ActionReleased(string action) { int m = MouseButtonFor(action); if (m >= 0) return _mouseReleased[m]; Key k = KeyFor(action); return k != Key.Unknown && WasReleased(k); }
 
         /// <summary>WASD as a vector: X = right, Y = forward. Length is at most 1.</summary>
         public Vector2 MoveVector()
@@ -148,6 +174,14 @@ namespace BirdEngine.Input
         /// <summary>Simulates a press-and-release this frame.</summary>
         public void InjectKeyTap(Key k) { if (_down.Add(k)) _pressed.Add(k); _injected.Add(k); }
         public void InjectMouseDelta(Vector2 d) { _mouseDelta += d; }
+        /// <summary>Simulates a click of a mouse button this frame (automation: e.g. Attack bound to MouseLeft).</summary>
+        public void InjectMouseButton(int button, bool down)
+        {
+            if (button < 0 || button > 2) return;
+            if (down && !_mouseDown[button]) _mousePressed[button] = true;
+            if (!down && _mouseDown[button]) _mouseReleased[button] = true;
+            _mouseDown[button] = down;
+        }
         public void InjectMouse(Vector2 pos, bool leftDown)
         {
             _mousePos = pos;

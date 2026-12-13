@@ -8,8 +8,8 @@
     <Deterministic>true</Deterministic>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <NoWarn>$(NoWarn);CS1591;NU1701;CA1416</NoWarn>
-    <Version>0.1.0</Version>
-    <InformationalVersion>0.1 Beta</InformationalVersion>
+    <Version>0.2.0</Version>
+    <InformationalVersion>0.2 Beta</InformationalVersion>
     <Company>BIRD GAME Project</Company>
     <Product>BIRD GAME BETA GRAPHICS</Product>
     <Copyright>BIRD GAME Project</Copyright>

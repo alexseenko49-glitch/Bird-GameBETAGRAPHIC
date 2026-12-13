@@ -120,7 +120,7 @@ namespace BirdGame.UI
             float x0 = c.X, x1 = c.X + colW + 40 * s, y = c.Y;
             bool changed = false;
 
-            string[] presets = { L("set.low"), L("set.medium"), L("set.high"), L("set.ultra"), L("set.custom") };
+            string[] presets = { L("set.low"), L("set.medium"), L("set.high"), L("set.ultra"), L("set.super"), L("set.custom") }; // order = GraphicsPreset enum
             int p = _gui.Selector(new RectF(x0, y, colW, 36 * s), L("set.preset"), (int)g.Preset, presets);
             if (p != (int)g.Preset)
             {
