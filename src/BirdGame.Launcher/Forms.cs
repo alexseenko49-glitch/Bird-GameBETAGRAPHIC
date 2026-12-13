@@ -211,7 +211,7 @@ namespace BirdGame.Launcher
                 Localization.T("set.language") + ": " + Localization.LanguageNames[Array.IndexOf(Localization.Languages, _settings.Language) < 0 ? 0 : Array.IndexOf(Localization.Languages, _settings.Language)] + "\n" +
                 Localization.T("set.graphics") + ": " + g.Preset + ", " + g.ResolutionWidth + "×" + g.ResolutionHeight + ", " + (g.Fullscreen ? Localization.T("set.fullscreen") : Localization.T("set.windowed")) + "\n" +
                 Localization.T("set.master") + ": " + (int)(_settings.Audio.Master * 100) + "%   " + Localization.T("set.music") + ": " + (int)(_settings.Audio.Music * 100) + "%\n\n" +
-                Localization.T("menu.multiplayer_closed");
+                Localization.T("launcher.mp_info");
         }
 
         void OpenSettings()

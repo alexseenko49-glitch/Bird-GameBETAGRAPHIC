@@ -396,6 +396,7 @@ namespace BirdGame.Common
             { "launcher.recommended", new[] { "Recommended preset for this PC: {0}", "Рекомендуемый пресет для этого ПК: {0}", "Рекомендований пресет для цього ПК: {0}" } },
             { "launcher.exit_code", new[] { "The game closed with an error (code {0}). See the log: {1}", "Игра закрылась с ошибкой (код {0}). Журнал: {1}", "Гра закрилася з помилкою (код {0}). Журнал: {1}" } },
             { "launcher.open_logs", new[] { "Open data folder", "Открыть папку данных", "Відкрити теку даних" } },
+            { "launcher.mp_info", new[] { "Multiplayer: join servers on your network from the game's MULTIPLAYER menu, or create your own server (it runs on your PC while you play). Windows may ask to allow BIRD GAME through the firewall.", "Мультиплеер: заходите на серверы в вашей сети через меню МУЛЬТИПЛЕЕР в игре или создайте свой сервер (он работает на вашем ПК, пока вы играете). Windows может попросить разрешить BIRD GAME в брандмауэре.", "Мультиплеєр: заходьте на сервери у вашій мережі через меню МУЛЬТИПЛЕЄР у грі або створіть свій сервер (він працює на вашому ПК, поки ви граєте). Windows може попросити дозволити BIRD GAME у брандмауері." } },
             { "launcher.setup_done", new[] { "Setup complete! Press PLAY to start.", "Настройка завершена! Нажмите ИГРАТЬ.", "Налаштування завершено! Натисніть ГРАТИ." } },
         }; }
     }
