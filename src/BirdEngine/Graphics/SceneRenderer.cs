@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Numerics;
 using BirdEngine.Assets;
 using BirdGame.Common;
@@ -8,11 +9,15 @@ using Silk.NET.OpenGL;
 namespace BirdEngine.Graphics
 {
     /// <summary>
-    /// 3D world renderer. Usage per frame:
-    ///   renderer.Begin(camera, lighting, time);
+    /// 3D world renderer (forward, OpenGL 3.3 core). Usage per frame:
+    ///   renderer.Begin(camera, lighting, time);      // time must increase monotonically (drives wind, water, particles)
     ///   renderer.Draw(mesh, material, world);  /  renderer.DrawInstanced(mesh, material, transforms, count);
     ///   renderer.End();
-    /// Draw calls are queued and executed in End(): (shadow pass) -> sky -> opaque -> water/transparent -> post.
+    /// End() executes: cascaded sun shadows -> opaque (sorted by shader, distance, material) -> sky -> scene copy
+    /// (water refraction) -> water/transparent (back to front) -> particles -> post-processing (HDR, bloom, ACES,
+    /// grading, FXAA/MSAA) -> back buffer. With post-processing off (Low preset / unsupported) everything is rendered
+    /// straight into the back buffer with tonemapping done in the shaders.
+    /// Helpers for world code: IsVisible, CullInstances, DetailDensity, ViewDistance, QueuedCount, stats.
     /// </summary>
     public sealed partial class SceneRenderer : IDisposable
     {
@@ -23,17 +28,57 @@ namespace BirdEngine.Graphics
             public Matrix4x4 World;
             public Matrix4x4[] Instances;
             public int InstanceCount;
-            public float SortKey;
+            public Vector3 Center;
+            public float Radius;
+            public float ItemRadius;
+            public float DistSq;
+            public bool Visible;
+            public long Key;
         }
+
+        sealed class Prog
+        {
+            public ShaderProgram S;
+            public int Id;
+            public long FrameSet = -1;
+            public int LocModel = -1;
+            public int ShadowCascadeSet = -1;
+        }
+
+        // program ids (draw order of the opaque pass)
+        const int PLitInst = 0, PLit = 1, PUnlitInst = 2, PUnlit = 3, PTerrainInst = 4, PTerrain = 5, PWaterInst = 6, PWater = 7, ProgCount = 8;
+        const int UnitAlbedo = 0, UnitNormal = 1, UnitLayer0 = 2, UnitLayerN0 = 6, UnitShadow = 10, UnitSceneColor = 11, UnitSceneDepth = 12, UnitClouds = 13, UnitWaterNormal = 14;
+        static readonly string[] LayerNames = { "uLayer0", "uLayer1", "uLayer2", "uLayer3" };
+        static readonly string[] LayerNormalNames = { "uLayerN0", "uLayerN1", "uLayerN2", "uLayerN3" };
 
         readonly GL _gl;
         readonly AssetManager _assets;
         public GraphicsSettings Settings { get; private set; }
-        readonly List<DrawCmd> _opaque = new List<DrawCmd>(2048);
-        readonly List<DrawCmd> _transparent = new List<DrawCmd>(64);
+        readonly List<DrawCmd> _opaque = new List<DrawCmd>(4096);
+        readonly List<DrawCmd> _transparent = new List<DrawCmd>(128);
+        readonly Comparison<DrawCmd> _sortOpaque = (a, b) => a.Key.CompareTo(b.Key);
+        readonly Comparison<DrawCmd> _sortTransparent = (a, b) => b.DistSq.CompareTo(a.DistSq);
 
-        ShaderProgram _lit, _litInst, _terrain, _water, _sky, _unlit;
+        readonly Prog[] _progs = new Prog[ProgCount];
+        readonly Prog[] _shadowProgs = new Prog[4]; // 0 opaque, 1 opaque inst, 2 alpha, 3 alpha inst
+        ShaderProgram _sky, _particleShader;
         uint _emptyVao;
+        ShadowMap _shadow;
+        PostProcess _post;
+        uint _dummyShadowTex;
+        Texture2D _clouds, _waterNormal, _iceAlbedo, _iceNormal;
+        bool _hasIceTex;
+        long _frame;
+        float _dt = 1f / 60f;
+        bool _firstFrame = true;
+        bool _shadowsThisFrame;
+        bool _postThisFrame;
+        bool _sceneCopyThisFrame;
+        Vector2 _cloudOffset;
+        Material _lastMat;
+        int _lastProg = -1;
+        int _cullState = -1;
+        readonly Stopwatch _endWatch = new Stopwatch();
 
         /// <summary>Particle effects (bursts + ambient), simulated and drawn inside End().</summary>
         public ParticleSystem Particles { get; private set; } = new ParticleSystem();
@@ -42,159 +87,488 @@ namespace BirdEngine.Graphics
         public float Time { get; private set; }
         public int Width { get; private set; }
         public int Height { get; private set; }
-        /// <summary>Statistics for the last frame (debug overlay).</summary>
+        /// <summary>Statistics for the last frame (debug overlay). DrawCalls includes shadow, sky, particle and post passes.</summary>
         public int DrawCalls { get; private set; }
         public int Triangles { get; private set; }
+        public int ShadowDrawCalls { get; private set; }
+        /// <summary>CPU time spent in the last End() (ms).</summary>
+        public float LastEndMs { get; private set; }
+        /// <summary>Frame delta derived from Begin(time) (seconds, clamped).</summary>
+        public float FrameDelta { get { return _dt; } }
+        public bool ShadowsEnabled { get { return _shadow != null && _shadow.Valid; } }
+        public bool PostProcessingActive { get { return _post != null && _post.Active; } }
+        /// <summary>Number of draw commands queued since Begin (lets callers detect empty worlds).</summary>
+        public int QueuedCount { get { return _opaque.Count + _transparent.Count; } }
+        /// <summary>Current far distance (view distance setting unless the camera overrides it).</summary>
+        public float ViewDistance { get { return Camera != null ? Camera.Far : Settings.ViewDistance; } }
+        /// <summary>Density factor for optional detail (grass, small props, ambient particles): 0.4 low, 0.7 medium, 1 high.</summary>
+        public float DetailDensity { get { return Settings.EffectsQuality <= 0 ? 0.4f : Settings.EffectsQuality == 1 ? 0.7f : 1f; } }
+        /// <summary>Suggested max distance for small detail (grass, pebbles, flowers) in metres.</summary>
+        public float DetailDistance { get { return Settings.EffectsQuality <= 0 ? 45f : Settings.EffectsQuality == 1 ? 75f : 110f; } }
 
         public SceneRenderer(GL gl, AssetManager assets, GraphicsSettings settings)
         {
             _gl = gl; _assets = assets; Settings = settings;
             _assets.TextureQuality = settings.TextureQuality;
-            CompileShaders();
             _emptyVao = gl.GenVertexArray();
+            CompileShaders();
+            _shadow = new ShadowMap(gl);
+            _shadow.Configure(settings.ShadowQuality);
+            _post = new PostProcess(gl, assets, _emptyVao);
+            CreateDummyShadow();
+            LoadEnvironmentTextures();
+            Particles.Configure(settings.EffectsQuality);
         }
 
         void CompileShaders()
         {
-            string litV = _assets.Text("shaders/lit.vert"), litF = _assets.Text("shaders/lit.frag");
-            _lit = new ShaderProgram(_gl, "lit", litV, litF);
-            _litInst = new ShaderProgram(_gl, "lit_instanced", litV, litF, new Dictionary<string, string> { { "INSTANCED", "1" } });
-            _terrain = new ShaderProgram(_gl, "terrain", litV, litF, new Dictionary<string, string> { { "TERRAIN", "1" } });
-            _water = new ShaderProgram(_gl, "water", litV, litF, new Dictionary<string, string> { { "WATER", "1" } });
-            _unlit = new ShaderProgram(_gl, "unlit", litV, litF, new Dictionary<string, string> { { "UNLIT", "1" } });
-            _sky = new ShaderProgram(_gl, "sky", _assets.Text("shaders/sky.vert"), _assets.Text("shaders/sky.frag"));
+            const string V = "shaders/lit.vert", F = "shaders/lit.frag";
+            Make(PLit, "lit", V, F);
+            Make(PLitInst, "lit_instanced", V, F, "INSTANCED");
+            Make(PTerrain, "terrain", V, F, "TERRAIN");
+            Make(PTerrainInst, "terrain_instanced", V, F, "TERRAIN", "INSTANCED");
+            Make(PWater, "water", V, F, "WATER");
+            Make(PWaterInst, "water_instanced", V, F, "WATER", "INSTANCED");
+            Make(PUnlit, "unlit", V, F, "UNLIT");
+            Make(PUnlitInst, "unlit_instanced", V, F, "UNLIT", "INSTANCED");
+            _shadowProgs[0] = MakeShadow("shadow", false, false);
+            _shadowProgs[1] = MakeShadow("shadow_inst", true, false);
+            _shadowProgs[2] = MakeShadow("shadow_alpha", false, true);
+            _shadowProgs[3] = MakeShadow("shadow_alpha_inst", true, true);
+            _sky = ShaderLibrary.Create(_gl, _assets, "sky", "shaders/sky.vert", "shaders/sky.frag");
+            _sky.Use(); _sky.Set("uClouds", UnitClouds);
+            _particleShader = ShaderLibrary.Create(_gl, _assets, "particles", "shaders/particle.vert", "shaders/particle.frag");
         }
 
-        /// <summary>Re-read GraphicsSettings (after the player changes them).</summary>
+        void Make(int id, string name, string v, string f, params string[] defines)
+        {
+            var s = ShaderLibrary.Create(_gl, _assets, name, v, f, defines);
+            s.Use();
+            s.Set("uAlbedo", UnitAlbedo); s.Set("uNormalMap", UnitNormal);
+            for (int i = 0; i < 4; i++) { s.Set(LayerNames[i], UnitLayer0 + i); s.Set(LayerNormalNames[i], UnitLayerN0 + i); }
+            s.Set("uShadowMap", UnitShadow); s.Set("uSceneColor", UnitSceneColor); s.Set("uSceneDepth", UnitSceneDepth);
+            s.Set("uClouds", UnitClouds); s.Set("uWaterNormal", UnitWaterNormal);
+            _progs[id] = new Prog { S = s, Id = id, LocModel = s.Loc("uModel") };
+        }
+
+        Prog MakeShadow(string name, bool inst, bool alpha)
+        {
+            var defs = new List<string>();
+            if (inst) defs.Add("INSTANCED");
+            if (alpha) defs.Add("ALPHA_TEST");
+            var s = ShaderLibrary.Create(_gl, _assets, name, "shaders/shadow.vert", "shaders/shadow.frag", defs.ToArray());
+            s.Use(); s.Set("uAlbedo", UnitAlbedo);
+            return new Prog { S = s, LocModel = s.Loc("uModel") };
+        }
+
+        unsafe void CreateDummyShadow()
+        {
+            _dummyShadowTex = _gl.GenTexture();
+            _gl.BindTexture(TextureTarget.Texture2DArray, _dummyShadowTex);
+            uint one = 0xFFFFFFFF;
+            _gl.TexImage3D(TextureTarget.Texture2DArray, 0, InternalFormat.DepthComponent24, 1, 1, 1, 0, PixelFormat.DepthComponent, PixelType.UnsignedInt, &one);
+            _gl.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureMinFilter, (int)GLEnum.Nearest);
+            _gl.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureMagFilter, (int)GLEnum.Nearest);
+            _gl.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureCompareMode, (int)GLEnum.CompareRefToTexture);
+            _gl.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureCompareFunc, (int)GLEnum.Lequal);
+            _gl.BindTexture(TextureTarget.Texture2DArray, 0);
+            while (_gl.GetError() != GLEnum.NoError) { }
+        }
+
+        void LoadEnvironmentTextures()
+        {
+            _clouds = _assets.OptionalTexture("textures/sky/clouds.png") ?? ProceduralTextures.Clouds(_gl);
+            _waterNormal = _assets.OptionalTexture("textures/water/water_normal.png") ?? ProceduralTextures.WaterNormal(_gl);
+            _iceAlbedo = _assets.OptionalTexture("textures/water/ice_albedo.png");
+            _iceNormal = _assets.OptionalTexture("textures/water/ice_normal.png");
+            _hasIceTex = _iceAlbedo != null;
+        }
+
+        /// <summary>Re-read GraphicsSettings (after the player changes them). Applies live: shadows, AA, effects, view distance,
+        /// texture quality (for textures loaded afterwards).</summary>
         public void ApplySettings(GraphicsSettings settings)
         {
+            if (settings == null) return;
             Settings = settings;
             _assets.TextureQuality = settings.TextureQuality;
+            _shadow.Configure(settings.ShadowQuality);
+            Particles.Configure(settings.EffectsQuality);
+            _post.Configure(Width, Height, settings);
         }
 
         public void Resize(int w, int h) { Width = w; Height = h; }
 
         public void Begin(Camera camera, Lighting lighting, float time)
         {
-            Camera = camera; Lighting = lighting; Time = time;
+            Camera = camera; Lighting = lighting ?? new Lighting();
+            float dt = time - Time;
+            if (_firstFrame || dt < 0f || dt > 0.25f) dt = _firstFrame ? 1f / 60f : (dt < 0f ? 0f : 0.1f);
+            _firstFrame = false;
+            _dt = dt;
+            Time = time;
+            _frame++;
+            Mesh.FrameStamp = _frame;
             camera.Aspect = Height > 0 ? (float)Width / Height : 1f;
+            if (camera.UseViewDistanceSetting) camera.Far = Settings.ViewDistance;
             camera.Far = Math.Max(camera.Far, 50f);
             camera.UpdateFrustum();
             _opaque.Clear(); _transparent.Clear();
-            DrawCalls = 0; Triangles = 0;
+            DrawCalls = 0; Triangles = 0; ShadowDrawCalls = 0;
+            _shadowsThisFrame = _shadow.Valid && Lighting.SunDirection.Y > 0.02f && Lighting.SunIntensity > 0.05f;
+            _cloudOffset += Lighting.CloudSpeed * dt;
+            if (_cloudOffset.X > 1000f || _cloudOffset.Y > 1000f) _cloudOffset = Vector2.Zero;
+        }
+
+        static float MaxScale(ref Matrix4x4 m)
+        {
+            float a = m.M11 * m.M11 + m.M12 * m.M12 + m.M13 * m.M13;
+            float b = m.M21 * m.M21 + m.M22 * m.M22 + m.M23 * m.M23;
+            float c = m.M31 * m.M31 + m.M32 * m.M32 + m.M33 * m.M33;
+            return (float)Math.Sqrt(Math.Max(a, Math.Max(b, c)));
+        }
+
+        /// <summary>True if a world-space sphere is inside the view frustum and view distance (call between Begin and End).</summary>
+        public bool IsVisible(Vector3 center, float radius)
+        {
+            if (Camera == null) return true;
+            float maxD = Camera.Far + radius;
+            if (Vector3.DistanceSquared(center, Camera.Position) > maxD * maxD) return false;
+            return Camera.SphereVisible(center, radius);
+        }
+
+        /// <summary>
+        /// Copies the transforms of visible instances (frustum + maxDistance) from src into dst and returns the count.
+        /// itemRadius = bounding radius of one instance. Allocation-free; dst must be at least count long.
+        /// </summary>
+        public int CullInstances(Matrix4x4[] src, int count, Matrix4x4[] dst, float itemRadius, float maxDistance = 0f)
+        {
+            if (Camera == null) { Array.Copy(src, dst, count); return count; }
+            float maxD = maxDistance > 0 ? Math.Min(maxDistance, Camera.Far) : Camera.Far;
+            float maxD2 = (maxD + itemRadius) * (maxD + itemRadius);
+            Vector3 cp = Camera.Position;
+            int n = 0;
+            for (int i = 0; i < count; i++)
+            {
+                var p = new Vector3(src[i].M41, src[i].M42, src[i].M43);
+                if (Vector3.DistanceSquared(p, cp) > maxD2) continue;
+                if (!Camera.SphereVisible(p, itemRadius)) continue;
+                dst[n++] = src[i];
+            }
+            return n;
         }
 
         public void Draw(Mesh mesh, Material mat, Matrix4x4 world)
         {
-            if (mesh == null || mat == null) return;
+            if (mesh == null || mat == null || Camera == null) return;
             Vector3 c = Vector3.Transform(mesh.BoundsCenter, world);
-            float scale = Math.Max(new Vector3(world.M11, world.M12, world.M13).Length(), Math.Max(new Vector3(world.M21, world.M22, world.M23).Length(), new Vector3(world.M31, world.M32, world.M33).Length()));
-            if (!Camera.SphereVisible(c, mesh.BoundsRadius * scale + 0.5f)) return;
-            var cmd = new DrawCmd { Mesh = mesh, Mat = mat, World = world, SortKey = Vector3.DistanceSquared(c, Camera.Position) };
-            if (mat.Kind == MaterialKind.Water || mat.Opacity < 0.999f) _transparent.Add(cmd); else _opaque.Add(cmd);
+            float r = mesh.BoundsRadius * MaxScale(ref world) + 0.05f;
+            Queue(mesh, mat, world, null, 0, c, r, r);
         }
 
         /// <summary>Instanced draw. The array is read during End(), so do not modify it until then.</summary>
         public void DrawInstanced(Mesh mesh, Material mat, Matrix4x4[] transforms, int count)
         {
-            if (mesh == null || mat == null || count <= 0) return;
-            _opaque.Add(new DrawCmd { Mesh = mesh, Mat = mat, Instances = transforms, InstanceCount = count });
+            if (mesh == null || mat == null || transforms == null || count <= 0 || Camera == null) return;
+            count = Math.Min(count, transforms.Length);
+            float mnx = float.MaxValue, mny = float.MaxValue, mnz = float.MaxValue, mxx = float.MinValue, mxy = float.MinValue, mxz = float.MinValue;
+            float maxScale2 = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                float x = transforms[i].M41, y = transforms[i].M42, z = transforms[i].M43;
+                if (x < mnx) mnx = x; if (x > mxx) mxx = x;
+                if (y < mny) mny = y; if (y > mxy) mxy = y;
+                if (z < mnz) mnz = z; if (z > mxz) mxz = z;
+                float s2 = transforms[i].M11 * transforms[i].M11 + transforms[i].M12 * transforms[i].M12 + transforms[i].M13 * transforms[i].M13;
+                float s2y = transforms[i].M21 * transforms[i].M21 + transforms[i].M22 * transforms[i].M22 + transforms[i].M23 * transforms[i].M23;
+                if (s2 > maxScale2) maxScale2 = s2;
+                if (s2y > maxScale2) maxScale2 = s2y;
+            }
+            float scale = (float)Math.Sqrt(maxScale2);
+            float item = (mesh.BoundsCenter.Length() + mesh.BoundsRadius) * scale;
+            var mn = new Vector3(mnx, mny, mnz); var mx = new Vector3(mxx, mxy, mxz);
+            Vector3 c = (mn + mx) * 0.5f;
+            float r = (mx - mn).Length() * 0.5f + item;
+            Queue(mesh, mat, Matrix4x4.Identity, transforms, count, c, r, item);
         }
 
+        void Queue(Mesh mesh, Material mat, Matrix4x4 world, Matrix4x4[] inst, int count, Vector3 c, float r, float itemRadius)
+        {
+            float d2 = Vector3.DistanceSquared(c, Camera.Position);
+            float maxD = Camera.Far + r;
+            if (d2 > maxD * maxD) return;
+            bool visible = Camera.SphereVisible(c, r + 0.25f);
+            bool transparent = mat.Kind == MaterialKind.Water || mat.Opacity < 0.999f;
+            if (!visible)
+            {
+                if (transparent || !_shadowsThisFrame || !mat.CastShadows || mat.Kind == MaterialKind.Unlit) return;
+                float sd = _shadow.MaxDistance + r + 40f;
+                if (d2 > sd * sd) return;
+            }
+            var cmd = new DrawCmd { Mesh = mesh, Mat = mat, World = world, Instances = inst, InstanceCount = count, Center = c, Radius = r, ItemRadius = itemRadius, DistSq = d2, Visible = visible };
+            int prog = ProgramFor(mat, inst != null);
+            float dist = (float)Math.Sqrt(d2);
+            long bucket = Math.Min(255, (long)(Math.Log(1.0 + dist) * 24.0));
+            cmd.Key = ((long)prog << 56) | (bucket << 40) | (uint)mat.GetRenderId();
+            if (transparent) _transparent.Add(cmd); else _opaque.Add(cmd);
+        }
+
+        static int ProgramFor(Material m, bool inst)
+        {
+            switch (m.Kind)
+            {
+                case MaterialKind.Terrain: return inst ? PTerrainInst : PTerrain;
+                case MaterialKind.Water: return inst ? PWaterInst : PWater;
+                case MaterialKind.Unlit: return inst ? PUnlitInst : PUnlit;
+                default: return inst ? PLitInst : PLit;
+            }
+        }
+
+        // ------------------------------------------------------------------ End
         public void End()
         {
+            if (Camera == null) return;
+            _endWatch.Restart();
+            _lastMat = null; _lastProg = -1; _cullState = -1;
+            Particles.UpdateInternal(_dt, Camera, Lighting);
+
+            _postThisFrame = _post.Configure(Width, Height, Settings);
+            if (_shadowsThisFrame) RenderShadowPass();
+
+            // bind global textures for this frame
+            if (_shadowsThisFrame) _shadow.Bind(UnitShadow);
+            else { _gl.ActiveTexture(TextureUnit.Texture0 + UnitShadow); _gl.BindTexture(TextureTarget.Texture2DArray, _dummyShadowTex); }
+            _clouds.Bind(UnitClouds);
+            _waterNormal.Bind(UnitWaterNormal);
+
+            if (_postThisFrame) _post.BeginScene();
+            else { _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0); _gl.Viewport(0, 0, (uint)Width, (uint)Height); }
+            _gl.DepthMask(true);
+            _gl.ClearColor(0f, 0f, 0f, 1f);
+            _gl.Clear(_postThisFrame ? (ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit) : ClearBufferMask.DepthBufferBit);
             _gl.Enable(EnableCap.DepthTest);
             _gl.DepthFunc(DepthFunction.Lequal);
-            _gl.Enable(EnableCap.CullFace);
-            _gl.CullFace(TriangleFace.Back);
             _gl.Disable(EnableCap.Blend);
+            _sceneCopyThisFrame = false;
+
+            _opaque.Sort(_sortOpaque);
+            for (int i = 0; i < _opaque.Count; i++) if (_opaque[i].Visible) Execute(_opaque[i]);
 
             DrawSky();
 
-            foreach (var cmd in _opaque) Execute(cmd);
+            if (_transparent.Count > 0)
+            {
+                bool hasWater = false;
+                for (int i = 0; i < _transparent.Count; i++) if (_transparent[i].Mat.Kind == MaterialKind.Water) { hasWater = true; break; }
+                if (hasWater && _postThisFrame)
+                {
+                    RenderTarget copy;
+                    if (_post.CopySceneForRefraction(out copy))
+                    {
+                        _sceneCopyThisFrame = true;
+                        copy.BindColor(UnitSceneColor);
+                        copy.BindDepth(UnitSceneDepth);
+                    }
+                }
+                _transparent.Sort(_sortTransparent);
+                _gl.Enable(EnableCap.Blend);
+                _gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
+                _gl.DepthMask(false);
+                _lastMat = null; _lastProg = -1;
+                for (int i = 0; i < _transparent.Count; i++) Execute(_transparent[i]);
+                _gl.DepthMask(true);
+                _gl.Disable(EnableCap.Blend);
+            }
 
-            _transparent.Sort((a, b) => b.SortKey.CompareTo(a.SortKey));
-            _gl.Enable(EnableCap.Blend);
-            _gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
-            _gl.DepthMask(false);
-            foreach (var cmd in _transparent) Execute(cmd);
+            int pdc = Particles.RenderInternal(_gl, _particleShader, this);
+            DrawCalls += pdc;
+
+            if (_postThisFrame)
+            {
+                _post.Finish(Lighting, Width, Height);
+                DrawCalls += 3 + _post.BloomLevels * 2;
+            }
+            // leave a clean state for the UI
+            _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
+            _gl.Viewport(0, 0, (uint)Width, (uint)Height);
             _gl.DepthMask(true);
             _gl.Disable(EnableCap.Blend);
             _gl.Enable(EnableCap.CullFace);
+            _gl.CullFace(TriangleFace.Back);
+            _gl.ActiveTexture(TextureUnit.Texture0);
+            _gl.BindVertexArray(0);
+            _endWatch.Stop();
+            LastEndMs = (float)_endWatch.Elapsed.TotalMilliseconds;
         }
 
-        void DrawSky()
+        // ------------------------------------------------------------------ shadows
+        void RenderShadowPass()
         {
-            _gl.DepthMask(false);
-            _gl.Disable(EnableCap.DepthTest);
-            _sky.Use();
-            Matrix4x4 vp = Camera.View * Camera.Projection, inv;
-            Matrix4x4.Invert(vp, out inv);
-            _sky.Set("uInvViewProj", inv);
-            _sky.Set("uCameraPos", Camera.Position);
-            SetCommon(_sky);
-            _gl.BindVertexArray(_emptyVao);
-            _gl.DrawArrays(PrimitiveType.Triangles, 0, 3);
-            _gl.DepthMask(true);
+            _shadow.Update(Camera, Lighting.SunDirection);
             _gl.Enable(EnableCap.DepthTest);
+            _gl.DepthFunc(DepthFunction.Lequal);
+            _gl.DepthMask(true);
+            _gl.Disable(EnableCap.Blend);
+            _gl.Enable(EnableCap.PolygonOffsetFill);
+            _gl.PolygonOffset(1.6f, 4f);
+            var windParams = new Vector3(Lighting.WindDirection, Lighting.WindStrength);
+            for (int c = 0; c < _shadow.Cascades; c++)
+            {
+                _shadow.BeginCascade(c);
+                Prog current = null;
+                Material lastMat = null;
+                int cull = -1;
+                for (int i = 0; i < _opaque.Count; i++)
+                {
+                    var cmd = _opaque[i];
+                    var m = cmd.Mat;
+                    if (!m.CastShadows || m.Kind == MaterialKind.Unlit || m.Kind == MaterialKind.Water) continue;
+                    if (c > 0 && m.Kind == MaterialKind.Foliage && cmd.ItemRadius < 1.2f) continue; // grass/small plants only in the first cascade
+                    if (!_shadow.SphereInCascade(c, cmd.Center, cmd.Radius)) continue;
+                    bool alpha = m.AlphaCutoff > 0f && m.Albedo != null;
+                    bool inst = cmd.Instances != null;
+                    var p = _shadowProgs[(alpha ? 2 : 0) + (inst ? 1 : 0)];
+                    if (p != current)
+                    {
+                        current = p;
+                        p.S.Use();
+                        if (p.ShadowCascadeSet != c || p.FrameSet != _frame)
+                        {
+                            p.S.Set("uLightViewProj", _shadow.ViewProj[c]);
+                            p.S.Set("uTime", Time);
+                            p.S.Set("uWindParams", windParams);
+                            p.ShadowCascadeSet = c; p.FrameSet = _frame;
+                        }
+                        lastMat = null;
+                    }
+                    if (m != lastMat)
+                    {
+                        p.S.Set("uWind", m.Wind);
+                        if (alpha)
+                        {
+                            m.Albedo.Bind(UnitAlbedo);
+                            p.S.Set("uAlphaCutoff", m.AlphaCutoff);
+                            p.S.Set("uUVScale", m.UVScale);
+                            p.S.Set("uTintAlpha", m.Tint.W);
+                        }
+                        lastMat = m;
+                    }
+                    int wantCull = (m.DoubleSided || m.Kind == MaterialKind.Foliage) ? 0 : 1;
+                    if (wantCull != cull) { if (wantCull == 1) _gl.Enable(EnableCap.CullFace); else _gl.Disable(EnableCap.CullFace); cull = wantCull; }
+                    if (inst)
+                    {
+                        cmd.Mesh.DrawInstanced(cmd.Instances, cmd.InstanceCount);
+                        Triangles += cmd.Mesh.IndexCount / 3 * cmd.InstanceCount;
+                    }
+                    else
+                    {
+                        SetModel(p, ref cmd.World);
+                        cmd.Mesh.Draw();
+                        Triangles += cmd.Mesh.IndexCount / 3;
+                    }
+                    ShadowDrawCalls++;
+                }
+            }
+            _gl.Disable(EnableCap.PolygonOffsetFill);
+            _gl.Enable(EnableCap.CullFace);
+            DrawCalls += ShadowDrawCalls;
         }
 
+        unsafe void SetModel(Prog p, ref Matrix4x4 m)
+        {
+            if (p.LocModel < 0) return;
+            fixed (Matrix4x4* ptr = &m) _gl.UniformMatrix4(p.LocModel, 1, false, (float*)ptr);
+        }
+
+        // ------------------------------------------------------------------ main pass
         void SetCommon(ShaderProgram s)
         {
             var L = Lighting;
             s.Set("uView", Camera.View);
             s.Set("uProj", Camera.Projection);
             s.Set("uCameraPos", Camera.Position);
-            s.Set("uSunDir", Vector3.Normalize(L.SunDirection));
+            s.Set("uCamForward", Camera.Forward);
+            Vector3 sun = L.SunDirection.LengthSquared() > 1e-8f ? Vector3.Normalize(L.SunDirection) : Vector3.UnitY;
+            s.Set("uSunDir", sun);
             s.Set("uSunColor", L.SunColor * L.SunIntensity);
-            s.Set("uSkyZenith", L.SkyZenith);
-            s.Set("uSkyHorizon", L.SkyHorizon);
+            s.Set("uSunTint", L.SunColor);
+            s.Set("uSkyZenith", ToLinear(L.SkyZenith));
+            s.Set("uSkyHorizon", ToLinear(L.SkyHorizon));
             s.Set("uAmbientSky", L.AmbientSky);
             s.Set("uAmbientGround", L.AmbientGround);
-            s.Set("uFogColor", L.FogColor);
-            s.Set("uFogDensity", L.FogDensity);
+            s.Set("uFogColor", ToLinear(L.FogColor));
+            s.Set("uFogParams", new Vector4(L.FogDensity, L.FogHeightDensity, L.FogHeightFalloff, L.FogBaseHeight));
+            s.Set("uFarDistance", Camera.Far);
             s.Set("uTime", Time);
             s.Set("uExposure", L.Exposure);
+            s.Set("uDirectOut", _postThisFrame && _post.Hdr ? 0 : 1);
+            s.Set("uNight", Smooth(0.06f, -0.12f, sun.Y));
+            s.Set("uStars", Smooth(0.02f, -0.16f, sun.Y));
+            s.Set("uCloudParams", new Vector4(_cloudOffset, L.CloudCoverage, L.CloudOpacity));
+            s.Set("uWindParams", new Vector3(L.WindDirection, L.WindStrength));
+            s.Set("uDetail", Settings.EffectsQuality <= 0 ? 0 : Settings.EffectsQuality >= 2 || Settings.TextureQuality >= 2 ? 2 : 1);
+            // shadows
+            if (_shadowsThisFrame)
+            {
+                s.Set("uShadowCount", _shadow.Cascades);
+                s.Set("uShadowMatrix", _shadow.ViewProj, _shadow.Cascades);
+                s.Set("uCascadeFar", _shadow.CascadeFar);
+                s.Set("uShadowTexel", _shadow.TexelWorld);
+                s.Set("uShadowTaps", _shadow.PcfTaps);
+                s.Set("uShadowMapSize", (float)_shadow.Size);
+            }
+            else s.Set("uShadowCount", 0);
+            s.Set("uHasSceneCopy", _sceneCopyThisFrame ? 1 : 0);
+            s.Set("uScreenSize", new Vector2(Width, Height));
+            s.Set("uNearFar", new Vector2(Camera.Near, Camera.Far));
+            s.Set("uHasIceTex", _hasIceTex ? 1 : 0);
+        }
+
+        internal void SetParticleUniforms(ShaderProgram s) { SetCommon(s); _lastProg = -1; }
+
+        static Vector3 ToLinear(Vector3 c)
+        {
+            return new Vector3((float)Math.Pow(Math.Max(c.X, 0), 2.2), (float)Math.Pow(Math.Max(c.Y, 0), 2.2), (float)Math.Pow(Math.Max(c.Z, 0), 2.2));
+        }
+
+        static float Smooth(float e0, float e1, float x) { float k = (x - e0) / (e1 - e0); k = k < 0 ? 0 : k > 1 ? 1 : k; return k * k * (3 - 2 * k); }
+
+        void DrawSky()
+        {
+            _gl.DepthMask(false);
+            _gl.DepthFunc(DepthFunction.Lequal);
+            _gl.Disable(EnableCap.CullFace);
+            _sky.Use();
+            Matrix4x4 vp = Camera.View * Camera.Projection, inv;
+            Matrix4x4.Invert(vp, out inv);
+            _sky.Set("uInvViewProj", inv);
+            SetCommon(_sky);
+            _gl.BindVertexArray(_emptyVao);
+            _gl.DrawArrays(PrimitiveType.Triangles, 0, 3);
+            DrawCalls++;
+            _gl.DepthMask(true);
+            _gl.Enable(EnableCap.CullFace);
+            _cullState = 1;
+            _lastProg = -1;
         }
 
         void Execute(DrawCmd cmd)
         {
             var m = cmd.Mat;
-            ShaderProgram s;
-            switch (m.Kind)
+            int pid = ProgramFor(m, cmd.Instances != null);
+            var p = _progs[pid];
+            var s = p.S;
+            if (pid != _lastProg)
             {
-                case MaterialKind.Terrain: s = _terrain; break;
-                case MaterialKind.Water: s = _water; break;
-                case MaterialKind.Unlit: s = _unlit; break;
-                default: s = cmd.Instances != null ? _litInst : _lit; break;
+                s.Use();
+                _lastProg = pid;
+                _lastMat = null;
+                if (p.FrameSet != _frame || m.Kind == MaterialKind.Water) { SetCommon(s); p.FrameSet = _frame; }
             }
-            s.Use();
-            SetCommon(s);
-            s.Set("uModel", cmd.World);
-            s.Set("uTint", m.Tint);
-            s.Set("uRoughness", m.Roughness);
-            s.Set("uAlphaCutoff", m.AlphaCutoff);
-            s.Set("uWind", m.Wind);
-            s.Set("uUVScale", m.UVScale);
-            s.Set("uEmissive", m.Emissive);
-            s.Set("uOpacity", m.Opacity);
-            s.Set("uFrozen", m.Frozen);
-            s.Set("uFoliage", m.Kind == MaterialKind.Foliage ? 1 : 0);
-
-            (m.Albedo ?? _assets.White).Bind(0); s.Set("uAlbedo", 0);
-            (m.Normal ?? _assets.FlatNormal).Bind(1); s.Set("uNormalMap", 1);
-            if (m.Kind == MaterialKind.Terrain)
+            if (m != _lastMat)
             {
-                for (int i = 0; i < 4; i++)
-                {
-                    (m.Layers[i] ?? _assets.White).Bind(2 + i); s.Set("uLayer" + i, 2 + i);
-                    s.Set("uLayerScale" + i, m.LayerUVScale[i]);
-                }
+                ApplyMaterial(s, m);
+                _lastMat = m;
             }
-
-            bool doubleSided = m.DoubleSided || m.Kind == MaterialKind.Foliage;
-            if (doubleSided) _gl.Disable(EnableCap.CullFace); else _gl.Enable(EnableCap.CullFace);
-
             if (cmd.Instances != null)
             {
                 cmd.Mesh.DrawInstanced(cmd.Instances, cmd.InstanceCount);
@@ -202,15 +576,80 @@ namespace BirdEngine.Graphics
             }
             else
             {
+                SetModel(p, ref cmd.World);
                 cmd.Mesh.Draw();
                 Triangles += cmd.Mesh.IndexCount / 3;
             }
             DrawCalls++;
         }
 
+        void ApplyMaterial(ShaderProgram s, Material m)
+        {
+            s.Set("uTint", m.Tint);
+            s.Set("uRoughness", m.Roughness);
+            s.Set("uMetallic", m.Metallic);
+            s.Set("uAlphaCutoff", m.AlphaCutoff);
+            s.Set("uWind", m.Wind);
+            s.Set("uUVScale", m.UVScale);
+            s.Set("uEmissive", m.Emissive);
+            s.Set("uOpacity", m.Opacity);
+            s.Set("uFrozen", m.Frozen);
+            s.Set("uFoliage", m.Kind == MaterialKind.Foliage ? 1 : 0);
+            s.Set("uRim", m.Rim);
+            s.Set("uSparkle", m.Sparkle);
+            s.Set("uAO", m.AO);
+            s.Set("uVertexAO", m.VertexAO ? 1 : 0);
+            s.Set("uNormalStrength", m.NormalStrength);
+            s.Set("uTranslucency", m.Kind == MaterialKind.Foliage ? m.Translucency : 0f);
+            bool hasNormal = m.Normal != null && Settings.EffectsQuality > 0;
+            s.Set("uHasNormalMap", hasNormal ? 1 : 0);
+            if (m.Kind == MaterialKind.Water)
+            {
+                (m.Albedo ?? _iceAlbedo ?? _assets.White).Bind(UnitAlbedo);
+                (m.Normal ?? _iceNormal ?? _assets.FlatNormal).Bind(UnitNormal);
+                s.Set("uHasIceTex", (m.Albedo != null || _hasIceTex) ? 1 : 0);
+            }
+            else
+            {
+                (m.Albedo ?? _assets.White).Bind(UnitAlbedo);
+                if (hasNormal) m.Normal.Bind(UnitNormal);
+            }
+            if (m.Kind == MaterialKind.Terrain)
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    (m.Layers[i] ?? _assets.White).Bind(UnitLayer0 + i);
+                    (m.LayerNormals[i] ?? _assets.FlatNormal).Bind(UnitLayerN0 + i);
+                }
+                var sc = m.LayerUVScale;
+                s.Set("uLayerScale", new Vector4(sc.Length > 0 ? sc[0] : 0.08f, sc.Length > 1 ? sc[1] : 0.06f, sc.Length > 2 ? sc[2] : 0.05f, sc.Length > 3 ? sc[3] : 0.08f));
+            }
+            int wantCull = (m.DoubleSided || m.Kind == MaterialKind.Foliage || m.Kind == MaterialKind.Water) ? 0 : 1;
+            if (wantCull != _cullState)
+            {
+                if (wantCull == 1) _gl.Enable(EnableCap.CullFace); else _gl.Disable(EnableCap.CullFace);
+                _cullState = wantCull;
+            }
+        }
+
+        /// <summary>One-line stats for debug overlays (allocates a string - call at most a few times per second).</summary>
+        public string StatsText()
+        {
+            return "draws " + DrawCalls + " (shadow " + ShadowDrawCalls + ")  tris " + (Triangles / 1000) + "k  end " + LastEndMs.ToString("0.0") + "ms  particles " + Particles.ActiveCount
+                + (PostProcessingActive ? "  post" + (_post.Hdr ? " HDR" : " LDR") + (_post.Samples > 0 ? " MSAA" + _post.Samples : "") + (_post.Fxaa ? " FXAA" : "") : "  direct")
+                + (ShadowsEnabled ? "  shadows " + _shadow.Cascades + "x" + _shadow.Size : "");
+        }
+
         public void Dispose()
         {
-            foreach (var s in new[] { _lit, _litInst, _terrain, _water, _sky, _unlit }) if (s != null) s.Dispose();
+            foreach (var p in _progs) if (p != null) p.S.Dispose();
+            foreach (var p in _shadowProgs) if (p != null) p.S.Dispose();
+            if (_sky != null) _sky.Dispose();
+            if (_particleShader != null) _particleShader.Dispose();
+            if (_shadow != null) _shadow.Dispose();
+            if (_post != null) _post.Dispose();
+            Particles.DisposeInternal();
+            if (_dummyShadowTex != 0) { _gl.DeleteTexture(_dummyShadowTex); _dummyShadowTex = 0; }
         }
     }
 }

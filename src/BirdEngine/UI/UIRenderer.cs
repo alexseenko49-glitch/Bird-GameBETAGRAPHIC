@@ -145,6 +145,19 @@ namespace BirdEngine.UI
             Quad(big, -2f / r.W, -2f / r.H, 1f + 2f / r.W, 1f + 2f / r.H, color, color, new Vector4(radius, r.W, r.H, 2f));
         }
 
+        /// <summary>Diagonal light sweep clipped to a rounded rect. position 0..1 moves the band from left to right (outside values hide it).</summary>
+        public void FillSheen(RectF r, float radius, float position, Vector4 color)
+        {
+            if (position <= -0.249f || position >= 1.24f) return;
+            SetTexture(_white);
+            float enc = Math.Max(0f, Math.Min(0.999f, (position + 0.5f) / 2f));
+            var big = r.Inflate(1f);
+            Quad(big, -1f / r.W, -1f / r.H, 1f + 1f / r.W, 1f + 1f / r.H, color, color, new Vector4(radius, r.W, r.H, 3f + enc));
+        }
+
+        /// <summary>Soft circle (radius r) - knobs, dots.</summary>
+        public void FillCircle(Vector2 c, float r, Vector4 color) { FillRoundedRect(new RectF(c.X - r, c.Y - r, 2 * r, 2 * r), r, color); }
+
         public void StrokeRect(RectF r, float t, Vector4 color)
         {
             FillRect(new RectF(r.X, r.Y, r.W, t), color);
@@ -220,6 +233,15 @@ namespace BirdEngine.UI
         /// <summary>Draws text. pos is the top-left (or top-center/right per align) of the line box. Supports '\n'.</summary>
         public void DrawText(string text, Vector2 pos, float size, Vector4 color, TextAlign align = TextAlign.Left, bool bold = false)
         {
+            DrawTextEx(text, pos, size, color, color, align, bold, 0f);
+        }
+
+        /// <summary>
+        /// Text with a vertical gradient across each line box (top color -> bottom color) and extra letter spacing
+        /// (tracking, in pixels). Used for logos and headings.
+        /// </summary>
+        public void DrawTextEx(string text, Vector2 pos, float size, Vector4 top, Vector4 bottom, TextAlign align = TextAlign.Left, bool bold = false, float tracking = 0f)
+        {
             if (string.IsNullOrEmpty(text)) return;
             var font = bold ? Bold : Regular;
             var atlas = font.Get(size);
@@ -227,9 +249,10 @@ namespace BirdEngine.UI
             float lineH = (atlas.Ascent - atlas.Descent + atlas.LineGap) * k;
             SetTexture(atlas.Texture);
             float y = pos.Y;
+            bool grad = top != bottom;
             foreach (string line in text.Split('\n'))
             {
-                float w = MeasureLine(font, atlas, line) * k;
+                float w = MeasureLine(font, atlas, line) * k + tracking * Math.Max(0, line.Length - 1);
                 float x = align == TextAlign.Left ? pos.X : align == TextAlign.Center ? pos.X - w * 0.5f : pos.X - w;
                 x = (float)Math.Round(x);
                 float baseline = (float)Math.Round(y + atlas.Ascent * k);
@@ -239,12 +262,18 @@ namespace BirdEngine.UI
                     int cp = ch;
                     Font.Glyph g;
                     if (!atlas.Glyphs.TryGetValue(cp, out g) && !atlas.Glyphs.TryGetValue('?', out g)) continue;
-                    if (prev >= 0) x += font.Kern(atlas, prev, cp) * k;
+                    if (prev >= 0) x += font.Kern(atlas, prev, cp) * k + tracking;
                     if (g.W > 0)
                     {
                         var r = new RectF(x + g.XOff * k, baseline + g.YOff * k, g.W * k, g.H * k);
                         if (_quadCount >= MaxQuads) Flush();
-                        Quad(r, g.U0, g.V0, g.U1, g.V1, color, color, Vector4.Zero);
+                        Vector4 ct = top, cb = top;
+                        if (grad)
+                        {
+                            float t0 = MathUtil.MathX.Clamp01((r.Y - y) / lineH), t1 = MathUtil.MathX.Clamp01((r.Bottom - y) / lineH);
+                            ct = Vector4.Lerp(top, bottom, t0); cb = Vector4.Lerp(top, bottom, t1);
+                        }
+                        Quad(r, g.U0, g.V0, g.U1, g.V1, ct, cb, Vector4.Zero);
                     }
                     x += g.Advance * k;
                     prev = cp;
@@ -253,12 +282,39 @@ namespace BirdEngine.UI
             }
         }
 
+        /// <summary>Text with an outline of the given thickness (8 offset copies) and an optional soft shadow.</summary>
+        public void DrawTextOutlined(string text, Vector2 pos, float size, Vector4 top, Vector4 bottom, Vector4 outline, float thickness, TextAlign align = TextAlign.Left, bool bold = true, float tracking = 0f, float shadow = 0f)
+        {
+            if (shadow > 0f)
+            {
+                var sc = new Vector4(0, 0, 0, 0.35f * outline.W);
+                DrawTextEx(text, pos + new Vector2(shadow * 0.4f, shadow), size, sc, sc, align, bold, tracking);
+            }
+            for (int i = 0; i < 8; i++)
+            {
+                double a = i * Math.PI / 4;
+                var o = new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * thickness;
+                DrawTextEx(text, pos + o, size, outline, outline, align, bold, tracking);
+            }
+            DrawTextEx(text, pos, size, top, bottom, align, bold, tracking);
+        }
+
         /// <summary>Text with a soft drop shadow (good over 3D backgrounds).</summary>
         public void DrawTextShadow(string text, Vector2 pos, float size, Vector4 color, TextAlign align = TextAlign.Left, bool bold = false, float offset = 2f)
         {
             DrawText(text, pos + new Vector2(offset, offset), size, new Vector4(0, 0, 0, color.W * 0.55f), align, bold);
             DrawText(text, pos, size, color, align, bold);
         }
+
+        /// <summary>Text width including tracking (see DrawTextEx).</summary>
+        public float MeasureTextWidth(string text, float size, bool bold, float tracking)
+        {
+            if (string.IsNullOrEmpty(text)) return 0f;
+            return MeasureText(text, size, bold).X + tracking * Math.Max(0, text.Length - 1);
+        }
+
+        /// <summary>Current clip rectangle (or the whole screen).</summary>
+        public RectF CurrentClip { get { return _clips.Count > 0 ? _clips.Peek() : new RectF(0, 0, Width, Height); } }
 
         public Vector2 MeasureText(string text, float size, bool bold = false)
         {

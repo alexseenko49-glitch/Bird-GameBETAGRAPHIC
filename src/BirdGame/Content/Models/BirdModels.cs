@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using BirdEngine.Graphics;
+using BirdGame.Content.Geometry;
 
 namespace BirdGame.Content.Models
 {
@@ -8,46 +10,53 @@ namespace BirdGame.Content.Models
     /// CONTRACT (owned by the 3D Model agent). Builds procedural bird models.
     /// Species ids — playable: parrot, hummingbird, eagle, raven, ostrich, pigeon.
     ///              NPC: blue_jay, woodpecker, owl, robin, wild_goose, magpie.
-    /// TEMPORARY STUB: returns a simple placeholder until the Model agent implements real models.
+    /// Geometry comes from the shared parametric builder (BirdBuilder) driven by per-species BirdSpec parameters (BirdCatalog).
+    /// lod 0: playable species at "Hi" quality (&lt;= 6k triangles), NPC species at "Mid" (&lt;= 2.5k); lod 1: distant LOD (&lt;= 600).
+    /// Building is CPU-only (no GL calls) — safe on any thread. Cache the result (see BirdModelCache).
     /// </summary>
     public static class BirdModels
     {
         public static readonly string[] Playable = { "parrot", "hummingbird", "eagle", "raven", "ostrich", "pigeon" };
         public static readonly string[] Npc = { "blue_jay", "woodpecker", "owl", "robin", "wild_goose", "magpie" };
+        public static readonly string[] AccessoryIds = { "acc_top_hat", "acc_crown", "acc_scarf", "acc_sunglasses", "acc_bow_tie", "acc_flower", "acc_headphones", "acc_party_hat" };
 
         public static BirdModelData Build(string speciesId, BirdAppearance appearance = null)
         {
-            var m = new BirdModelData { SpeciesId = speciesId };
-            var body = new MeshData();
-            AddEllipsoid(body, Vector3.Zero, new Vector3(0.1f, 0.1f, 0.16f), new Vector4(0.6f, 0.6f, 0.6f, 1));
-            m.Parts.Add(new BirdPart { Name = "body", Parent = -1, Pivot = new Vector3(0, 0.15f, 0), Mesh = body });
-            var head = new MeshData();
-            AddEllipsoid(head, Vector3.Zero, new Vector3(0.06f, 0.06f, 0.06f), new Vector4(0.6f, 0.6f, 0.6f, 1));
-            m.Parts.Add(new BirdPart { Name = "head", Parent = 0, Pivot = new Vector3(0, 0.08f, 0.13f), Mesh = head });
-            return m;
+            return Build(speciesId, appearance, 0);
         }
+
+        public static BirdModelData Build(string speciesId, BirdAppearance appearance, int lod)
+        {
+            var spec = BirdCatalog.Get(speciesId);
+            var pal = spec.Palette.Clone();
+            if (appearance != null)
+            {
+                if (appearance.PrimaryColor.HasValue) pal.Recolor(spec.PrimarySlots, appearance.PrimaryColor.Value);
+                if (appearance.SecondaryColor.HasValue) pal.Recolor(spec.SecondarySlots, appearance.SecondaryColor.Value);
+            }
+            BirdQuality q = lod >= 1 ? BirdQuality.Low : spec.Playable ? BirdQuality.Hi : BirdQuality.Mid;
+            var model = BirdBuilder.Build(spec, pal, q, lod);
+            if (speciesId != null && speciesId != spec.Id) model.SpeciesId = speciesId;
+            if (appearance != null)
+                foreach (var acc in appearance.Accessories)
+                    BirdAccessories.Attach(model, acc, lod >= 1);
+            return model;
+        }
+
+        /// <summary>Recommended render scale for gameplay (hummingbird 3x, robin 1.6x, others 1x).</summary>
+        public static float DisplayScale(string speciesId) { return BirdCatalog.Get(speciesId).DisplayScale; }
+
+        /// <summary>Species wing-beat frequency in Hz.</summary>
+        public static float FlapFrequency(string speciesId) { return BirdCatalog.Get(speciesId).FlapHz; }
+
+        public static bool CanFly(string speciesId) { return BirdCatalog.Get(speciesId).CanFly; }
+
+        public static string DisplayName(string speciesId) { return BirdCatalog.Get(speciesId).Name; }
 
         /// <summary>Utility for model builders: UV-sphere ellipsoid.</summary>
         public static void AddEllipsoid(MeshData m, Vector3 center, Vector3 radii, Vector4 color, int seg = 12, int rings = 8)
         {
-            int start = m.VertexCount;
-            for (int r = 0; r <= rings; r++)
-            {
-                float v = (float)r / rings, phi = v * (float)Math.PI;
-                for (int s = 0; s <= seg; s++)
-                {
-                    float u = (float)s / seg, th = u * (float)Math.PI * 2;
-                    var n = new Vector3((float)(Math.Sin(phi) * Math.Sin(th)), (float)Math.Cos(phi), (float)(Math.Sin(phi) * Math.Cos(th)));
-                    var p = center + n * radii;
-                    m.AddVertex(p, Vector3.Normalize(n / radii), new Vector2(u, v), color);
-                }
-            }
-            for (int r = 0; r < rings; r++)
-                for (int s = 0; s < seg; s++)
-                {
-                    int a = start + r * (seg + 1) + s, b = a + seg + 1;
-                    m.AddTriangle(a, b, a + 1); m.AddTriangle(a + 1, b, b + 1);
-                }
+            MeshKit.Ellipsoid(m, center, radii, color, seg, rings);
         }
     }
 }

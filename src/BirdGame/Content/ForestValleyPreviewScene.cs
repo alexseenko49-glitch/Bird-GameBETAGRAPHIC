@@ -1,0 +1,123 @@
+using System;
+using System.Diagnostics;
+using System.Numerics;
+using BirdEngine.Core;
+using BirdEngine.Graphics;
+using BirdEngine.UI;
+using BirdGame.Content.Geometry;
+using BirdGame.Content.Models;
+using BirdGame.Core;
+using BirdGame.World;
+
+namespace BirdGame.Content
+{
+    /// <summary>
+    /// Forest Valley preview (developer scene). Fly-through camera (WASD + mouse drag, Shift fast) or preset views:
+    /// --set view=overview|forest|winter|plains|lake|spawn|ground  --set cam=x,y,z --set look=x,y,z --set time=0.42
+    /// Shows generation time, draw calls and triangles. A few NPC birds are drawn to check scale.
+    /// </summary>
+    public sealed class ForestValleyPreviewScene : Scene
+    {
+        ForestValley _valley;
+        readonly Camera _cam = new Camera();
+        readonly Lighting _light = new Lighting();
+        float _t, _yaw, _pitch;
+        Vector3 _pos;
+        double _genMs, _gpuMs;
+        BirdModelCache _birds;
+        BirdAnimator[] _anims;
+        Material _birdMat;
+
+        public override void Enter()
+        {
+            var args = GameArgs.Current;
+            var sw = Stopwatch.StartNew();
+            _valley = new ForestValley((int)args.GetFloat("seed", 1337));
+            _genMs = sw.Elapsed.TotalMilliseconds;
+            sw.Restart();
+            _valley.LoadGraphics(Engine);
+            _gpuMs = sw.Elapsed.TotalMilliseconds;
+            BirdGame.Common.Log.Info(string.Format("ForestValley: generate {0:0} ms, LoadGraphics {1:0} ms, {2} perches, {3} nests, {4} lakes, {5} resource spawns",
+                _genMs, _gpuMs, _valley.Perches.Count, _valley.Nests.Count, _valley.Lakes.Count, _valley.ResourceSpawns.Count));
+            _light.TimeOfDay = args.GetFloat("time", 0.42f);
+            string view = args.Get("view", "overview");
+            Vector3 look;
+            switch (view)
+            {
+                case "forest": _pos = new Vector3(-380, 0, -60); look = new Vector3(-300, 0, 20); _pos.Y = _valley.GetHeight(_pos.X, _pos.Z) + 28; look.Y = _valley.GetHeight(look.X, look.Z) + 8; break;
+                case "winter": _pos = new Vector3(-60, 0, -170); look = new Vector3(10, 0, -20); _pos.Y = _valley.GetHeight(_pos.X, _pos.Z) + 35; look.Y = _valley.GetHeight(look.X, look.Z); break;
+                case "plains": _pos = new Vector3(260, 0, -120); look = new Vector3(400, 0, 40); _pos.Y = _valley.GetHeight(_pos.X, _pos.Z) + 14; look.Y = _valley.GetHeight(look.X, look.Z) + 3; break;
+                case "lake": { var l = _valley.Lakes[Math.Min(_valley.Lakes.Count - 1, (int)args.GetFloat("lake", 0))]; _pos = l.Center + new Vector3(l.Radius * 1.6f, 0, l.Radius * 1.2f); _pos.Y = _valley.GetHeight(_pos.X, _pos.Z) + 9; look = l.Center + new Vector3(0, 1, 0); break; }
+                case "spawn": _pos = _valley.PlayerSpawn + new Vector3(4, 2.5f, -5); look = _valley.PlayerSpawn + new Vector3(0, 0.6f, 0); break;
+                case "ground": _pos = new Vector3(-330, 0, 40); _pos.Y = _valley.GetHeight(_pos.X, _pos.Z) + 1.8f; look = _pos + new Vector3(30, 2, 10); break;
+                default: _pos = new Vector3(0, 330, 560); look = new Vector3(0, 0, 0); break;
+            }
+            if (args.Has("cam")) _pos = ParseV(args.Get("cam"), _pos);
+            if (args.Has("look")) look = ParseV(args.Get("look"), look);
+            Vector3 d = Vector3.Normalize(look - _pos);
+            _yaw = F.Atan2(d.X, d.Z); _pitch = (float)Math.Asin(d.Y);
+            _birdMat = BirdMaterials.Create(Engine);
+            _birds = new BirdModelCache(Engine.GL);
+            _anims = new BirdAnimator[12];
+        }
+
+        static Vector3 ParseV(string s, Vector3 def)
+        {
+            var p = s.Split(',');
+            if (p.Length != 3) return def;
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            return new Vector3(float.Parse(p[0], ci), float.Parse(p[1], ci), float.Parse(p[2], ci));
+        }
+
+        public override void Update(float dt)
+        {
+            _t += dt;
+            var inp = Engine.Input;
+            if (inp.MouseDown(1) || inp.MouseDown(0)) { _yaw -= inp.MouseDelta.X * 0.004f; _pitch = F.Clamp(_pitch - inp.MouseDelta.Y * 0.004f, -1.5f, 1.5f); }
+            Vector3 fwd = new Vector3(F.Sin(_yaw) * F.Cos(_pitch), F.Sin(_pitch), F.Cos(_yaw) * F.Cos(_pitch));
+            Vector3 right = Vector3.Normalize(Vector3.Cross(fwd, Vector3.UnitY));
+            float sp = inp.IsDown(Silk.NET.Input.Key.ShiftLeft) ? 120f : 25f;
+            if (inp.IsDown(Silk.NET.Input.Key.W)) _pos += fwd * sp * dt;
+            if (inp.IsDown(Silk.NET.Input.Key.S)) _pos -= fwd * sp * dt;
+            if (inp.IsDown(Silk.NET.Input.Key.D)) _pos += right * sp * dt;
+            if (inp.IsDown(Silk.NET.Input.Key.A)) _pos -= right * sp * dt;
+            if (inp.WasPressed(Silk.NET.Input.Key.Escape)) Engine.Quit();
+            for (int i = 0; i < _anims.Length; i++)
+                if (_anims[i] != null) _anims[i].Update(dt, new BirdAnimParams { Mode = BirdLocomotion.Idle, FlapRate = 1 });
+        }
+
+        public override void Render(float dt)
+        {
+            Vector3 fwd = new Vector3(F.Sin(_yaw) * F.Cos(_pitch), F.Sin(_pitch), F.Cos(_yaw) * F.Cos(_pitch));
+            _cam.Position = _pos; _cam.Target = _pos + fwd;
+            _cam.Near = 0.1f; _cam.Far = Math.Max(400f, Engine.Settings.Graphics.ViewDistance); _cam.FovDegrees = 65f;
+            var r = Engine.Renderer;
+            r.Begin(_cam, _light, _t);
+            _valley.Render(r, _cam, _t);
+            // a few birds around the spawn nest to check scale
+            string[] ids = { "robin", "blue_jay", "pigeon", "parrot", "raven", "eagle" };
+            for (int i = 0; i < ids.Length; i++)
+            {
+                var inst = _birds.Get(ids[i]);
+                if (_anims[i] == null) { _anims[i] = new BirdAnimator(inst.Model); _anims[i].Desync(i); }
+                Vector3 p = _valley.PlayerSpawn + new Vector3(-2.5f + i * 1.0f, 0, 2f);
+                p.Y = _valley.GetGroundHeight(p.X, p.Z);
+                inst.Draw(r, _birdMat, Matrix4x4.CreateScale(inst.Model.DisplayScale) * Matrix4x4.CreateRotationY(2.6f) * Matrix4x4.CreateTranslation(p), _anims[i]);
+            }
+            r.End();
+            var ui = Engine.UI;
+            ui.Begin(Engine.Width, Engine.Height);
+            float s = ui.Scale;
+            ui.DrawTextShadow(string.Format("FOREST VALLEY PREVIEW  gen {0:0} ms + gpu {1:0} ms   draws {2}  tris {3:0.0}k   region {4}   pos {5:0},{6:0},{7:0}",
+                _genMs, _gpuMs, r.DrawCalls, r.Triangles / 1000f, _valley.GetRegion(_pos.X, _pos.Z), _pos.X, _pos.Y, _pos.Z), new Vector2(12 * s, 10 * s), 15 * s, Vector4.One);
+            ui.End();
+            if (Engine.FrameCount % 120 == 30) BirdGame.Common.Log.Info("Valley frame: draws " + r.DrawCalls + ", tris " + r.Triangles);
+        }
+
+        public override void Exit()
+        {
+            if (_valley != null) _valley.Dispose();
+            if (_birds != null) _birds.Dispose();
+        }
+    }
+}

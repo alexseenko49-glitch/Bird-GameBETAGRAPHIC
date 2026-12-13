@@ -20,6 +20,10 @@ namespace BirdGame.Content.Models
         public Vector3 Pivot;
         /// <summary>Geometry relative to the pivot.</summary>
         public MeshData Mesh;
+        /// <summary>Optional alternative meshes (wing fold levels; index = round(fold * (n-1))). Null for rigid parts.</summary>
+        public MeshData[] MeshVariants;
+        /// <summary>Optional pivot per variant (wing tips: wrist position per fold level).</summary>
+        public Vector3[] PivotVariants;
     }
 
     public sealed class BirdModelData
@@ -32,6 +36,33 @@ namespace BirdGame.Content.Models
         public float Length = 0.35f;
         /// <summary>Wingspan (m).</summary>
         public float Wingspan = 0.5f;
+
+        /// <summary>Recommended render scale for gameplay visibility (hummingbird/robin are tiny in reality).</summary>
+        public float DisplayScale = 1f;
+        /// <summary>Species wing-beat frequency (Hz) at FlapRate 1.</summary>
+        public float FlapFrequency = 5f;
+        public bool CanFly = true;
+        /// <summary>0 = full detail, 1 = distant LOD.</summary>
+        public int Lod;
+        /// <summary>Rest body pitch (nose up, radians) when standing.</summary>
+        public float PosturePitch;
+        /// <summary>Fold value of each wing mesh variant (0 = spread, 1 = folded).</summary>
+        public float[] FoldLevels;
+        public BirdSpec Spec;
+        public BirdPalette Palette;
+        public LoftShape Body;
+        public LegRig LegL, LegR;
+        public BirdAnchors Anchors;
+
+        public int TriangleCount
+        {
+            get
+            {
+                int n = 0;
+                foreach (var p in Parts) if (p.Mesh != null) n += p.Mesh.TriangleCount;
+                return n;
+            }
+        }
 
         public int IndexOf(string name)
         {

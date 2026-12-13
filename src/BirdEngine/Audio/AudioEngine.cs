@@ -7,6 +7,10 @@ namespace BirdEngine.Audio
 {
     public enum AudioBus { Music, Effects, Environment, UI }
 
+    /// <summary>Auto = WinMM device on Windows, silent real-time null output elsewhere. Silent = always null output.
+    /// Offline = no output thread at all; audio advances only through <see cref="AudioEngine.RenderOffline"/> (tests/tools).</summary>
+    public enum AudioOutputMode { Auto, Silent, Offline }
+
     /// <summary>Handle to a playing voice. Default (Id 0) = invalid / nothing playing.</summary>
     public struct SoundHandle
     {
@@ -27,18 +31,21 @@ namespace BirdEngine.Audio
         readonly AssetManager _assets;
         AudioSettings _settings;
 
-        public AudioEngine(AssetManager assets, AudioSettings settings)
+        public AudioEngine(AssetManager assets, AudioSettings settings) : this(assets, settings, AudioOutputMode.Auto) { }
+
+        public AudioEngine(AssetManager assets, AudioSettings settings, AudioOutputMode mode)
         {
             _assets = assets;
-            _settings = settings;
-            Microphone = new Microphone(settings);
+            _settings = settings ?? new AudioSettings();
+            _mode = mode;
+            Microphone = new Microphone(_settings);
             InitBackend();
         }
 
         public AudioSettings Settings { get { return _settings; } }
         public Microphone Microphone { get; private set; }
 
-        public void ApplySettings(AudioSettings settings) { _settings = settings; Microphone.ApplySettings(settings); }
+        public void ApplySettings(AudioSettings settings) { if (settings == null) return; _settings = settings; Microphone.ApplySettings(settings); ApplyBusGains(); }
 
         /// <summary>Play a non-positional sound.</summary>
         public SoundHandle Play(string id, AudioBus bus = AudioBus.Effects, float volume = 1f, float pitch = 1f, float pan = 0f, bool loop = false)
@@ -53,6 +60,49 @@ namespace BirdEngine.Audio
         }
 
         public void PlayUI(string id) { Play(id, AudioBus.UI, 0.8f); }
+
+        /// <summary>Looping ambience bed on the Environment bus with a fade-in. Stop it with Stop(handle, fadeSeconds).</summary>
+        public SoundHandle PlayAmbience(string id, float volume = 1f, float fadeInSeconds = 2f)
+        {
+            return PlayInternal(id, AudioBus.Environment, volume, 1f, 0f, true, false, Vector3.Zero, 0, 0, fadeInSeconds);
+        }
+
+        /// <summary>Looping 3D sound (stream, lake...) with a fade-in.</summary>
+        public SoundHandle PlayLoopAt(string id, Vector3 position, AudioBus bus = AudioBus.Environment, float volume = 1f, float minDistance = 4f, float maxDistance = 80f, float fadeInSeconds = 1f)
+        {
+            return PlayInternal(id, bus, volume, 1f, 0f, true, true, position, minDistance, maxDistance, fadeInSeconds);
+        }
+
+        /// <summary>Ramps a voice's volume over 'seconds' (click-free).</summary>
+        public void FadeTo(SoundHandle h, float volume, float seconds) { FadeToInternal(h, volume, seconds); }
+
+        /// <summary>Plays several tracks in rotation with crossfades (e.g. gameplay music). PlayMusic("music/forest_valley")
+        /// does the same automatically for numbered tracks music/forest_valley_1.._N.</summary>
+        public void PlayMusicPlaylist(string[] ids, float crossfadeSeconds = 3f, bool shuffle = false, float volume = 1f) { PlayPlaylistInternal(ids, crossfadeSeconds, shuffle, volume); }
+
+        /// <summary>Id of the track that is actually playing (differs from CurrentMusic for playlists), or null.</summary>
+        public string CurrentMusicTrack { get; private set; }
+
+        /// <summary>Decode sounds in the background now so their first Play has no delay.</summary>
+        public void Preload(params string[] ids) { PreloadInternal(ids); }
+
+        /// <summary>True if the id resolves to at least one file.</summary>
+        public bool Exists(string id) { return ExistsInternal(id); }
+
+        /// <summary>Minimum time between two plays of the same id (default 0.05 s; UI 0.03 s). Prevents machine-gun repeats.</summary>
+        public void SetCooldown(string id, float seconds) { SetCooldownInternal(id, seconds); }
+
+        public void StopAll(float fadeOutSeconds = 0.1f) { StopAllInternal(fadeOutSeconds); }
+
+        /// <summary>Voices currently mixed (including fading ones).</summary>
+        public int ActiveVoiceCount { get { return ActiveVoiceCountInternal(); } }
+
+        /// <summary>Name of the output backend in use.</summary>
+        public string OutputName { get { return OutputNameInternal(); } }
+
+        /// <summary>Offline mode only: advances the engine by 'seconds' (calling Update in 10 ms steps) and returns the
+        /// mixed interleaved stereo output at 44.1 kHz. Useful for unit tests and tools.</summary>
+        public float[] RenderOffline(float seconds) { return RenderOfflineInternal(seconds); }
 
         /// <summary>Crossfade to a music track (streamed). Playing the current track again does nothing.</summary>
         public void PlayMusic(string id, float crossfadeSeconds = 2f, bool loop = true, float volume = 1f) { PlayMusicInternal(id, crossfadeSeconds, loop, volume); }

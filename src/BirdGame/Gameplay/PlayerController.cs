@@ -1,0 +1,431 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using BirdEngine.MathUtil;
+using BirdGame.World;
+
+namespace BirdGame.Gameplay
+{
+    /// <summary>World queries needed by the bird physics (implemented on top of ForestValley; tests use a flat world).</summary>
+    public interface IWorldQuery
+    {
+        /// <summary>Walkable height (terrain or ice).</summary>
+        float GroundHeight(float x, float z);
+        float TerrainHeight(float x, float z);
+        bool Water(float x, float z, out float surface, out bool frozen);
+        bool ResolveCollision(ref Vector3 position, float radius);
+        float Ceiling { get; }
+    }
+
+    /// <summary>IWorldQuery backed by the Forest Valley map.</summary>
+    public sealed class ValleyWorld : IWorldQuery
+    {
+        readonly ForestValley _v;
+        public ValleyWorld(ForestValley v) { _v = v; }
+        public float GroundHeight(float x, float z) { return _v.GetGroundHeight(x, z); }
+        public float TerrainHeight(float x, float z) { return _v.GetHeight(x, z); }
+        public bool Water(float x, float z, out float surface, out bool frozen) { return _v.GetWater(x, z, out surface, out frozen); }
+        public bool ResolveCollision(ref Vector3 position, float radius) { return _v.ResolveCollision(ref position, radius); }
+        public float Ceiling { get { return _v.FlightCeiling; } }
+    }
+
+    public struct PlayerInput
+    {
+        /// <summary>X = right, Y = forward (WASD).</summary>
+        public Vector2 Move;
+        /// <summary>Camera yaw in radians (0 = +Z).</summary>
+        public float CameraYaw;
+        public bool FlyHeld, FlyPressed, DescendHeld, SprintHeld, AbilityPressed;
+    }
+
+    public enum PlayerEvent { TookOff, Landed, HardLanding, Jumped, Flap, Footstep, Splash, EnterWater, AbilityUsed, AbilityDenied, DivePullUp, Bump, Exhausted }
+
+    public enum MoveState { Ground, Air, Swim }
+
+    /// <summary>
+    /// Third-person bird physics: walking/running, jumping, take-off, flapping, gliding with lift/drag, banking,
+    /// boosting, landing, wading/swimming, stamina use and the six active abilities. Pure logic (no GL), unit tested.
+    /// </summary>
+    public sealed class PlayerController
+    {
+        public const float Gravity = 9.81f;
+
+        public readonly BirdSpecies Species;
+        public readonly SurvivalStats Stats;
+        public readonly AbilityState Ability;
+        readonly IWorldQuery _world;
+
+        public Vector3 Position;
+        public Vector3 Velocity;
+        public float Yaw;
+        public MoveState State = MoveState.Ground;
+        /// <summary>Forward air speed (m/s) while flying.</summary>
+        public float AirSpeed;
+        public float Bank { get; private set; }
+        public float BodyPitch { get; private set; }
+        public bool Flapping { get; private set; }
+        public bool Boosting { get; private set; }
+        public bool Sprinting { get; private set; }
+        public bool Hovering { get; private set; }
+        public bool Diving { get { return Ability.Def.Kind == AbilityKind.SkyDive && Ability.IsActive; } }
+        public bool Exhausted { get; private set; }
+        public bool Wading { get; private set; }
+        public float TimeInState { get; private set; }
+        /// <summary>Standing height of the bird model (m), for water depth checks.</summary>
+        public float BodyHeight = 0.3f;
+        /// <summary>Events produced by the last Update (sounds, particles, achievements).</summary>
+        public readonly List<PlayerEvent> Events = new List<PlayerEvent>();
+        public float LastImpactSpeed { get; private set; }
+        /// <summary>Distance flown during the last update (m).</summary>
+        public float FlownThisFrame { get; private set; }
+
+        float _vy;
+        float _stepAccum, _flapAccum;
+        float _boostTimer;     // Sky Dive pull-up boost
+        float _hoverTimer;     // Air Brake hover
+        Vector3 _dashDir;
+        float _yawRate;
+
+        public PlayerController(BirdSpecies species, IWorldQuery world, Vector3 spawn)
+        {
+            Species = species;
+            _world = world;
+            Stats = new SurvivalStats(species);
+            Ability = new AbilityState(species.Ability);
+            Position = spawn;
+            Position.Y = Math.Max(Position.Y, world.GroundHeight(spawn.X, spawn.Z));
+        }
+
+        public bool Airborne { get { return State == MoveState.Air; } }
+        public float HorizontalSpeed { get { return new Vector2(Velocity.X, Velocity.Z).Length(); } }
+        public Vector3 Forward { get { return new Vector3((float)Math.Sin(Yaw), 0, (float)Math.Cos(Yaw)); } }
+
+        /// <summary>Starts in the air (save games, --set fly=1).</summary>
+        public void StartFlying(float height)
+        {
+            if (!Species.CanFly) return;
+            State = MoveState.Air;
+            Position.Y = Math.Max(Position.Y, _world.GroundHeight(Position.X, Position.Z) + height);
+            AirSpeed = Species.FlySpeed;
+            _vy = 0;
+            TimeInState = 1f;
+        }
+
+        public void Teleport(Vector3 p, float yaw)
+        {
+            Position = p; Yaw = yaw; Velocity = Vector3.Zero; AirSpeed = 0; _vy = 0;
+            State = MoveState.Ground;
+            Position.Y = Math.Max(Position.Y, _world.GroundHeight(p.X, p.Z));
+        }
+
+        float Floor(out bool liquid, out float waterDepth)
+        {
+            float wh; bool frozen;
+            float ground = _world.GroundHeight(Position.X, Position.Z);
+            liquid = false; waterDepth = 0;
+            if (_world.Water(Position.X, Position.Z, out wh, out frozen) && !frozen && wh > ground)
+            {
+                waterDepth = wh - ground;
+                liquid = true;
+                if (waterDepth > BodyHeight * 0.55f) return wh - BodyHeight * 0.3f; // floating
+            }
+            return ground;
+        }
+
+        public void Update(float dt, PlayerInput input)
+        {
+            Events.Clear();
+            FlownThisFrame = 0;
+            if (dt <= 0) return;
+            TimeInState += dt;
+            Ability.Update(dt);
+            if (_boostTimer > 0) _boostTimer -= dt;
+            if (_hoverTimer > 0) _hoverTimer -= dt;
+
+            if (Stats.Stamina <= 0.01f && !Exhausted) { Exhausted = true; Events.Add(PlayerEvent.Exhausted); }
+            if (Exhausted && Stats.Stamina >= Stats.MaxStamina * 0.25f) Exhausted = false;
+
+            if (input.AbilityPressed) TryAbility(input);
+
+            if (State == MoveState.Air) UpdateAir(dt, input);
+            else UpdateGround(dt, input);
+
+            Vector3 before = Position;
+            if (_world.ResolveCollision(ref Position, Species.Radius))
+            {
+                float sp = State == MoveState.Air ? AirSpeed : HorizontalSpeed;
+                if (sp > 12f)
+                {
+                    Events.Add(PlayerEvent.Bump);
+                    LastImpactSpeed = sp;
+                    Stats.Damage((sp - 12f) * 0.8f, DamageCause.Impact);
+                    AirSpeed *= 0.4f;
+                    Velocity *= 0.4f;
+                }
+            }
+        }
+
+        // =================== Abilities ===================
+        void TryAbility(PlayerInput input)
+        {
+            var r = Ability.TryActivate(State == MoveState.Air);
+            if (r != AbilityResult.Activated) { Events.Add(PlayerEvent.AbilityDenied); return; }
+            Events.Add(PlayerEvent.AbilityUsed);
+            var d = Ability.Def;
+            switch (d.Kind)
+            {
+                case AbilityKind.QuickDash:
+                    {
+                        Vector3 wish = WishDir(input);
+                        _dashDir = wish.LengthSquared() > 0.01f ? wish : Forward;
+                        if (State == MoveState.Air)
+                        {
+                            Yaw = (float)Math.Atan2(_dashDir.X, _dashDir.Z);
+                            AirSpeed = Math.Max(AirSpeed, Species.FlySpeed) + d.Power;
+                        }
+                        else Velocity = new Vector3(_dashDir.X, 0, _dashDir.Z) * (d.Power * 0.6f) + new Vector3(0, Velocity.Y, 0);
+                        break;
+                    }
+                case AbilityKind.AirBrake:
+                    AirSpeed *= d.Power;
+                    _vy = 0;
+                    Yaw = input.CameraYaw;
+                    _hoverTimer = d.Duration;
+                    break;
+                case AbilityKind.SkyDive:
+                    _vy = Math.Min(_vy, -4f);
+                    break;
+            }
+        }
+
+        void EndDive()
+        {
+            Ability.EndEffect();
+            AirSpeed = Math.Max(AirSpeed, Species.MaxFlySpeed * 1.1f);
+            _vy = 3f;
+            _boostTimer = 3f;
+            Events.Add(PlayerEvent.DivePullUp);
+        }
+
+        Vector3 WishDir(PlayerInput input)
+        {
+            float cy = input.CameraYaw;
+            var fwd = new Vector3((float)Math.Sin(cy), 0, (float)Math.Cos(cy));
+            var right = new Vector3(-(float)Math.Cos(cy), 0, (float)Math.Sin(cy));
+            Vector3 w = fwd * input.Move.Y + right * input.Move.X;
+            float l = w.Length();
+            return l > 1f ? w / l : w;
+        }
+
+        // =================== Ground / water ===================
+        void UpdateGround(float dt, PlayerInput input)
+        {
+            bool liquid; float depth;
+            float floor = Floor(out liquid, out depth);
+            bool swimming = liquid && depth > BodyHeight * 0.55f;
+            Wading = liquid && !swimming;
+            var newState = swimming ? MoveState.Swim : MoveState.Ground;
+            if (newState != State) { if (newState == MoveState.Swim) Events.Add(PlayerEvent.EnterWater); State = newState; TimeInState = 0; }
+
+            Vector3 wish = WishDir(input);
+            bool moving = wish.LengthSquared() > 0.01f;
+            bool powerSprint = Ability.Def.Kind == AbilityKind.PowerSprint && Ability.IsActive;
+            Sprinting = moving && input.SprintHeld && !Exhausted && !swimming && Stats.Stamina > 0;
+            float speed = Sprinting ? Species.SprintSpeed : Species.WalkSpeed;
+            if (powerSprint) speed = Species.SprintSpeed * Ability.Def.Power;
+            if (Wading) speed *= 0.6f;
+            if (swimming) speed *= 0.55f;
+
+            Vector3 target = wish * speed;
+            Vector3 hv = new Vector3(Velocity.X, 0, Velocity.Z);
+            bool dashing = Ability.Def.Kind == AbilityKind.QuickDash && Ability.IsActive;
+            if (!dashing)
+            {
+                float accel = _vy == 0 ? (moving ? 10f : 14f) : 2.5f; // less control mid-jump
+                hv = MathX.Damp(hv, target, accel, dt);
+            }
+            if (moving) Yaw = MathX.DampAngle(Yaw, (float)Math.Atan2(wish.X, wish.Z), Species.Id == "ostrich" ? 8f : 12f, dt);
+
+            // stamina
+            float regenMul = Stats.StaminaRegenMultiplier;
+            if (Sprinting && !powerSprint) Stats.SpendStamina(Species.SprintCost * dt);
+            else if (moving) Stats.RestoreStamina(Species.StaminaRegen * Species.WalkRegenFactor * regenMul * dt);
+            else Stats.RestoreStamina(Species.StaminaRegen * regenMul * dt);
+            if (Sprinting && powerSprint) Stats.RestoreStamina(Species.StaminaRegen * 0.5f * regenMul * dt);
+
+            // vertical: jumping / falling / following the ground
+            bool onFloor = Position.Y <= floor + 0.05f && _vy <= 0;
+            if (input.FlyPressed && (onFloor || swimming))
+            {
+                if (Species.CanFly && !Exhausted && Stats.Stamina > 4f)
+                {
+                    State = MoveState.Air; TimeInState = 0;
+                    _vy = Species.TakeOffVelocity;
+                    AirSpeed = Math.Max(hv.Length(), 2.5f);
+                    Stats.SpendStamina(5f);
+                    Events.Add(PlayerEvent.TookOff);
+                    if (swimming) Events.Add(PlayerEvent.Splash);
+                    Velocity = hv + Vector3.UnitY * _vy;
+                    Position += Velocity * dt;
+                    return;
+                }
+                if (!Species.CanFly && !swimming && Stats.Stamina > 3f)
+                {
+                    _vy = Species.JumpVelocity;
+                    Stats.SpendStamina(3f);
+                    Events.Add(PlayerEvent.Jumped);
+                    onFloor = false;
+                }
+            }
+
+            if (!onFloor || _vy > 0)
+            {
+                _vy -= Gravity * dt;
+                Position.Y += _vy * dt;
+                if (Position.Y <= floor)
+                {
+                    if (_vy < -9f) { Events.Add(PlayerEvent.Landed); LastImpactSpeed = -_vy; }
+                    Position.Y = floor; _vy = 0;
+                }
+            }
+            else
+            {
+                // follow the ground; step down slopes, otherwise start falling
+                if (Position.Y - floor < 0.6f || swimming) Position.Y = MathX.Damp(Position.Y, floor, 25f, dt);
+                if (Position.Y < floor) Position.Y = floor;
+                _vy = 0;
+            }
+
+            Position += hv * dt;
+            Velocity = new Vector3(hv.X, _vy, hv.Z);
+
+            float hs = hv.Length();
+            if ((onFloor || swimming) && hs > 0.3f)
+            {
+                _stepAccum += hs * dt;
+                float stride = swimming ? Species.Stride * 3f : Species.Stride * (Sprinting ? 1.4f : 1f);
+                if (_stepAccum >= stride) { _stepAccum = 0; Events.Add(swimming || Wading ? PlayerEvent.Splash : PlayerEvent.Footstep); }
+            }
+
+            Bank = MathX.Damp(Bank, 0, 8f, dt);
+            BodyPitch = MathX.Damp(BodyPitch, 0, 8f, dt);
+            Flapping = false; Boosting = false; Hovering = false;
+            if (!Species.CanFly && Species.Id == "ostrich" && !onFloor) Flapping = true; // flaps wings when jumping
+        }
+
+        // =================== Flight ===================
+        void UpdateAir(float dt, PlayerInput input)
+        {
+            var s = Species;
+            float regenMul = Stats.StaminaRegenMultiplier;
+            Wading = false;
+            bool diving = Diving;
+            bool braking = _hoverTimer > 0;
+
+            // ---- steering ----
+            bool steering = input.Move.LengthSquared() > 0.01f || input.FlyHeld || diving;
+            float turnRad = s.TurnRate * MathX.Deg2Rad;
+            if (AirSpeed < 4f) turnRad *= 1.8f; // tight turns when slow / hovering
+            float prevYaw = Yaw;
+            if (steering)
+            {
+                float targetYaw = input.CameraYaw - input.Move.X * 0.9f;
+                float delta = MathX.WrapAngle(targetYaw - Yaw);
+                float maxStep = turnRad * dt;
+                Yaw = MathX.WrapAngle(Yaw + MathX.Clamp(delta, -maxStep, maxStep));
+            }
+            _yawRate = MathX.Damp(_yawRate, MathX.WrapAngle(Yaw - prevYaw) / dt, 10f, dt);
+            Bank = MathX.Damp(Bank, MathX.Clamp(-_yawRate / Math.Max(0.5f, turnRad) * 0.8f, -0.9f, 0.9f), 6f, dt);
+
+            // ---- forward speed ----
+            bool wantBoost = input.SprintHeld && input.Move.Y > 0.1f && !Exhausted && Stats.Stamina > 0;
+            Boosting = wantBoost && !diving;
+            float target;
+            if (diving) target = Ability.Def.Power * 0.75f;
+            else if (_boostTimer > 0) target = s.MaxFlySpeed * 1.1f;
+            else if (Boosting) target = s.MaxFlySpeed;
+            else if (input.Move.Y > 0.1f) target = s.FlySpeed;
+            else if (input.Move.Y < -0.1f) target = s.CanHover ? 0f : s.FlySpeed * 0.45f;
+            else target = s.CanHover && input.FlyHeld ? s.FlySpeed * 0.3f : s.FlySpeed * 0.75f; // gliding
+            float accel = AirSpeed > target ? 0.8f : (braking ? 4f : 1.6f);
+            AirSpeed = MathX.Damp(AirSpeed, target, accel, dt);
+            if (_vy < 0) AirSpeed += -_vy * 0.18f * dt; // trading height for speed
+            if (braking) AirSpeed = Math.Min(AirSpeed, s.FlySpeed * 0.5f);
+
+            // ---- vertical ----
+            bool canFlap = !Exhausted && Stats.Stamina > 0;
+            Flapping = false; Hovering = false;
+            float vyTarget;
+            if (diving)
+            {
+                vyTarget = -Ability.Def.Power * 0.8f;
+                if (input.FlyPressed) { EndDive(); vyTarget = 3f; }
+            }
+            else if (braking) { vyTarget = 0f; Hovering = true; }
+            else if (input.FlyHeld && canFlap)
+            {
+                vyTarget = s.ClimbRate;
+                Flapping = true;
+                Stats.SpendStamina(s.FlapCost * dt);
+            }
+            else if (input.DescendHeld)
+            {
+                vyTarget = -Math.Max(8f, s.FlySpeed * 0.6f);
+            }
+            else if (s.CanHover && AirSpeed < 3.5f && canFlap)
+            {
+                vyTarget = 0f; Hovering = true; Flapping = true;
+                Stats.SpendStamina(s.FlapCost * 0.5f * dt);
+            }
+            else
+            {
+                // gliding: lift ~ speed^2, so slow birds sink fast (stall)
+                float ratio = s.FlySpeed / Math.Max(AirSpeed, 2f);
+                vyTarget = -Math.Min(14f, s.GlideSink * ratio * ratio);
+                if (!Boosting) Stats.RestoreStamina(s.GlideRegen * regenMul * dt);
+            }
+            if (Boosting) { Stats.SpendStamina(s.BoostCost * dt); Flapping = true; }
+            if (_boostTimer > 0) Flapping = false;
+            if (input.FlyPressed && !canFlap && !diving) Events.Add(PlayerEvent.Exhausted);
+            _vy = MathX.Damp(_vy, vyTarget, diving ? 2.2f : 3.2f, dt);
+
+            if (Flapping)
+            {
+                _flapAccum += dt * s.FlapSoundRate * (Boosting ? 1.4f : 1f);
+                if (_flapAccum >= 1f) { _flapAccum -= 1f; Events.Add(PlayerEvent.Flap); }
+            }
+            else _flapAccum = 0.6f;
+
+            // ---- integrate ----
+            Vector3 fwd = Forward;
+            Velocity = fwd * AirSpeed + Vector3.UnitY * _vy;
+            Position += Velocity * dt;
+            FlownThisFrame = AirSpeed * dt;
+            BodyPitch = MathX.Damp(BodyPitch, (float)Math.Atan2(_vy, Math.Max(AirSpeed, 3f)) * 0.8f, 6f, dt);
+
+            if (Position.Y > _world.Ceiling) { Position.Y = _world.Ceiling; if (_vy > 0) _vy = 0; }
+
+            // ---- ground contact ----
+            bool liquid; float depth;
+            float floor = Floor(out liquid, out depth);
+            if (diving && Position.Y - floor < 7f) EndDive(); // automatic pull-up near the ground
+            if (Position.Y <= floor && TimeInState > 0.15f)
+            {
+                LastImpactSpeed = Math.Max(0, -_vy);
+                Position.Y = floor;
+                State = liquid && depth > BodyHeight * 0.55f ? MoveState.Swim : MoveState.Ground;
+                TimeInState = 0;
+                var hv = fwd * Math.Min(AirSpeed, s.WalkSpeed * 1.5f);
+                Velocity = new Vector3(hv.X, 0, hv.Z);
+                AirSpeed = 0; _vy = 0;
+                Events.Add(liquid ? PlayerEvent.Splash : PlayerEvent.Landed);
+                if (LastImpactSpeed > 16f)
+                {
+                    Events.Add(PlayerEvent.HardLanding);
+                    Stats.Damage((LastImpactSpeed - 16f) * 1.5f, DamageCause.Impact);
+                }
+            }
+            else if (Position.Y < floor) Position.Y = floor;
+        }
+    }
+}

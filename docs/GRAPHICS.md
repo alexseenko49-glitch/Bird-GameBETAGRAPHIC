@@ -1,0 +1,114 @@
+# BIRD ENGINE — Graphics (renderer, post-processing, particles, UI)
+
+Owner: Graphics agent. Code: `src/BirdEngine/Graphics/**`, `src/BirdEngine/UI/**`, shaders `assets/shaders/**`.
+Target: **OpenGL 3.3 core / GLSL 330** (Windows 7 DX10-class GPUs and newer). No compute, no SSBO,
+no `layout(binding)`, no GL 4.x calls, ASCII-only shaders. Also runs on Mesa llvmpipe (Xvfb screenshots).
+
+## Frame pipeline (`SceneRenderer.End`)
+
+1. Particles simulated (CPU) with the frame delta derived from `Begin(time)`.
+2. **Sun shadows** — cascaded shadow map in a `GL_TEXTURE_2D_ARRAY` depth texture (`sampler2DArrayShadow`).
+   Cascades are bounding spheres of frustum slices (rotation-invariant) snapped to shadow texels (no shimmering).
+   Casters are culled per cascade (instanced draws use their aggregate bounds); alpha-tested foliage casts cut-out
+   shadows; wind is applied in the shadow pass too; `Material.CastShadows = false` is respected; small foliage
+   (grass) only casts into the first cascade. Normal-offset + slope-scaled bias. Skipped when the sun is below the horizon.
+3. **Opaque pass** — sorted by shader, then coarse distance (front-to-back), then material (fewer state changes, early-Z).
+   Lighting: Lambert + GGX specular (energy split by Fresnel), hemisphere ambient + sky specular, AO (`Material.AO`
+   or vertex-alpha AO with `Material.VertexAO`), derivative-based normal mapping (no tangent attribute),
+   foliage translucency + wrap lighting, rim light (`Material.Rim`), snow/ice glitter (`Material.Sparkle`, terrain snow
+   layer automatically), terrain splat with height-based blend sharpening, per-layer normal maps, distance detail
+   fade (second texture scale), macro variation and triplanar rock (High/Ultra).
+4. **Sky** (drawn after opaque, depth-tested at the far plane): Rayleigh-ish gradient from `Lighting` colors,
+   forward-scattering glow, sun disk, moon + twinkling stars at night, scrolling 2-layer clouds
+   (`textures/sky/clouds.png`, procedural fallback), horizon haze matching the fog.
+5. **Water / transparent** (back to front). When post-processing is active, the opaque scene color + depth are
+   copied (`glBlitFramebuffer`) so water gets refraction, depth absorption and soft shore edges; Fresnel sky
+   reflection (with clouds), sun glitter, 3 scrolling normal-map layers (`textures/water/water_normal.png`, procedural
+   fallback). `Frozen = 1` gives ice (`ice_albedo/ice_normal`). Without the scene copy water is alpha-blended.
+6. **Particles** — one dynamic VBO, one draw call, premultiplied alpha (alpha + additive in one batch), procedural sprites.
+7. **Post** — HDR RGBA16F scene → bloom (13-tap downsample + tent upsample mip chain) → exposure + ACES →
+   gamma → grading (`Lighting.GradeGain/GradeLift/Saturation/Contrast`) → vignette → dither → FXAA (AA = 1).
+   MSAA 2x/4x renders into a multisampled FBO that is resolved by blit.
+   Fog everywhere: distance fog + exponential height fog with sun-scattering tint, faded into the sky at the far plane.
+
+## Presets (GraphicsSettings → renderer)
+
+| Setting | Low | Medium | High | Ultra |
+|---|---|---|---|---|
+| Shadows (`ShadowQuality`) | off | 1 cascade 1024², 4-tap PCF, 70 m | 2 cascades 2048², 8-tap, 140 m | 3 cascades 2048², 16-tap Poisson PCF, 220 m |
+| Render path | **forward straight to back buffer**, tonemap in shaders | HDR16F FBO + post | HDR16F FBO + post | HDR16F FBO + post |
+| Anti-aliasing | off | FXAA | FXAA | MSAA 4x (FBO) |
+| Bloom | off | 4 mips | 6 mips | 6 mips |
+| Terrain detail (`uDetail`) | 0: single sample per layer, no normal maps | 1: + far-scale sample, layer normals | 2: + triplanar rock | 2 |
+| Material normal maps | off | on | on | on |
+| Snow sparkle | off | on | on | on |
+| Particles budget / ambient density | 600 / 35 % | 1500 / 65 % | 3000 / 100 % | 3000 / 100 % |
+| `DetailDensity` / `DetailDistance` (for world code) | 0.4 / 45 m | 0.7 / 75 m | 1.0 / 110 m | 1.0 / 110 m |
+| View distance (`camera.Far`, fog fade) | 250 m | 400 m | 600 m | 900 m |
+
+`ApplySettings(GraphicsSettings)` applies all of this live (shadow map re-created, FBOs re-created on the next frame).
+Texture quality changes apply to textures loaded afterwards (AssetManager caps sizes at load time).
+
+### Measured on Mesa llvmpipe (software rasterizer, 1280x720, menu scene, ~520k tris on Medium+)
+
+| Preset | ms/frame | draw calls (shadow) | note |
+|---|---|---|---|
+| Low | ~88 | ~108 (0) | direct path |
+| Medium | ~254 | ~307 (129) | |
+| High | ~970 | ~446 (257) | |
+| Ultra | ~1530 | ~644 (454) | MSAA 4x is very expensive in software |
+
+(llvmpipe is CPU-only; real GPUs are 1-2 orders of magnitude faster. Ratios are what matter: Low is ~3x cheaper than Medium.)
+
+## Windows 7 / low-end fallback table
+
+| Feature | Requirement | If missing / fails |
+|---|---|---|
+| Context | GL 3.3 core | Game shows the "update your GPU driver" message (Program.cs) |
+| Shadow map | `DEPTH_COMPONENT24` 2D array + FBO complete | Shadows disabled (logged), lighting unchanged |
+| HDR target | `RGBA16F` color-renderable | Falls back to RGBA8 LDR post (tonemap in shaders, no bloom) |
+| Any FBO | FBO complete | Post-processing disabled for the session → direct forward rendering into the back buffer |
+| MSAA FBO | `GL_MAX_SAMPLES` ≥ requested | Samples clamped; if the FBO fails → FXAA |
+| Refraction copy | depth+color blit | Water falls back to alpha blending |
+| Post shaders | compile/link | Post-processing disabled (logged) |
+| Anisotropic filtering | `EXT/ARB_texture_filter_anisotropic` | Trilinear only |
+| Optional textures | clouds / water normal / ice | Procedural runtime textures (clouds, water normal) or shader colors (ice) |
+| Software GL | llvmpipe etc. (`GLDevice.IsSoftware`) | Works; use Low |
+
+Low preset on an Intel HD 4000 class GPU: no shadow pass, no FBOs, single forward pass, ~100 draw calls in the menu.
+
+## Public API additions (all source-compatible)
+
+```csharp
+// SceneRenderer
+bool  IsVisible(Vector3 center, float radius);
+int   CullInstances(Matrix4x4[] src, int count, Matrix4x4[] dst, float itemRadius, float maxDistance = 0);
+float ViewDistance, DetailDensity, DetailDistance, FrameDelta, LastEndMs;
+int   QueuedCount, ShadowDrawCalls;   bool ShadowsEnabled, PostProcessingActive;   string StatsText();
+// Material (defaults keep the old look)
+float NormalStrength = 1, AO = 1, Rim = 0, Sparkle = 0, Translucency = 0.6f;  bool VertexAO = false;
+// Lighting
+void SetTimeOfDay(float t, float azimuthDegrees = 30);   // physically-inspired sun/sky/ambient/fog for a time of day
+float FogHeightDensity, FogHeightFalloff, FogBaseHeight, CloudCoverage, CloudOpacity, WindStrength,
+      Saturation, Contrast, BloomStrength, BloomThreshold, Vignette;
+Vector2 CloudSpeed, WindDirection;  Vector3 GradeGain, GradeLift;
+// Camera
+bool UseViewDistanceSetting = true;  Vector3 Right;
+// ParticleSystem
+void Clear();  int ActiveCount;  AmbientEffect Ambient;
+// Misc
+RenderTarget, ShadowMap, PostProcess, ShaderLibrary (#include support), ProceduralTextures, GLDevice caps.
+```
+
+Conventions: albedo PNGs are sRGB-authored and loaded with `srgb: false` (shaders linearize); `Lighting` sky/fog colors
+are sRGB, sun/ambient colors are linear. Vertex color multiplies albedo; terrain vertex color = splat weights
+(grass, snow, rock, dirt). Foliage sway scales with object-space height (origin at the ground). `Begin(time)` must
+receive monotonically increasing time (wind, water, particles, clouds).
+
+## UI toolkit (`BirdEngine.UI`)
+
+`Gui` widgets: Button (+ keyboard-focus overload), Slider, Toggle, Selector, TextField, Panel, Label, Bar,
+**Tabs**, **BeginScrollView/EndScrollView** (wheel, drag, clipping of drawing *and* hit-testing),
+**Dialog** (modal OK / OK+Cancel, blocks other widgets automatically, Enter/Escape), **Tooltip**.
+Signatures are listed at the top of `Gui.cs`. `UIRenderer` adds `DrawTextEx` (vertical gradient + letter spacing),
+`DrawTextOutlined`, `FillSheen` (animated light sweep), `FillCircle`, `MeasureTextWidth`, `CurrentClip`.

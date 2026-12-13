@@ -45,7 +45,26 @@ namespace BirdEngine.Graphics
         /// <summary>Extra per-draw transparency (0..1) — e.g. Raven's Shadow Flight.</summary>
         public float Opacity = 1f;
 
-        public Material Clone() { return (Material)MemberwiseClone(); }
+        // ---- Additions (Graphics agent) — all optional, defaults keep the old look ----
+        /// <summary>Normal map strength (1 = as authored).</summary>
+        public float NormalStrength = 1f;
+        /// <summary>Ambient occlusion multiplier (0..1) applied to ambient light.</summary>
+        public float AO = 1f;
+        /// <summary>If true, vertex color ALPHA is used as ambient occlusion instead of transparency (baked AO in procedural meshes).</summary>
+        public bool VertexAO = false;
+        /// <summary>Rim light strength (0 = off). ~0.6 for birds/players so they read well against the background.</summary>
+        public float Rim = 0f;
+        /// <summary>Glitter strength (snow, ice crystals). Terrain snow layer sparkles automatically.</summary>
+        public float Sparkle = 0f;
+        /// <summary>Light transmitted through foliage (Kind = Foliage only). 0 disables.</summary>
+        public float Translucency = 0.6f;
+
+        internal int RenderId;
+        static int _nextRenderId;
+        internal int GetRenderId() { if (RenderId == 0) RenderId = System.Threading.Interlocked.Increment(ref _nextRenderId); return RenderId; }
+
+        /// <summary>Shallow copy (textures shared). The copy gets its own render id.</summary>
+        public Material Clone() { var m = (Material)MemberwiseClone(); m.RenderId = 0; m.Layers = (Texture2D[])Layers.Clone(); m.LayerNormals = (Texture2D[])LayerNormals.Clone(); m.LayerUVScale = (float[])LayerUVScale.Clone(); return m; }
     }
 
     /// <summary>Global light/atmosphere state for a frame.</summary>
@@ -64,5 +83,72 @@ namespace BirdEngine.Graphics
         /// <summary>0..1 (0 = midnight, 0.25 = sunrise, 0.5 = noon, 0.75 = sunset).</summary>
         public float TimeOfDay = 0.42f;
         public float Exposure = 1.0f;
+
+        // ---- Additions (Graphics agent) — optional atmosphere / post parameters ----
+        /// <summary>Exponential height fog: density at FogBaseHeight (0 disables).</summary>
+        public float FogHeightDensity = 0.0012f;
+        /// <summary>Height fog falloff per metre (larger = thinner layer).</summary>
+        public float FogHeightFalloff = 0.035f;
+        /// <summary>World height where the height fog is densest (e.g. valley floor).</summary>
+        public float FogBaseHeight = 0f;
+        /// <summary>Cloud coverage 0..1 (sky texture textures/sky/clouds.png, procedural fallback).</summary>
+        public float CloudCoverage = 0.45f;
+        public float CloudOpacity = 1f;
+        /// <summary>Cloud drift in texture units per second.</summary>
+        public Vector2 CloudSpeed = new Vector2(0.0025f, 0.0012f);
+        /// <summary>Horizontal wind direction (x, z) for foliage, clouds and ambient particles.</summary>
+        public Vector2 WindDirection = Vector2.Normalize(new Vector2(1f, 0.35f));
+        /// <summary>Global wind strength multiplier (0 = calm, 1 = breeze, 2 = strong).</summary>
+        public float WindStrength = 1f;
+        /// <summary>Color grading (applied after tonemapping when post-processing is on): per-channel gain.</summary>
+        public Vector3 GradeGain = Vector3.One;
+        /// <summary>Color grading: tint added to dark tones.</summary>
+        public Vector3 GradeLift = Vector3.Zero;
+        public float Saturation = 1.05f;
+        public float Contrast = 1.04f;
+        public float BloomStrength = 0.05f;
+        /// <summary>Bloom threshold in linear HDR units (before exposure).</summary>
+        public float BloomThreshold = 1.4f;
+        public float Vignette = 0.22f;
+
+        /// <summary>
+        /// Physically-inspired preset for a time of day: sets sun direction/color/intensity, sky, ambient and fog colors.
+        /// t: 0 = midnight, 0.25 = sunrise, 0.5 = noon, 0.75 = sunset. azimuthDegrees rotates the sun path around +Y.
+        /// Scenes may tweak the fields afterwards (e.g. region fog).
+        /// </summary>
+        public void SetTimeOfDay(float t, float azimuthDegrees = 30f)
+        {
+            t = t - (float)System.Math.Floor(t);
+            TimeOfDay = t;
+            double ang = (t - 0.25) * System.Math.PI * 2.0;  // 0 at sunrise, pi/2 at noon
+            float elev = (float)System.Math.Sin(ang) * 0.92f;  // max ~67 degrees
+            float horiz = (float)System.Math.Cos(ang);
+            double az = azimuthDegrees * System.Math.PI / 180.0;
+            var dir = new Vector3(horiz * (float)System.Math.Cos(az), elev, horiz * (float)System.Math.Sin(az) + 0.25f);
+            SunDirection = Vector3.Normalize(dir);
+            float e = SunDirection.Y;
+            // transmittance through the atmosphere: low sun -> red/orange
+            float air = 1f / (System.Math.Max(e, 0f) + 0.15f);
+            var extinction = new Vector3(0.06f, 0.13f, 0.30f);
+            var trans = new Vector3((float)System.Math.Exp(-extinction.X * air), (float)System.Math.Exp(-extinction.Y * air), (float)System.Math.Exp(-extinction.Z * air));
+            float day = Smooth(-0.08f, 0.12f, e);
+            float twilight = Smooth(-0.25f, 0.02f, e) * (1f - Smooth(0.05f, 0.35f, e));
+            SunColor = Vector3.Normalize(trans + new Vector3(0.02f)) * 1.6f;
+            SunIntensity = 3.2f * day + 0.0f;
+            var zenithDay = new Vector3(0.24f, 0.45f, 0.82f);
+            var horizonDay = new Vector3(0.66f, 0.78f, 0.9f);
+            var zenithNight = new Vector3(0.015f, 0.025f, 0.06f);
+            var horizonNight = new Vector3(0.04f, 0.06f, 0.1f);
+            var horizonDusk = new Vector3(0.95f, 0.6f, 0.38f);
+            var zenithDusk = new Vector3(0.28f, 0.33f, 0.55f);
+            SkyZenith = Vector3.Lerp(Vector3.Lerp(zenithNight, zenithDay, day), zenithDusk, twilight * 0.55f);
+            SkyHorizon = Vector3.Lerp(Vector3.Lerp(horizonNight, horizonDay, day), horizonDusk, twilight * 0.7f);
+            AmbientSky = Vector3.Lerp(new Vector3(0.05f, 0.07f, 0.13f), new Vector3(0.42f, 0.52f, 0.68f), day) + new Vector3(0.12f, 0.06f, 0.02f) * twilight;
+            AmbientGround = Vector3.Lerp(new Vector3(0.03f, 0.03f, 0.035f), new Vector3(0.24f, 0.21f, 0.16f), day);
+            FogColor = Vector3.Lerp(Vector3.Lerp(new Vector3(0.05f, 0.07f, 0.11f), new Vector3(0.68f, 0.76f, 0.84f), day), new Vector3(0.85f, 0.66f, 0.52f), twilight * 0.6f);
+            Exposure = 1f + (1f - day) * 0.6f;
+        }
+
+        static float Smooth(float e0, float e1, float x) { float k = (x - e0) / (e1 - e0); k = k < 0 ? 0 : k > 1 ? 1 : k; return k * k * (3 - 2 * k); }
     }
 }

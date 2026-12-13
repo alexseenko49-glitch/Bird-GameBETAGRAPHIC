@@ -1,0 +1,439 @@
+using System;
+using System.Numerics;
+using BirdEngine.Graphics;
+using BirdEngine.MathUtil;
+using BirdEngine.UI;
+using BirdGame.Common;
+using BirdGame.Core;
+using BirdGame.Gameplay;
+using BirdGame.Rendering;
+using BirdGame.UI;
+using BirdGame.World;
+
+namespace BirdGame.Scenes
+{
+    /// <summary>HUD (survival bars, ability, compass, prompts, chat, mic) and overlays (inventory, chat, pause, settings, death).
+    /// NOTE: diamonds are never shown here — achievement toasts only say "+N, added to your Shop balance".</summary>
+    public sealed partial class GameScene
+    {
+        Texture2D[] _itemIcons;
+        Texture2D _abilityIcon;
+        bool _iconsLoaded;
+
+        void LoadIcons()
+        {
+            _iconsLoaded = true;
+            var kinds = (ResourceKind[])Enum.GetValues(typeof(ResourceKind));
+            _itemIcons = new Texture2D[kinds.Length];
+            foreach (var k in kinds) _itemIcons[(int)k] = Tex.Ui(Engine.Assets, ItemDef.Get(k).Icon);
+            _abilityIcon = Tex.Ui(Engine.Assets, _player.Ability.Def.Icon);
+        }
+
+        static readonly Vector4[] ItemColors =
+        {
+            new Vector4(0.8f, 0.15f, 0.25f, 1), new Vector4(0.3f, 0.6f, 1f, 1), new Vector4(0.8f, 0.68f, 0.4f, 1),
+            new Vector4(0.6f, 0.4f, 0.18f, 1), new Vector4(0.7f, 0.92f, 1f, 1), new Vector4(0.95f, 0.95f, 0.95f, 1),
+        };
+
+        void ItemIcon(UIRenderer ui, ResourceKind k, RectF r)
+        {
+            var tex = _itemIcons[(int)k];
+            if (tex != null) ui.DrawTexture(tex, r, Vector4.One);
+            else
+            {
+                var inner = r.Inflate(-r.W * 0.18f);
+                ui.FillRoundedRect(inner, inner.W / 2, ItemColors[(int)k], ItemColors[(int)k] * 0.6f + new Vector4(0, 0, 0, 0.4f));
+                ui.DrawText(T(ItemDef.Get(k).NameKey).Substring(0, 1), new Vector2(inner.Center.X, inner.Y + inner.H * 0.15f), inner.H * 0.6f, new Vector4(0, 0, 0, 0.6f), TextAlign.Center, true);
+            }
+        }
+
+        void DrawLoading()
+        {
+            var ui = Engine.UI;
+            float s = ui.Scale, W = Engine.Width, H = Engine.Height;
+            ui.Begin(Engine.Width, Engine.Height);
+            ui.FillRectGradient(new RectF(0, 0, W, H), new Vector4(0.1f, 0.25f, 0.45f, 1), new Vector4(0.02f, 0.06f, 0.12f, 1));
+            ui.DrawTextShadow(T("hud.forest_valley"), new Vector2(W / 2, H * 0.36f), 56 * s, Vector4.One, TextAlign.Center, true, 3 * s);
+            ui.DrawTextShadow(_loadError ?? T("menu.loading"), new Vector2(W / 2, H * 0.36f + 80 * s), 22 * s, _loadError != null ? new Vector4(1, 0.5f, 0.4f, 1) : Gui.TextDim, TextAlign.Center, false, 2 * s);
+            ui.DrawTextShadow(T("bird." + _birdId), new Vector2(W / 2, H * 0.36f + 120 * s), 18 * s, Gui.Accent, TextAlign.Center, true, 1.5f * s);
+            float t = (float)Engine.TotalTime;
+            for (int i = 0; i < 3; i++)
+            {
+                float a = 0.3f + 0.7f * (0.5f + 0.5f * (float)Math.Sin(t * 5 - i));
+                ui.FillRoundedRect(RectF.Centered(new Vector2(W / 2 + (i - 1) * 26 * s, H * 0.62f), 14 * s, 14 * s), 7 * s, new Vector4(1, 1, 1, a));
+            }
+            UiKit.Footer(ui, W, H, s);
+            ui.End();
+        }
+
+        void DrawUI(float dt)
+        {
+            if (!_iconsLoaded) LoadIcons();
+            var ui = Engine.UI;
+            float s = ui.Scale, W = Engine.Width, H = Engine.Height;
+            ui.Begin(Engine.Width, Engine.Height);
+            _gui.Begin(dt);
+            _gui.Interactive = _overlay != Overlay.None;
+            if (_hudVisible && _overlay != Overlay.Dead) DrawHud(ui, s, W, H);
+            if (_debug) DrawDebug(ui, s);
+            switch (_overlay)
+            {
+                case Overlay.Inventory: DrawInventory(ui, s, W, H); break;
+                case Overlay.Chat: DrawChatInput(ui, s, W, H); break;
+                case Overlay.Pause: DrawPause(ui, s, W, H); break;
+                case Overlay.Settings:
+                    UiKit.Dim(ui, W, H, 0.45f);
+                    if (_settings.Draw(RectF.Centered(new Vector2(W / 2, H / 2), 1000 * s, 640 * s), dt)) _overlay = Overlay.Pause;
+                    break;
+                case Overlay.Dead: DrawDeath(ui, s, W, H, dt); break;
+            }
+            _gui.End();
+            ui.End();
+        }
+
+        // ---------------------------------------------------------------- HUD
+        void DrawHud(UIRenderer ui, float s, float W, float H)
+        {
+            var st = _player.Stats;
+            // ---- survival bars (bottom-left) ----
+            var panel = new RectF(16 * s, H - 196 * s, 300 * s, 180 * s);
+            ui.FillRoundedRect(panel, 10 * s, new Vector4(0.02f, 0.06f, 0.14f, 0.55f));
+            ui.StrokeRoundedRect(panel, 10 * s, new Vector4(0.4f, 0.65f, 1f, 0.35f));
+            float y = panel.Y + 10 * s;
+            StatRow(ui, s, panel.X + 10 * s, ref y, -1, st.Hp / st.MaxHp, new Vector4(0.9f, 0.2f, 0.22f, 1), T("stat.hp"), ((int)Math.Ceiling(st.Hp)) + "/" + (int)st.MaxHp, st.Hp < st.MaxHp * 0.25f);
+            StatRow(ui, s, panel.X + 10 * s, ref y, (int)ResourceKind.Berries, st.Hunger / 100f, new Vector4(0.95f, 0.6f, 0.2f, 1), T("stat.hunger"), ((int)st.Hunger) + "%", st.Hunger < 15);
+            StatRow(ui, s, panel.X + 10 * s, ref y, (int)ResourceKind.Water, st.Thirst / 100f, new Vector4(0.25f, 0.6f, 1f, 1), T("stat.thirst"), ((int)st.Thirst) + "%", st.Thirst < 15);
+            StatRow(ui, s, panel.X + 10 * s, ref y, (int)ResourceKind.Feathers, st.Stamina / st.MaxStamina, _player.Exhausted ? new Vector4(0.6f, 0.6f, 0.6f, 1) : new Vector4(0.55f, 0.9f, 0.3f, 1), T("stat.stamina"), _player.Exhausted ? T("hud.tired") : ((int)st.Stamina).ToString(), _player.Exhausted);
+            var warmCol = Vector4.Lerp(new Vector4(0.35f, 0.7f, 1f, 1), new Vector4(1f, 0.6f, 0.25f, 1), MathX.Clamp01(st.Warmth / 70f));
+            string trend = st.TargetWarmth > st.Warmth + 1 ? " ▲" : st.TargetWarmth < st.Warmth - 1 ? " ▼" : "";
+            string wl = st.IsFreezing ? T("hud.freezing") : st.IsCold ? T("hud.cold_short") : st.Warmth < 50 ? T("hud.cool") : T("hud.warm");
+            StatRow(ui, s, panel.X + 10 * s, ref y, -2, st.Warmth / 100f, warmCol, T("stat.temperature"), wl + trend, st.IsCold);
+
+            // ---- ability (bottom-right) ----
+            DrawAbility(ui, s, W, H);
+
+            // ---- compass + region/clock (top) ----
+            DrawCompass(ui, s, W);
+            string info = T(RegionKey(_region)) + "  •  " + Localization.Format("hud.day", _clock.Day) + "  •  " + _clock.ClockText;
+            ui.DrawTextShadow(info, new Vector2(W - 16 * s, 12 * s), 16 * s, Vector4.One, TextAlign.Right, true, 1.5f * s);
+            if (_voiceActive)
+            {
+                var mr = new RectF(W - 170 * s, 40 * s, 154 * s, 28 * s);
+                ui.FillRoundedRect(mr, 14 * s, new Vector4(0.6f, 0.08f, 0.08f, 0.85f));
+                ui.FillRoundedRect(new RectF(mr.X + 8 * s, mr.Y + 8 * s, 12 * s, 12 * s), 6 * s, new Vector4(1, 0.3f, 0.3f, 0.6f + 0.4f * (float)Math.Sin(_time * 8)));
+                ui.DrawText(T("hud.voice_on"), new Vector2(mr.X + 28 * s, mr.Y + 5 * s), 14 * s, Vector4.One, TextAlign.Left, true);
+                var lv = new RectF(mr.X + 74 * s, mr.Y + 9 * s, 70 * s, 10 * s);
+                ui.FillRoundedRect(lv, 5 * s, new Vector4(0, 0, 0, 0.5f));
+                ui.FillRoundedRect(new RectF(lv.X, lv.Y, Math.Max(lv.H, lv.W * MathX.Clamp01(_micLevel)), lv.H), 5 * s, _micLevel > 0.55f ? new Vector4(1f, 0.85f, 0.3f, 1) : new Vector4(0.4f, 1f, 0.5f, 1));
+            }
+            if (_savedToast > 0) ui.DrawTextShadow(T("menu.saved"), new Vector2(W - 16 * s, 74 * s), 15 * s, new Vector4(0.7f, 1f, 0.7f, MathX.Clamp01(_savedToast)), TextAlign.Right, true, 1f);
+
+            // ---- region toast ----
+            if (_regionToast > 0)
+            {
+                float a = MathX.Clamp01(Math.Min(_regionToast, 4.5f - _regionToast) * 1.5f);
+                ui.DrawTextShadow(T("hud.forest_valley"), new Vector2(W / 2, 64 * s), 16 * s, new Vector4(0.85f, 0.92f, 1f, a), TextAlign.Center, true, 1.5f * s);
+                ui.DrawTextShadow(T(RegionKey(_region)).ToUpperInvariant(), new Vector2(W / 2, 84 * s), 40 * s, new Vector4(1, 1, 1, a), TextAlign.Center, true, 3 * s);
+            }
+            _toasts.Draw(ui, W / 2, 140 * s, s);
+
+            // ---- Sharp Sight markers ----
+            if (_species.Passive == PassiveKind.SharpSight) DrawSharpSightMarkers(ui, s, W, H);
+
+            // ---- interaction prompt + warnings ----
+            string prompt = null;
+            if (_nearItem >= 0) prompt = Localization.Format("hud.press_e_pick", T(ItemDef.Get(_items.Points[_nearItem].Spawn.Kind).NameKey));
+            else if (_nearWater) prompt = T("hud.press_e_drink");
+            else if (_onIce) prompt = T("hud.press_e_ice");
+            if (prompt != null)
+            {
+                var m = ui.MeasureText(prompt, 20 * s, true);
+                var pr = RectF.Centered(new Vector2(W / 2, H * 0.7f), m.X + 40 * s, 40 * s);
+                ui.FillRoundedRect(pr, 20 * s, new Vector4(0.02f, 0.08f, 0.18f, 0.8f));
+                ui.StrokeRoundedRect(pr, 20 * s, new Vector4(1f, 0.85f, 0.35f, 0.8f));
+                ui.DrawTextShadow(prompt, new Vector2(W / 2, pr.Y + 8 * s), 20 * s, Vector4.One, TextAlign.Center, true, 1.5f * s);
+            }
+            float wy = H * 0.7f - 50 * s;
+            float blink = 0.6f + 0.4f * (float)Math.Sin(_time * 5);
+            if (st.IsCold) { ui.DrawTextShadow(T("hud.cold"), new Vector2(W / 2, wy), 18 * s, new Vector4(0.6f, 0.85f, 1f, blink), TextAlign.Center, true, 1.5f * s); wy -= 26 * s; }
+            if (st.IsStarving) { ui.DrawTextShadow(T("hud.starving"), new Vector2(W / 2, wy), 18 * s, new Vector4(1f, 0.6f, 0.3f, blink), TextAlign.Center, true, 1.5f * s); wy -= 26 * s; }
+            if (st.IsDehydrated) { ui.DrawTextShadow(T("hud.dehydrated"), new Vector2(W / 2, wy), 18 * s, new Vector4(0.5f, 0.75f, 1f, blink), TextAlign.Center, true, 1.5f * s); }
+
+            // ---- chat log (left) ----
+            DrawChatLog(ui, s, H, false);
+
+            // ---- controls hint (first seconds) ----
+            if (_hintTimer > 0 && _overlay == Overlay.None)
+            {
+                float a = MathX.Clamp01(_hintTimer);
+                string hint = T(_species.CanFly ? "hud.controls_hint" : "hud.controls_hint_ground");
+                string wrapped = ui.Wrap(hint, 14 * s, 330 * s);
+                var sz = ui.MeasureText(wrapped, 14 * s);
+                var hr = new RectF(16 * s, 16 * s, sz.X + 24 * s, sz.Y + 16 * s);
+                ui.FillRoundedRect(hr, 8 * s, new Vector4(0.02f, 0.06f, 0.14f, 0.6f * a));
+                ui.DrawTextShadow(wrapped, new Vector2(hr.X + 12 * s, hr.Y + 8 * s), 14 * s, new Vector4(1, 1, 1, a), TextAlign.Left, false, 1f);
+            }
+        }
+
+        void StatRow(UIRenderer ui, float s, float x, ref float y, int icon, float frac, Vector4 color, string label, string value, bool warn)
+        {
+            var ir = new RectF(x, y, 28 * s, 28 * s);
+            if (icon >= 0) ItemIcon(ui, (ResourceKind)icon, ir);
+            else if (icon == -1) ui.DrawTextShadow("♥", new Vector2(ir.Center.X, ir.Y - 1 * s), 26 * s, new Vector4(1f, 0.25f, 0.3f, 1), TextAlign.Center, true, 1.5f * s);
+            else
+            {
+                // thermometer
+                ui.FillRoundedRect(new RectF(ir.Center.X - 3.5f * s, ir.Y + 2 * s, 7 * s, 18 * s), 3.5f * s, new Vector4(0.9f, 0.95f, 1f, 1));
+                ui.FillRoundedRect(RectF.Centered(new Vector2(ir.Center.X, ir.Bottom - 6 * s), 12 * s, 12 * s), 6 * s, color);
+                ui.FillRect(new RectF(ir.Center.X - 1.5f * s, ir.Y + 20 * s - 14 * s * MathX.Clamp01(frac), 3 * s, 14 * s * MathX.Clamp01(frac)), color);
+            }
+            var bar = new RectF(x + 36 * s, y + 5 * s, 244 * s, 19 * s);
+            var c = warn ? Vector4.Lerp(color, new Vector4(1, 1, 1, 1), 0.35f * (0.5f + 0.5f * (float)Math.Sin(_time * 8))) : color;
+            _gui.Bar(bar, frac, c, label, value);
+            y += 33 * s;
+        }
+
+        void DrawAbility(UIRenderer ui, float s, float W, float H)
+        {
+            var ab = _player.Ability;
+            var r = new RectF(W - 112 * s, H - 124 * s, 88 * s, 88 * s);
+            bool ready = ab.IsReady;
+            if (ab.IsActive) ui.FillRoundedRect(r.Inflate(6 * s), 16 * s, new Vector4(1f, 0.85f, 0.3f, 0.5f + 0.4f * (float)Math.Sin(_time * 10)));
+            ui.FillRoundedRect(r, 12 * s, new Vector4(0.12f, 0.32f, 0.65f, 0.95f), new Vector4(0.04f, 0.12f, 0.3f, 0.95f));
+            if (_abilityIcon != null) ui.DrawTexture(_abilityIcon, r.Inflate(-6 * s), ready ? Vector4.One : new Vector4(0.5f, 0.5f, 0.55f, 1));
+            else ui.DrawTextShadow(T(_species.AbilityKey).Substring(0, 1), new Vector2(r.Center.X, r.Y + 18 * s), 44 * s, Vector4.One, TextAlign.Center, true, 2 * s);
+            if (!ready)
+            {
+                float f = 1f - ab.CooldownFraction;
+                ui.FillRect(new RectF(r.X + 3 * s, r.Y + 3 * s, r.W - 6 * s, (r.H - 6 * s) * f), new Vector4(0, 0, 0, 0.55f));
+                ui.DrawTextShadow(Math.Ceiling(ab.CooldownRemaining).ToString(), new Vector2(r.Center.X, r.Center.Y - 16 * s), 28 * s, Vector4.One, TextAlign.Center, true, 2 * s);
+            }
+            ui.StrokeRoundedRect(r, 12 * s, ready ? new Vector4(1f, 0.85f, 0.35f, 1) : Gui.PanelBorder);
+            var key = new RectF(r.X - 10 * s, r.Y - 10 * s, 28 * s, 28 * s);
+            ui.FillRoundedRect(key, 6 * s, new Vector4(0.95f, 0.95f, 1f, 1), new Vector4(0.7f, 0.75f, 0.85f, 1));
+            ui.DrawText(SettingsPanel.KeyName(Engine.Settings.Controls.KeyBindings["Ability"]), new Vector2(key.Center.X, key.Y + 5 * s), 15 * s, new Vector4(0.05f, 0.1f, 0.2f, 1), TextAlign.Center, true);
+            ui.DrawTextShadow(T(_species.AbilityKey), new Vector2(r.Center.X, r.Bottom + 6 * s), 14 * s, ready ? Gui.Accent : Gui.TextDim, TextAlign.Center, true, 1f);
+            if (ab.IsActive && ab.Def.Duration > 0.5f)
+            {
+                var bar = new RectF(r.X, r.Y - 18 * s, r.W, 8 * s);
+                ui.FillRoundedRect(bar, 4 * s, new Vector4(0, 0, 0, 0.5f));
+                ui.FillRoundedRect(new RectF(bar.X, bar.Y, bar.W * ab.ActiveRemaining / ab.Def.Duration, bar.H), 4 * s, new Vector4(1f, 0.85f, 0.3f, 1));
+            }
+        }
+
+        void DrawCompass(UIRenderer ui, float s, float W)
+        {
+            var r = new RectF(W / 2 - 190 * s, 12 * s, 380 * s, 30 * s);
+            ui.FillRoundedRect(r, 15 * s, new Vector4(0.02f, 0.06f, 0.14f, 0.6f));
+            ui.StrokeRoundedRect(r, 15 * s, new Vector4(0.4f, 0.65f, 1f, 0.4f));
+            ui.PushClip(r.Inflate(-6 * s));
+            float heading = -_tpc.Yaw * MathX.Rad2Deg; // clockwise degrees, 0 = north (+Z)
+            string[] names = { T("hud.n"), "NE", T("hud.e"), "SE", T("hud.s"), "SW", T("hud.w"), "NW" };
+            for (int i = 0; i < 8; i++)
+            {
+                float deg = i * 45f;
+                float d = deg - heading;
+                while (d > 180) d -= 360; while (d < -180) d += 360;
+                if (Math.Abs(d) > 95) continue;
+                float x = r.Center.X + d * 1.9f * s;
+                bool major = i % 2 == 0;
+                ui.DrawText(names[i], new Vector2(x, r.Y + (major ? 4 : 7) * s), (major ? 17 : 12) * s, major ? (i == 0 ? new Vector4(1f, 0.45f, 0.35f, 1) : Vector4.One) : Gui.TextDim, TextAlign.Center, major);
+            }
+            // nest marker
+            Vector3 toNest = _nestPos - _player.Position;
+            if (new Vector2(toNest.X, toNest.Z).Length() > 15f)
+            {
+                float nestDeg = -(float)Math.Atan2(toNest.X, toNest.Z) * MathX.Rad2Deg;
+                float d = nestDeg - heading; while (d > 180) d -= 360; while (d < -180) d += 360;
+                if (Math.Abs(d) < 95) ui.FillRoundedRect(RectF.Centered(new Vector2(r.Center.X + d * 2f * s, r.Bottom - 5 * s), 8 * s, 8 * s), 4 * s, new Vector4(1f, 0.85f, 0.3f, 1));
+            }
+            ui.PopClip();
+            ui.FillRect(new RectF(r.Center.X - 1 * s, r.Y - 2 * s, 2 * s, 6 * s), Gui.Accent);
+        }
+
+        bool Project(Vector3 p, float W, float H, out Vector2 screen)
+        {
+            var clip = Vector4.Transform(new Vector4(p, 1), _cam.View * _cam.Projection);
+            screen = Vector2.Zero;
+            if (clip.W <= 0.1f) return false;
+            float x = clip.X / clip.W, y = clip.Y / clip.W;
+            if (x < -1 || x > 1 || y < -1 || y > 1) return false;
+            screen = new Vector2((x * 0.5f + 0.5f) * W, (1f - (y * 0.5f + 0.5f)) * H);
+            return true;
+        }
+
+        void DrawSharpSightMarkers(UIRenderer ui, float s, float W, float H)
+        {
+            var pp = _player.Position;
+            int shown = 0;
+            foreach (var pt in _items.Points)
+            {
+                if (!pt.Active) continue;
+                float d = Vector3.Distance(pt.Spawn.Position, pp);
+                if (d > 60f || d < 4f) continue;
+                Vector2 sc;
+                if (!Project(pt.Spawn.Position + Vector3.UnitY * 0.6f, W, H, out sc)) continue;
+                var r = RectF.Centered(sc, 30 * s, 30 * s);
+                ui.FillRoundedRect(r.Inflate(3 * s), 18 * s, new Vector4(1f, 0.85f, 0.3f, 0.75f));
+                ui.FillRoundedRect(r, 15 * s, new Vector4(0.05f, 0.12f, 0.25f, 0.85f));
+                ItemIcon(ui, pt.Spawn.Kind, r.Inflate(-3 * s));
+                ui.DrawTextShadow(((int)d) + " m", new Vector2(sc.X, r.Bottom + 3 * s), 12 * s, Vector4.One, TextAlign.Center, true, 1f);
+                if (++shown >= 12) break;
+            }
+        }
+
+        void DrawDebug(UIRenderer ui, float s)
+        {
+            var r = Engine.Renderer;
+            var p = _player.Position;
+            string txt = "FPS " + Engine.Fps.ToString("0") + "   draw calls " + r.DrawCalls + "   tris " + r.Triangles + "\n" +
+                         "pos " + p.X.ToString("0.0") + ", " + p.Y.ToString("0.0") + ", " + p.Z.ToString("0.0") + "   state " + _player.State + "   speed " + (_player.Airborne ? _player.AirSpeed : _player.HorizontalSpeed).ToString("0.0") + "\n" +
+                         "NPC drawn " + _npcDraw.Count + "/" + _npcs.Birds.Count + "  fleeing " + _npcs.FleeingCount + "  curious " + _npcs.CountInState(NpcState.Curious) + "\n" +
+                         "time " + _clock.TimeOfDay.ToString("0.000") + "  warmth->" + _player.Stats.TargetWarmth.ToString("0") + "  " + Engine.GpuRenderer;
+            ui.FillRect(new RectF(8 * s, 86 * s, 560 * s, 82 * s), new Vector4(0, 0, 0, 0.5f));
+            ui.DrawText(txt, new Vector2(14 * s, 90 * s), 13 * s, new Vector4(0.8f, 1f, 0.8f, 1));
+        }
+
+        // ---------------------------------------------------------------- Chat
+        void DrawChatLog(UIRenderer ui, float s, float H, bool open)
+        {
+            var msgs = _session.Messages;
+            int maxLines = open ? 10 : 5;
+            float y = H - 300 * s;
+            float lh = 20 * s;
+            int start = Math.Max(0, msgs.Count - maxLines);
+            float x = 18 * s;
+            for (int i = msgs.Count - 1, n = 0; i >= start; i--, n++)
+            {
+                var m = msgs[i];
+                float age = (float)(_time - m.Time);
+                float a = open ? 1f : MathX.Clamp01((14f - age) / 2f);
+                if (a <= 0) continue;
+                string line = m.System ? m.Text : m.Sender + ": " + m.Text;
+                var col = m.System ? new Vector4(1f, 0.85f, 0.4f, a) : new Vector4(1, 1, 1, a);
+                float ly = y - n * lh;
+                var w = ui.MeasureText(line, 15 * s).X;
+                ui.FillRect(new RectF(x - 4 * s, ly - 1 * s, Math.Min(w, 520 * s) + 8 * s, lh), new Vector4(0, 0, 0, 0.35f * a));
+                ui.PushClip(new RectF(x - 4 * s, ly - 1 * s, 528 * s, lh));
+                ui.DrawTextShadow(line, new Vector2(x, ly), 15 * s, col, TextAlign.Left, m.System, 1f);
+                ui.PopClip();
+            }
+        }
+
+        void DrawChatInput(UIRenderer ui, float s, float W, float H)
+        {
+            var box = new RectF(12 * s, H - 570 * s, 548 * s, 300 * s);
+            ui.FillRoundedRect(box, 8 * s, new Vector4(0.02f, 0.06f, 0.14f, 0.7f));
+            ui.StrokeRoundedRect(box, 8 * s, Gui.PanelBorder);
+            ui.DrawTextShadow(T("chat.title"), new Vector2(box.X + 10 * s, box.Y + 6 * s), 16 * s, Gui.Accent, TextAlign.Left, true, 1f);
+            ui.DrawTextShadow(T("chat.local_only"), new Vector2(box.X + 10 * s, box.Y + 28 * s), 12 * s, Gui.TextDim, TextAlign.Left, false, 1f);
+            DrawChatLog(ui, s, H, true);
+            var field = new RectF(12 * s, H - 262 * s, 548 * s, 38 * s);
+            _gui.FocusedTextField = "chat";
+            bool enter = _gui.TextField(field, "chat", ref _chatText, T("chat.placeholder"));
+            ui.DrawTextShadow(T("chat.hint"), new Vector2(field.X, field.Bottom + 4 * s), 12 * s, Gui.TextDim, TextAlign.Left, false, 1f);
+            if (enter)
+            {
+                if (!string.IsNullOrWhiteSpace(_chatText)) { _session.SendChat(_chatText, _time); Engine.Audio.PlayUI("ui/chat_message"); }
+                _chatText = "";
+                CloseOverlay();
+            }
+        }
+
+        // ---------------------------------------------------------------- Inventory
+        void DrawInventory(UIRenderer ui, float s, float W, float H)
+        {
+            UiKit.Dim(ui, W, H, 0.35f);
+            var panel = RectF.Centered(new Vector2(W / 2, H / 2), 640 * s, 500 * s);
+            _gui.Panel(panel, T("inv.title"));
+            float slot = 112 * s, gap = 12 * s;
+            float gx = panel.X + (panel.W - (4 * slot + 3 * gap)) / 2, gy = panel.Y + 62 * s;
+            int hover = -1;
+            for (int i = 0; i < Inventory.SlotCount; i++)
+            {
+                var r = new RectF(gx + (i % 4) * (slot + gap), gy + (i / 4) * (slot + gap), slot, slot);
+                bool h = r.Contains(Engine.Input.MousePosition);
+                if (h) hover = i;
+                ui.FillRoundedRect(r, 10 * s, h ? new Vector4(0.22f, 0.45f, 0.8f, 0.95f) : new Vector4(0.08f, 0.2f, 0.42f, 0.9f), new Vector4(0.03f, 0.09f, 0.2f, 0.95f));
+                ui.StrokeRoundedRect(r, 10 * s, h ? new Vector4(1f, 0.85f, 0.35f, 1) : Gui.PanelBorder);
+                var it = _inv.Slots[i];
+                if (it == null) continue;
+                ItemIcon(ui, it.Kind, r.Inflate(-18 * s).Offset(0, -8 * s));
+                ui.DrawTextShadow(T(ItemDef.Get(it.Kind).NameKey), new Vector2(r.Center.X, r.Bottom - 24 * s), 13 * s, Vector4.One, TextAlign.Center, true, 1f);
+                ui.DrawTextShadow("x" + it.Count, new Vector2(r.Right - 8 * s, r.Y + 6 * s), 17 * s, Gui.Accent, TextAlign.Right, true, 1.5f * s);
+                if (h && Engine.Input.MouseReleased(0)) UseInventorySlot(i);
+            }
+            float ty = gy + 3 * (slot + gap) + 4 * s;
+            if (hover >= 0 && _inv.Slots[hover] != null)
+            {
+                var d = ItemDef.Get(_inv.Slots[hover].Kind);
+                ui.DrawTextShadow(T(d.NameKey) + ":  " + EffectText(d), new Vector2(panel.Center.X, ty), 16 * s, Gui.Accent, TextAlign.Center, true, 1f);
+            }
+            else ui.DrawTextShadow(T(_inv.TotalItems == 0 ? "inv.empty_hint" : "inv.use"), new Vector2(panel.Center.X, ty), 15 * s, Gui.TextDim, TextAlign.Center, false, 1f);
+            ui.DrawTextShadow(T("inv.close_hint"), new Vector2(panel.Center.X, panel.Bottom - 26 * s), 13 * s, Gui.TextDim, TextAlign.Center, false, 1f);
+        }
+
+        string EffectText(ItemDef d)
+        {
+            if (!d.Consumable) return T("inv.feathers_effect");
+            var parts = new System.Collections.Generic.List<string>();
+            if (d.Food != 0) parts.Add(Fmt(d.Food) + " " + T("stat.hunger").ToLowerInvariant());
+            if (d.Water != 0) parts.Add(Fmt(d.Water) + " " + T("stat.thirst").ToLowerInvariant());
+            if (d.Warmth != 0) parts.Add(Fmt(d.Warmth) + " " + T("stat.temperature").ToLowerInvariant());
+            return string.Join(", ", parts.ToArray());
+        }
+
+        static string Fmt(float v) { return (v > 0 ? "+" : "") + v.ToString("0"); }
+
+        // ---------------------------------------------------------------- Pause / death
+        void DrawPause(UIRenderer ui, float s, float W, float H)
+        {
+            UiKit.Dim(ui, W, H, 0.5f);
+            var panel = RectF.Centered(new Vector2(W / 2 - 170 * s, H / 2), 400 * s, 380 * s);
+            _gui.Panel(panel, T("menu.paused"));
+            float x = panel.X + 30 * s, w = panel.W - 60 * s, y = panel.Y + 70 * s;
+            if (_gui.Button(new RectF(x, y, w, 58 * s), T("menu.resume"), ButtonStyle.Green)) CloseOverlay();
+            y += 72 * s;
+            if (_gui.Button(new RectF(x, y, w, 58 * s), T("menu.settings"))) OpenOverlay(Overlay.Settings);
+            y += 72 * s;
+            if (_gui.Button(new RectF(x, y, w, 58 * s), T("menu.save_and_quit"), ButtonStyle.Red, true, 18))
+            {
+                SaveNow(false);
+                GameApp.Go("menu");
+            }
+            ui.DrawTextShadow(Localization.Format("pause.autosave", (int)AutosaveInterval / 60), new Vector2(panel.Center.X, panel.Bottom - 36 * s), 13 * s, Gui.TextDim, TextAlign.Center, false, 1f);
+
+            // controls help
+            var help = new RectF(panel.Right + 20 * s, panel.Y, 340 * s, 380 * s);
+            _gui.Panel(help, T("pause.controls"));
+            string[] acts = { "MoveForward", "Fly", "Descend", "Sprint", "Ability", "Interact", "Call", "Inventory", "Chat", "Voice" };
+            float hy = help.Y + 58 * s;
+            foreach (var a in acts)
+            {
+                string k; Engine.Settings.Controls.KeyBindings.TryGetValue(a, out k);
+                string keyText = a == "MoveForward" ? "WASD" : SettingsPanel.KeyName(k);
+                string label = a == "MoveForward" ? T("pause.move") : T("action." + a);
+                ui.DrawTextShadow(label, new Vector2(help.X + 18 * s, hy), 14 * s, Vector4.One, TextAlign.Left, false, 1f);
+                ui.DrawTextShadow(keyText, new Vector2(help.Right - 18 * s, hy), 14 * s, Gui.Accent, TextAlign.Right, true, 1f);
+                hy += 29 * s;
+            }
+            ui.DrawTextShadow(T("pause.mouse"), new Vector2(help.X + 18 * s, hy), 13 * s, Gui.TextDim, TextAlign.Left, false, 1f);
+        }
+
+        void DrawDeath(UIRenderer ui, float s, float W, float H, float dt)
+        {
+            _deathTime += dt;
+            float a = MathX.Clamp01(_deathTime / 1.2f);
+            ui.FillRectGradient(new RectF(0, 0, W, H), new Vector4(0.25f, 0.02f, 0.02f, 0.55f * a), new Vector4(0.05f, 0, 0, 0.8f * a));
+            ui.DrawTextShadow(T("menu.died"), new Vector2(W / 2, H * 0.3f), 54 * s, new Vector4(1f, 0.85f, 0.8f, a), TextAlign.Center, true, 3 * s);
+            ui.DrawTextShadow(_deathCause ?? "", new Vector2(W / 2, H * 0.3f + 76 * s), 22 * s, new Vector4(1, 1, 1, a), TextAlign.Center, false, 2 * s);
+            ui.DrawTextShadow(T("death.penalty"), new Vector2(W / 2, H * 0.3f + 112 * s), 16 * s, new Vector4(1f, 0.8f, 0.6f, a), TextAlign.Center, false, 1.5f * s);
+            if (_deathTime > 1f && _gui.Button(RectF.Centered(new Vector2(W / 2, H * 0.62f), 380 * s, 64 * s), T("menu.respawn"), ButtonStyle.Green, true, 22)) Respawn();
+            if (_deathTime > 1f && _gui.Button(RectF.Centered(new Vector2(W / 2, H * 0.62f + 80 * s), 380 * s, 50 * s), T("menu.quit_to_menu"), ButtonStyle.Grey, true, 18))
+            {
+                Respawn();
+                GameApp.Go("menu");
+            }
+        }
+    }
+}

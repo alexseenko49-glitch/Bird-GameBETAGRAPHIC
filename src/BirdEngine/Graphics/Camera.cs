@@ -12,6 +12,11 @@ namespace BirdEngine.Graphics
         public float Near = 0.1f;
         public float Far = 600f;
         public float Aspect = 16f / 9f;
+        /// <summary>If true (default), SceneRenderer.Begin sets Far from GraphicsSettings.ViewDistance (player setting).
+        /// Set false for special cameras (e.g. close-up previews) that manage Far themselves.</summary>
+        public bool UseViewDistanceSetting = true;
+        /// <summary>Right vector (world space).</summary>
+        public Vector3 Right { get { var r = Vector3.Cross(Forward, Up); return r.LengthSquared() > 1e-8f ? Vector3.Normalize(r) : Vector3.UnitX; } }
 
         public Matrix4x4 View { get { return Matrix4x4.CreateLookAt(Position, Target, Up); } }
         public Matrix4x4 Projection { get { return Matrix4x4.CreatePerspectiveFieldOfView(FovDegrees * (float)Math.PI / 180f, Aspect, Near, Far); } }

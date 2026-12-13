@@ -13,6 +13,12 @@ namespace BirdEngine.Graphics
         readonly GL _gl;
         uint _vao, _vbo, _ibo, _instanceVbo;
         int _instanceCapacity;
+        // Upload cache: the same transform array drawn several times in one frame (shadow cascades + main pass) is uploaded once.
+        Matrix4x4[] _lastInstances;
+        int _lastInstanceCount;
+        long _lastInstanceFrame = -1;
+        /// <summary>Frame counter advanced by SceneRenderer.Begin (invalidates instance upload caches).</summary>
+        public static long FrameStamp;
         public int IndexCount { get; private set; }
         public int VertexCount { get; private set; }
         /// <summary>Local-space bounding sphere (for frustum culling).</summary>
@@ -58,7 +64,15 @@ namespace BirdEngine.Graphics
         public void DrawInstanced(Matrix4x4[] transforms, int count)
         {
             if (count <= 0) return;
+            if (transforms == null) return;
+            count = Math.Min(count, transforms.Length);
             _gl.BindVertexArray(_vao);
+            if (_instanceVbo != 0 && ReferenceEquals(transforms, _lastInstances) && count == _lastInstanceCount && _lastInstanceFrame == FrameStamp)
+            {
+                _gl.DrawElementsInstanced(PrimitiveType.Triangles, (uint)IndexCount, DrawElementsType.UnsignedInt, (void*)0, (uint)count);
+                return;
+            }
+            _lastInstances = transforms; _lastInstanceCount = count; _lastInstanceFrame = FrameStamp;
             if (_instanceVbo == 0)
             {
                 _instanceVbo = _gl.GenBuffer();

@@ -24,7 +24,7 @@ namespace BirdEngine.Graphics
     /// <summary>
     /// CONTRACT (owned by the Graphics agent): CPU-simulated, GPU-batched billboard particles,
     /// updated and drawn by SceneRenderer.End(). Gameplay code only calls Burst / SetAmbient.
-    /// TEMPORARY STUB: no-op until the Graphics agent implements it.
+    /// Implementation: Particles.Impl.cs. Call SetAmbient every frame (or whenever the region changes) with the camera/player position.
     /// </summary>
     public sealed partial class ParticleSystem
     {

@@ -23,6 +23,14 @@ void main()
     float aa = 0.75;
     float a;
     if (vShape.w < 1.5) a = 1.0 - smoothstep(-aa, aa, d);              // filled
-    else a = 1.0 - smoothstep(0.0, aa * 2.0, abs(d + 0.75) - 0.75);    // 1.5px outline
+    else if (vShape.w < 2.5) a = 1.0 - smoothstep(0.0, aa * 2.0, abs(d + 0.75) - 0.75);    // 1.5px outline
+    else
+    {
+        // 3.x: diagonal sheen band inside the rounded rect; fract(w) = band position across the rect
+        float t = fract(vShape.w) * 2.0 - 0.5;
+        float x = vUV.x - (1.0 - vUV.y) * 0.35 * size.y / max(size.x, 1.0);
+        float band = 1.0 - smoothstep(0.0, 0.09, abs(x - t));
+        a = (1.0 - smoothstep(-aa, aa, d)) * band;
+    }
     FragColor = vec4(vColor.rgb, vColor.a * a);
 }

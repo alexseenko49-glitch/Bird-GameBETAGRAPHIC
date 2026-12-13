@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Developer harness of the 3D Model agent (not in BirdGame.sln): renders ModelViewerScene / ForestValleyPreviewScene headless. See tools/models/README.txt -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RuntimeIdentifier Condition="'$(IsWindowsHost)' != 'true'">linux-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\BirdGame\BirdGame.csproj" />
+    <ProjectReference Include="..\..\..\src\BirdEngine\BirdEngine.csproj" />
+    <ProjectReference Include="..\..\..\src\BirdGame.Common\BirdGame.Common.csproj" />
+  </ItemGroup>
+</Project>
