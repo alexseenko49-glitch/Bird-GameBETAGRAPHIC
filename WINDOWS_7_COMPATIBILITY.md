@@ -10,7 +10,7 @@ decision taken for it, what has been verified, and — honestly — what has **n
 | Windows 7 SP1 (x86 / x64) | **NOT TESTED YET.** No Windows 7 machine or VM was available to the development team. Compatibility is designed for (see below) but unverified. |
 | Windows 8 / 8.1 | **NOT TESTED YET.** |
 | Windows 10 | **NOT TESTED on a real PC.** |
-| Windows Server 2022 (GitHub Actions `windows-2022`, Windows 10/11 code base) | Build, unit tests, packaging verified. Runtime smoke test with Mesa software OpenGL — see the CI run's `ci-test-results-and-screenshots` artifact for the actual result. |
+| Windows Server 2022 (GitHub Actions `windows-2022`, Windows 10/11 code base) | **Verified in CI:** build (net48 x64/x86 + launcher), 52 unit tests, packaging, and a runtime smoke test with Mesa software OpenGL (GL probe, main menu, bird selection and gameplay start and exit cleanly; launcher screens render). Screenshots are in the run's `ci-test-results-and-screenshots` artifact. No sound card and no real GPU in CI. |
 | Linux (Ubuntu 24.04, Mesa llvmpipe, net8.0 developer build) | Game runs; all development screenshots were taken here. |
 
 A successful build on modern Windows does **not** prove Windows 7 runtime compatibility. Before calling the game

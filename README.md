@@ -36,7 +36,7 @@ Windows 7 SP1 / 8.1), a GPU with **OpenGL 3.3** drivers.
 - **Local chat (T)** and **local voice (V)**: microphone loudness is measured locally so
   NPC birds react; nothing is sent anywhere.
 - **Shop** with 💎 Diamonds (local, cosmetic only, no real-money purchases).
-- Day/night cycle, weather and region ambience, music and sound effects.
+- Day/night cycle, region particles (falling leaves, snowfall, pollen, fireflies at night), region ambience, music and sound effects. No dynamic weather system yet.
 - Save/load of local progress, graphics presets Low/Medium/High/Ultra.
 - Multiplayer is **not** available: the button shows "MULTIPLAYER SERVERS ARE NOT OPEN YET."
 
@@ -70,4 +70,22 @@ See `BUILD.md` for the Windows package and Linux development runs.
 
 ## Screenshots
 
-See the [`screenshots/`](screenshots) folder.
+Taken from the running game (Linux developer build, Mesa software OpenGL, 1280×720, Medium preset).
+All screenshots: [`screenshots/final/`](screenshots/final).
+
+| | |
+|---|---|
+| ![Main menu](screenshots/final/01_main_menu.jpg) | ![Bird selection](screenshots/final/04_bird_select.jpg) |
+| ![Forest](screenshots/final/05_gameplay_forest.jpg) | ![Winter](screenshots/final/06_gameplay_winter_eagle.jpg) |
+| ![Plains](screenshots/final/07_gameplay_plains_ostrich.jpg) | ![Shop](screenshots/final/11_shop.jpg) |
+
+## Known limitations (0.1 Beta)
+
+- **Windows 7 / 8 / 10 / 11 on real hardware is not tested yet.** CI builds and smoke-tests on Windows Server 2022 with a
+  software OpenGL driver only. See `WINDOWS_7_COMPATIBILITY.md`.
+- **Audio output and microphone** (NAudio WinMM) have not been tested on real Windows hardware.
+- **Music** is original but fully synthesised by code; it is demo quality and has not been mixed by ear (`docs/MUSIC.md`).
+- **Performance on real GPUs is unmeasured**; all frame times so far come from a CPU software renderer.
+- Visual rough edges: snowy pines look layered up close, folded wings are messy at close range, birds can fly through foliage
+  (collision is trunks/rocks only), no dropdown widget in settings.
+- Multiplayer and transmitted voice chat do not exist (by design for this beta).

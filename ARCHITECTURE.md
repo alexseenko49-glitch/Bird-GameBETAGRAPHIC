@@ -34,11 +34,23 @@ transparent/water → particles → post-processing) → UI pass (`UIRenderer`).
 
 ## Game (`src/BirdGame`)
 Scene flow: Main Menu → PLAY → LOCAL MODE → Bird Selection → Forest Valley (gameplay). SHOP, SETTINGS from the menu; MULTIPLAYER shows
-"MULTIPLAYER SERVERS ARE NOT OPEN YET." Gameplay systems, NPC AI, survival, saves and shop are documented in `docs/GAMEPLAY.md`;
-models/world in `src/BirdGame/Content` and `src/BirdGame/World`; rendering details in `docs/GRAPHICS.md`; music in `docs/MUSIC.md`.
+"MULTIPLAYER SERVERS ARE NOT OPEN YET." Scene routing lives in `Core/GameApp.cs` (`GameApp.Go("local" | "select" | "game" | "continue" | "shop" | "settings" | "menu")`).
+
+| Folder | Responsibility |
+|---|---|
+| `Core` | `GameApp` (scene routing, profile), `GameArgs` (automation flags), `GlProbe` (`--probe-gl` used by the launcher). |
+| `Scenes` | `MainMenuScene` + `MenuBackground` (3D valley, animated birds), `LocalModeScene`, `BirdSelectScene`, `GameScene` (+ `.Hud`, `.Audio`), `ShopScene`, `SettingsScene`, `TestScene`. |
+| `Gameplay` | `BirdSpecies`, `Abilities`, `PlayerController` (walk/fly/glide/swim physics), `Survival`, `Inventory`, `ResourceField`, `NpcBirds` (NPC AI state machine), `Shop`, `Achievements`, `SaveGame`, `WorldClock` (day/night), `ThirdPersonCamera`. Pure C#, unit-tested. |
+| `Content` | Procedural 3D content: `Models/` (12 bird species, LODs, accessories, `BirdAnimator`), `Environment/EnvironmentModels` (trees, grass, rocks, nests, items), `Geometry/MeshKit`, preview scenes (`--scene models`, `--scene valley`). |
+| `World` | `ForestValley`: deterministic heightfield (forest west / winter centre / plains east), lakes, chunked terrain LODs, instanced scenery, perches, nests, resource spawns, collision. |
+| `Rendering` | `BirdVisual`, `ItemMeshes`, `MenuStage` (backdrop for select/shop/settings). |
+| `UI` | Game UI panels (settings panel, HUD helpers). |
+| `Net` | `Multiplayer.cs`: network session interface with the local-only implementation (see below). |
+
+Details: gameplay numbers in `docs/GAMEPLAY.md`, rendering in `docs/GRAPHICS.md`, music and SFX in `docs/MUSIC.md`.
 
 ## Multiplayer readiness
-Local Mode only. Networking is behind an interface (`INetworkSession`) with a local implementation; chat messages and player state
+Local Mode only. Networking is behind an interface in `src/BirdGame/Net/Multiplayer.cs` with a local implementation (`LocalSession`); chat messages and player state
 are routed through it so a future server implementation can replace it. Voice chat is disabled until multiplayer exists; the
 microphone is used only for local loudness reactions and nothing is transmitted.
 
