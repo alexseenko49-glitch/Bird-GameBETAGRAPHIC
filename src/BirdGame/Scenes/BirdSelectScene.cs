@@ -138,9 +138,13 @@ namespace BirdGame.Scenes
             UiKit.Paragraph(ui, T(species.AbilityDescKey), new Vector2(ax, y), 14 * s, w - 66 * s, Vector4.One);
 
             // ---- arrows + buttons ----
+            // keep the arrows between the species list (right edge 324*s) and the info panel (left edge W-444*s)
+            // so they never overlap the panels at narrow resolutions (e.g. 1024x640)
+            float leftEdge = 324 * s, rightEdge = W - 444 * s;
             float cx = W / 2;
-            if (_gui.Button(RectF.Centered(new Vector2(cx - 210 * s, H - 150 * s), 54 * s, 54 * s), "<", ButtonStyle.Blue, true, 26)) Select(_index - 1, true);
-            if (_gui.Button(RectF.Centered(new Vector2(cx + 210 * s, H - 150 * s), 54 * s, 54 * s), ">", ButtonStyle.Blue, true, 26)) Select(_index + 1, true);
+            float arrowDx = Math.Max(60 * s, Math.Min(210 * s, Math.Min(cx - leftEdge, rightEdge - cx) - 36 * s));
+            if (_gui.Button(RectF.Centered(new Vector2(cx - arrowDx, H - 150 * s), 54 * s, 54 * s), "<", ButtonStyle.Blue, true, 26)) Select(_index - 1, true);
+            if (_gui.Button(RectF.Centered(new Vector2(cx + arrowDx, H - 150 * s), 54 * s, 54 * s), ">", ButtonStyle.Blue, true, 26)) Select(_index + 1, true);
             ui.DrawTextShadow(T(species.NameKey), new Vector2(cx, H - 168 * s), 30 * s, Vector4.One, TextAlign.Center, true, 2 * s);
             ui.DrawTextShadow(T("select.drag_hint"), new Vector2(cx, H - 128 * s), 13 * s, Gui.TextDim, TextAlign.Center, false, 1f);
 
