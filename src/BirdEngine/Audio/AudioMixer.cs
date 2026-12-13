@@ -86,6 +86,10 @@ namespace BirdEngine.Audio
         float _limGain = 1f;
         long _order;
         float _peakHold;
+        float _duckTarget = 1f, _duckCur = 1f;
+
+        /// <summary>Music gain multiplier target (1 = no ducking). Environment is ducked half as much.</summary>
+        public void SetDuck(float target) { Volatile.Write(ref _duckTarget, target < 0f ? 0f : (target > 1f ? 1f : target)); }
 
         // listener (written by game thread)
         volatile float _lx, _ly, _lz, _fx, _fy = 0f, _fz = 1f;
@@ -177,12 +181,17 @@ namespace BirdEngine.Audio
             const float ceiling = 0.97f;
             const float release = 1f - 0.99985f; // ~150 ms
             float peak = _peakHold;
+            float dt = Volatile.Read(ref _duckTarget), dk = _duckCur;
+            const float duckAttack = 1f - 0.99849f;  // ~15 ms
+            const float duckRelease = 1f - 0.99994f; // ~400 ms
             for (int s = 0; s < n; s++)
             {
                 g0 += (t0 - g0) * k; g1 += (t1 - g1) * k; g2 += (t2 - g2) * k; g3 += (t3 - g3) * k; gm += (mt - gm) * k;
+                dk += (dt - dk) * (dt < dk ? duckAttack : duckRelease);
+                float m0 = g0 * dk, m2 = g2 * (0.5f + 0.5f * dk);
                 int j = s * 2;
-                float l = (b0[j] * g0 + b1[j] * g1 + b2[j] * g2 + b3[j] * g3) * gm;
-                float r = (b0[j + 1] * g0 + b1[j + 1] * g1 + b2[j + 1] * g2 + b3[j + 1] * g3) * gm;
+                float l = (b0[j] * m0 + b1[j] * g1 + b2[j] * m2 + b3[j] * g3) * gm;
+                float r = (b0[j + 1] * m0 + b1[j + 1] * g1 + b2[j + 1] * m2 + b3[j + 1] * g3) * gm;
                 float a = Math.Max(Math.Abs(l), Math.Abs(r)) * lim;
                 if (a > ceiling) lim = ceiling / Math.Max(1e-9f, Math.Max(Math.Abs(l), Math.Abs(r)));
                 else lim += (1f - lim) * release;
@@ -196,6 +205,7 @@ namespace BirdEngine.Audio
                 if (pa > peak) peak = pa;
             }
             _peakHold = peak;
+            _duckCur = dk;
             _limGain = lim;
             _busCur[0] = g0; _busCur[1] = g1; _busCur[2] = g2; _busCur[3] = g3; _masterCur = gm;
             FramesRendered += n;

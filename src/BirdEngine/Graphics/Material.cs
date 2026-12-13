@@ -110,6 +110,10 @@ namespace BirdEngine.Graphics
         /// <summary>Bloom threshold in linear HDR units (before exposure).</summary>
         public float BloomThreshold = 1.4f;
         public float Vignette = 0.22f;
+        /// <summary>Super preset: screen-space ambient occlusion strength (0..1).</summary>
+        public float AOStrength = 0.8f;
+        /// <summary>Super preset: sun light-shaft strength (0 = off).</summary>
+        public float LightShafts = 0.45f;
 
         /// <summary>
         /// Physically-inspired preset for a time of day: sets sun direction/color/intensity, sky, ambient and fog colors.

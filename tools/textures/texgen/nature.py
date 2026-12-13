@@ -12,13 +12,13 @@ from .terrain import granite_maps, _c255
 
 
 # =========================================================================== BARK
-def bark(out, W=512, H=1024):
-    """Furrowed pine/oak bark. Tiles in U and V. Grain/furrows run along V (vertical)."""
-    seed = 5001
-    wx = spectral_noise(H, W, seed + 1, beta=3.4, fmin=1, fmax=6, stretch=(1.0, 3.0)) * 12
+def bark_maps(W=512, H=1024, seed=5001, f0=10, f1=20, sy=9.0, wamp=12.0):
+    """Furrowed bark maps (shared by bark / frost_bark / moss_bark / ancient_bark).
+    Returns (albedo linear, height, normalised height, ridge mask)."""
+    wx = spectral_noise(H, W, seed + 1, beta=3.4, fmin=1, fmax=6, stretch=(1.0, 3.0)) * wamp
     wy = spectral_noise(H, W, seed + 2, beta=3.4, fmin=1, fmax=6) * 6
     # meandering vertical ridges: zero crossings of anisotropic band noise are the furrows
-    n = band_noise(H, W, seed + 3, 10, 20, stretch=(1.0, 9.0))
+    n = band_noise(H, W, seed + 3, f0, f1, stretch=(1.0, sy))
     n = warp(n, wx, wy)
     n = n + 0.22 * band_noise(H, W, seed + 4, 24, 48, stretch=(1.0, 6.0))
     an = np.abs(n) + 0.16 * band_noise(H, W, seed + 12, 40, 110, stretch=(1.0, 3.0))
@@ -50,6 +50,12 @@ def bark(out, W=512, H=1024):
     col *= (1 + 0.10 * fib2)[..., None]
     lich = smoothstep(1.0, 2.0, spectral_noise(H, W, seed + 11, beta=2.6, fmin=4)) * smoothstep(0.6, 0.85, hn)
     col = lerp(col, hexcol('#7c8467'), lich * 0.5)
+    return col, height, hn, plate
+
+
+def bark(out, W=512, H=1024):
+    """Furrowed pine/oak bark. Tiles in U and V. Grain/furrows run along V (vertical)."""
+    col, height, hn, plate = bark_maps(W, H)
     save_srgb(f'{out}/nature/bark_albedo.png', col)
     save_normal(f'{out}/nature/bark_normal.png', height_to_normal(height, 12.0))
 
@@ -128,9 +134,9 @@ def _finish_card(path, cv, rgb_layer='rgb', a_layer='a', alpha_gamma=1.0, cells=
     save_srgb(path, col, alpha=a)
 
 
-def _needle_sprig(cv, r, ox, oy, cw, ch, style):
-    """Draw a conifer sprig in cell (ox,oy,cw,ch). Grows from bottom centre upward."""
-    greens = [hexcol('#1f3a1c'), hexcol('#2a4a22'), hexcol('#24421f'), hexcol('#33532a'), hexcol('#1b3319')]
+def _needle_sprig(cv, r, ox, oy, cw, ch, style, greens=None):
+    """Draw a conifer sprig in cell (ox,oy,cw,ch). Grows from bottom centre upward. Returns twig polylines."""
+    greens = greens or [hexcol('#1f3a1c'), hexcol('#2a4a22'), hexcol('#24421f'), hexcol('#33532a'), hexcol('#1b3319')]
     twig_c = hexcol('#4a3626')
     m = 6
     bx, by = ox + cw * 0.5 + r.normal(0, 6), oy + ch - m
@@ -192,6 +198,7 @@ def _needle_sprig(cv, r, ox, oy, cw, ch, style):
             # tiny highlight along the needle
             if r.random() < 0.35:
                 cv.polyline([(mx, my), (ex, ey)], 0.45, {'rgb': _c255(np.minimum(c * 2.0, 1.0))})
+    return twigs
 
 
 def pine_needles(out, S=512):

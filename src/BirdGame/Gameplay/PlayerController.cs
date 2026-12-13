@@ -67,7 +67,19 @@ namespace BirdGame.Gameplay
         public bool Boosting { get; private set; }
         public bool Sprinting { get; private set; }
         public bool Hovering { get; private set; }
-        public bool Diving { get { return Ability.Def.Kind == AbilityKind.SkyDive && Ability.IsActive; } }
+        public bool Diving { get { return (Ability.Def.Kind == AbilityKind.SkyDive || Ability.Def.Kind == AbilityKind.StoopStrike) && Ability.IsActive; } }
+        /// <summary>Penguin belly slide in progress.</summary>
+        public bool Sliding { get { return Ability.Def.Kind == AbilityKind.BellySlide && Ability.IsActive && State != MoveState.Air; } }
+        /// <summary>Stunned birds cannot steer, flap or use abilities (set by the combat system).</summary>
+        public bool Stunned;
+        /// <summary>External velocity from knockback / dodges (decays quickly).</summary>
+        public Vector3 Push { get { return _push; } }
+        /// <summary>0..1 progress of the air barrel roll (0 = none).</summary>
+        public float RollProgress { get { return _rollTime > 0 ? 1f - _rollTime / RollDuration : 0f; } }
+        public const float RollDuration = 0.45f;
+        Vector3 _push;
+        float _rollTime;
+        int _rollDir = 1;
         public bool Exhausted { get; private set; }
         public bool Wading { get; private set; }
         public float TimeInState { get; private set; }
@@ -113,7 +125,7 @@ namespace BirdGame.Gameplay
 
         public void Teleport(Vector3 p, float yaw)
         {
-            Position = p; Yaw = yaw; Velocity = Vector3.Zero; AirSpeed = 0; _vy = 0;
+            Position = p; Yaw = yaw; Velocity = Vector3.Zero; AirSpeed = 0; _vy = 0; _push = Vector3.Zero; _rollTime = 0; Stunned = false;
             State = MoveState.Ground;
             Position.Y = Math.Max(Position.Y, _world.GroundHeight(p.X, p.Z));
         }
@@ -144,11 +156,20 @@ namespace BirdGame.Gameplay
 
             if (Stats.Stamina <= 0.01f && !Exhausted) { Exhausted = true; Events.Add(PlayerEvent.Exhausted); }
             if (Exhausted && Stats.Stamina >= Stats.MaxStamina * 0.25f) Exhausted = false;
+            if (Stunned) input = new PlayerInput { CameraYaw = Yaw };
+            if (_rollTime > 0) _rollTime = Math.Max(0, _rollTime - dt);
 
             if (input.AbilityPressed) TryAbility(input);
 
             if (State == MoveState.Air) UpdateAir(dt, input);
             else UpdateGround(dt, input);
+
+            // knockback / dodge impulse
+            if (_push.LengthSquared() > 1e-4f)
+            {
+                Position += new Vector3(_push.X, 0, _push.Z) * dt;
+                _push = MathX.Damp(_push, Vector3.Zero, State == MoveState.Air ? 4f : 6f, dt);
+            }
 
             Vector3 before = Position;
             if (_world.ResolveCollision(ref Position, Species.Radius))
@@ -164,6 +185,36 @@ namespace BirdGame.Gameplay
                 }
             }
         }
+
+        // =================== Combat hooks ===================
+        /// <summary>Dodge: a quick hop on the ground, a barrel roll in the air. dir = desired direction (zero = backwards/sideways).</summary>
+        public void Dodge(Vector3 dir, float speed)
+        {
+            dir.Y = 0;
+            if (dir.LengthSquared() < 0.01f) dir = State == MoveState.Air ? new Vector3(-(float)Math.Cos(Yaw), 0, (float)Math.Sin(Yaw)) * _rollDir : -Forward;
+            dir = Vector3.Normalize(dir);
+            if (State == MoveState.Air)
+            {
+                _rollTime = RollDuration;
+                _rollDir = -_rollDir;
+                _push += dir * speed * 1.2f;
+            }
+            else
+            {
+                _push += dir * speed;
+                if (State == MoveState.Ground) _vy = Math.Max(_vy, 2.2f);
+            }
+        }
+
+        /// <summary>Knockback from a hit (velocity in m/s).</summary>
+        public void ApplyKnockback(Vector3 v)
+        {
+            _push += new Vector3(v.X, 0, v.Z);
+            if (State == MoveState.Air) { _vy += v.Y; AirSpeed *= 0.7f; }
+            else if (State == MoveState.Ground) _vy = Math.Max(_vy, v.Y);
+        }
+
+        public void ClearPush() { _push = Vector3.Zero; _rollTime = 0; }
 
         // =================== Abilities ===================
         void TryAbility(PlayerInput input)
@@ -193,7 +244,15 @@ namespace BirdGame.Gameplay
                     _hoverTimer = d.Duration;
                     break;
                 case AbilityKind.SkyDive:
+                case AbilityKind.StoopStrike:
                     _vy = Math.Min(_vy, -4f);
+                    if (d.Kind == AbilityKind.StoopStrike) Yaw = input.CameraYaw;
+                    break;
+                case AbilityKind.BeakBash:
+                    _push += Forward * 4f;
+                    break;
+                case AbilityKind.BellySlide:
+                    Velocity = Forward * d.Power;
                     break;
             }
         }
@@ -234,7 +293,15 @@ namespace BirdGame.Gameplay
             float speed = Sprinting ? Species.SprintSpeed : Species.WalkSpeed;
             if (powerSprint) speed = Species.SprintSpeed * Ability.Def.Power;
             if (Wading) speed *= 0.6f;
-            if (swimming) speed *= 0.55f;
+            if (swimming) speed = Species.SwimSpeed > 0 ? Species.SwimSpeed * (input.SprintHeld && !Exhausted ? 1.35f : 1f) : speed * 0.55f;
+            bool sliding = Sliding;
+            if (sliding)
+            {
+                // belly slide: fast, steered slowly by the movement keys, costs no stamina
+                if (moving) Yaw = MathX.DampAngle(Yaw, (float)Math.Atan2(wish.X, wish.Z), 2.2f, dt);
+                wish = Forward; moving = true; Sprinting = false;
+                speed = Ability.Def.Power * (swimming ? 1.2f : 1f);
+            }
 
             Vector3 target = wish * speed;
             Vector3 hv = new Vector3(Velocity.X, 0, Velocity.Z);
@@ -244,7 +311,7 @@ namespace BirdGame.Gameplay
                 float accel = _vy == 0 ? (moving ? 10f : 14f) : 2.5f; // less control mid-jump
                 hv = MathX.Damp(hv, target, accel, dt);
             }
-            if (moving) Yaw = MathX.DampAngle(Yaw, (float)Math.Atan2(wish.X, wish.Z), Species.Id == "ostrich" ? 8f : 12f, dt);
+            if (moving && !sliding) Yaw = MathX.DampAngle(Yaw, (float)Math.Atan2(wish.X, wish.Z), Species.Id == "ostrich" ? 8f : 12f, dt);
 
             // stamina
             float regenMul = Stats.StaminaRegenMultiplier;

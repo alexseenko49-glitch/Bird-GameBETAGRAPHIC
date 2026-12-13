@@ -3,9 +3,9 @@ using System.Collections.Generic;
 
 namespace BirdGame.Gameplay
 {
-    public enum PassiveKind { Mimicry, LightweightWings, SharpSight, Cunning, PowerfulLegs, UrbanHabit }
+    public enum PassiveKind { Mimicry, LightweightWings, SharpSight, Cunning, PowerfulLegs, UrbanHabit, Aerodynamic, SilentWings, Waterproof, BigBeak }
 
-    public enum AbilityKind { EchoCall, QuickDash, SkyDive, ShadowFlight, PowerSprint, AirBrake }
+    public enum AbilityKind { EchoCall, QuickDash, SkyDive, ShadowFlight, PowerSprint, AirBrake, StoopStrike, SilentSwoop, BellySlide, BeakBash }
 
     /// <summary>
     /// Gameplay definition of a playable bird (movement, stamina, survival, sounds, abilities).
@@ -75,6 +75,12 @@ namespace BirdGame.Gameplay
         /// <summary>Wing beats per second for the flap sound while climbing.</summary>
         public float FlapSoundRate = 3f;
 
+        /// <summary>Swim speed (m/s). 0 = 55 % of the walk speed.</summary>
+        public float SwimSpeed;
+
+        // ---- Combat ----
+        public CombatProfile Combat = new CombatProfile();
+
         // ---- Abilities ----
         public PassiveKind Passive;
         public AbilityKind Ability;
@@ -87,7 +93,8 @@ namespace BirdGame.Gameplay
         public string DescriptionKey { get { return "bird." + Id + ".desc"; } }
 
         // ---- 0..1 stat bars for the selection screen ----
-        public float SpeedStat { get { return Clamp01(Math.Max(SprintSpeed / 13f, CanFly ? MaxFlySpeed / 30f : 0f)); } }
+        public float SpeedStat { get { return Clamp01(Math.Max(Math.Max(SprintSpeed, SwimSpeed) / 13f, CanFly ? MaxFlySpeed / 30f : 0f)); } }
+        public float AttackStat { get { return Clamp01(Combat.Damage * (1f + Combat.CritChance) / (Combat.Cooldown + 0.3f) / 22f); } }
         public float FlightStat { get { return CanFly ? Clamp01(0.45f * FlySpeed / 17f + 0.35f * TurnRate / 200f + 0.2f * (1f - GlideSink / 3f)) : 0f; } }
         public float StaminaStat { get { return Clamp01(MaxStamina / 140f); } }
         public float ToughnessStat { get { return Clamp01(MaxHp / 200f); } }
@@ -109,7 +116,9 @@ namespace BirdGame.Gameplay
         // ================= Registry =================
         static readonly Dictionary<string, BirdSpecies> _all = BuildAll();
         /// <summary>Order shown on the selection screen. All six are free.</summary>
-        public static readonly string[] PlayableIds = { "parrot", "hummingbird", "eagle", "raven", "ostrich", "pigeon" };
+        public static readonly string[] PlayableIds = { "parrot", "hummingbird", "eagle", "raven", "ostrich", "pigeon", "falcon", "snowy_owl", "penguin", "toucan" };
+        /// <summary>Birds added in 0.2 (shown with a NEW badge).</summary>
+        public static readonly string[] NewIds = { "falcon", "snowy_owl", "penguin", "toucan" };
 
         public static IEnumerable<BirdSpecies> All { get { foreach (var id in PlayableIds) yield return _all[id]; } }
 
@@ -190,7 +199,69 @@ namespace BirdGame.Gameplay
                 CallSound = "birds/pigeon", FlapSound = "sfx/wing_flap", FlapSoundRate = 3.0f,
                 Passive = PassiveKind.UrbanHabit, Ability = AbilityKind.AirBrake,
             };
+            // ---- 0.2 Beta birds ----
+            // Fastest flier in the game; devastating dive attacks, average toughness.
+            d["falcon"] = new BirdSpecies
+            {
+                Id = "falcon", WalkSpeed = 1.9f, SprintSpeed = 3.5f, JumpVelocity = 3.4f, Stride = 0.35f,
+                FlySpeed = 18f, MaxFlySpeed = 34f, ClimbRate = 4.6f, GlideSink = 1.1f, TurnRate = 95f, TakeOffVelocity = 5f,
+                MaxStamina = 110f, FlapCost = 7.5f, BoostCost = 12f, SprintCost = 8f, StaminaRegen = 12f, GlideRegen = 3.2f,
+                MaxHp = 100f, HungerRate = 3.6f, ThirstRate = 3.8f, ColdResistance = 0.3f,
+                Radius = 0.38f, CameraDistance = 3.6f, CameraHeight = 0.7f,
+                CallSound = "birds/falcon", FlapSound = "sfx/wing_flap", FlapSoundRate = 2.4f,
+                Passive = PassiveKind.Aerodynamic, Ability = AbilityKind.StoopStrike,
+            };
+            // Silent hunter of the snow: hard to notice, very cold resistant, strong crits.
+            d["snowy_owl"] = new BirdSpecies
+            {
+                Id = "snowy_owl", WalkSpeed = 1.8f, SprintSpeed = 3.3f, JumpVelocity = 3.4f, Stride = 0.32f,
+                FlySpeed = 13f, MaxFlySpeed = 21f, ClimbRate = 4.4f, GlideSink = 0.9f, TurnRate = 100f,
+                MaxStamina = 115f, FlapCost = 6.5f, BoostCost = 12f, SprintCost = 8f, StaminaRegen = 12f, GlideRegen = 3.4f,
+                MaxHp = 120f, HungerRate = 3.4f, ThirstRate = 3.2f, ColdResistance = 0.85f,
+                Radius = 0.42f, CameraDistance = 3.8f, CameraHeight = 0.75f,
+                CallSound = "birds/snowy_owl", FlapSound = "sfx/wing_flap", FlapSoundRate = 2f,
+                Passive = PassiveKind.SilentWings, Ability = AbilityKind.SilentSwoop,
+            };
+            // Cannot fly. Slow waddler but a torpedo in water, belly-slides over snow, ignores most cold.
+            d["penguin"] = new BirdSpecies
+            {
+                Id = "penguin", CanFly = false, WalkSpeed = 1.4f, SprintSpeed = 2.6f, JumpVelocity = 2.4f, Stride = 0.22f,
+                FlySpeed = 0f, MaxFlySpeed = 0f, ClimbRate = 0f, GlideSink = 0f, TurnRate = 140f, SwimSpeed = 7.5f,
+                MaxStamina = 120f, FlapCost = 0f, BoostCost = 0f, SprintCost = 7f, StaminaRegen = 12f, GlideRegen = 0f, WalkRegenFactor = 0.8f,
+                MaxHp = 130f, HungerRate = 3.6f, ThirstRate = 2.5f, ColdResistance = 0.9f,
+                Radius = 0.4f, CameraDistance = 3.6f, CameraHeight = 1.0f,
+                CallSound = "birds/penguin", FlapSound = "sfx/wing_flap", FootstepOverride = "sfx/footstep_snow",
+                Passive = PassiveKind.Waterproof, Ability = AbilityKind.BellySlide,
+            };
+            // Tropical bruiser: huge beak = strongest ground hits, dislikes the cold.
+            d["toucan"] = new BirdSpecies
+            {
+                Id = "toucan", WalkSpeed = 2.0f, SprintSpeed = 3.7f, JumpVelocity = 3.2f, Stride = 0.3f,
+                FlySpeed = 12.5f, MaxFlySpeed = 19f, ClimbRate = 4.8f, GlideSink = 1.7f, TurnRate = 105f,
+                MaxStamina = 105f, FlapCost = 7f, BoostCost = 14f, SprintCost = 8f, StaminaRegen = 12f, GlideRegen = 2.4f,
+                MaxHp = 110f, HungerRate = 3.6f, ThirstRate = 4.0f, ColdResistance = 0.05f,
+                Radius = 0.33f, CameraDistance = 3.2f, CameraHeight = 0.62f,
+                CallSound = "birds/toucan", FlapSound = "sfx/wing_flap", FlapSoundRate = 2.8f,
+                Passive = PassiveKind.BigBeak, Ability = AbilityKind.BeakBash,
+            };
+
+            // ---- Combat profiles (damage, reach, cooldown, crit, knockback, defense) ----
+            SetCombat(d["parrot"], 8f, 1.0f, 0.45f, 0.10f, 4f, 0.05f);
+            SetCombat(d["hummingbird"], 4f, 0.7f, 0.25f, 0.25f, 2f, 0f); d["hummingbird"].Combat.DodgeCooldown = 0.7f;
+            SetCombat(d["eagle"], 13f, 1.3f, 0.6f, 0.12f, 6f, 0.15f); d["eagle"].Combat.DiveBonus = 1.3f;
+            SetCombat(d["raven"], 9f, 1.1f, 0.45f, 0.15f, 4.5f, 0.1f);
+            SetCombat(d["ostrich"], 14f, 1.4f, 0.7f, 0.08f, 8f, 0.25f);
+            SetCombat(d["pigeon"], 7f, 1.0f, 0.42f, 0.08f, 3.5f, 0.08f);
+            SetCombat(d["falcon"], 10f, 1.1f, 0.4f, 0.15f, 5f, 0.08f); d["falcon"].Combat.DiveBonus = 1.6f;
+            SetCombat(d["snowy_owl"], 11f, 1.2f, 0.5f, 0.18f, 5f, 0.12f); d["snowy_owl"].Combat.CritMultiplier = 1.9f;
+            SetCombat(d["penguin"], 9f, 1.0f, 0.5f, 0.08f, 5f, 0.25f);
+            SetCombat(d["toucan"], 10.5f, 1.3f, 0.5f, 0.12f, 5f, 0.1f);
             return d;
+        }
+
+        static void SetCombat(BirdSpecies s, float dmg, float range, float cd, float crit, float kb, float def)
+        {
+            s.Combat = new CombatProfile { Damage = dmg, Range = range, Cooldown = cd, CritChance = crit, Knockback = kb, Defense = def };
         }
     }
 }

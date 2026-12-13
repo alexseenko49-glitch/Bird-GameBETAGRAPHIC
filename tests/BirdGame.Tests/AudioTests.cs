@@ -282,6 +282,35 @@ namespace BirdGame.Tests
             Assert.Equal(Rate, rate);
         }
 
+        [Fact]
+        public void CombatMusicLayersOverMapMusicAndDuckingRecovers()
+        {
+            using (var f = new Fixture(r =>
+            {
+                WriteSine(r, "music/map", 8f, 220f, 0.4f, 2);
+                WriteSine(r, "music/combat", 4f, 660f, 0.4f, 2);
+            }))
+            {
+                f.Audio.PlayMusic("music/map", 0.1f);
+                var o = f.Audio.RenderOffline(0.5f);
+                double mapOnly = Rms(o, 0, 11025, 22050);
+                f.Audio.SetCombatMusic(true, 0.2f);
+                Assert.True(f.Audio.CombatMusicActive);
+                o = f.Audio.RenderOffline(0.6f);
+                Assert.Equal("music/map", f.Audio.CurrentMusic);            // map track keeps its place underneath
+                Assert.InRange(Rms(o, 0, 17640, 26460) / mapOnly, 0.85, 1.15); // combat (same level) replaced the map music
+                f.Audio.SetCombatMusic(false, 0.2f);
+                o = f.Audio.RenderOffline(0.6f);
+                Assert.False(f.Audio.CombatMusicActive);
+                Assert.InRange(Rms(o, 0, 17640, 26460) / mapOnly, 0.85, 1.15); // map music back at full level
+                f.Audio.DuckMusic(0.75f, 0.3f);
+                o = f.Audio.RenderOffline(0.25f);
+                Assert.True(Rms(o, 0, 4410, 11025) < mapOnly * 0.4, "music not ducked");
+                o = f.Audio.RenderOffline(2f);
+                Assert.True(Rms(o, 0, 66150, 88200) > mapOnly * 0.9, "duck did not recover");
+            }
+        }
+
         static byte[] MakeWav(int format, int bits, int blockAlign, byte[] data)
         {
             var ms = new MemoryStream();
@@ -303,8 +332,15 @@ namespace BirdGame.Tests
             Assert.True(start >= 0);
             int end = team.IndexOf("### Textures", start, StringComparison.Ordinal);
             var ids = new List<string>();
-            foreach (Match m in Regex.Matches(team.Substring(start, end - start), "`((?:ui|sfx|birds|ambience|music)/[a-z0-9_]+)`")) ids.Add(m.Groups[1].Value);
-            Assert.True(ids.Count >= 50, "parsed only " + ids.Count + " ids");
+            const string idPattern = "`((?:ui|sfx|birds|ambience|music)/[a-z0-9_]+)`";
+            foreach (Match m in Regex.Matches(team.Substring(start, end - start), idPattern)) ids.Add(m.Groups[1].Value);
+            // Phase 2 (0.2 BETA FULL) additions
+            int start2 = team.IndexOf("### Sound agent", end, StringComparison.Ordinal);
+            Assert.True(start2 >= 0, "Phase 2 sound id list not found in TEAM.md");
+            int end2 = team.IndexOf("### Texture agent", start2, StringComparison.Ordinal);
+            if (end2 < 0) end2 = team.Length;
+            foreach (Match m in Regex.Matches(team.Substring(start2, end2 - start2), idPattern)) ids.Add(m.Groups[1].Value);
+            Assert.True(ids.Count >= 95, "parsed only " + ids.Count + " ids");
             using (var audio = new AudioEngine(new AssetManager(Path.Combine(repo, "assets")), new AudioSettings(), AudioOutputMode.Offline))
             {
                 var missing = new List<string>();
@@ -314,6 +350,13 @@ namespace BirdGame.Tests
                 var h = audio.Play("ui/click", AudioBus.UI);
                 Assert.True(h.IsValid);
                 audio.PlayMusic("music/main_menu", 0.1f);
+                foreach (var rot in new[] { "music/forest_valley", "music/snowy_fall", "music/endless_forest" })
+                {
+                    var probe = new AudioEngine(new AssetManager(Path.Combine(repo, "assets")), new AudioSettings(), AudioOutputMode.Offline);
+                    probe.PlayMusic(rot);
+                    Assert.Equal(rot + "_1", probe.CurrentMusicTrack); // numbered tracks rotate as a playlist
+                    probe.Dispose();
+                }
                 audio.PlayAmbience("ambience/forest_day", 1f, 0.1f);
                 var o = audio.RenderOffline(1.5f);
                 Assert.True(Peak(o) > 0.01f, "real assets produced silence");

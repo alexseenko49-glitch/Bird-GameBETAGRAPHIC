@@ -18,13 +18,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, HERE)
 
-from texgen import terrain, nature, birds, water_sky, ui_icons  # noqa: E402
+from texgen import terrain, nature, birds, water_sky, ui_icons, phase2, ui_phase2  # noqa: E402
 
 
 def jobs():
     j = {}
     for mod, prefix in ((terrain, 'terrain/'), (nature, 'nature/'), (birds, 'birds/'),
-                        (water_sky, ''), (ui_icons, '')):
+                        (water_sky, ''), (ui_icons, ''), (phase2, ''), (ui_phase2, '')):
         for k, f in mod.TEXTURES.items():
             j[prefix + k] = f
     return j
@@ -43,6 +43,7 @@ def main():
         print('\n'.join(all_jobs))
         return
     ui_icons.FONT = a.font
+    ui_phase2.FONT = a.font
     ui_icons.ICON_DIR = a.icons
     sel = [k for k in all_jobs if not a.only or any(o in k for o in a.only)]
     if not sel:

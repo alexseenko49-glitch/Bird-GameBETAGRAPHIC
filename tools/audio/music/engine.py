@@ -89,6 +89,9 @@ class Song:
         self.r = rng(seed)
         self.bars = 0
         self.sections = []
+        self.energy = []         # [(beat, gain_db)] master dynamics curve between sections
+        self.reverb = dict(dur=3.2, decay=2.3, damp_hz=7500, bright_decay=0.55)
+        self.loop_bars = 0       # >0: arrangement was written twice; render() returns the 2nd cycle (seamless loop)
 
     # ------------------------------------------------------------- structure
 
@@ -310,6 +313,7 @@ class Song:
         tail = 3.0
         n = secs(self.length_s() + tail)
         mix = np.zeros((n, 2))
+        drum_bus = np.zeros((n, 2))
         rev_bus = np.zeros((n, 2))
         dly_bus = np.zeros((n, 2))
         stems = {}
@@ -320,28 +324,48 @@ class Song:
             if tr.sc > 0:
                 x *= self.duck_env(n, tr.sc)[:, None]
             stems[name] = x
-            mix += x
+            if tr.drum:
+                drum_bus += x
+            else:
+                mix += x
             if tr.rev:
                 rev_bus += x * tr.rev
             if tr.dly:
                 dly_bus += x * tr.dly
         if verbose:
             for name, x in stems.items():
-                print('   %-10s %6.1f LUFS' % (name, lufs(x[:secs(self.length_s())]) if np.abs(x).max() > 0 else -99))
-        ir = make_ir(dur=3.2, decay=2.3, seed=101, damp_hz=7500, predelay=0.025, bright_decay=0.55)
+                print('   %-12s %6.1f LUFS' % (name, lufs(x[:secs(self.length_s())]) if np.abs(x).max() > 0 else -99))
+        # drum bus: parallel ("New York") compression for punch + a short room for glue
+        crushed = compress(drum_bus, threshold_db=-26, ratio=5.0, attack=0.003, release=0.08, makeup_db=8)
+        room = convolve_reverb(hp(drum_bus, 200), make_ir(dur=0.8, decay=0.45, seed=55, damp_hz=6000, predelay=0.006),
+                               wet=1.0, dry=0.0)[:n]
+        mix += drum_bus + crushed * 0.3 + room * 0.12
+        rp = self.reverb
+        ir = make_ir(dur=rp['dur'], decay=rp['decay'], seed=101, damp_hz=rp['damp_hz'], predelay=0.025,
+                     bright_decay=rp['bright_decay'])
         rv = convolve_reverb(hp(rev_bus, 250), ir, wet=1.0, dry=0.0)[:n]
         dsend = hp(dly_bus, 300)
         dl = feedback_delay(dsend, 0.75 * self.spb, feedback=0.38, taps=6, lp_hz=5000, pingpong=True, mix=1.0)[:n] - dsend
         mix = mix + rv * 0.9 + dl * 0.8
+        # section dynamics (applied before the master so drops really are louder than verses/breakdowns)
+        if self.energy:
+            pts = sorted(self.energy)
+            ts = np.array([self.t(b) for b, _ in pts]) * SR
+            g = np.interp(np.arange(n), ts, [db(v) for _, v in pts])
+            mix *= g[:, None]
         # mastering
         mix = hp(mix, 28, 2)
-        mix = compress(mix, threshold_db=-14, ratio=2.0, attack=0.012, release=0.18)
-        mix = eq(mix, 'lowshelf', 90, 0.7, 1.2)
-        mix = eq(mix, 'highshelf', 9000, 0.7, 1.5)
-        mix = widen(mix, 1.08)
+        mix = compress(mix, threshold_db=-12, ratio=1.6, attack=0.015, release=0.2)
+        mix = eq(mix, 'lowshelf', 90, 0.7, 1.0)
+        mix = eq(mix, 'highshelf', 10000, 0.7, 1.5)
+        mix = widen(mix, 1.1)
+        if self.loop_bars:
+            L = secs(self.loop_bars * 4 * self.spb)
+            mix = mix[L:2 * L]          # 2nd cycle: reverb/delay tails of the end already flow into the start
+            mix = normalize_lufs(mix, target_lufs, peak_db=-1.3)
+            return limiter(mix, -1.3)
         mix = normalize_lufs(mix, target_lufs, peak_db=-1.3)
         mix = limiter(mix, -1.3)
-        # trim tail to silence and fade out the very end
         e = np.abs(mix).max(axis=1)
         idx = np.nonzero(e > db(-70))[0]
         end = min(n, idx[-1] + secs(0.2)) if len(idx) else n

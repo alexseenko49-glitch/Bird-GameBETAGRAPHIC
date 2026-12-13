@@ -359,3 +359,171 @@ def reverse_crash(dur, seed=33):
     c = crash(1.0, dur * 1.2, seed)[:secs(dur)]
     c = c[::-1] * np.linspace(0.2, 1, len(c)) ** 2
     return np.stack([c, np.roll(c, 200)], axis=1) * 0.8
+
+
+# ============================================================================ Phase 2 instruments (map identities, combat)
+
+def _partials(f, n, parts, attack=0.001):
+    """Modal synthesis: [(ratio, amp, decay_s)] -> struck/plucked tone."""
+    t = _t(n)
+    y = np.zeros(n)
+    for ratio, amp, dk in parts:
+        if f * ratio < SR * 0.45:
+            y += amp * np.sin(TAU * f * ratio * t) * np.exp(-t * 6.9 / dk)
+    return y * np.minimum(1, t / attack)
+
+
+def celesta(midi, dur, vel=1.0, decay=1.8, seed=40):
+    """Glockenspiel/celesta: bright inharmonic bar partials, hard mallet."""
+    f = float(midi_hz(midi))
+    n = secs(max(dur, decay) + 0.1)
+    y = _partials(f, n, [(1, 1, decay), (2.0, 0.25, decay * 0.4), (2.76, 0.3, decay * 0.25), (5.4, 0.12, decay * 0.1)])
+    r = rng(seed + int(midi))
+    y[:secs(0.004)] += hp(white(secs(0.004), r), 4000) * 0.15
+    return y * vel * 0.6
+
+
+def marimba(midi, dur, vel=1.0, decay=0.7, seed=41):
+    """Marimba: tuned wooden bar (1 : 3.93 : 9.2 partials) with soft mallet thump and resonator warmth."""
+    f = float(midi_hz(midi))
+    n = secs(decay + 0.1)
+    y = _partials(f, n, [(1, 1, decay), (3.93, 0.35 * vel, decay * 0.18), (9.2, 0.08 * vel, decay * 0.06)], 0.002)
+    r = rng(seed + int(midi))
+    m = secs(0.01)
+    y[:m] += lp(white(m, r), 1500) * np.hanning(m) * 0.3
+    return y * vel * 0.8
+
+
+def kalimba(midi, dur, vel=1.0, decay=1.3, seed=42):
+    f = float(midi_hz(midi))
+    n = secs(decay + 0.1)
+    y = _partials(f, n, [(1, 1, decay), (5.4, 0.25, decay * 0.12), (2.0, 0.05, decay * 0.5)], 0.0015)
+    y = y + 0.2 * bp(y, f * 0.9, f * 1.3)
+    return y * vel * 0.7
+
+
+def flute(midi, dur, vel=1.0, prev=None, breath=0.12, vib_depth=0.006, release=0.12, seed=43):
+    """Flute / pan flute: soft harmonics, breath noise, attack chiff, delayed vibrato, legato slur."""
+    r = rng(seed + int(midi))
+    f = float(midi_hz(midi))
+    n = secs(dur + release)
+    t = _t(n)
+    if prev is not None:
+        g = np.minimum(1, t / 0.04)
+        freq = np.exp(np.log(float(midi_hz(prev))) * (1 - g) + np.log(f) * g)
+    else:
+        freq = np.full(n, f)
+    freq = freq * (1 + vib_depth * np.minimum(1, np.maximum(0, t - 0.2) / 0.3) * np.sin(TAU * 5.0 * t))
+    y = osc_harmonic(freq, [1, 0.32, 0.12, 0.05, 0.02])
+    nz = bp(white(n, r), f * 0.7, f * 2.5) * breath * 2.5
+    chiff = hp(white(n, r), 2000) * np.exp(-t / 0.02) * 0.25 * (prev is None)
+    env = _amp_env(n, 0.04 if prev is None else 0.01, 0.85, 0.4, secs(dur), release)
+    return (y + nz * (0.6 + 0.4 * np.exp(-t / 0.2)) + chiff) * env * vel * 0.8
+
+
+def clarinet(midi, dur, vel=1.0, prev=None, release=0.08, seed=44):
+    f = float(midi_hz(midi))
+    n = secs(dur + release)
+    t = _t(n)
+    freq = np.full(n, f) * (1 + 0.004 * np.minimum(1, np.maximum(0, t - 0.25) / 0.3) * np.sin(TAU * 4.8 * t))
+    y = osc_harmonic(freq, [1, 0.04, 0.45, 0.03, 0.22, 0.02, 0.1, 0.01, 0.05])
+    y = lp(y, 2600)
+    env = _amp_env(n, 0.03, 0.9, 0.5, secs(dur), release)
+    return y * env * vel * 0.8
+
+
+def strings(midi, dur, vel=1.0, **kw):
+    """String ensemble: detuned saws, slow bow attack, gentle low-pass, no filter envelope."""
+    p = dict(voices=6, detune=0.09, cutoff=2600, attack=0.18, release=0.6, decay_to=0.95, env_amt=0.15, env_t=0.5, res=0.6)
+    p.update(kw)
+    return supersaw(midi, dur, vel, **p)
+
+
+def stab_strings(midi, dur, vel=1.0, **kw):
+    p = dict(voices=5, detune=0.08, cutoff=3200, attack=0.004, release=0.08, decay_to=0.6, env_amt=1.0, env_t=0.06, res=0.8)
+    p.update(kw)
+    return supersaw(midi, min(dur, 0.18), vel, **p)
+
+
+def brass(midi, dur, vel=1.0, seed=45):
+    """Synth brass: saws through a low-pass that opens with velocity, slight pitch scoop."""
+    f = float(midi_hz(midi))
+    n = secs(dur + 0.12)
+    t = _t(n)
+    freq = f * (1 - 0.02 * np.exp(-t / 0.03))
+    y = osc_table(freq * 1.003, 'saw') + osc_table(freq / 1.003, 'saw', 1.7)
+    fc = 600 + 3500 * vel * (1 - np.exp(-t / 0.05)) * (0.6 + 0.4 * np.exp(-t / 0.4))
+    y = tv_filter(y, 'lp', fc, q=0.9, block=64)
+    env = _amp_env(n, 0.02, 0.8, 0.3, secs(dur), 0.1)
+    return y * env * vel * 0.6
+
+
+def choir(midi, dur, vel=1.0, vowel='oo', seed=46):
+    """Airy synthetic choir: two detuned formant voices with a slow swell."""
+    a = vox(midi, dur, vel, vowel=vowel, bend=0.0, release=0.5)
+    b = vox(midi, dur, vel, vowel='ah' if vowel == 'oo' else 'oo', bend=0.0, release=0.5)
+    n = len(a)
+    t = _t(n)
+    sw = np.minimum(1, t / 0.35)
+    l = (a * 0.7 + b * 0.3) * sw
+    r = (np.roll(a, 220) * 0.3 + np.roll(b, 150) * 0.7) * sw
+    return np.stack([l, r], axis=1) * 0.6
+
+
+def felt_piano(midi, dur, vel=1.0, seed=47):
+    """Soft felt piano: slightly inharmonic partials, muted hammer, quick high-partial decay."""
+    f = float(midi_hz(midi))
+    dk = 2.5 * (1.3 - 0.4 * min(1.0, f / 1000))
+    n = secs(min(dur + 0.4, dk) + 0.1)
+    parts = [(k * np.sqrt(1 + 0.0004 * k * k), (0.8 / k) * (vel ** (0.5 * k)), dk / (1 + 0.6 * k)) for k in range(1, 9)]
+    y = _partials(f, n, parts, 0.003)
+    t = _t(n)
+    y *= np.where(t < dur + 0.05, 1.0, np.exp(-(t - dur - 0.05) / 0.15))
+    return lp(y, 3500) * vel * 0.9
+
+
+def taiko(vel=1.0, pitch=1.0, seed=48):
+    r = rng(seed)
+    n = secs(0.9)
+    t = _t(n)
+    f = 62 * pitch * (1 + 0.5 * np.exp(-t / 0.03))
+    body = np.sin(phase_from_freq(f)) * np.exp(-t / 0.28)
+    skin = lp(white(n, r), 900) * np.exp(-t / 0.05) * 0.6
+    return np.tanh(1.8 * (body + skin)) * vel
+
+
+def jingle(vel=1.0, seed=49):
+    """Sleigh-bell cluster: several tiny metallic jingles in quick succession."""
+    r = rng(seed)
+    n = secs(0.18)
+    y = np.zeros(n)
+    for k in range(6):
+        st = secs(r.uniform(0, 0.03))
+        m = n - st
+        t = _t(m)
+        f = r.uniform(5000, 9000)
+        y[st:] += (np.sin(TAU * f * t) + 0.6 * np.sin(TAU * f * 1.47 * t)) * np.exp(-t / r.uniform(0.02, 0.05)) * r.uniform(0.3, 1)
+    return hp(y, 3000) * vel * 0.5
+
+
+def snap(vel=1.0, seed=50):
+    r = rng(seed)
+    n = secs(0.12)
+    t = _t(n)
+    return bp(white(n, r), 1800, 5000) * np.exp(-t / 0.012) * vel * 1.5
+
+
+def djembe(vel=1.0, pitch=1.0, seed=51):
+    r = rng(seed)
+    n = secs(0.4)
+    t = _t(n)
+    f = 180 * pitch * (1 + 0.4 * np.exp(-t / 0.01))
+    x = np.sin(phase_from_freq(f)) * np.exp(-t / 0.1) + bp(white(n, r), 700, 5000) * np.exp(-t / 0.006) * 0.7
+    return np.tanh(1.3 * x) * vel
+
+
+DRUMS.update({'taiko': taiko, 'jingle': jingle, 'snap': snap, 'djembe': djembe})
+INSTRUMENTS.update({'celesta': celesta, 'marimba': marimba, 'kalimba': kalimba, 'flute': flute, 'clarinet': clarinet,
+                    'strings': strings, 'stab_strings': stab_strings, 'brass': brass, 'choir': choir,
+                    'felt_piano': felt_piano})
+GLIDE.update({'flute', 'clarinet'})

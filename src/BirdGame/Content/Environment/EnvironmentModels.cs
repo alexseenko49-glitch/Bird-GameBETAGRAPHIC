@@ -105,9 +105,15 @@ namespace BirdGame.Content.Environment
 
         public const int Variants = 3;
 
-        public EnvironmentModels(Engine engine)
+        readonly HashSet<string> _only;
+
+        public EnvironmentModels(Engine engine) : this(engine, null) { }
+
+        /// <summary>only = prop set names to build (null = all). Prefabs are deterministic per set, so filtering does not change them.</summary>
+        public EnvironmentModels(Engine engine, HashSet<string> only)
         {
             _engine = engine;
+            _only = only;
             Mat = new EnvMaterials(engine);
             Add("pine", 4, i => Conifer(1000 + i, false, i % 2 == 1));
             Add("snow_pine", 3, i => Conifer(2000 + i, true, i % 2 == 0));
@@ -134,6 +140,7 @@ namespace BirdGame.Content.Environment
 
         void Add(string name, int count, Func<int, Prefab> build)
         {
+            if (_only != null && !_only.Contains(name)) return;
             var arr = new Prefab[count];
             for (int i = 0; i < count; i++) { arr[i] = build(i); arr[i].Name = name + "_" + i; Upload(arr[i]); }
             Sets[name] = arr;

@@ -13,7 +13,7 @@ namespace BirdGame.World
     /// [grass, snow, rock, dirt]), a coarse horizon ring, lake water / ice meshes and instanced props gathered per
     /// 64 m cell with per-instance LOD and distance culling (honours ViewDistance, DetailDensity, DetailDistance).
     /// </summary>
-    public sealed partial class ForestValley
+    public abstract partial class ProceduralWorld
     {
         const int ChunkCells = 50;                       // 100 m
         static readonly int[] LodStep = { 1, 2, 5, 10 };
@@ -37,20 +37,22 @@ namespace BirdGame.World
         Matrix4x4[] _nestMats;
         Prefab _nestPrefab;
 
-        public float LoadGraphicsMs { get; private set; }
-        public int LastPropInstances { get; private set; }
         public int TerrainTriangles { get; private set; }
-        /// <summary>Main-pass triangles / draw calls submitted by the last Render (excluding shadow passes).</summary>
-        public int LastTriangles { get; private set; }
-        public int LastDraws { get; private set; }
+
+        /// <summary>Terrain material of this map (layers: 0 ground, 1 snow (sparkles), 2 rock, 3 soil). Default: grass/snow/rock/dirt.</summary>
+        protected virtual Material CreateTerrainMaterial(EnvironmentModels env) { return env.Mat.Terrain; }
+        /// <summary>Terrain splat weights (layer0, snow, rock, layer3) at a heightfield vertex.</summary>
+        protected abstract Vector4 Splat(float x, float z, float h, Vector3 n);
 
         /// <summary>Builds GPU resources (meshes, textures). Call once on the GL thread before Render.</summary>
-        public void LoadGraphics(BirdEngine.Core.Engine engine)
+        public override void LoadGraphics(BirdEngine.Core.Engine engine)
         {
             if (_env != null) return;
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            _env = new EnvironmentModels(engine);
-            _terrainMat = _env.Mat.Terrain;
+            var needed = new HashSet<string> { "nest" };
+            foreach (var it in _inst) needed.Add(TypeSet[it.Type]);
+            _env = new EnvironmentModels(engine, needed);
+            _terrainMat = CreateTerrainMaterial(_env);
             var gl = engine.GL;
 
             // ---------------- terrain
@@ -140,7 +142,7 @@ namespace BirdGame.World
                 int pk = (int)(key & 0xFFFF);
                 var g = new Group { Key = pk, M = new Matrix4x4[li.Count], P = new Vector3[li.Count] };
                 PT t = _typeOfKey[pk];
-                g.Detail = t == PT.Grass || t == PT.TallGrass || t == PT.Flowers || t == PT.Mushrooms;
+                g.Detail = t == PT.Grass || t == PT.TallGrass || t == PT.Flowers || t == PT.Mushrooms || t == PT.SnowGrass || t == PT.Fern || t == PT.MossMound;
                 if (g.Detail)
                 {
                     // deterministic shuffle so a density prefix is spatially uniform
@@ -167,9 +169,9 @@ namespace BirdGame.World
                 _nestMats[i] = Matrix4x4.CreateRotationY(i * 1.7f) * Matrix4x4.CreateTranslation(Nests[i].Position);
 
             LoadGraphicsMs = (float)sw.Elapsed.TotalMilliseconds;
-            BirdGame.Common.Log.Info(string.Format("ForestValley: generate {0:0} ms, graphics {1:0} ms, {2} chunks ({3} tris at LOD0), {4} props, {5} perches, {6} nests, {7} lakes, {8} spawns, {9} colliders",
-                GenerationMs, LoadGraphicsMs, ncx * ncz, TerrainTriangles, _inst.Count, Perches.Count, Nests.Count, Lakes.Count, ResourceSpawns.Count, _cols.Count));
-            var sb = new System.Text.StringBuilder("ForestValley prefab tris (lod0/lod1/lod2) + counts:");
+            BirdGame.Common.Log.Info(string.Format(MapId + ": generate {0:0} ms, graphics {1:0} ms, {2} chunks ({3} tris at LOD0), {4} props, {5} perches, {6} nests, {7} lakes, {8} spawns, {9} colliders",
+                GenerationMs, LoadGraphicsMs, ncx * ncz, TerrainTriangles, _inst.Count, Perches.Count, Nests.Count, Lakes.Count, ResourceSpawns.Count, ColliderCount));
+            var sb = new System.Text.StringBuilder(MapId + " prefab tris (lod0/lod1/lod2) + counts:");
             var perType = new int[(int)PT.Count];
             foreach (var it in _inst) perType[it.Type]++;
             for (int t = 0; t < (int)PT.Count; t++)
@@ -181,32 +183,6 @@ namespace BirdGame.World
                 sb.Append('x').Append(perType[t]);
             }
             BirdGame.Common.Log.Info(sb.ToString());
-        }
-
-        // ---------------------------------------------------------------- splat
-        Vector4 Splat(float x, float z, float h, Vector3 n)
-        {
-            float wf, ww, wp;
-            RegionWeights(x, z, out wf, out ww, out wp);
-            float snow = S(0.25f, 0.75f, ww);
-            snow = Math.Max(snow, S(85f, 125f, h + 15f * _nG.Sample(x / 60f, z / 60f)));
-            float rock = S(0.84f, 0.66f, n.Y);
-            float mt = MountainT(x, z);
-            rock = Math.Max(rock, S(0.25f, 0.8f, mt) * S(0.0f, 0.4f, _nA.Sample(x / 35f, z / 35f) + 0.2f) * 0.8f);
-            float dirt = wf * 0.55f * S(0.1f, 0.6f, _nB.Sample(x / 28f + 4f, z / 28f)) + wp * 0.3f * S(0.35f, 0.7f, _nB.Sample(x / 45f, z / 45f - 6f));
-            int li;
-            float q = LakeQ(x, z, out li);
-            if (li >= 0)
-            {
-                float shore = S(1.25f, 1.0f, q);
-                if (_lakes[li].Frozen) snow = Math.Max(snow, shore);
-                else dirt = Math.Max(dirt, shore);
-            }
-            snow *= 1f - rock * 0.55f;
-            float grass = Math.Max(0f, 1f - snow - rock - dirt);
-            var w = new Vector4(grass, snow, rock, dirt);
-            float sum = w.X + w.Y + w.Z + w.W;
-            return sum > 1e-4f ? w / sum : new Vector4(1, 0, 0, 0);
         }
 
         // ---------------------------------------------------------------- meshes
@@ -268,9 +244,7 @@ namespace BirdGame.World
                     float h = BaseHeight(x, z) - (inner ? 6f : 0f);
                     float e = 25f;
                     var nn = Vector3.Normalize(new Vector3(BaseHeight(x - e, z) - BaseHeight(x + e, z), 2 * e, BaseHeight(x, z - e) - BaseHeight(x, z + e)));
-                    float snow = S(130f, 200f, h + 40f * _nG.Sample(x / 300f, z / 300f));
-                    float rock = S(0.85f, 0.6f, nn.Y) * 0.8f + 0.2f;
-                    var c = new Vector4(Math.Max(0, 1 - snow - rock) , snow, rock, 0);
+                    var c = RingSplat(x, z, h, nn);
                     m.AddVertex(new Vector3(x, h, z), nn, new Vector2(x * 0.01f, z * 0.01f), c);
                 }
             for (int j = 0; j < n - 1; j++)
@@ -282,6 +256,14 @@ namespace BirdGame.World
                     m.AddTriangle(v00, v01, v11); m.AddTriangle(v00, v11, v10);
                 }
             return m;
+        }
+
+        /// <summary>Splat of the coarse horizon ring.</summary>
+        protected virtual Vector4 RingSplat(float x, float z, float h, Vector3 nn)
+        {
+            float snow = S(130f, 200f, h + 40f * _nG.Sample(x / 300f, z / 300f));
+            float rock = S(0.85f, 0.6f, nn.Y) * 0.8f + 0.2f;
+            return new Vector4(Math.Max(0, 1 - snow - rock), snow, rock, 0);
         }
 
         MeshData BuildWater(LakeShape l)
@@ -325,7 +307,12 @@ namespace BirdGame.World
             float d;
             switch (t)
             {
-                case PT.Grass: d = r.DetailDistance; break;
+                case PT.Grass: case PT.SnowGrass: d = r.DetailDistance; break;
+                case PT.Fern: d = r.DetailDistance * 1.3f; break;
+                case PT.MossMound: d = 90f * q; break;
+                case PT.FrozenReeds: d = 150f * q; break;
+                case PT.BigLog: d = 260f * q; break;
+                case PT.MossyLog: case PT.SnowLog: d = 140f * q; break;
                 case PT.TallGrass: d = r.DetailDistance * 1.2f; break;
                 case PT.Flowers: d = r.DetailDistance * 0.9f; break;
                 case PT.Mushrooms: d = 35f * q; break;
@@ -341,7 +328,7 @@ namespace BirdGame.World
         }
 
         /// <summary>Draws terrain, vegetation, water. time drives wind/water animation.</summary>
-        public void Render(SceneRenderer renderer, Camera camera, float time)
+        public override void Render(SceneRenderer renderer, Camera camera, float time)
         {
             if (_chunks == null || renderer == null || camera == null) return;
             var r = renderer;
@@ -399,7 +386,7 @@ namespace BirdGame.World
                         {
                             lod = -1;
                             for (int k = 0; k < ld.Length && k < nl; k++) { float L = ld[k] * q; if (d2 < L * L) { lod = k; break; } }
-                            if (lod < 0) { if (IsTree(t) || t == PT.Boulder) lod = nl - 1; else continue; }
+                            if (lod < 0) { if (IsTree(t) || t == PT.Boulder || t == PT.BigLog) lod = nl - 1; else continue; }
                         }
                         int bi = g.Key * 4 + lod;
                         var b = _buf[bi];
@@ -424,7 +411,7 @@ namespace BirdGame.World
             LastTriangles = tris; LastDraws = draws;
         }
 
-        public void Dispose()
+        public override void Dispose()
         {
             if (_chunks != null) foreach (var arr in _chunks) foreach (var m in arr) if (m != null) m.Dispose();
             _chunks = null;

@@ -404,3 +404,156 @@ SPECIES = {
     'pigeon': pigeon, 'blue_jay': blue_jay, 'woodpecker': woodpecker_call, 'woodpecker_drum': woodpecker_drum,
     'owl': owl, 'robin': robin, 'wild_goose': wild_goose, 'magpie': magpie, 'alarm': alarm,
 }
+
+
+# ============================================================================ Phase 2 species
+
+def falcon(seed):
+    """Peregrine: harsh, rapid 'kak-kak-kak-kak' cackle."""
+    r = rng(seed)
+    parts, t = [], 0.0
+    n = r.integers(6, 11)
+    for i in range(n):
+        f0 = r.uniform(1900, 2300)
+        s = syllable(0.075, [(0, f0 * 0.85), (0.3, f0 * 1.05), (1, f0 * 0.8)], a_pts=[(0, 0), (0.12, 1), (0.6, 0.7), (1, 0)],
+                     harm=(1, .7, .5, .35, .2, .1), am=(r.uniform(150, 220), 0.5), noise=0.3, jitter=0.02,
+                     formants=[(2200, 2, 1.0), (3800, 3, 0.6)], seed=seed * 3 + i)
+        parts.append((t, s * (0.8 + 0.2 * np.sin(np.pi * i / n))))
+        t += r.uniform(0.11, 0.13)
+    return finish(place(parts), wet=0.15, hp_hz=600)
+
+
+def snowy_owl(seed):
+    """Snowy owl: deep, gruff 'hoo' (slower and lower than the forest owl) or a harsh barking 'krek-krek'."""
+    r = rng(seed)
+    parts = []
+    if seed % 2 == 0:
+        f0 = r.uniform(210, 250)
+        for i, st in enumerate([0.0, 0.75, 1.5]):
+            d = r.uniform(0.45, 0.6)
+            s = syllable(d, [(0, f0 * 0.92), (0.35, f0 * 1.05), (1, f0 * 0.88)], a_pts=[(0, 0), (0.3, 1), (0.75, 0.8), (1, 0)],
+                         harm=(1, .35, .12, .04), jitter=0.006, sub=0.15, noise=0.08, noise_bw=0.6, seed=seed * 5 + i)
+            parts.append((st, s))
+        return finish(place(parts), wet=0.25, hp_hz=90, lp_hz=2000, tail_s=1.0)
+    t = 0.0
+    for i in range(r.integers(3, 6)):
+        f0 = r.uniform(800, 950)
+        s = syllable(0.12, [(0, f0), (0.4, f0 * 1.1), (1, f0 * 0.8)], harm=(1, .8, .6, .4, .3, .2), am=(130, 0.55),
+                     noise=0.35, formants=[(1300, 2, 1.0), (2600, 3, 0.5)], seed=seed * 7 + i)
+        parts.append((t, s))
+        t += r.uniform(0.2, 0.28)
+    return finish(place(parts), wet=0.2, hp_hz=300)
+
+
+def penguin(seed):
+    """Braying penguin call: alternating in/out breaths 'haw-hee-haw' with rich nasal harmonics."""
+    r = rng(seed)
+    parts, t = [], 0.0
+    k = np.arange(1, 30)
+    harm = list(1.0 / k ** 0.7)
+    n = r.integers(3, 6)
+    for i in range(n):
+        inhale = i % 2 == 1
+        d = r.uniform(0.18, 0.26) if inhale else r.uniform(0.3, 0.45)
+        f0 = r.uniform(380, 450) * (1.35 if inhale else 1.0)
+        s = syllable(d, [(0, f0 * 0.9), (0.4, f0 * 1.08), (1, f0 * 0.85)], a_pts=[(0, 0), (0.1, 1), (0.8, 0.8), (1, 0)],
+                     harm=harm, jitter=0.02, sub=0.3, noise=0.12,
+                     formants=[(900, 3, 1.0), (1700, 4, 0.6), (2700, 5, 0.3)], seed=seed * 11 + i)
+        parts.append((t, s * (0.75 if inhale else 1.0)))
+        t += d + r.uniform(0.02, 0.06)
+    return finish(place(parts), wet=0.12, hp_hz=200)
+
+
+def toucan(seed):
+    """Toucan: low, frog-like croaking 'rrek-rrek' grunts (pulsed, resonant bill)."""
+    r = rng(seed)
+    parts, t = [], 0.0
+    for i in range(r.integers(3, 6)):
+        d = r.uniform(0.12, 0.18)
+        f0 = r.uniform(380, 480)
+        s = syllable(d, [(0, f0 * 1.1), (1, f0 * 0.85)], a_pts=[(0, 0), (0.15, 1), (0.7, 0.8), (1, 0)],
+                     harm=(1, .8, .6, .5, .35, .25, .15), am=(r.uniform(45, 60), 0.85), jitter=0.02, noise=0.1,
+                     formants=[(700, 3, 1.0), (1400, 4, 0.6), (2300, 5, 0.25)], seed=seed * 13 + i)
+        parts.append((t, s))
+        t += d + r.uniform(0.08, 0.16)
+    return finish(place(parts), wet=0.15, hp_hz=150)
+
+
+def hawk(seed):
+    """Red-tailed hawk style hoarse descending 'kee-eeer' scream."""
+    r = rng(seed)
+    d = r.uniform(1.4, 1.9)
+    f0 = r.uniform(2300, 2700)
+    s = syllable(d, [(0, f0 * 0.8), (0.08, f0 * 1.15), (0.3, f0 * 1.05), (1, f0 * 0.55)],
+                 a_pts=[(0, 0), (0.05, 1), (0.4, 0.9), (0.85, 0.45), (1, 0)], harm=(1, .4, .2, .08),
+                 vib=(r.uniform(20, 30), 0.012), am=(r.uniform(60, 80), 0.55), jitter=0.015, noise=0.45, noise_bw=0.5, seed=seed)
+    return finish(place([(0, s)]), wet=0.22, hp_hz=700, tail_s=0.9)
+
+
+def hawk_screech(seed):
+    """Aggressive attack screech: shorter, louder, harsher, two overlapping screams."""
+    r = rng(seed)
+    parts = []
+    for i in range(2):
+        d = r.uniform(0.6, 0.9)
+        f0 = r.uniform(2700, 3200)
+        s = syllable(d, [(0, f0 * 0.9), (0.1, f0 * 1.15), (1, f0 * 0.6)], a_pts=[(0, 0), (0.04, 1), (0.7, 0.8), (1, 0)],
+                     harm=(1, .6, .4, .25, .12), am=(r.uniform(90, 120), 0.6), jitter=0.03, noise=0.6, noise_bw=0.6,
+                     formants=[(2800, 2, 1.0), (4500, 2.5, 0.6)], seed=seed * 3 + i)
+        parts.append((i * r.uniform(0.35, 0.5), s * (1.0 if i == 0 else 0.8)))
+    return finish(place(parts), wet=0.18, hp_hz=800, tail_s=0.7)
+
+
+def crow(seed):
+    """Carrion crow: harsh nasal 'caaw caaw caaw'."""
+    r = rng(seed)
+    parts, t = [], 0.0
+    k = np.arange(1, 30)
+    harm = list(1.0 / k ** 0.65)
+    for i in range(r.integers(2, 5)):
+        d = r.uniform(0.28, 0.4)
+        f0 = r.uniform(520, 650)
+        s = syllable(d, [(0, f0 * 0.9), (0.25, f0 * 1.08), (1, f0 * 0.8)], a_pts=[(0, 0), (0.1, 1), (0.7, 0.85), (1, 0)],
+                     harm=harm, jitter=0.03, sub=0.45, am=(f0 * 0.25, 0.25), noise=0.2,
+                     formants=[(1200, 3, 1.0), (1900, 4, 0.8), (3000, 5, 0.35)], seed=seed * 17 + i)
+        parts.append((t, s))
+        t += d + r.uniform(0.2, 0.35)
+    return finish(place(parts), wet=0.18, hp_hz=250)
+
+
+def snow_bunting(seed):
+    """Snow bunting: sweet rippling twitter / short musical warble (3-5 kHz)."""
+    r = rng(seed)
+    parts, t = [], 0.0
+    for i in range(r.integers(6, 12)):
+        d = r.uniform(0.05, 0.11)
+        f0 = r.uniform(3000, 4800)
+        shape = r.integers(0, 3)
+        fp = [(0, f0), (1, f0 * r.uniform(1.15, 1.4))] if shape == 0 else \
+             [(0, f0 * 1.2), (1, f0 * 0.85)] if shape == 1 else [(0, f0), (0.5, f0 * 1.3), (1, f0)]
+        s = syllable(d, fp, harm=(1, .1), vib=(r.uniform(40, 80), 0.01), noise=0.03, seed=seed * 19 + i)
+        parts.append((t, s * r.uniform(0.6, 1.0)))
+        t += d + r.uniform(0.02, 0.07)
+    return finish(place(parts), wet=0.12, hp_hz=1800)
+
+
+def angry(seed):
+    """Generic aggressive scolding: buzzy rattle + harsh squawk (used for hostile NPCs about to attack)."""
+    r = rng(seed)
+    parts, t = [], 0.0
+    for i in range(r.integers(4, 8)):
+        f0 = r.uniform(1700, 2200)
+        s = syllable(0.06, [(0, f0 * 1.1), (1, f0 * 0.85)], harm=(1, .8, .6, .5, .3), am=(r.uniform(200, 280), 0.6),
+                     noise=0.5, noise_bw=1.0, formants=[(2400, 2, 1.0), (4000, 3, 0.5)], seed=seed * 23 + i)
+        parts.append((t, s * 0.8))
+        t += 0.075
+    f0 = r.uniform(1300, 1600)
+    sq = syllable(0.35, [(0, f0 * 0.8), (0.2, f0 * 1.3), (1, f0 * 0.75)], a_pts=[(0, 0), (0.05, 1), (0.8, 0.9), (1, 0)],
+                  harm=(1, .9, .8, .6, .5, .4, .3, .2), am=(170, 0.5), jitter=0.04, noise=0.4,
+                  formants=[(1800, 2, 1.0), (3300, 2.5, 0.7)], seed=seed * 29)
+    parts.append((t + 0.05, sq))
+    return finish(place(parts), wet=0.12, hp_hz=500)
+
+
+SPECIES.update({'falcon': falcon, 'snowy_owl': snowy_owl, 'penguin': penguin, 'toucan': toucan, 'hawk': hawk,
+                'hawk_screech': hawk_screech, 'crow': crow, 'snow_bunting': snow_bunting, 'angry': angry})

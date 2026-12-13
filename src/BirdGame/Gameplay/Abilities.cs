@@ -34,6 +34,14 @@ namespace BirdGame.Gameplay
             { AbilityKind.PowerSprint, new AbilityDef { Kind = AbilityKind.PowerSprint, Cooldown = 15f, Duration = 5f, Power = 1.7f, RequiresGround = true } },
             // Power = fraction of speed kept after the brake
             { AbilityKind.AirBrake, new AbilityDef { Kind = AbilityKind.AirBrake, Cooldown = 5f, Duration = 0.6f, Power = 0.1f, RequiresAir = true } },
+            // Power = stoop speed (m/s); the first hit during the stoop deals 2.5x damage and stuns
+            { AbilityKind.StoopStrike, new AbilityDef { Kind = AbilityKind.StoopStrike, Cooldown = 14f, Duration = 3f, Power = 50f, RequiresAir = true } },
+            // Power = how noticeable the owl is; the first attack out of the swoop is a guaranteed critical hit
+            { AbilityKind.SilentSwoop, new AbilityDef { Kind = AbilityKind.SilentSwoop, Cooldown = 22f, Duration = 6f, Power = 0.15f } },
+            // Power = slide speed (m/s); birds hit by the slide are knocked back (damage = 1.2x base)
+            { AbilityKind.BellySlide, new AbilityDef { Kind = AbilityKind.BellySlide, Cooldown = 10f, Duration = 4f, Power = 11f, RequiresGround = true } },
+            // Power = damage multiplier of the bash (cone, 1.5 s stun)
+            { AbilityKind.BeakBash, new AbilityDef { Kind = AbilityKind.BeakBash, Cooldown = 9f, Duration = 0.4f, Power = 3f } },
         };
 
         static AbilityDef()

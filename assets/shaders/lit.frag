@@ -128,6 +128,36 @@ float linearDepth(float d)
     return n * f / (f - z * (f - n));
 }
 
+uniform mat4 uView;
+uniform mat4 uProj;
+
+// Super preset: screen-space reflection against the opaque scene copy. Returns rgb + hit weight in a.
+vec4 traceSSR(vec3 P, vec3 R, float dist)
+{
+    mat4 vp = uProj * uView;
+    float stepLen = 0.6 + dist * 0.01;
+    vec3 Q = P + R * stepLen * (0.5 + hash12(gl_FragCoord.xy) * 0.5);
+    for (int i = 0; i < 24; i++)
+    {
+        vec4 clip = vp * vec4(Q, 1.0);
+        if (clip.w <= 0.05) break;
+        vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
+        if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) break;
+        float sceneZ = linearDepth(texture(uSceneDepth, uv).r);
+        float diff = clip.w - sceneZ;
+        if (diff > 0.0 && diff < stepLen * 2.5 + 0.5)
+        {
+            vec2 e = min(uv, 1.0 - uv);
+            float edge = smoothstep(0.0, 0.08, min(e.x, e.y));
+            float fade = edge * (1.0 - float(i) / 24.0) * (1.0 - smoothstep(0.85, 1.0, sceneZ / uNearFar.y));
+            return vec4(texture(uSceneColor, uv).rgb, fade);
+        }
+        Q += R * stepLen;
+        stepLen *= 1.18;
+    }
+    return vec4(0.0);
+}
+
 void main()
 {
     vec3 P = vWorldPos;
@@ -174,6 +204,12 @@ void main()
         vec3 R = reflect(-V, N);
         R.y = abs(R.y);
         vec3 refl = skyFull(R, false);
+        if (uDetail >= 3 && uHasSceneCopy == 1 && dist < 260.0)
+        {
+            vec3 Rs = normalize(vec3(R.x, R.y, R.z) + vec3(N.x, 0.0, N.z) * 0.15);
+            vec4 ssr = traceSSR(P, Rs, dist);
+            refl = mix(refl, ssr.rgb, ssr.a * (1.0 - smoothstep(180.0, 260.0, dist)));
+        }
         vec3 H = normalize(uSunDir + V);
         float nh = max(dot(N, H), 0.0);
         float spec = pow(nh, 900.0) * 40.0 + pow(nh, 120.0) * 1.2;

@@ -80,6 +80,16 @@ namespace BirdEngine.Audio
         /// does the same automatically for numbered tracks music/forest_valley_1.._N.</summary>
         public void PlayMusicPlaylist(string[] ids, float crossfadeSeconds = 3f, bool shuffle = false, float volume = 1f) { PlayPlaylistInternal(ids, crossfadeSeconds, shuffle, volume); }
 
+        /// <summary>Combat layer: crossfades a looping combat track (default "music/combat") in over the map music, which keeps
+        /// playing underneath at mapMusicLevel (0 = silent) so it resumes where it was when combat ends (active = false).</summary>
+        public void SetCombatMusic(bool active, float fadeSeconds = 1.5f, string id = "music/combat", float mapMusicLevel = 0f) { SetCombatMusicInternal(active, fadeSeconds, id, mapMusicLevel); }
+
+        public bool CombatMusicActive { get { return CombatMusicActiveInternal(); } }
+
+        /// <summary>Briefly ducks the Music bus (and Environment by half) for heavy hits / knockouts: amount 0..1, held for
+        /// holdSeconds, then released smoothly (~0.4 s).</summary>
+        public void DuckMusic(float amount = 0.5f, float holdSeconds = 0.25f) { DuckMusicInternal(amount, holdSeconds); }
+
         /// <summary>Id of the track that is actually playing (differs from CurrentMusic for playlists), or null.</summary>
         public string CurrentMusicTrack { get; private set; }
 

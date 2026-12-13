@@ -53,8 +53,8 @@ namespace BirdEngine.Graphics
 
         internal void Configure(int effectsQuality)
         {
-            _max = effectsQuality <= 0 ? 600 : effectsQuality == 1 ? 1500 : 3000;
-            _density = effectsQuality <= 0 ? 0.35f : effectsQuality == 1 ? 0.65f : 1f;
+            _max = effectsQuality <= 0 ? 600 : effectsQuality == 1 ? 1500 : effectsQuality == 2 ? 3000 : 5000;
+            _density = effectsQuality <= 0 ? 0.35f : effectsQuality == 1 ? 0.65f : effectsQuality == 2 ? 1f : 1.3f;
             if (_p.Length < _max) Array.Resize(ref _p, _max);
             if (_count > _max) _count = _max;
         }

@@ -40,9 +40,41 @@ GROOVES = {
     },
 }
 
+GROOVES.update({
+    'snow': {
+        1: {'jingle': 'x.o.x.o.x.o.x.o.', 'shaker': '..g...g...g...g.'},
+        2: {'kick': 'x.........x.....', 'snap': '....x.......x...', 'jingle': 'gxgxgxgxgxgxgxgx', 'hat': '..o...o...o...o.'},
+        3: {'kick': 'x.....x...x.....', 'snare': '....x.......x...', 'clap': '....x.......x...', 'jingle': 'gxgxgxgxgxgxgxgx',
+            'hat': 'xgogxgogxgogxgog', 'ohat': '..............x.', 'shaker': '..g...g...g...g.'},
+    },
+    'organic': {
+        1: {'shaker': 'xgogxgogxgogxgog', 'conga': '..o..g.o..o...g.'},
+        2: {'kick': 'x.....x...x.....', 'conga': '..o..g.o..o..xg.', 'djembe': 'x..o....x..o.o..', 'shaker': 'xgogxgogxgogxgog',
+            'rim': '....x.......x...'},
+        3: {'kick': 'x...x...x...x...', 'snare': '....x.......x...', 'conga': '..o..g.o..o..xg.', 'djembe': 'x..o..o.x..o.o.o',
+            'shaker': 'xgogxgogxgogxgog', 'hat': 'x.o.x.o.x.o.x.o.', 'ohat': '..x.......x.....'},
+    },
+    'combat': {
+        1: {'taiko': 'x.......x.......', 'hat': 'x.x.x.x.x.x.x.x.'},
+        2: {'kick': 'x...x...x...x...', 'taiko': 'x..x..x.x..x..x.', 'snare': '....x.......x...', 'hat': 'xoxoxoxoxoxoxoxo'},
+        3: {'kick': 'x...x...x...x.x.', 'taiko': 'x..x..x.x..x.xxx', 'snare': '....x..g....x.gg', 'clap': '....x.......x...',
+            'hat': 'xoxoxoxoxoxoxoxo', 'ohat': '..x...x...x...x.'},
+    },
+    'lounge': {
+        1: {'hat': 'x.o.x.o.x.o.x.o.', 'shaker': 'gxgxgxgxgxgxgxgx'},
+        2: {'kick': 'x.....x...x.....', 'rim': '....x.......x...', 'hat': 'xgogxgogxgogxgog', 'shaker': 'gxgxgxgxgxgxgxgx'},
+        3: {'kick': 'x...x...x...x...', 'clap': '....x.......x...', 'hat': 'xgogxgogxgogxgog', 'ohat': '..x...x...x...x.',
+            'shaker': 'gxgxgxgxgxgxgxgx', 'conga': '...o..g....o.g..'},
+    },
+})
+
+FILL_TRACK = {'electro': 'tom', 'funk': 'tom', 'combat': 'taiko', 'organic': 'djembe'}
+
 FILLS = {
     'snare': 'x.x.xxxx',      # last 2 beats of a phrase
     'tom': 'x.o.x.ox',
+    'taiko': 'x.x.xxxx',
+    'djembe': 'x.oox.ox',
 }
 
 
@@ -61,7 +93,7 @@ def groove(s, style, level, bar, bars, fill_every=8, skip_last_kick=False):
                 continue
             s.drums(tr, bar + b, pat)
         if last_of_phrase and level >= 3:
-            ftr = 'tom' if style in ('electro', 'funk') else 'snare'
+            ftr = FILL_TRACK.get(style, 'snare')
             pat = '........' + FILLS[ftr]
             for i, c in enumerate(pat):
                 if c != '.':
@@ -71,7 +103,7 @@ def groove(s, style, level, bar, bars, fill_every=8, skip_last_kick=False):
 # ============================================================================ arrangement template
 
 # mix balance: gated loudness per role (LUFS, before the master); spec 'mix' gain_db is an offset from this
-TARGETS = {'kick': -14, 'snare': -19, 'clap': -20, 'hat': -27, 'ohat': -27, 'shaker': -30, 'rim': -26, 'conga': -27, 'tom': -22, 'crash': -25, 'fx': -20, 'bass': -15, 'pad': -22, 'chords': -21, 'big': -18, 'verse': -17, 'hook': -15, 'hook2': -21, 'counter': -20, 'arp': -24}
+TARGETS = {'taiko': -19, 'jingle': -29, 'snap': -24, 'djembe': -25, 'kick': -14, 'snare': -19, 'clap': -20, 'hat': -27, 'ohat': -27, 'shaker': -30, 'rim': -26, 'conga': -27, 'tom': -22, 'crash': -25, 'fx': -20, 'bass': -15, 'pad': -22, 'chords': -21, 'big': -18, 'verse': -17, 'hook': -15, 'hook2': -21, 'counter': -20, 'arp': -24}
 
 
 def melody_blocks(s, track, bar, bars, blocks, transpose=0, vel=0.9):
@@ -97,6 +129,8 @@ def arrange(spec):
     def T(name, inst, **kw):
         kw['gain_db'] = 0.0
         kw['target'] = TARGETS[name]
+        if name in sp.get('drum_params', {}):
+            kw['params'] = sp['drum_params'][name]
         kw.update(mix.get(name, {}))   # gain_db in a spec's mix = offset (dB) from the role target
         return s.track(name, inst, **kw)
 
@@ -111,10 +145,14 @@ def arrange(spec):
     T('conga', 'conga', drum=True, gain_db=-15, pan=0.4, rev=0.1)
     T('tom', 'tom', drum=True, gain_db=-10, pan=-0.1, rev=0.1)
     T('crash', 'crash', drum=True, gain_db=-15, pan=0.1, rev=0.1)
+    T('taiko', 'taiko', drum=True, rev=0.15)
+    T('jingle', 'jingle', drum=True, pan=0.3, hp_hz=3000, rev=0.1)
+    T('snap', 'snap', drum=True, pan=-0.1, rev=0.2)
+    T('djembe', 'djembe', drum=True, pan=-0.3, rev=0.1)
     T('fx', 'pad', gain_db=-9, rev=0.25)  # holds pre-rendered risers/impacts
     # tonal
     T('bass', sp.get('bass_inst', 'bass'), gain_db=-5, sc=0.45, hp_hz=30, params=sp.get('bass_params', {}))
-    T('pad', 'pad', gain_db=-15, rev=0.35, sc=0.35, width=1.2, params=sp.get('pad_params', {}))
+    T('pad', sp.get('pad_inst', 'pad'), gain_db=-15, rev=0.35, sc=0.35, width=1.2, params=sp.get('pad_params', {}))
     T('chords', sp.get('chord_inst', 'pluck'), gain_db=-12, rev=0.2, dly=0.12, sc=0.3, hp_hz=180,
       params=sp.get('chord_params', {}))
     T('big', sp.get('drop_chord_inst', 'supersaw'), gain_db=-13, rev=0.22, sc=0.65, hp_hz=200, width=1.3,
@@ -140,8 +178,22 @@ def arrange(spec):
         rc = 2 * s.spb
         s.fx('fx', (bar + bars) * 4 - 2, synth.reverse_crash(rc, seed=bar) * 0.7)
 
-    for (kind, bars) in sp['sections']:
+    s.reverb.update(sp.get('reverb', {}))
+    E = dict(ENERGY)
+    E.update(sp.get('energy', {}))
+    sections = list(sp['sections'])
+    if sp.get('loop'):
+        s.loop_bars = sum(b for _, b in sections)
+        sections = sections * 2
+    for (kind, bars) in sections:
         bar = s.section(kind, bars)
+        b0, b1 = bar * 4, (bar + bars) * 4 - 0.25
+        if kind == 'build':
+            s.energy += [(b0, E['build0']), (b1, E['build'])]
+        elif kind == 'outro':
+            s.energy += [(b0, E['outro']), (b1, E['outro'] - 6)]
+        else:
+            s.energy += [(b0, E[kind]), (b1, E[kind])]
         if kind == 'intro':
             s.chords('pad', bar, prog(P['verse'], bars), 4, center=62)
             s.tracks['pad'].lp_auto += [(bar * 4, 350), ((bar + bars) * 4, 4000)]
@@ -222,6 +274,10 @@ def arrange(spec):
             last = voicing_root(P['verse'][0])
             s.add('counter', (bar + bars - 2) * 4, 4, last + 12, 0.6)
     return s
+
+
+ENERGY = {'intro': -5, 'verse': -2.5, 'build0': -3.5, 'build': 0, 'drop': 0, 'drop2': 0.5, 'break': -6, 'bsec': -2,
+          'outro': -3}
 
 
 def voicing_root(sym):
@@ -352,3 +408,150 @@ SHOP = dict(
 
 SONGS = {'main_menu': MAIN_MENU, 'forest_valley_1': FOREST_VALLEY_1, 'forest_valley_2': FOREST_VALLEY_2,
          'forest_valley_3': FOREST_VALLEY_3, 'shop': SHOP}
+
+
+# ============================================================================ Phase 2 (0.2 BETA FULL)
+# Snowy Fall: crisp, airy - celesta/glockenspiel, bright plucks, flute, choir, sleigh-bell jingles, big bright hall.
+# Endless Forest: lush, organic - marimba, kalimba, flutes/clarinet, strings, hand percussion, warm wooden room.
+
+SNOWY_FALL_1 = dict(
+    title='Crystal Pines (Snowy Fall 1)', bpm=112, swing=0.08, seed=611, style='snow',
+    prog={'verse': ['C#m7', 'A', 'E', 'B'], 'drop': ['A', 'B', 'G#m', 'C#m'], 'bsec': ['F#m7', 'A', 'E/G#', 'B']},
+    mel={
+        'verse': ['G#5:2 B5:2 C#6:4 B5:2 G#5:2 E5:4 C#5:4 E5:2 A5:2 G#5:8 B4:2 E5:2 G#5:4 F#5:2 E5:2 B4:4 D#5:6 F#5:2 B5:8',
+                  'G#5:2 B5:2 C#6:4 B5:2 G#5:2 E5:4 C#5:4 E5:2 A5:2 G#5:8 B4:2 E5:2 G#5:4 B5:2 G#5:2 E5:4 F#5:8 r:4 D#5:2 F#5:2'],
+        'hook': ['C#6:2 B5:2 A5:2 E5:2 A5:4 B5:2 C#6:2 D#6:4 C#6:2 B5:2 F#5:4 B5:4 B5:2 G#5:2 D#5:2 G#5:2 B5:4 C#6:2 D#6:2 E6:6 D#6:2 C#6:8',
+                 'C#6:2 B5:2 A5:2 E5:2 A5:4 B5:2 C#6:2 D#6:4 C#6:2 B5:2 F#5:4 B5:4 B5:2 G#5:2 D#5:2 G#5:2 B5:4 E6:2 D#6:2 C#6:12 r:4'],
+        'counter': ['E6:8 D#6:8 F#6:8 B5:8 D#6:8 B5:8 C#6:16'],
+        'bsec': ['A5:4 F#5:4 C#5:4 E5:4 C#6:4 A5:4 E5:8 B5:4 G#5:4 E5:2 F#5:2 G#5:4 F#5:8 D#5:4 B4:4'],
+        'break': ['C#6:16 B5:16 B5:8 D#6:8 C#6:16'],
+    },
+    verse_inst='celesta', hook_inst='pluck', hook_params={'bright': 0.9, 'decay': 1.4}, hook2_inst='flute',
+    hook2_transpose=-12, counter_inst='choir', pad_inst='choir', arp_inst='celesta', arp_params={'decay': 0.8},
+    chord_inst='pluck', chord_params={'bright': 0.75, 'decay': 1.0}, drop_chord_inst='strings',
+    drop_chord_params={'cutoff': 4200, 'attack': 0.05}, drop_rhythm=None, verse_rhythm='x..x..x...x..x..',
+    bass_verse='R.......R..O..R.', bass_drop='R..R..R.R..R..O.', bass_bsec='R.....R...F...O.',
+    bass_params={'cutoff': 350, 'mid': 0.3}, kick={'decay': 0.45, 'hi': 150},
+    arp_pattern='0.24.1.30.24.3.1', arp_center=81, reverb={'dur': 4.0, 'decay': 3.2, 'damp_hz': 9000, 'bright_decay': 0.7},
+    mix={'hook2': {'gain_db': -1}, 'arp': {'gain_db': 1}, 'counter': {'gain_db': 1}},
+    sections=[('intro', 8), ('verse', 16), ('build', 8), ('drop', 16), ('break', 8), ('bsec', 16), ('build', 4),
+              ('drop2', 16), ('outro', 8)],
+)
+
+SNOWY_FALL_2 = dict(
+    title='Frostlight (Snowy Fall 2)', bpm=120, swing=0.2, seed=622, style='snow',
+    prog={'verse': ['Bm9', 'Gmaj7', 'Em7', 'F#sus4'], 'drop': ['G', 'D/F#', 'Em', 'F#'], 'bsec': ['D', 'A/C#', 'Bm', 'G']},
+    mel={
+        'verse': ['F#5:3 D5:3 C#5:2 B4:4 D5:4 F#5:3 D5:3 B4:2 A4:4 B4:4 G4:2 B4:2 D5:2 E5:2 G5:4 F#5:2 E5:2 C#5:8 B4:4 C#5:4',
+                  'F#5:3 D5:3 C#5:2 B4:4 D5:4 F#5:3 D5:3 B4:2 A4:4 B4:4 G4:2 B4:2 D5:2 E5:2 G5:4 A5:2 B5:2 F#5:12 r:4'],
+        'hook': ['B5:4 A5:2 G5:2 D5:4 G5:2 A5:2 A5:4 F#5:2 D5:2 A4:4 D5:2 F#5:2 G5:3 F#5:3 E5:2 B4:4 E5:2 G5:2 F#5:6 E5:2 C#5:4 A#4:4',
+                 'B5:4 A5:2 G5:2 D5:4 G5:2 A5:2 A5:4 F#5:2 D5:2 A4:4 D5:2 F#5:2 G5:3 F#5:3 E5:2 B4:4 E5:2 G5:2 F#5:12 r:4'],
+        'counter': ['D6:8 B5:8 C#6:8 A5:8 B5:8 G5:8 A#5:16'],
+        'bsec': ['F#5:2 A5:2 D6:4 C#6:2 A5:2 F#5:4 E5:2 A5:2 C#6:4 B5:2 A5:2 E5:4 D5:2 F#5:2 B5:4 A5:2 F#5:2 D5:4 B4:4 D5:4 G5:8'],
+        'break': ['B5:16 A5:16 G5:16 F#5:16'],
+    },
+    verse_inst='pluck', verse_params={'bright': 0.85, 'decay': 1.2}, hook_inst='flute', hook2_inst='celesta',
+    hook2_transpose=12, counter_inst='celesta', pad_inst='strings', pad_params={'cutoff': 1800, 'attack': 0.4},
+    chord_inst='felt_piano', chord_center=62, drop_chord_inst='pad', drop_chord_params={'cutoff': 3000, 'detune': 0.1},
+    drop_rhythm='x--x--x---x--x--', verse_rhythm='x-.x-.x--.x-.x-.', bsec_rhythm='x..x..x...x..x..',
+    bass_verse='R.....RO..R...F.', bass_drop='R..R..R...R..O..', bass_bsec='R.....R...F...O.',
+    bass_params={'cutoff': 320, 'mid': 0.35}, kick={'decay': 0.5, 'hi': 140},
+    arp_inst='celesta', arp_params={'decay': 0.6}, arp_pattern='0213', arp_center=78,
+    reverb={'dur': 4.0, 'decay': 3.0, 'damp_hz': 9000, 'bright_decay': 0.7},
+    mix={'hook2': {'gain_db': -3}, 'chords': {'gain_db': 1}},
+    sections=[('intro', 8), ('verse', 16), ('build', 4), ('drop', 16), ('break', 8), ('bsec', 16), ('drop2', 16),
+              ('outro', 8)],
+)
+
+ENDLESS_FOREST_1 = dict(
+    title='Canopy of Ages (Endless Forest 1)', bpm=116, swing=0.1, seed=733, style='organic',
+    prog={'verse': ['G', 'F', 'C', 'G'], 'drop': ['Em', 'C', 'G', 'D'], 'bsec': ['Am7', 'Bm7', 'C', 'D']},
+    mel={
+        'verse': ['D5:2 B4:2 G4:2 B4:2 D5:4 G5:4 F5:2 C5:2 A4:2 C5:2 F5:4 A5:4 G5:2 E5:2 C5:2 E5:2 G5:2 A5:2 G5:2 E5:2 D5:8 B4:4 G4:4',
+                  'D5:2 B4:2 G4:2 B4:2 D5:4 G5:4 F5:2 C5:2 A4:2 C5:2 F5:4 A5:4 G5:2 E5:2 C5:2 E5:2 G5:2 A5:2 G5:2 E5:2 D5:4 E5:2 F5:2 G5:8'],
+        'hook': ['B5:4 G5:2 E5:2 B5:4 C6:2 B5:2 A5:4 G5:2 E5:2 C5:4 E5:4 D5:2 G5:2 B5:4 A5:2 G5:2 D5:4 F#5:6 G5:2 A5:8',
+                 'B5:4 G5:2 E5:2 B5:4 C6:2 B5:2 A5:4 G5:2 E5:2 C5:4 E5:4 D5:2 G5:2 B5:4 D6:2 B5:2 G5:4 A5:6 F#5:2 G5:8'],
+        'counter': ['G4:8 E4:8 E4:8 G4:8 B4:8 G4:8 A4:16'],
+        'bsec': ['C5:4 E5:4 A5:4 G5:4 D5:4 F#5:4 B5:4 A5:4 E5:4 G5:4 C6:4 B5:4 A5:8 F#5:4 D5:4'],
+        'break': ['B5:16 C6:16 B5:8 G5:8 A5:16'],
+    },
+    verse_inst='marimba', hook_inst='flute', hook2_inst='kalimba', hook2_transpose=0, counter_inst='clarinet',
+    pad_inst='strings', chord_inst='kalimba', chord_params={'decay': 1.0}, drop_chord_inst='strings',
+    drop_chord_params={'cutoff': 3000, 'attack': 0.12}, drop_rhythm=None, verse_rhythm='x..x..x...x..x..',
+    bass_verse='R..R..R.R...F...', bass_drop='R..R..RFR..R..O.', bass_bsec='R.....R.R...F.O.',
+    bass_params={'cutoff': 380, 'mid': 0.35}, kick={'decay': 0.45, 'hi': 135}, drum_params={'conga': {'pitch': 1.1}},
+    arp_inst='marimba', arp_params={'decay': 0.4}, arp_pattern='0.21.3.20.21.3.2', arp_center=72, bsec_track='counter',
+    reverb={'dur': 2.6, 'decay': 1.7, 'damp_hz': 5500, 'bright_decay': 0.5},
+    mix={'hook2': {'gain_db': -1}, 'counter': {'gain_db': 1}, 'pad': {'gain_db': 1}},
+    sections=[('intro', 8), ('verse', 16), ('build', 8), ('drop', 16), ('break', 8), ('bsec', 16), ('build', 4),
+              ('drop2', 16), ('outro', 8)],
+)
+
+ENDLESS_FOREST_2 = dict(
+    title='Mosslight Run (Endless Forest 2)', bpm=122, swing=0.06, seed=744, style='organic',
+    prog={'verse': ['Dm7', 'G7', 'Am7', 'G'], 'drop': ['Bb', 'C', 'Am', 'Dm'], 'bsec': ['Gm7', 'C', 'Fmaj7', 'A7']},
+    mel={
+        'verse': ['A4:2 C5:2 D5:2 F5:2 E5:4 D5:4 B4:4 D5:2 F5:2 G5:8 E5:2 C5:2 A4:2 C5:2 E5:4 G5:4 D5:6 B4:2 G4:8',
+                  'A4:2 C5:2 D5:2 F5:2 E5:4 D5:4 B4:4 D5:2 F5:2 G5:8 E5:2 C5:2 A4:2 C5:2 E5:4 G5:4 D5:4 E5:4 F5:4 G5:4'],
+        'hook': ['F5:2 D5:2 F5:2 A5:4 G5:2 F5:2 D5:2 E5:2 G5:2 C6:4 A5:2 G5:2 E5:4 A5:3 G5:3 E5:2 C5:4 E5:4 D5:8 F5:2 E5:2 D5:4',
+                 'F5:2 D5:2 F5:2 A5:4 G5:2 F5:2 D5:2 E5:2 G5:2 C6:4 A5:2 G5:2 E5:4 A5:3 G5:3 E5:2 C5:4 E5:4 D5:12 r:4'],
+        'counter': ['D6:8 C6:8 E6:8 C6:8 C6:8 A5:8 D6:16'],
+        'bsec': ['Bb4:2 D5:2 G5:4 F5:2 D5:2 Bb4:4 C5:2 E5:2 G5:4 Bb5:4 G5:4 A5:4 F5:2 C5:2 E5:8 C#5:4 E5:4 G5:4 A5:4'],
+        'break': ['A5:16 G5:16 E5:16 F5:16'],
+    },
+    verse_inst='clarinet', hook_inst='flute', hook_params={'breath': 0.2}, hook2_inst='marimba', hook2_transpose=0,
+    counter_inst='strings', counter_params={'attack': 0.1}, pad_inst='strings', pad_params={'cutoff': 2000},
+    chord_inst='marimba', chord_params={'decay': 0.5}, drop_chord_inst='stab_strings', drop_rhythm='x..x..x.x..x..x.',
+    verse_rhythm='x..x..x...x.x...', bsec_rhythm='x..x..x...x..x..',
+    bass_verse='R..R.O.R..R..FO.', bass_drop='R.RO.RO.R.RO.RFO', bass_bsec='R..R..R.R..R.O..',
+    bass_params={'cutoff': 450, 'env_amt': 3.5}, kick={'decay': 0.4}, drum_params={'djembe': {'pitch': 1.15}},
+    arp_inst='kalimba', arp_params={'decay': 0.7}, arp_pattern='02130213', arp_center=74,
+    reverb={'dur': 2.6, 'decay': 1.8, 'damp_hz': 5500, 'bright_decay': 0.5},
+    mix={'hook2': {'gain_db': -2}, 'big': {'gain_db': -1}},
+    sections=[('intro', 8), ('verse', 16), ('build', 8), ('drop', 16), ('break', 8), ('bsec', 16), ('build', 4),
+              ('drop2', 16), ('outro', 8)],
+)
+
+COMBAT = dict(
+    title='Talons Out (combat loop)', bpm=140, swing=0.0, seed=855, style='combat', loop=True,
+    prog={'verse': ['Dm', 'Bb', 'C', 'A'], 'drop': ['Dm', 'Bb', 'C', 'A'], 'bsec': ['Gm', 'Dm', 'Bb', 'A']},
+    mel={
+        'verse': ['r:16 r:16 r:16 r:8 A4:2 C#5:2 E5:4'],
+        'hook': ['D5:2 F5:2 A5:4 G5:2 F5:2 E5:2 F5:2 D5:4 Bb4:2 D5:2 F5:4 D5:4 E5:2 G5:2 C6:4 Bb5:2 A5:2 G5:4 A5:8 C#5:4 E5:4',
+                 'D5:2 F5:2 A5:4 G5:2 F5:2 E5:2 F5:2 D5:4 Bb4:2 D5:2 F5:4 D5:4 E5:2 G5:2 C6:4 Bb5:2 A5:2 G5:4 A5:4 G5:2 F5:2 E5:4 C#5:4'],
+        'bsec': ['G5:4 Bb5:4 D6:4 C6:2 Bb5:2 A5:4 F5:4 D5:8 F5:4 Bb5:4 D6:4 F6:4 E6:8 C#6:4 A5:4'],
+    },
+    verse_inst='brass', hook_inst='lead', hook_params={'cutoff': 3800}, hook2_inst='brass', hook2_transpose=-12,
+    counter_inst='lead', chord_inst='stab_strings', drop_chord_inst='stab_strings', drop_rhythm='x.xx.xx.x.xx.x.x',
+    verse_rhythm='x.xx.xx.x.xx.x.x', bsec_rhythm='x.xx.xx.x.xx.x.x',
+    bass_inst='reese', bass_verse='R.RR.RR.R.RR.RO.', bass_drop='RRORRORRRRORRORO', bass_bsec='R.RR.RR.R.RR.RO.',
+    bass_params={'cutoff': 800}, kick={'hi': 175, 'decay': 0.35, 'drive': 2.2},
+    arp_inst='stab_strings', arp_pattern='0101010101010101', arp_center=62, pad_inst='strings',
+    energy={'verse': -1.5, 'drop': 0, 'bsec': -0.8}, reverb={'dur': 2.4, 'decay': 1.6},
+    mix={'arp': {'gain_db': 4}, 'hook2': {'gain_db': 1}},
+    sections=[('verse', 16), ('drop', 16), ('bsec', 16)],
+)
+
+MULTIPLAYER = dict(
+    title='Lobby Lights (multiplayer)', bpm=112, swing=0.14, seed=966, style='lounge',
+    prog={'verse': ['Fmaj7', 'Em7', 'Dm7', 'Cmaj7'], 'drop': ['Bbmaj7', 'C', 'Am7', 'Dm7'], 'bsec': ['Gm7', 'C', 'Fmaj7', 'Fmaj7']},
+    mel={
+        'verse': ['A4:2 C5:2 E5:4 F5:2 E5:2 C5:4 G4:2 B4:2 D5:4 E5:2 D5:2 B4:4 F4:2 A4:2 C5:4 D5:2 C5:2 A4:4 E5:8 G5:4 B5:4',
+                  'A4:2 C5:2 E5:4 F5:2 E5:2 C5:4 G4:2 B4:2 D5:4 E5:2 D5:2 B4:4 F4:2 A4:2 C5:4 D5:2 C5:2 A4:4 E5:8 r:8'],
+        'hook': ['D6:4 C6:2 A5:2 F5:4 A5:4 G5:4 E5:2 C5:2 E5:4 G5:4 C6:3 A5:3 E5:2 G5:8 F5:8 r:4 A5:2 C6:2'],
+        'counter': ['F5:16 E5:16 C5:16 D5:16'],
+        'bsec': ['F5:16 E5:16 C5:16 D5:16'],
+    },
+    verse_inst='epiano', verse_params={'index': 2.0}, hook_inst='bell', hook_params={'ratio': 3.0, 'index': 1.6, 'decay': 1.4},
+    hook2_inst='vox', hook2_params={'vowel': 'oo'}, hook2_transpose=-12, counter_inst='choir', pad_inst='pad',
+    chord_inst='felt_piano', chord_center=60, drop_chord_inst='epiano', drop_chord_params={'index': 1.3},
+    drop_rhythm='x..x..x...x.x...', verse_rhythm='x-.x-...x-.x-...',
+    bass_verse='R.....RO..R...F.', bass_drop='R..R..R...R..O..', bass_bsec='R.....R...F...O.',
+    bass_params={'cutoff': 300, 'mid': 0.3}, kick={'decay': 0.4, 'hi': 140},
+    arp_inst='kalimba', arp_pattern='0.2.1.3.', arp_center=76, energy={'drop': -0.5, 'drop2': 0},
+    mix={'hook2': {'gain_db': -3}, 'arp': {'gain_db': -1}},
+    sections=[('intro', 4), ('verse', 16), ('drop', 16), ('break', 8), ('verse', 8), ('drop2', 16), ('outro', 8)],
+)
+
+SONGS.update({'snowy_fall_1': SNOWY_FALL_1, 'snowy_fall_2': SNOWY_FALL_2, 'endless_forest_1': ENDLESS_FOREST_1,
+              'endless_forest_2': ENDLESS_FOREST_2, 'combat': COMBAT, 'multiplayer': MULTIPLAYER})

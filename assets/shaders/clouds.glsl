@@ -2,17 +2,24 @@
 uniform sampler2D uClouds;
 uniform vec4 uCloudParams;   // xy = scroll offset, z = coverage 0..1, w = opacity
 uniform float uStars;        // 0..1 star visibility
+uniform int uCloudDetail;    // 0 = two octaves, 1 = Super (extra octave, light march, cirrus layer)
+
+float cloudField(vec2 uv)
+{
+    float a = texture(uClouds, uv).r;
+    float b = texture(uClouds, uv * 2.6 + vec2(0.31, 0.77) - uCloudParams.xy * 0.6).r;
+    float d = a * 0.68 + b * 0.32;
+    if (uCloudDetail >= 1) d = d * 0.88 + (texture(uClouds, uv * 7.3 + vec2(0.57, 0.13) + uCloudParams.xy * 0.4).r - 0.5) * 0.16 + 0.06;
+    float cov = clamp(uCloudParams.z, 0.0, 1.0);
+    return smoothstep(1.0 - cov - 0.05, 1.0 - cov + 0.32, d);
+}
+
+vec2 cloudUV(vec3 rd) { return rd.xz / (rd.y + 0.12) * 0.16 + uCloudParams.xy; }
 
 float cloudDensity(vec3 rd)
 {
     if (rd.y <= 0.0) return 0.0;
-    vec2 uv = rd.xz / (rd.y + 0.12) * 0.16 + uCloudParams.xy;
-    float a = texture(uClouds, uv).r;
-    float b = texture(uClouds, uv * 2.6 + vec2(0.31, 0.77) - uCloudParams.xy * 0.6).r;
-    float d = a * 0.68 + b * 0.32;
-    float cov = clamp(uCloudParams.z, 0.0, 1.0);
-    float c = smoothstep(1.0 - cov - 0.05, 1.0 - cov + 0.32, d);
-    return c * smoothstep(0.0, 0.18, rd.y) * uCloudParams.w;
+    return cloudField(cloudUV(rd)) * smoothstep(0.0, 0.18, rd.y) * uCloudParams.w;
 }
 
 vec3 cloudShade(vec3 rd, float dens)
@@ -51,7 +58,30 @@ vec3 skyFull(vec3 rd, bool sunDisk)
         col += vec3(0.75, 0.8, 0.9) * smoothstep(0.99935, 0.9997, md) * 1.6 * uNight;
         col += vec3(0.2, 0.25, 0.35) * pow(max(md, 0.0), 300.0) * 0.4 * uNight;
     }
+    if (uCloudDetail >= 1 && rd.y > 0.0)
+    {
+        // high thin cirrus streaks
+        vec2 cuv = rd.xz / (rd.y + 0.05) * 0.05 + uCloudParams.xy * 0.35;
+        float ci = texture(uClouds, cuv * vec2(1.0, 4.0)).r;
+        ci = smoothstep(0.55, 0.9, ci) * smoothstep(0.02, 0.3, rd.y) * 0.35 * uCloudParams.w;
+        col = mix(col, uAmbientSky * 1.1 + uSunColor * 0.35 * (1.0 - uNight), ci);
+    }
     float dens = cloudDensity(rd);
-    if (dens > 0.0) col = mix(col, cloudShade(rd, dens), dens);
+    if (dens > 0.0)
+    {
+        vec3 cs = cloudShade(rd, dens);
+        if (uCloudDetail >= 1)
+        {
+            // two-step light march toward the sun: self-shadowed bodies, bright silver edges
+            vec2 uv = cloudUV(rd);
+            vec2 toSun = normalize(uSunDir.xz + vec2(1e-4)) * 0.035;
+            float occ = cloudField(uv + toSun) * 0.6 + cloudField(uv + toSun * 2.2) * 0.4;
+            float sunUp = clamp(uSunDir.y * 3.0 + 0.4, 0.0, 1.0);
+            cs *= mix(1.12, 0.72, occ);
+            float edge = (1.0 - dens) * pow(max(dot(rd, uSunDir), 0.0), 8.0);
+            cs += uSunColor * edge * 1.4 * sunUp;
+        }
+        col = mix(col, cs, dens);
+    }
     return mix(col, fogColorFor(rd), skyHaze(rd));
 }

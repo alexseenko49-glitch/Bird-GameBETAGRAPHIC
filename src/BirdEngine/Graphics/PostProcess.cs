@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using BirdEngine.Assets;
 using BirdGame.Common;
 using Silk.NET.OpenGL;
@@ -15,11 +16,14 @@ namespace BirdEngine.Graphics
     {
         readonly GL _gl;
         readonly uint _vao;
-        ShaderProgram _down, _downPrefilter, _up, _composite, _fxaa, _copy;
-        RenderTarget _scene, _msaa, _ldr, _copyTarget;
+        ShaderProgram _down, _downPrefilter, _up, _composite, _fxaa, _copy, _ssao, _blur4;
+        RenderTarget _scene, _msaa, _ldr, _copyTarget, _aoA, _aoB;
         RenderTarget[] _bloom = new RenderTarget[0];
         int _w, _h, _samples, _bloomLevels;
-        bool _hdr, _fxaaOn, _wantPost;
+        bool _hdr, _fxaaOn, _wantPost, _ssaoWanted, _ssaoOn;
+        /// <summary>True when the Super-preset SSAO + light-shaft pass is running.</summary>
+        public bool Ssao { get { return _ssaoOn; } }
+        bool _ssaoFailed;
         public bool Active { get; private set; }
         public bool Hdr { get { return _hdr; } }
         public int Samples { get { return _samples; } }
@@ -44,6 +48,16 @@ namespace BirdEngine.Graphics
                 Log.Error("Post-processing shaders failed - post-processing disabled", ex);
                 _allFailed = true;
             }
+            try
+            {
+                _ssao = ShaderLibrary.Create(gl, assets, "ssao", "shaders/post.vert", "shaders/ssao.frag");
+                _blur4 = ShaderLibrary.Create(gl, assets, "blur4", "shaders/post.vert", "shaders/blur4.frag");
+            }
+            catch (Exception ex)
+            {
+                Log.Error("SSAO / light-shaft shaders failed - Super extras disabled", ex);
+                _ssaoFailed = true;
+            }
         }
 
         /// <summary>Creates/recreates targets for the current size and settings. Returns whether post-processing is active.</summary>
@@ -56,10 +70,11 @@ namespace BirdEngine.Graphics
             bool fxaa = s.AntiAliasing == 1;
             int bloomLevels = s.EffectsQuality >= 2 ? 6 : s.EffectsQuality == 1 ? 4 : 0;
             if (!hdr) bloomLevels = 0;
-            if (w == _w && h == _h && wantPost == _wantPost && hdr == _hdr && samples == _samples && fxaa == _fxaaOn && bloomLevels == _bloomLevels && (Active || !wantPost))
+            bool ssao = hdr && s.EffectsQuality >= 3 && !_ssaoFailed;
+            if (w == _w && h == _h && wantPost == _wantPost && hdr == _hdr && samples == _samples && fxaa == _fxaaOn && bloomLevels == _bloomLevels && ssao == _ssaoWanted && (Active || !wantPost))
                 return Active;
             Release();
-            _w = w; _h = h; _wantPost = wantPost; _hdr = hdr; _samples = samples; _fxaaOn = fxaa; _bloomLevels = bloomLevels;
+            _w = w; _h = h; _wantPost = wantPost; _hdr = hdr; _samples = samples; _fxaaOn = fxaa; _bloomLevels = bloomLevels; _ssaoWanted = ssao; _ssaoOn = false;
             Active = false;
             if (!wantPost || w < 8 || h < 8) return false;
 
@@ -97,8 +112,15 @@ namespace BirdEngine.Graphics
                 _bloom = list.ToArray();
                 _bloomLevels = _bloom.Length;
             }
+            if (ssao && _hdr)
+            {
+                _aoA = new RenderTarget(_gl, Math.Max(4, w / 2), Math.Max(4, h / 2), TargetFormat.Rgba8, true, false, 0);
+                _aoB = new RenderTarget(_gl, Math.Max(4, w / 2), Math.Max(4, h / 2), TargetFormat.Rgba8, true, false, 0);
+                if (_aoA.Valid && _aoB.Valid) _ssaoOn = true;
+                else { _aoA.Dispose(); _aoB.Dispose(); _aoA = _aoB = null; Log.Warn("SSAO targets unsupported - SSAO/light shafts off"); }
+            }
             Active = true;
-            Log.Info("Post-processing: " + (hdr ? "HDR16F" : "LDR8") + ", MSAA " + _samples + ", FXAA " + _fxaaOn + ", bloom levels " + _bloomLevels + " (" + w + "x" + h + ")");
+            Log.Info("Post-processing: " + (hdr ? "HDR16F" : "LDR8") + ", MSAA " + _samples + ", FXAA " + _fxaaOn + ", bloom levels " + _bloomLevels + ", SSAO+shafts " + _ssaoOn + " (" + w + "x" + h + ")");
             return true;
         }
 
@@ -130,13 +152,54 @@ namespace BirdEngine.Graphics
         void Fullscreen() { _gl.BindVertexArray(_vao); _gl.DrawArrays(PrimitiveType.Triangles, 0, 3); }
 
         /// <summary>Runs bloom + composite + AA and writes the final image into the default framebuffer.</summary>
-        public void Finish(Lighting L, int backW, int backH)
+        public void Finish(Lighting L, int backW, int backH) { Finish(L, backW, backH, null); }
+
+        /// <summary>Resolves, runs SSAO/light shafts (Super, needs the camera), bloom, composite and FXAA.</summary>
+        public void Finish(Lighting L, int backW, int backH, Camera cam)
         {
             _gl.Disable(EnableCap.DepthTest);
             _gl.DepthMask(false);
             _gl.Disable(EnableCap.CullFace);
             _gl.Disable(EnableCap.Blend);
-            if (_msaa != null) _msaa.BlitTo(_scene, true, false);
+            bool ao = _ssaoOn && cam != null;
+            if (_msaa != null) _msaa.BlitTo(_scene, true, ao);
+            Vector3 shaftColor = Vector3.Zero;
+            if (ao)
+            {
+                float far = cam.Far, near = cam.Near;
+                float tanY = (float)Math.Tan(cam.FovDegrees * Math.PI / 360.0);
+                _aoA.Bind();
+                _ssao.Use();
+                _scene.BindDepth(0);
+                _ssao.Set("uDepth", 0);
+                _ssao.Set("uProj", new Vector4(near, far, tanY * cam.Aspect, tanY));
+                _ssao.Set("uTexel", new Vector2(1f / _scene.Width, 1f / _scene.Height));
+                _ssao.Set("uAORadius", 0.9f);
+                // sun position on screen
+                Vector3 sunUV = Vector3.Zero;
+                Vector3 sd = L.SunDirection;
+                if (L.LightShafts > 0f && sd.Y > -0.05f && Vector3.Dot(cam.Forward, sd) > 0.05f)
+                {
+                    Vector4 clip = Vector4.Transform(new Vector4(cam.Position + sd * 1000f, 1f), cam.View * cam.Projection);
+                    if (clip.W > 1e-3f)
+                    {
+                        float u = clip.X / clip.W * 0.5f + 0.5f, v = clip.Y / clip.W * 0.5f + 0.5f;
+                        float edge = Math.Max(Math.Max(-u, u - 1f), Math.Max(-v, v - 1f));
+                        float vis = 1f - Math.Max(0f, Math.Min(1f, (edge + 0.05f) / 0.45f));
+                        vis *= Math.Max(0f, Math.Min(1f, (sd.Y + 0.05f) / 0.15f));
+                        sunUV = new Vector3(u, v, vis);
+                        shaftColor = L.SunColor * (L.LightShafts * vis);
+                    }
+                }
+                _ssao.Set("uSunUV", sunUV);
+                Fullscreen();
+                _aoB.Bind();
+                _blur4.Use();
+                _aoA.BindColor(0);
+                _blur4.Set("uSource", 0);
+                _blur4.Set("uTexel", new Vector2(1f / _aoA.Width, 1f / _aoA.Height));
+                Fullscreen();
+            }
 
             bool bloom = _hdr && _bloom.Length > 0 && L.BloomStrength > 0f;
             if (bloom)
@@ -189,6 +252,11 @@ namespace BirdEngine.Graphics
             _composite.Set("uSaturation", L.Saturation);
             _composite.Set("uContrast", L.Contrast);
             _composite.Set("uVignette", _hdr ? L.Vignette : 0f);
+            if (ao) _aoB.BindColor(2);
+            _composite.Set("uAO", 2);
+            _composite.Set("uHasAO", ao ? 1 : 0);
+            _composite.Set("uAOStrength", L.AOStrength);
+            _composite.Set("uShaftColor", shaftColor);
             Fullscreen();
 
             if (_fxaaOn)
@@ -212,6 +280,9 @@ namespace BirdEngine.Graphics
             if (_msaa != null) { _msaa.Dispose(); _msaa = null; }
             if (_ldr != null) { _ldr.Dispose(); _ldr = null; }
             if (_copyTarget != null) { _copyTarget.Dispose(); _copyTarget = null; }
+            if (_aoA != null) { _aoA.Dispose(); _aoA = null; }
+            if (_aoB != null) { _aoB.Dispose(); _aoB = null; }
+            _ssaoOn = false;
             foreach (var b in _bloom) b.Dispose();
             _bloom = new RenderTarget[0];
             Active = false;
@@ -220,7 +291,7 @@ namespace BirdEngine.Graphics
         public void Dispose()
         {
             Release();
-            foreach (var s in new[] { _down, _downPrefilter, _up, _composite, _fxaa, _copy }) if (s != null) s.Dispose();
+            foreach (var s in new[] { _down, _downPrefilter, _up, _composite, _fxaa, _copy, _ssao, _blur4 }) if (s != null) s.Dispose();
         }
     }
 }

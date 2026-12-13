@@ -81,6 +81,16 @@ namespace BirdEngine.Audio
             _mixer.SetBusGains(s.Master, s.Music, s.Effects, s.Environment, s.Effects);
         }
 
+        static readonly string[] CombatPrefixes = { "sfx/hit_", "sfx/attack_", "sfx/knockout", "sfx/stun", "sfx/dodge", "sfx/charge_up", "sfx/ability_" };
+
+        static int PriorityFor(AudioBus bus, bool loop, string id)
+        {
+            if (bus == AudioBus.Effects && id != null)
+                foreach (var pre in CombatPrefixes)
+                    if (id.StartsWith(pre, StringComparison.Ordinal)) return loop ? 4 : 3; // combat feedback is never stolen by ambient chatter
+            return PriorityFor(bus, loop);
+        }
+
         static int PriorityFor(AudioBus bus, bool loop)
         {
             int p;
@@ -122,7 +132,7 @@ namespace BirdEngine.Audio
                         Id = NewId(),
                         SoundId = id,
                         Bus = bus,
-                        Priority = PriorityFor(bus, loop),
+                        Priority = PriorityFor(bus, loop, id),
                         Loop = loop,
                         Positional = positional,
                         MinDistance = minD > 0 ? minD : 2f,
@@ -218,6 +228,7 @@ namespace BirdEngine.Audio
             {
                 foreach (var v in _live.Values) { v.StopFadeSeconds = Math.Max(0.004f, fade); v.StopRequested = true; }
                 _music = null; _playlist.Clear(); CurrentMusic = null; CurrentMusicTrack = null;
+                _combat = null; _combatActive = false;
             }
         }
 
@@ -305,7 +316,7 @@ namespace BirdEngine.Audio
                 Id = NewId(), SoundId = trackId, Bus = AudioBus.Music, Priority = PriorityFor(AudioBus.Music, true),
                 Loop = singleLoop, FadeInSeconds = Math.Max(0.05f, fade),
             };
-            v.TargetVolume = _musicVolume;
+            v.TargetVolume = _combatActive ? _musicVolume * _combatMapLevel : _musicVolume;
             AttachStream(v, file, singleLoop); // music always streams from disk
             _live[v.Id] = v;
             _mixer.Enqueue(v);
@@ -313,7 +324,54 @@ namespace BirdEngine.Audio
             CurrentMusicTrack = trackId;
         }
 
-        void StopMusicInternal(float fade) { lock (_gate) StopMusicLocked(fade); }
+        void StopMusicInternal(float fade) { lock (_gate) { StopMusicLocked(fade); SetCombatLocked(false, fade, null, 0f); } }
+
+        // ------------------------------------------------------------------ combat music layer + ducking
+
+        Voice _combat;
+        bool _combatActive;
+        float _combatMapLevel;
+        float _duckHold;
+
+        void SetCombatLocked(bool active, float fade, string id, float mapLevel)
+        {
+            fade = Math.Max(0.05f, fade);
+            if (active)
+            {
+                _combatMapLevel = Math.Max(0f, Math.Min(1f, mapLevel));
+                if (_combat == null || _combat.Finished || _combat.StopRequested)
+                {
+                    string file = _lib.PickFile(string.IsNullOrEmpty(id) ? "music/combat" : id);
+                    if (file == null) return;
+                    var v = new Voice { Id = NewId(), SoundId = id ?? "music/combat", Bus = AudioBus.Music, Priority = PriorityFor(AudioBus.Music, true), Loop = true, FadeInSeconds = fade };
+                    v.TargetVolume = _musicVolume;
+                    AttachStream(v, file, true);
+                    _live[v.Id] = v;
+                    _mixer.Enqueue(v);
+                    _combat = v;
+                }
+                _combatActive = true;
+                if (_music != null) { _music.VolumeRampSeconds = fade; _music.TargetVolume = _musicVolume * _combatMapLevel; }
+            }
+            else
+            {
+                if (_combat != null) { _combat.StopFadeSeconds = fade; _combat.StopRequested = true; _combat = null; }
+                if (_combatActive && _music != null) { _music.VolumeRampSeconds = fade; _music.TargetVolume = _musicVolume; }
+                _combatActive = false;
+            }
+        }
+
+        void SetCombatMusicInternal(bool active, float fade, string id, float mapLevel) { lock (_gate) { if (!_disposed) SetCombatLocked(active, fade, id, mapLevel); } }
+
+        bool CombatMusicActiveInternal() { lock (_gate) return _combatActive; }
+
+        void DuckMusicInternal(float amount, float hold)
+        {
+            if (_mixer == null) return;
+            amount = Math.Max(0f, Math.Min(1f, amount));
+            lock (_gate) _duckHold = Math.Max(_duckHold, Math.Max(0.02f, hold));
+            _mixer.SetDuck(1f - amount);
+        }
 
         void StopMusicLocked(float fade)
         {
@@ -364,6 +422,7 @@ namespace BirdEngine.Audio
                 foreach (var id in _deadScratch) _live.Remove(id);
                 UpdateMusicLocked();
                 if (_lastPlayed.Count > 512) _lastPlayed.Clear();
+                if (_duckHold > 0f) { _duckHold -= dt; if (_duckHold <= 0f) _mixer.SetDuck(1f); }
             }
             UpdateOutputHealth(dt);
         }

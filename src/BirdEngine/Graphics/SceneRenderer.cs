@@ -102,9 +102,15 @@ namespace BirdEngine.Graphics
         /// <summary>Current far distance (view distance setting unless the camera overrides it).</summary>
         public float ViewDistance { get { return Camera != null ? Camera.Far : Settings.ViewDistance; } }
         /// <summary>Density factor for optional detail (grass, small props, ambient particles): 0.4 low, 0.7 medium, 1 high.</summary>
-        public float DetailDensity { get { return Settings.EffectsQuality <= 0 ? 0.4f : Settings.EffectsQuality == 1 ? 0.7f : 1f; } }
+        public float DetailDensity { get { return Settings.EffectsQuality <= 0 ? 0.4f : Settings.EffectsQuality == 1 ? 0.7f : Settings.EffectsQuality == 2 ? 1f : 1f; } }
+        /// <summary>Generation-time multiplier for grass/detail instance counts (world builds this many times more detail instances; DetailDensity stays a 0..1 fraction): 1, Super 1.5.</summary>
+        public float DetailSpawnScale { get { return Settings != null && Settings.EffectsQuality >= 3 ? 1.5f : 1f; } }
         /// <summary>Suggested max distance for small detail (grass, pebbles, flowers) in metres.</summary>
-        public float DetailDistance { get { return Settings.EffectsQuality <= 0 ? 45f : Settings.EffectsQuality == 1 ? 75f : 110f; } }
+        public float DetailDistance { get { return Settings.EffectsQuality <= 0 ? 45f : Settings.EffectsQuality == 1 ? 75f : Settings.EffectsQuality == 2 ? 110f : 170f; } }
+        /// <summary>Multiplier for world LOD switch distances: 0.75 (Low) .. 1 (Medium/High) .. 1.25 (Ultra) .. 1.6 (Super). World code multiplies its LOD distances by this.</summary>
+        public float LodDistanceScale { get { var s = Settings; if (s == null) return 1f; return s.EffectsQuality >= 3 ? 1.6f : s.ShadowQuality >= 3 ? 1.25f : s.EffectsQuality <= 0 ? 0.75f : 1f; } }
+        /// <summary>True on the Super preset (EffectsQuality 3): the world may use its highest-detail model tier.</summary>
+        public bool SuperDetail { get { return Settings != null && Settings.EffectsQuality >= 3; } }
 
         public SceneRenderer(GL gl, AssetManager assets, GraphicsSettings settings)
         {
@@ -384,8 +390,8 @@ namespace BirdEngine.Graphics
 
             if (_postThisFrame)
             {
-                _post.Finish(Lighting, Width, Height);
-                DrawCalls += 3 + _post.BloomLevels * 2;
+                _post.Finish(Lighting, Width, Height, Camera);
+                DrawCalls += 3 + _post.BloomLevels * 2 + (_post.Ssao ? 2 : 0);
             }
             // leave a clean state for the UI
             _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
@@ -505,7 +511,8 @@ namespace BirdEngine.Graphics
             s.Set("uStars", Smooth(0.02f, -0.16f, sun.Y));
             s.Set("uCloudParams", new Vector4(_cloudOffset, L.CloudCoverage, L.CloudOpacity));
             s.Set("uWindParams", new Vector3(L.WindDirection, L.WindStrength));
-            s.Set("uDetail", Settings.EffectsQuality <= 0 ? 0 : Settings.EffectsQuality >= 2 || Settings.TextureQuality >= 2 ? 2 : 1);
+            s.Set("uCloudDetail", Settings.EffectsQuality >= 3 ? 1 : 0);
+            s.Set("uDetail", Settings.EffectsQuality <= 0 ? 0 : Settings.EffectsQuality >= 3 ? 3 : Settings.EffectsQuality >= 2 || Settings.TextureQuality >= 2 ? 2 : 1);
             // shadows
             if (_shadowsThisFrame)
             {
@@ -636,7 +643,7 @@ namespace BirdEngine.Graphics
         public string StatsText()
         {
             return "draws " + DrawCalls + " (shadow " + ShadowDrawCalls + ")  tris " + (Triangles / 1000) + "k  end " + LastEndMs.ToString("0.0") + "ms  particles " + Particles.ActiveCount
-                + (PostProcessingActive ? "  post" + (_post.Hdr ? " HDR" : " LDR") + (_post.Samples > 0 ? " MSAA" + _post.Samples : "") + (_post.Fxaa ? " FXAA" : "") : "  direct")
+                + (PostProcessingActive ? "  post" + (_post.Hdr ? " HDR" : " LDR") + (_post.Samples > 0 ? " MSAA" + _post.Samples : "") + (_post.Fxaa ? " FXAA" : "") + (_post.Ssao ? " SSAO" : "") : "  direct")
                 + (ShadowsEnabled ? "  shadows " + _shadow.Cascades + "x" + _shadow.Size : "");
         }
 

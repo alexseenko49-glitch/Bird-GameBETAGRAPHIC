@@ -69,7 +69,7 @@ def feather_detail(out, S=512):
     bottom. Grey 0.70..1.0 (multiplied with plumage vertex colour). Tiles in U and V."""
     seed = 6001
     cols, rows = 16, 22
-    t, dx, fid = _scale_rows(S, S, cols, rows, seed, a_fac=0.66, b_fac=0.9, jitter=2.6)
+    t, dx, fid = _scale_rows(S, S, cols, rows, seed, a_fac=0.8, b_fac=0.9, jitter=2.6)
     rnd = rng(seed + 1).random(cols * rows).astype(np.float32)
     tn = np.clip(t, 0, 1.6)
     # barbs: chevrons running from the rachis toward the tip

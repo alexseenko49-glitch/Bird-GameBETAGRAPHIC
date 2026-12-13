@@ -13,6 +13,10 @@ uniform vec3 uLift;          // shadow tint
 uniform float uSaturation;
 uniform float uContrast;
 uniform float uVignette;
+uniform sampler2D uAO;       // R = ambient occlusion, G = light-shaft mask (Super preset)
+uniform int uHasAO;
+uniform float uAOStrength;
+uniform vec3 uShaftColor;    // sun color * shaft strength (HDR)
 out vec4 FragColor;
 
 float hash12(vec2 p)
@@ -29,6 +33,12 @@ void main()
     vec3 c = texture(uScene, vUV).rgb;
     if (uInputLDR == 0)
     {
+        if (uHasAO == 1)
+        {
+            vec2 a = texture(uAO, vUV).rg;
+            c *= mix(1.0, a.r, uAOStrength);
+            c += uShaftColor * a.g * a.g;
+        }
         if (uHasBloom == 1) c += texture(uBloom, vUV).rgb * uBloomStrength;
         c = acesFilm(c * uExposure);
         c = pow(c, vec3(1.0 / 2.2));

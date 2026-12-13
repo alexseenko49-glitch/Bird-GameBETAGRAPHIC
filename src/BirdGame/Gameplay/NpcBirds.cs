@@ -33,7 +33,22 @@ namespace BirdGame.Gameplay
         public float HalfSizeZ { get { return ForestValley.HalfSizeZ; } }
     }
 
-    public enum NpcState { Perched, Flying, Foraging, Resting, NestVisit, Alert, Flee, Curious }
+    public enum NpcState { Perched, Flying, Foraging, Resting, NestVisit, Alert, Flee, Curious, Attack, KnockedOut }
+
+    /// <summary>How an NPC species reacts to players in combat terms.</summary>
+    public enum NpcAggression
+    {
+        /// <summary>Never attacks; flees when hit.</summary>
+        Passive,
+        /// <summary>Predator: attacks players that come close (hawk).</summary>
+        Hostile,
+        /// <summary>Attacks when at least 3 of its group are near the player, or when one of them is hit (crow).</summary>
+        GroupHostile,
+        /// <summary>Attacks players that come too close to its home spot / nest (goose).</summary>
+        Territorial,
+        /// <summary>Fights back when hit, and defends nearby birds of its species (magpie, owl).</summary>
+        Defensive,
+    }
 
     public sealed class NpcSpeciesDef
     {
@@ -57,16 +72,40 @@ namespace BirdGame.Gameplay
         /// <summary>Alarm-calls others when fleeing (blue jay).</summary>
         public bool Alarmist;
         public bool Drums;
+        // ---- combat ----
+        public float MaxHp = 25f;
+        public NpcAggression Aggression = NpcAggression.Passive;
+        public float AttackDamage = 5f;
+        public float AttackCooldown = 1.6f;
+        /// <summary>Distance at which it decides to attack (Hostile/GroupHostile: from the bird, Territorial: from its home spot).</summary>
+        public float AggroRadius = 0f;
+        public float Defense = 0f;
+        public float Radius = 0.25f;
+        public string AngrySound = "birds/angry";
+
         public string NameKey { get { return "npc." + Id; } }
+        public bool IsAggressive { get { return Aggression == NpcAggression.Hostile || Aggression == NpcAggression.GroupHostile || Aggression == NpcAggression.Territorial; } }
+
+        /// <summary>Regions by name, so map regions added later (SnowyForest...) are used when they exist.</summary>
+        static Region[] R(params string[] names)
+        {
+            var l = new List<Region>();
+            foreach (var n in names) { Region r; if (Enum.TryParse(n, out r) && !l.Contains(r)) l.Add(r); }
+            return l.ToArray();
+        }
 
         public static readonly NpcSpeciesDef[] All =
         {
-            new NpcSpeciesDef { Id = "blue_jay", Count = 10, Regions = new[] { Region.Forest }, FlySpeed = 12f, WalkSpeed = 1.3f, Skittish = 0.55f, Curiosity = 0.15f, NoticeRadius = 18f, Call = "birds/blue_jay", CallMin = 6f, CallMax = 14f, CallVolume = 1f, GroundTime = 0.35f, Alarmist = true },
-            new NpcSpeciesDef { Id = "woodpecker", Count = 6, Regions = new[] { Region.Forest }, FlySpeed = 10f, Skittish = 0.5f, NoticeRadius = 14f, Call = "birds/woodpecker", CallMin = 15f, CallMax = 30f, GroundTime = 0.05f, PrefersHigh = true, Drums = true },
-            new NpcSpeciesDef { Id = "owl", Count = 4, Regions = new[] { Region.Forest, Region.Winter }, FlySpeed = 10f, Skittish = 0.35f, NoticeRadius = 12f, Call = "birds/owl", CallMin = 10f, CallMax = 25f, GroundTime = 0.15f, PrefersHigh = true, Nocturnal = true },
-            new NpcSpeciesDef { Id = "robin", Count = 12, Regions = new[] { Region.Forest, Region.Plains }, FlySpeed = 11f, WalkSpeed = 1.1f, Skittish = 0.7f, Curiosity = 0.1f, NoticeRadius = 12f, Call = "birds/robin", CallMin = 8f, CallMax = 20f, GroundTime = 0.7f },
-            new NpcSpeciesDef { Id = "wild_goose", Count = 12, Regions = new[] { Region.Plains }, FlySpeed = 13f, WalkSpeed = 1.0f, Skittish = 0.45f, NoticeRadius = 20f, Call = "birds/wild_goose", CallMin = 8f, CallMax = 18f, CallVolume = 1f, GroundTime = 0.9f, GroupSize = 4 },
-            new NpcSpeciesDef { Id = "magpie", Count = 8, Regions = new[] { Region.Forest, Region.Winter, Region.Plains }, FlySpeed = 12f, WalkSpeed = 1.4f, Skittish = 0.3f, Curiosity = 0.6f, NoticeRadius = 22f, Call = "birds/magpie", CallMin = 10f, CallMax = 22f, GroundTime = 0.5f },
+            new NpcSpeciesDef { Id = "blue_jay", Count = 10, Regions = R("Forest", "DeepForest"), FlySpeed = 12f, WalkSpeed = 1.3f, Skittish = 0.55f, Curiosity = 0.15f, NoticeRadius = 18f, Call = "birds/blue_jay", CallMin = 6f, CallMax = 14f, CallVolume = 1f, GroundTime = 0.35f, Alarmist = true, MaxHp = 25f },
+            new NpcSpeciesDef { Id = "woodpecker", Count = 6, Regions = R("Forest", "DeepForest", "SnowyForest"), FlySpeed = 10f, Skittish = 0.5f, NoticeRadius = 14f, Call = "birds/woodpecker", CallMin = 15f, CallMax = 30f, GroundTime = 0.05f, PrefersHigh = true, Drums = true, MaxHp = 25f },
+            new NpcSpeciesDef { Id = "owl", Count = 4, Regions = R("Forest", "Winter", "DeepForest", "SnowyForest"), FlySpeed = 10f, Skittish = 0.35f, NoticeRadius = 12f, Call = "birds/owl", CallMin = 10f, CallMax = 25f, GroundTime = 0.15f, PrefersHigh = true, Nocturnal = true, MaxHp = 45f, Aggression = NpcAggression.Defensive, AttackDamage = 7f, Radius = 0.3f },
+            new NpcSpeciesDef { Id = "robin", Count = 12, Regions = R("Forest", "Plains", "DeepForest"), FlySpeed = 11f, WalkSpeed = 1.1f, Skittish = 0.7f, Curiosity = 0.1f, NoticeRadius = 12f, Call = "birds/robin", CallMin = 8f, CallMax = 20f, GroundTime = 0.7f, MaxHp = 18f, Radius = 0.18f },
+            new NpcSpeciesDef { Id = "wild_goose", Count = 12, Regions = R("Plains", "SnowyPlains"), FlySpeed = 13f, WalkSpeed = 1.0f, Skittish = 0.45f, NoticeRadius = 20f, Call = "birds/wild_goose", CallMin = 8f, CallMax = 18f, CallVolume = 1f, GroundTime = 0.9f, GroupSize = 4, MaxHp = 50f, Aggression = NpcAggression.Territorial, AttackDamage = 6f, AttackCooldown = 1.4f, AggroRadius = 9f, Defense = 0.1f, Radius = 0.4f },
+            new NpcSpeciesDef { Id = "magpie", Count = 8, Regions = R("Forest", "Winter", "Plains", "DeepForest", "SnowyForest"), FlySpeed = 12f, WalkSpeed = 1.4f, Skittish = 0.3f, Curiosity = 0.6f, NoticeRadius = 22f, Call = "birds/magpie", CallMin = 10f, CallMax = 22f, GroundTime = 0.5f, MaxHp = 35f, Aggression = NpcAggression.Defensive, AttackDamage = 6f, Radius = 0.28f },
+            // ---- 0.2 Beta ----
+            new NpcSpeciesDef { Id = "hawk", Count = 5, Regions = R("Forest", "Plains", "DeepForest", "SnowyPlains"), FlySpeed = 15f, WalkSpeed = 1.2f, Skittish = 0.1f, NoticeRadius = 30f, Call = "birds/hawk", CallMin = 12f, CallMax = 26f, CallVolume = 1f, GroundTime = 0.1f, PrefersHigh = true, MaxHp = 65f, Aggression = NpcAggression.Hostile, AttackDamage = 9f, AttackCooldown = 2.2f, AggroRadius = 28f, Defense = 0.15f, Radius = 0.42f, AngrySound = "birds/hawk_screech" },
+            new NpcSpeciesDef { Id = "crow", Count = 15, Regions = R("Forest", "Plains", "Winter", "DeepForest", "SnowyForest"), FlySpeed = 12.5f, WalkSpeed = 1.4f, Skittish = 0.3f, Curiosity = 0.4f, NoticeRadius = 20f, Call = "birds/crow", CallMin = 7f, CallMax = 16f, CallVolume = 0.9f, GroundTime = 0.55f, GroupSize = 5, MaxHp = 30f, Aggression = NpcAggression.GroupHostile, AttackDamage = 4.5f, AttackCooldown = 1.8f, AggroRadius = 20f, Radius = 0.3f },
+            new NpcSpeciesDef { Id = "snow_bunting", Count = 16, Regions = R("Winter", "SnowyForest", "SnowyPlains"), FlySpeed = 11f, WalkSpeed = 1.2f, Skittish = 0.65f, Curiosity = 0.15f, NoticeRadius = 13f, Call = "birds/snow_bunting", CallMin = 6f, CallMax = 15f, GroundTime = 0.75f, GroupSize = 4, MaxHp = 15f, Radius = 0.16f },
         };
 
         public static NpcSpeciesDef Get(string id) { foreach (var d in All) if (d.Id == id) return d; return All[0]; }
@@ -95,7 +134,17 @@ namespace BirdGame.Gameplay
         public float CruiseAltitude;
         public float SubTimer;
         public NpcState ResumeState;
-        public bool Airborne { get { return State == NpcState.Flying || State == NpcState.Flee || (State == NpcState.Curious && Flapping); } }
+        public bool Airborne { get { return State == NpcState.Flying || State == NpcState.Flee || State == NpcState.Attack || (State == NpcState.Curious && Flapping); } }
+        // ---- combat ----
+        public float Hp, MaxHp;
+        public float StunTime, AttackTimer, HitFlash, Wary;
+        /// <summary>Player id this bird is attacking (-1 = none).</summary>
+        public int TargetId = -1;
+        public int LastAttackerId = -1;
+        /// <summary>Seconds since this bird last struck (animation).</summary>
+        public float SinceStrike = 99f;
+        public bool KnockedOut { get { return State == NpcState.KnockedOut; } }
+        public bool Hostile { get { return State == NpcState.Attack; } }
     }
 
     /// <summary>Per-frame information about the player for the NPC AI.</summary>
@@ -114,6 +163,20 @@ namespace BirdGame.Gameplay
         public float EchoRadius;
         /// <summary>Microphone loudness 0..1 (0 when voice input is off).</summary>
         public float MicLevel;
+        /// <summary>All players the NPCs can see / attack. Null = only the local player (id 0) at PlayerPos.</summary>
+        public IList<NpcTarget> Targets;
+    }
+
+    public struct NpcTarget
+    {
+        public int Id;
+        public Vector3 Position;
+        public float Radius;
+        /// <summary>1 = normal, lower = harder to notice (Shadow Flight, Silent Swoop).</summary>
+        public float Visibility;
+        public bool Alive;
+        public bool Invulnerable;
+        public float Defense;
     }
 
     public struct NpcSound
@@ -141,6 +204,14 @@ namespace BirdGame.Gameplay
         public float LodInterval = 0.25f;
         /// <summary>Birds farther than this do not emit sounds.</summary>
         public float SoundDistance = 90f;
+        /// <summary>0.2 Beta: about 1.45x more NPCs than 0.1 (far ones are drawn with LODs).</summary>
+        public const float BaseDensity = 1.45f;
+        /// <summary>Attacks made by NPCs this frame (apply to the target players).</summary>
+        public readonly List<HitResult> NpcHits = new List<HitResult>();
+        /// <summary>Number of NPCs currently attacking someone.</summary>
+        public int AttackingCount { get; private set; }
+        public int KnockoutsTotal { get; private set; }
+        readonly List<NpcTarget> _single = new List<NpcTarget>(1);
 
         readonly INpcWorld _world;
         readonly Rng _rng;
@@ -160,14 +231,15 @@ namespace BirdGame.Gameplay
             int group = 0;
             foreach (var def in NpcSpeciesDef.All)
             {
-                int count = Math.Max(def.GroupSize, (int)Math.Round(def.Count * density));
+                if (def.Regions.Length == 0) continue;
+                int count = Math.Max(def.GroupSize, (int)Math.Round(def.Count * density * BaseDensity));
                 for (int i = 0; i < count; i += def.GroupSize)
                 {
                     Vector3 anchor = PickSpot(def);
                     int gsize = Math.Min(def.GroupSize, count - i);
                     for (int g = 0; g < gsize; g++)
                     {
-                        var b = new NpcBird { Index = Birds.Count, Def = def, Anchor = anchor, Group = def.GroupSize > 1 ? group : -1 };
+                        var b = new NpcBird { Index = Birds.Count, Def = def, Anchor = anchor, Group = def.GroupSize > 1 ? group : -1, Hp = def.MaxHp, MaxHp = def.MaxHp };
                         b.Yaw = _rng.Range(-MathX.Pi, MathX.Pi);
                         b.CallTimer = _rng.Range(2f, def.CallMax);
                         b.DrumTimer = _rng.Range(3f, 9f);
@@ -234,8 +306,16 @@ namespace BirdGame.Gameplay
         {
             _ctx = ctx;
             Sounds.Clear();
+            NpcHits.Clear();
             AnswersThisFrame = 0;
             FleeingCount = 0;
+            AttackingCount = 0;
+            if (_ctx.Targets == null)
+            {
+                _single.Clear();
+                _single.Add(new NpcTarget { Id = 0, Position = ctx.PlayerPos, Radius = 0.3f, Visibility = ctx.PlayerVisibility, Alive = true });
+                _ctx.Targets = _single;
+            }
             if (_micCooldown > 0) _micCooldown -= dt;
 
             bool micLoud = ctx.MicLevel >= 0.55f, micMid = ctx.MicLevel >= 0.2f;
@@ -246,9 +326,10 @@ namespace BirdGame.Gameplay
             {
                 float dist = Vector3.Distance(b.Position, ctx.PlayerPos);
                 // ----- global stimuli (always processed, even for far birds) -----
-                if (ctx.EchoCall && dist < ctx.EchoRadius && b.State != NpcState.Curious) StartCurious(b, 8f);
-                if (ctx.PlayerCalled && dist < 32f) ReactToCall(b, dist);
-                if (micEvent && dist < (micLoud ? 40f : 22f)) ReactToVoice(b, micLoud);
+                bool busy = b.State == NpcState.KnockedOut || b.State == NpcState.Attack;
+                if (!busy && ctx.EchoCall && dist < ctx.EchoRadius && b.State != NpcState.Curious) StartCurious(b, 8f);
+                if (!busy && ctx.PlayerCalled && dist < 32f) ReactToCall(b, dist);
+                if (!busy && micEvent && dist < (micLoud ? 40f : 22f)) ReactToVoice(b, micLoud);
                 if (b.AnswerDelay >= 0f)
                 {
                     b.AnswerDelay -= dt;
@@ -257,7 +338,7 @@ namespace BirdGame.Gameplay
 
                 // ----- LOD -----
                 float step = dt;
-                if (dist > LodDistance)
+                if (dist > LodDistance && b.State != NpcState.Attack && b.State != NpcState.KnockedOut)
                 {
                     b.LodAccum += dt;
                     if (b.LodAccum < LodInterval) continue;
@@ -266,6 +347,7 @@ namespace BirdGame.Gameplay
                 b.LodAccum = 0;
                 UpdateBird(b, step, dist);
                 if (b.State == NpcState.Flee) FleeingCount++;
+                if (b.State == NpcState.Attack) AttackingCount++;
             }
         }
 
@@ -314,6 +396,24 @@ namespace BirdGame.Gameplay
             bool night = _ctx.Night > 0.5f;
             bool active = def.Nocturnal ? night : !night;
 
+            // ----- combat timers / aggression -----
+            if (b.AttackTimer > 0) b.AttackTimer -= dt;
+            if (b.HitFlash > 0) b.HitFlash -= dt;
+            if (b.Wary > 0) b.Wary -= dt;
+            b.SinceStrike += dt;
+            if (b.State == NpcState.KnockedOut) { UpdateKnockedOut(b, dt); return; }
+            if (b.StunTime > 0)
+            {
+                b.StunTime -= dt;
+                b.Velocity = MathX.Damp(b.Velocity, Vector3.Zero, 3f, dt);
+                b.Position += b.Velocity * dt;
+                float gy = _world.GroundHeight(b.Position.X, b.Position.Z);
+                if (b.Position.Y < gy) b.Position.Y = gy;
+                return;
+            }
+            if (b.State == NpcState.Attack) { UpdateAttack(b, dt); return; }
+            if (b.Def.IsAggressive && b.State != NpcState.Flee && b.Wary <= 0 && TryAggro(b)) return;
+
             // ----- noticing the player -----
             float visibility = _ctx.PlayerVisibility * (_ctx.Mimicry ? 0.6f : 1f);
             float notice = def.NoticeRadius * visibility * (1f + Math.Min(_ctx.PlayerSpeed, 20f) / 20f);
@@ -352,6 +452,183 @@ namespace BirdGame.Gameplay
                 case NpcState.Curious: UpdateCurious(b, dt, dist); break;
             }
             b.Alert = MathX.Damp(b.Alert, b.State == NpcState.Alert || b.State == NpcState.Curious ? 1f : 0f, 4f, dt);
+        }
+
+        // ======================= Combat =======================
+        bool TryAggro(NpcBird b)
+        {
+            var def = b.Def;
+            if (b.Hp < b.MaxHp * 0.35f) return false;
+            if (def.Aggression == NpcAggression.Hostile && _ctx.Night > 0.6f) return false; // hawks hunt by day
+            int best = -1; float bestD = float.MaxValue;
+            for (int i = 0; i < _ctx.Targets.Count; i++)
+            {
+                var t = _ctx.Targets[i];
+                if (!t.Alive) continue;
+                Vector3 from = def.Aggression == NpcAggression.Territorial ? b.Anchor : b.Position;
+                float d = Vector3.Distance(from, t.Position);
+                if (d > def.AggroRadius * MathX.Clamp(t.Visibility, 0.1f, 1f)) continue;
+                if (d < bestD) { bestD = d; best = i; }
+            }
+            if (best < 0) return false;
+            var target = _ctx.Targets[best];
+            if (def.Aggression == NpcAggression.GroupHostile)
+            {
+                if (b.Group < 0) return false;
+                int near = 0;
+                foreach (var o in Birds)
+                    if (o.Group == b.Group && !o.KnockedOut && Vector3.DistanceSquared(o.Position, target.Position) < 25f * 25f) near++;
+                if (near < 3) return false;
+            }
+            if (b.ReactCooldown > 0 && def.Aggression == NpcAggression.Hostile) return false;
+            b.ReactCooldown = 1f;
+            if (def.Aggression == NpcAggression.Hostile && !_rng.Chance(0.35f)) return false;
+            StartAttack(b, target.Id);
+            return true;
+        }
+
+        /// <summary>Makes a bird attack a player (also used for retaliation and multiplayer).</summary>
+        public void StartAttack(NpcBird b, int targetId)
+        {
+            if (b.KnockedOut || b.State == NpcState.Attack && b.TargetId == targetId) return;
+            b.TargetId = targetId;
+            SetState(b, NpcState.Attack, _rng.Range(18f, 28f));
+            b.Flapping = true;
+            b.SubTimer = 0;
+            b.AttackTimer = Math.Max(b.AttackTimer, 0.6f);
+            Emit(b.Def.AngrySound ?? "birds/angry", b.Position, 1f, _rng.Range(0.95f, 1.08f));
+            if (b.Group >= 0)
+                foreach (var o in Birds)
+                    if (o != b && o.Group == b.Group && !o.KnockedOut && o.State != NpcState.Attack && o.Hp > o.MaxHp * 0.35f)
+                    {
+                        o.TargetId = targetId; SetState(o, NpcState.Attack, _rng.Range(15f, 25f)); o.Flapping = true;
+                        o.AttackTimer = _rng.Range(0.8f, 2f);
+                    }
+        }
+
+        bool FindTarget(int id, out NpcTarget t)
+        {
+            for (int i = 0; i < _ctx.Targets.Count; i++) if (_ctx.Targets[i].Id == id) { t = _ctx.Targets[i]; return t.Alive; }
+            t = default(NpcTarget);
+            return false;
+        }
+
+        void UpdateAttack(NpcBird b, float dt)
+        {
+            var def = b.Def;
+            NpcTarget t;
+            bool giveUp = !FindTarget(b.TargetId, out t) || b.StateTime > b.StateDuration || b.Hp < b.MaxHp * 0.3f;
+            if (!giveUp)
+            {
+                float leash = def.Aggression == NpcAggression.Territorial ? Vector3.Distance(t.Position, b.Anchor) : Vector3.Distance(t.Position, b.Position);
+                if (leash > (def.Aggression == NpcAggression.Territorial ? def.AggroRadius * 2.2f : Math.Max(def.AggroRadius, 18f) * 2.5f)) giveUp = true;
+            }
+            if (giveUp)
+            {
+                b.TargetId = -1; b.Wary = 8f;
+                if (def.Aggression == NpcAggression.Territorial) FlyTo(b, b.Anchor, NpcState.Foraging, 0);
+                else StartFlee(b, true);
+                return;
+            }
+            Vector3 aim = t.Position + Vector3.UnitY * (t.Radius * 0.8f);
+            float reach = def.Radius + t.Radius + 0.9f;
+            float d = Vector3.Distance(b.Position, aim);
+            if (b.SubTimer > 0)
+            {
+                // after a strike: swoop past / pull up before the next pass (dogfight)
+                b.SubTimer -= dt;
+                Vector3 away = b.Position - t.Position; away.Y = 0;
+                away = MathX.SafeNormalize(away, new Vector3((float)Math.Sin(b.Yaw), 0, (float)Math.Cos(b.Yaw)));
+                Vector3 dest = b.Position + away * 6f + Vector3.UnitY * 2.5f;
+                FlyTowards(b, dest, dt, def.FlySpeed * 1.1f, 3f);
+                return;
+            }
+            FlyTowards(b, aim, dt, def.FlySpeed * (d < 6f ? 0.8f : 1.15f), d > 25f ? 6f : 0.5f);
+            b.Flapping = true;
+            if (d < reach && b.AttackTimer <= 0f && !t.Invulnerable)
+            {
+                b.AttackTimer = def.AttackCooldown * _rng.Range(0.85f, 1.2f);
+                b.SinceStrike = 0;
+                bool crit = _rng.Chance(0.08f);
+                float dmg = def.AttackDamage * _rng.Range(0.85f, 1.15f) * (crit ? 1.6f : 1f) * (1f - MathX.Clamp(t.Defense, 0f, 0.6f));
+                NpcHits.Add(new HitResult
+                {
+                    TargetId = t.Id, TargetIsPlayer = true, AttackerId = -1 - b.Index, Kind = AttackKind.NpcStrike,
+                    Damage = Math.Max(1f, dmg), Crit = crit,
+                    Knockback = CombatMath.KnockbackVector(b.Position, t.Position, def.Id == "hawk" ? 5f : 3f),
+                    Stun = crit && def.Id == "hawk" ? 0.4f : 0f, Position = aim,
+                });
+                b.SubTimer = _rng.Range(0.6f, 1.1f);
+            }
+        }
+
+        void UpdateKnockedOut(NpcBird b, float dt)
+        {
+            // lies dazed on the ground (no gore), then recovers and flies away
+            b.Flapping = false; b.Pecking = false;
+            b.Velocity = MathX.Damp(b.Velocity, Vector3.Zero, 2f, dt);
+            float gy = _world.GroundHeight(b.Position.X, b.Position.Z);
+            b.Position += new Vector3(b.Velocity.X, 0, b.Velocity.Z) * dt;
+            b.Position.Y = Math.Max(gy, b.Position.Y - 6f * dt);
+            b.Pitch = MathX.Damp(b.Pitch, 0f, 4f, dt);
+            if (b.StateTime > b.StateDuration)
+            {
+                b.Hp = b.MaxHp * 0.6f;
+                b.Wary = 90f;
+                b.TargetId = -1;
+                StartFlee(b, true);
+            }
+        }
+
+        /// <summary>Applies a hit to an NPC. Returns true if it was knocked out by this hit.</summary>
+        public bool ApplyHit(NpcBird b, HitResult h)
+        {
+            if (b.KnockedOut) return false;
+            b.Hp -= h.Damage;
+            b.HitFlash = 0.18f;
+            b.LastAttackerId = h.AttackerId;
+            b.Velocity += h.Knockback;
+            if (b.Hp <= 0)
+            {
+                b.Hp = 0;
+                KnockoutsTotal++;
+                SetState(b, NpcState.KnockedOut, 5f);
+                Emit("sfx/knockout", b.Position, 1f, 1f);
+                return true;
+            }
+            if (h.Stun > 0) b.StunTime = Math.Max(b.StunTime, h.Stun);
+            // reactions
+            var def = b.Def;
+            if (h.AttackerId >= 0 && def.Aggression != NpcAggression.Passive && b.Hp > b.MaxHp * 0.3f) StartAttack(b, h.AttackerId);
+            else if (b.State != NpcState.Attack || b.Hp <= b.MaxHp * 0.3f) StartFleeFrom(b, h.Position - h.Knockback);
+            if (h.AttackerId >= 0)
+                foreach (var o in Birds)
+                {
+                    if (o == b || o.KnockedOut || Vector3.DistanceSquared(o.Position, b.Position) > 15f * 15f) continue;
+                    if (o.Def == def && def.Aggression == NpcAggression.Defensive && o.Hp > o.MaxHp * 0.5f) StartAttack(o, h.AttackerId);
+                    else if (o.Def.Aggression == NpcAggression.Passive && o.State != NpcState.Flee && _rng.Chance(0.5f)) StartFlee(o);
+                }
+            return false;
+        }
+
+        void StartFleeFrom(NpcBird b, Vector3 from)
+        {
+            var saved = _ctx.PlayerPos;
+            _ctx.PlayerPos = from;
+            if (b.State == NpcState.Flee) b.State = NpcState.Alert; // allow re-flee from the new threat
+            StartFlee(b, true);
+            _ctx.PlayerPos = saved;
+        }
+
+        /// <summary>NPC targets within radius of center (for resolving player attacks).</summary>
+        public void GatherTargets(Vector3 center, float radius, List<CombatTarget> output)
+        {
+            float r2 = radius * radius;
+            foreach (var b in Birds)
+            {
+                if (b.KnockedOut || Vector3.DistanceSquared(b.Position, center) > r2) continue;
+                output.Add(new CombatTarget { Id = b.Index, IsPlayer = false, Position = b.Position + Vector3.UnitY * b.Def.Radius, Radius = b.Def.Radius + 0.1f, Defense = b.Def.Defense });
+            }
         }
 
         void LookAround(NpcBird b, float dt)
@@ -522,7 +799,7 @@ namespace BirdGame.Gameplay
         void SetState(NpcBird b, NpcState s, float duration)
         {
             b.State = s; b.StateTime = 0; b.StateDuration = duration; b.SubTimer = 0;
-            if (s != NpcState.Flying && s != NpcState.Flee && s != NpcState.Curious) { b.Flapping = false; b.Bank = 0; b.Pitch = 0; }
+            if (s != NpcState.Flying && s != NpcState.Flee && s != NpcState.Curious && s != NpcState.Attack) { b.Flapping = false; b.Bank = 0; b.Pitch = 0; }
             if (s == NpcState.Foraging) b.Target = b.Position;
         }
 
@@ -598,9 +875,12 @@ namespace BirdGame.Gameplay
             b.Flapping = b.Position.Y - _world.GroundHeight(b.Position.X, b.Position.Z) > 0.4f;
         }
 
-        public void StartFlee(NpcBird b)
+        public void StartFlee(NpcBird b) { StartFlee(b, false); }
+
+        void StartFlee(NpcBird b, bool force)
         {
             if (b.State == NpcState.Flee) return;
+            if (!force && (b.State == NpcState.KnockedOut || b.State == NpcState.Attack)) return;
             Vector3 away = b.Position - _ctx.PlayerPos; away.Y = 0;
             away = MathX.SafeNormalize(away, new Vector3(1, 0, 0));
             float a = _rng.Range(-0.6f, 0.6f);
