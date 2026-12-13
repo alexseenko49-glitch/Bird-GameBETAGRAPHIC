@@ -7,7 +7,7 @@ namespace BirdGame.Core
     /// <summary>
     /// Command-line options. Normal players never need these (the launcher passes none);
     /// they exist for automated testing, CI and screenshots.
-    ///   --scene NAME            start directly in a scene: menu, select, game, shop, settings, loading
+    ///   --scene NAME            start directly in a scene: menu, local, select, game, continue, shop, settings, test, models, valley
     ///   --bird ID               bird for --scene game (parrot, hummingbird, eagle, raven, ostrich, pigeon)
     ///   --shots "T:file.png,…"  take screenshots at the given times (seconds) …
     ///   --quit-after-shots      … and exit afterwards

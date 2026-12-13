@@ -104,7 +104,8 @@ namespace BirdGame.World
 
         internal enum PT { Pine, SnowPine, Oak, Birch, Dead, Bush, Berry, Grass, TallGrass, Reeds, Flowers, Rock, Boulder, SnowRock, MossyRock, Log, Stump, Nest, Mushrooms, Ice, SnowBush, Count }
         internal static readonly string[] TypeSet = { "pine", "snow_pine", "oak", "birch", "dead_tree", "bush", "berry_bush", "grass", "tall_grass", "reeds", "flowers", "rock", "boulder", "snow_rock", "mossy_rock", "log", "stump", "nest", "mushrooms", "ice_crystals", "snow_bush" };
-        internal static readonly int[] TypeVariants = { 4, 3, 3, 3, 2, 3, 2, 2, 3, 2, 3, 4, 3, 3, 2, 2, 2, 1, 2, 2, 2 };
+        // variants actually used in the world (fewer variants = fewer instanced draw calls; scale/yaw add variety)
+        internal static readonly int[] TypeVariants = { 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 2, 1, 2, 2, 2 };
         // nominal (unscaled) sizes, refined from the real prefabs in LoadGraphics
         static readonly float[] NomHeight = { 14, 12, 11, 12, 8, 1.2f, 1.2f, 0.4f, 1f, 1.8f, 0.4f, 0.9f, 2.4f, 1f, 1f, 0.6f, 0.6f, 0.2f, 0.2f, 1.2f, 0.6f };
         static readonly float[] NomRadius = { 0.35f, 0.33f, 0.5f, 0.22f, 0.3f, 0, 0, 0, 0, 0, 0, 0.8f, 2.2f, 0.9f, 0.9f, 0.3f, 0.4f, 0, 0, 0.5f, 0 };
@@ -115,7 +116,14 @@ namespace BirdGame.World
             public float X, Y, Z, Yaw, S;
             public uint Hash;
             public Vector3 Pos { get { return new Vector3(X, Y, Z); } }
-            public Matrix4x4 Matrix { get { return Matrix4x4.CreateScale(S) * Matrix4x4.CreateRotationY(Yaw) * Matrix4x4.CreateTranslation(X, Y, Z); } }
+            public Matrix4x4 Matrix
+            {
+                get
+                {
+                    float w = Type == (byte)PT.Grass || Type == (byte)PT.TallGrass ? 2.0f : Type == (byte)PT.Flowers ? 1.5f : 1f;
+                    return Matrix4x4.CreateScale(S * w, S, S * w) * Matrix4x4.CreateRotationY(Yaw) * Matrix4x4.CreateTranslation(X, Y, Z);
+                }
+            }
         }
         internal readonly List<Inst> _inst = new List<Inst>();
 
@@ -543,7 +551,7 @@ namespace BirdGame.World
             });
 
             // grass, tall grass, flowers, mushrooms (detail; playable area only)
-            Jitter(2.6f, 7, px0, px1, pz0, pz1, (x, z, h) =>
+            Jitter(1.5f, 7, px0, px1, pz0, pz1, (x, z, h) =>
             {
                 float wf, ww, wp; RegionWeights(x, z, out wf, out ww, out wp);
                 if (ww > 0.75f) return;
@@ -555,9 +563,9 @@ namespace BirdGame.World
                 float dens = wf * (0.1f + 0.6f * clearing) + wp * 0.32f + ww * 0.25f;
                 dens *= 1f - snow * 2f;
                 if (U(h, 2) > dens) return;
-                Add(PT.Grass, x, z, h, 0.8f, 1.3f, 0.02f);
+                Add(PT.Grass, x, z, h, 1.0f, 1.7f, 0.02f);
             });
-            Jitter(2.8f, 8, px0, px1, pz0, pz1, (x, z, h) =>
+            Jitter(1.4f, 8, px0, px1, pz0, pz1, (x, z, h) =>
             {
                 float wf, ww, wp; RegionWeights(x, z, out wf, out ww, out wp);
                 if (wp < 0.2f && wf < 0.3f) return;
@@ -566,7 +574,7 @@ namespace BirdGame.World
                 float clearing = C01(-_nTree.Fbm(x / 60f, z / 60f, 3) * 1.4f + 0.1f);
                 float dens = wp * C01(0.45f + 0.6f * _nG.Fbm(x / 50f, z / 50f, 2)) + wf * 0.12f * clearing;
                 if (U(h, 2) > dens) return;
-                Add(PT.TallGrass, x, z, h, 0.8f, 1.35f, 0.03f);
+                Add(PT.TallGrass, x, z, h, 0.9f, 1.5f, 0.03f);
             });
             Jitter(6f, 9, px0, px1, pz0, pz1, (x, z, h) =>
             {

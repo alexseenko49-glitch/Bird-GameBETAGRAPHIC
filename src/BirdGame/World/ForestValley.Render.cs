@@ -1,0 +1,437 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using System.Threading.Tasks;
+using BirdEngine.Graphics;
+using BirdEngine.MathUtil;
+using BirdGame.Content.Environment;
+
+namespace BirdGame.World
+{
+    /// <summary>
+    /// Graphics side of the Forest Valley: chunked terrain (100 m chunks, 4 LODs with skirts, vertex-colour splat
+    /// [grass, snow, rock, dirt]), a coarse horizon ring, lake water / ice meshes and instanced props gathered per
+    /// 64 m cell with per-instance LOD and distance culling (honours ViewDistance, DetailDensity, DetailDistance).
+    /// </summary>
+    public sealed partial class ForestValley
+    {
+        const int ChunkCells = 50;                       // 100 m
+        static readonly int[] LodStep = { 1, 2, 5, 10 };
+        const float PropCell = 64f;
+
+        EnvironmentModels _env;
+        Material _terrainMat;
+        Mesh[,][] _chunks;                               // [cz, cx][lod]
+        Vector3[,] _chunkMin, _chunkMax;
+        Mesh _ring;
+        readonly List<Mesh> _water = new List<Mesh>();
+        readonly List<Material> _waterMat = new List<Material>();
+
+        sealed class Group { public int Key; public Matrix4x4[] M; public Vector3[] P; public bool Detail; }
+        sealed class Cell { public Vector3 Min, Max; public readonly List<Group> Groups = new List<Group>(); }
+        Cell[] _cells;
+        Prefab[] _prefabOfKey;                            // key = type * 8 + variant
+        PT[] _typeOfKey;
+        Matrix4x4[][] _buf;                               // [key * 4 + lod]
+        int[] _cnt;
+        Matrix4x4[] _nestMats;
+        Prefab _nestPrefab;
+
+        public float LoadGraphicsMs { get; private set; }
+        public int LastPropInstances { get; private set; }
+        public int TerrainTriangles { get; private set; }
+        /// <summary>Main-pass triangles / draw calls submitted by the last Render (excluding shadow passes).</summary>
+        public int LastTriangles { get; private set; }
+        public int LastDraws { get; private set; }
+
+        /// <summary>Builds GPU resources (meshes, textures). Call once on the GL thread before Render.</summary>
+        public void LoadGraphics(BirdEngine.Core.Engine engine)
+        {
+            if (_env != null) return;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            _env = new EnvironmentModels(engine);
+            _terrainMat = _env.Mat.Terrain;
+            var gl = engine.GL;
+
+            // ---------------- terrain
+            var normals = new Vector3[_nx * _nz];
+            var splat = new Vector4[_nx * _nz];
+            Parallel.For(0, _nz, j =>
+            {
+                for (int i = 0; i < _nx; i++)
+                {
+                    int k = j * _nx + i;
+                    float hl = _h[j * _nx + Math.Max(0, i - 1)], hr = _h[j * _nx + Math.Min(_nx - 1, i + 1)];
+                    float hd = _h[Math.Max(0, j - 1) * _nx + i], hu = _h[Math.Min(_nz - 1, j + 1) * _nx + i];
+                    var n = Vector3.Normalize(new Vector3(hl - hr, 2f * CellSize, hd - hu));
+                    normals[k] = n;
+                    splat[k] = Splat(GX0 + i * CellSize, GZ0 + j * CellSize, _h[k], n);
+                }
+            });
+            int ncx = (_nx - 1) / ChunkCells, ncz = (_nz - 1) / ChunkCells;
+            _chunks = new Mesh[ncz, ncx][];
+            _chunkMin = new Vector3[ncz, ncx]; _chunkMax = new Vector3[ncz, ncx];
+            for (int cz = 0; cz < ncz; cz++)
+                for (int cx = 0; cx < ncx; cx++)
+                {
+                    _chunks[cz, cx] = new Mesh[LodStep.Length];
+                    float mn = float.MaxValue, mx = float.MinValue;
+                    for (int j = 0; j <= ChunkCells; j++)
+                        for (int i = 0; i <= ChunkCells; i++)
+                        {
+                            float h = _h[(cz * ChunkCells + j) * _nx + cx * ChunkCells + i];
+                            if (h < mn) mn = h; if (h > mx) mx = h;
+                        }
+                    _chunkMin[cz, cx] = new Vector3(GX0 + cx * ChunkCells * CellSize, mn, GZ0 + cz * ChunkCells * CellSize);
+                    _chunkMax[cz, cx] = new Vector3(GX0 + (cx + 1) * ChunkCells * CellSize, mx, GZ0 + (cz + 1) * ChunkCells * CellSize);
+                    for (int l = 0; l < LodStep.Length; l++)
+                    {
+                        var md = BuildChunk(cx, cz, LodStep[l], normals, splat);
+                        if (l == 0) TerrainTriangles += md.TriangleCount;
+                        _chunks[cz, cx][l] = new Mesh(gl, md);
+                    }
+                }
+            _ring = new Mesh(gl, BuildRing());
+
+            // ---------------- water
+            foreach (var l in _lakes)
+            {
+                _water.Add(new Mesh(gl, BuildWater(l)));
+                _waterMat.Add(l.Frozen ? _env.Mat.FrozenWater : _env.Mat.Water);
+            }
+
+            // ---------------- real prefab data for perches / nests / colliders
+            BuildPerchesNestsColliders(_env);
+
+            // ---------------- prop cells
+            int keys = (int)PT.Count * 8;
+            _prefabOfKey = new Prefab[keys];
+            _typeOfKey = new PT[keys];
+            for (int t = 0; t < (int)PT.Count; t++)
+            {
+                Prefab[] arr;
+                if (!_env.Sets.TryGetValue(TypeSet[t], out arr)) continue;
+                for (int v = 0; v < 8; v++) { _prefabOfKey[t * 8 + v] = arr[v % arr.Length]; _typeOfKey[t * 8 + v] = (PT)t; }
+            }
+            int pcx = (int)Math.Ceiling((GX1 - GX0) / PropCell), pcz = (int)Math.Ceiling((GZ1 - GZ0) / PropCell);
+            var lists = new Dictionary<long, List<int>>();
+            for (int i = 0; i < _inst.Count; i++)
+            {
+                var it = _inst[i];
+                int ci = Math.Max(0, Math.Min(pcx - 1, (int)((it.X - GX0) / PropCell)));
+                int cj = Math.Max(0, Math.Min(pcz - 1, (int)((it.Z - GZ0) / PropCell)));
+                long key = ((long)(cj * pcx + ci) << 16) | (long)(it.Type * 8 + it.Var % 8);
+                List<int> li;
+                if (!lists.TryGetValue(key, out li)) { li = new List<int>(); lists[key] = li; }
+                li.Add(i);
+            }
+            _cells = new Cell[pcx * pcz];
+            for (int c = 0; c < _cells.Length; c++)
+            {
+                int ci = c % pcx, cj = c / pcx;
+                _cells[c] = new Cell { Min = new Vector3(GX0 + ci * PropCell, float.MaxValue, GZ0 + cj * PropCell), Max = new Vector3(GX0 + (ci + 1) * PropCell, float.MinValue, GZ0 + (cj + 1) * PropCell) };
+            }
+            var sortedKeys = new List<long>(lists.Keys);
+            sortedKeys.Sort();
+            foreach (var key in sortedKeys)
+            {
+                var li = lists[key];
+                var cell = _cells[(int)(key >> 16)];
+                int pk = (int)(key & 0xFFFF);
+                var g = new Group { Key = pk, M = new Matrix4x4[li.Count], P = new Vector3[li.Count] };
+                PT t = _typeOfKey[pk];
+                g.Detail = t == PT.Grass || t == PT.TallGrass || t == PT.Flowers || t == PT.Mushrooms;
+                if (g.Detail)
+                {
+                    // deterministic shuffle so a density prefix is spatially uniform
+                    var r = new Rng((int)(key & 0x7FFFFFFF) ^ Seed);
+                    for (int i = li.Count - 1; i > 0; i--) { int j = r.Range(0, i + 1); int tmp = li[i]; li[i] = li[j]; li[j] = tmp; }
+                }
+                float top = _prefabOfKey[pk] != null ? _prefabOfKey[pk].Height : 2f;
+                for (int i = 0; i < li.Count; i++)
+                {
+                    var it = _inst[li[i]];
+                    g.M[i] = it.Matrix; g.P[i] = it.Pos;
+                    cell.Min.Y = Math.Min(cell.Min.Y, it.Y);
+                    cell.Max.Y = Math.Max(cell.Max.Y, it.Y + top * it.S);
+                }
+                cell.Groups.Add(g);
+            }
+            _buf = new Matrix4x4[keys * 4][];
+            _cnt = new int[keys * 4];
+
+            // ---------------- nests
+            _nestPrefab = _env.NestPrefab;
+            _nestMats = new Matrix4x4[Nests.Count];
+            for (int i = 0; i < Nests.Count; i++)
+                _nestMats[i] = Matrix4x4.CreateRotationY(i * 1.7f) * Matrix4x4.CreateTranslation(Nests[i].Position);
+
+            LoadGraphicsMs = (float)sw.Elapsed.TotalMilliseconds;
+            BirdGame.Common.Log.Info(string.Format("ForestValley: generate {0:0} ms, graphics {1:0} ms, {2} chunks ({3} tris at LOD0), {4} props, {5} perches, {6} nests, {7} lakes, {8} spawns, {9} colliders",
+                GenerationMs, LoadGraphicsMs, ncx * ncz, TerrainTriangles, _inst.Count, Perches.Count, Nests.Count, Lakes.Count, ResourceSpawns.Count, _cols.Count));
+            var sb = new System.Text.StringBuilder("ForestValley prefab tris (lod0/lod1/lod2) + counts:");
+            var perType = new int[(int)PT.Count];
+            foreach (var it in _inst) perType[it.Type]++;
+            for (int t = 0; t < (int)PT.Count; t++)
+            {
+                var p = _prefabOfKey[t * 8];
+                if (p == null) continue;
+                sb.Append(' ').Append(TypeSet[t]).Append('=');
+                for (int l = 0; l < p.Lods.Length; l++) sb.Append(l > 0 ? "/" : "").Append(p.Lods[l].Triangles);
+                sb.Append('x').Append(perType[t]);
+            }
+            BirdGame.Common.Log.Info(sb.ToString());
+        }
+
+        // ---------------------------------------------------------------- splat
+        Vector4 Splat(float x, float z, float h, Vector3 n)
+        {
+            float wf, ww, wp;
+            RegionWeights(x, z, out wf, out ww, out wp);
+            float snow = S(0.25f, 0.75f, ww);
+            snow = Math.Max(snow, S(85f, 125f, h + 15f * _nG.Sample(x / 60f, z / 60f)));
+            float rock = S(0.84f, 0.66f, n.Y);
+            float mt = MountainT(x, z);
+            rock = Math.Max(rock, S(0.25f, 0.8f, mt) * S(0.0f, 0.4f, _nA.Sample(x / 35f, z / 35f) + 0.2f) * 0.8f);
+            float dirt = wf * 0.55f * S(0.1f, 0.6f, _nB.Sample(x / 28f + 4f, z / 28f)) + wp * 0.3f * S(0.35f, 0.7f, _nB.Sample(x / 45f, z / 45f - 6f));
+            int li;
+            float q = LakeQ(x, z, out li);
+            if (li >= 0)
+            {
+                float shore = S(1.25f, 1.0f, q);
+                if (_lakes[li].Frozen) snow = Math.Max(snow, shore);
+                else dirt = Math.Max(dirt, shore);
+            }
+            snow *= 1f - rock * 0.55f;
+            float grass = Math.Max(0f, 1f - snow - rock - dirt);
+            var w = new Vector4(grass, snow, rock, dirt);
+            float sum = w.X + w.Y + w.Z + w.W;
+            return sum > 1e-4f ? w / sum : new Vector4(1, 0, 0, 0);
+        }
+
+        // ---------------------------------------------------------------- meshes
+        static void TriFacing(MeshData m, int a, int b, int c, Vector3 dir)
+        {
+            var pa = m.Positions[a];
+            var n = Vector3.Cross(m.Positions[b] - pa, m.Positions[c] - pa);
+            if (Vector3.Dot(n, dir) >= 0) m.AddTriangle(a, b, c); else m.AddTriangle(a, c, b);
+        }
+
+        MeshData BuildChunk(int cx, int cz, int step, Vector3[] normals, Vector4[] splat)
+        {
+            var m = new MeshData();
+            int n = ChunkCells / step + 1;
+            int i0 = cx * ChunkCells, j0 = cz * ChunkCells;
+            for (int j = 0; j < n; j++)
+                for (int i = 0; i < n; i++)
+                {
+                    int gi = i0 + i * step, gj = j0 + j * step, k = gj * _nx + gi;
+                    float x = GX0 + gi * CellSize, z = GZ0 + gj * CellSize;
+                    m.AddVertex(new Vector3(x, _h[k], z), normals[k], new Vector2(x * 0.1f, z * 0.1f), splat[k]);
+                }
+            for (int j = 0; j < n - 1; j++)
+                for (int i = 0; i < n - 1; i++)
+                {
+                    int v00 = j * n + i, v10 = v00 + 1, v01 = v00 + n, v11 = v01 + 1;
+                    m.AddTriangle(v00, v01, v11); m.AddTriangle(v00, v11, v10);
+                }
+            // skirts hide cracks between LODs
+            float drop = 1.5f + step * 1.2f;
+            var center = new Vector3(GX0 + (i0 + ChunkCells * 0.5f) * CellSize, 0, GZ0 + (j0 + ChunkCells * 0.5f) * CellSize);
+            var ring = new List<int>();
+            for (int i = 0; i < n; i++) ring.Add(i);
+            for (int j = 1; j < n; j++) ring.Add(j * n + n - 1);
+            for (int i = n - 2; i >= 0; i--) ring.Add((n - 1) * n + i);
+            for (int j = n - 2; j >= 0; j--) ring.Add(j * n);
+            int baseIdx = m.VertexCount;
+            foreach (int v in ring) m.AddVertex(m.Positions[v] - new Vector3(0, drop, 0), m.Normals[v], m.UVs[v], m.Colors[v]);
+            for (int r = 0; r < ring.Count - 1; r++)
+            {
+                int a = ring[r], b = ring[r + 1], a2 = baseIdx + r, b2 = baseIdx + r + 1;
+                var mid = (m.Positions[a] + m.Positions[b]) * 0.5f;
+                var outDir = new Vector3(mid.X - center.X, 0, mid.Z - center.Z);
+                TriFacing(m, a, b, b2, outDir); TriFacing(m, a, b2, a2, outDir);
+            }
+            return m;
+        }
+
+        MeshData BuildRing()
+        {
+            var m = new MeshData();
+            const float ext = 3200f, st = 100f;
+            int n = (int)(2 * ext / st) + 1;
+            for (int j = 0; j < n; j++)
+                for (int i = 0; i < n; i++)
+                {
+                    float x = -ext + i * st, z = -ext + j * st;
+                    bool inner = x > GX0 && x < GX1 && z > GZ0 && z < GZ1;
+                    float h = BaseHeight(x, z) - (inner ? 6f : 0f);
+                    float e = 25f;
+                    var nn = Vector3.Normalize(new Vector3(BaseHeight(x - e, z) - BaseHeight(x + e, z), 2 * e, BaseHeight(x, z - e) - BaseHeight(x, z + e)));
+                    float snow = S(130f, 200f, h + 40f * _nG.Sample(x / 300f, z / 300f));
+                    float rock = S(0.85f, 0.6f, nn.Y) * 0.8f + 0.2f;
+                    var c = new Vector4(Math.Max(0, 1 - snow - rock) , snow, rock, 0);
+                    m.AddVertex(new Vector3(x, h, z), nn, new Vector2(x * 0.01f, z * 0.01f), c);
+                }
+            for (int j = 0; j < n - 1; j++)
+                for (int i = 0; i < n - 1; i++)
+                {
+                    float x0 = -ext + i * st, z0 = -ext + j * st;
+                    if (x0 > GX0 + 60 && x0 + st < GX1 - 60 && z0 > GZ0 + 60 && z0 + st < GZ1 - 60) continue;
+                    int v00 = j * n + i, v10 = v00 + 1, v01 = v00 + n, v11 = v01 + 1;
+                    m.AddTriangle(v00, v01, v11); m.AddTriangle(v00, v11, v10);
+                }
+            return m;
+        }
+
+        MeshData BuildWater(LakeShape l)
+        {
+            var m = new MeshData();
+            const int seg = 64;
+            float[] rings = { 0f, 0.35f, 0.65f, 0.85f, 1.0f, 1.15f, 1.32f };
+            var up = Vector3.UnitY;
+            for (int r = 0; r < rings.Length; r++)
+                for (int s = 0; s < (r == 0 ? 1 : seg); s++)
+                {
+                    float a = s * 6.2831853f / seg;
+                    float rr = l.RadiusAt(a) * rings[r];
+                    float x = l.Cx + (float)Math.Cos(a) * rr, z = l.Cz + (float)Math.Sin(a) * rr;
+                    m.AddVertex(new Vector3(x, l.W, z), up, new Vector2(x * 0.05f, z * 0.05f), Vector4.One);
+                }
+            for (int s = 0; s < seg; s++) TriFacing(m, 0, 1 + s, 1 + (s + 1) % seg, up);
+            for (int r = 1; r < rings.Length - 1; r++)
+            {
+                int b0 = 1 + (r - 1) * seg, b1 = 1 + r * seg;
+                for (int s = 0; s < seg; s++)
+                {
+                    int s1 = (s + 1) % seg;
+                    TriFacing(m, b0 + s, b1 + s, b1 + s1, up); TriFacing(m, b0 + s, b1 + s1, b0 + s1, up);
+                }
+            }
+            return m;
+        }
+
+        // ---------------------------------------------------------------- per-frame
+        static float BoxDist(Vector3 p, Vector3 mn, Vector3 mx)
+        {
+            float dx = Math.Max(Math.Max(mn.X - p.X, 0), p.X - mx.X);
+            float dy = Math.Max(Math.Max(mn.Y - p.Y, 0), p.Y - mx.Y);
+            float dz = Math.Max(Math.Max(mn.Z - p.Z, 0), p.Z - mx.Z);
+            return (float)Math.Sqrt(dx * dx + dy * dy + dz * dz);
+        }
+
+        float MaxDist(PT t, SceneRenderer r, float far, float q)
+        {
+            float d;
+            switch (t)
+            {
+                case PT.Grass: d = r.DetailDistance; break;
+                case PT.TallGrass: d = r.DetailDistance * 1.2f; break;
+                case PT.Flowers: d = r.DetailDistance * 0.9f; break;
+                case PT.Mushrooms: d = 35f * q; break;
+                case PT.Bush: case PT.Berry: case PT.SnowBush: d = 220f * q; break;
+                case PT.Reeds: d = 150f * q; break;
+                case PT.Rock: case PT.MossyRock: d = 150f * q; break;
+                case PT.SnowRock: case PT.Ice: d = 180f * q; break;
+                case PT.Log: case PT.Stump: d = 130f * q; break;
+                case PT.Nest: d = 120f; break;
+                default: d = far; break;
+            }
+            return Math.Min(d, far);
+        }
+
+        /// <summary>Draws terrain, vegetation, water. time drives wind/water animation.</summary>
+        public void Render(SceneRenderer renderer, Camera camera, float time)
+        {
+            if (_chunks == null || renderer == null || camera == null) return;
+            var r = renderer;
+            Vector3 cp = camera.Position;
+            float far = camera.Far;
+            float q = Math.Max(0.65f, Math.Min(1.8f, r.ViewDistance / 400f));
+
+            int tris = 0, draws = 0;
+            // terrain
+            int ncz = _chunks.GetLength(0), ncx = _chunks.GetLength(1);
+            for (int cz = 0; cz < ncz; cz++)
+                for (int cx = 0; cx < ncx; cx++)
+                {
+                    float d = BoxDist(cp, _chunkMin[cz, cx], _chunkMax[cz, cx]);
+                    if (d > far) continue;
+                    int lod = d < 90f * q ? 0 : d < 200f * q ? 1 : d < 420f * q ? 2 : 3;
+                    var cm = _chunks[cz, cx][lod];
+                    r.Draw(cm, _terrainMat, Matrix4x4.Identity);
+                    if (camera.SphereVisible((_chunkMin[cz, cx] + _chunkMax[cz, cx]) * 0.5f, (_chunkMax[cz, cx] - _chunkMin[cz, cx]).Length() * 0.5f)) { tris += cm.IndexCount / 3; draws++; }
+                }
+            if (far > 300f) r.Draw(_ring, _terrainMat, Matrix4x4.Identity);
+            for (int i = 0; i < _water.Count; i++) r.Draw(_water[i], _waterMat[i], Matrix4x4.Identity);
+
+            // props
+            Array.Clear(_cnt, 0, _cnt.Length);
+            var maxD = new float[(int)PT.Count];
+            for (int t = 0; t < maxD.Length; t++) maxD[t] = MaxDist((PT)t, r, far, q);
+            float density = r.DetailDensity;
+            int total = 0;
+            foreach (var cell in _cells)
+            {
+                if (cell.Groups.Count == 0) continue;
+                float cd = BoxDist(cp, cell.Min, cell.Max);
+                if (cd > far) continue;
+                var c = (cell.Min + cell.Max) * 0.5f;
+                float rad = (cell.Max - cell.Min).Length() * 0.5f + 30f;
+                if (cd > 40f && !r.IsVisible(c, rad)) continue;
+                foreach (var g in cell.Groups)
+                {
+                    PT t = _typeOfKey[g.Key];
+                    float md = maxD[(int)t];
+                    if (cd > md) continue;
+                    var pf = _prefabOfKey[g.Key];
+                    if (pf == null) continue;
+                    int n = g.Detail ? (int)(g.M.Length * density + 0.5f) : g.M.Length;
+                    float md2 = md * md;
+                    var ld = pf.LodDistances;
+                    int nl = pf.Lods.Length;
+                    for (int i = 0; i < n; i++)
+                    {
+                        float d2 = Vector3.DistanceSquared(cp, g.P[i]);
+                        if (d2 > md2) continue;
+                        int lod = nl - 1;
+                        if (ld != null)
+                        {
+                            lod = -1;
+                            for (int k = 0; k < ld.Length && k < nl; k++) { float L = ld[k] * q; if (d2 < L * L) { lod = k; break; } }
+                            if (lod < 0) { if (IsTree(t) || t == PT.Boulder) lod = nl - 1; else continue; }
+                        }
+                        int bi = g.Key * 4 + lod;
+                        var b = _buf[bi];
+                        if (b == null) { b = new Matrix4x4[256]; _buf[bi] = b; }
+                        if (_cnt[bi] == b.Length) { Array.Resize(ref b, b.Length * 2); _buf[bi] = b; }
+                        b[_cnt[bi]++] = g.M[i];
+                        total++;
+                    }
+                }
+            }
+            for (int bi = 0; bi < _cnt.Length; bi++)
+            {
+                int n = _cnt[bi];
+                if (n == 0) continue;
+                var pf = _prefabOfKey[bi / 4];
+                var lodData = pf.Lods[Math.Min(bi % 4, pf.Lods.Length - 1)];
+                foreach (var part in lodData.Parts) { r.DrawInstanced(part.Mesh, part.Material, _buf[bi], n); tris += part.Mesh.IndexCount / 3 * n; draws++; }
+            }
+            if (_nestPrefab != null && _nestMats.Length > 0)
+                foreach (var part in _nestPrefab.Lods[0].Parts) r.DrawInstanced(part.Mesh, part.Material, _nestMats, _nestMats.Length);
+            LastPropInstances = total;
+            LastTriangles = tris; LastDraws = draws;
+        }
+
+        public void Dispose()
+        {
+            if (_chunks != null) foreach (var arr in _chunks) foreach (var m in arr) if (m != null) m.Dispose();
+            _chunks = null;
+            if (_ring != null) { _ring.Dispose(); _ring = null; }
+            foreach (var m in _water) m.Dispose();
+            _water.Clear();
+            if (_env != null) { _env.Dispose(); _env = null; }
+        }
+    }
+}

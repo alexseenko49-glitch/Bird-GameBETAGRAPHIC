@@ -19,6 +19,7 @@ namespace BirdGame.Content
     public sealed class ForestValleyPreviewScene : Scene
     {
         ForestValley _valley;
+        float _far;
         readonly Camera _cam = new Camera();
         readonly Lighting _light = new Lighting();
         float _t, _yaw, _pitch;
@@ -41,6 +42,7 @@ namespace BirdGame.Content
                 _genMs, _gpuMs, _valley.Perches.Count, _valley.Nests.Count, _valley.Lakes.Count, _valley.ResourceSpawns.Count));
             _light.TimeOfDay = args.GetFloat("time", 0.42f);
             string view = args.Get("view", "overview");
+            _far = args.GetFloat("far", view == "overview" ? 2400f : 0f);
             Vector3 look;
             switch (view)
             {
@@ -50,8 +52,9 @@ namespace BirdGame.Content
                 case "lake": { var l = _valley.Lakes[Math.Min(_valley.Lakes.Count - 1, (int)args.GetFloat("lake", 0))]; _pos = l.Center + new Vector3(l.Radius * 1.6f, 0, l.Radius * 1.2f); _pos.Y = _valley.GetHeight(_pos.X, _pos.Z) + 9; look = l.Center + new Vector3(0, 1, 0); break; }
                 case "spawn": _pos = _valley.PlayerSpawn + new Vector3(4, 2.5f, -5); look = _valley.PlayerSpawn + new Vector3(0, 0.6f, 0); break;
                 case "ground": _pos = new Vector3(-330, 0, 40); _pos.Y = _valley.GetHeight(_pos.X, _pos.Z) + 1.8f; look = _pos + new Vector3(30, 2, 10); break;
-                default: _pos = new Vector3(0, 330, 560); look = new Vector3(0, 0, 0); break;
+                default: _pos = new Vector3(0, 720, 760); look = new Vector3(0, 0, 0); break;
             }
+            if (view == "overview" || args.Has("fog")) { _light.FogDensity = args.GetFloat("fog", 0.0004f); _light.FogHeightDensity = _light.FogDensity * 0.5f; }
             if (args.Has("cam")) _pos = ParseV(args.Get("cam"), _pos);
             if (args.Has("look")) look = ParseV(args.Get("look"), look);
             Vector3 d = Vector3.Normalize(look - _pos);
@@ -90,7 +93,8 @@ namespace BirdGame.Content
         {
             Vector3 fwd = new Vector3(F.Sin(_yaw) * F.Cos(_pitch), F.Sin(_pitch), F.Cos(_yaw) * F.Cos(_pitch));
             _cam.Position = _pos; _cam.Target = _pos + fwd;
-            _cam.Near = 0.1f; _cam.Far = Math.Max(400f, Engine.Settings.Graphics.ViewDistance); _cam.FovDegrees = 65f;
+            _cam.Near = 0.1f; _cam.Far = Math.Max(400f, Engine.Settings.Graphics.ViewDistance);
+            if (_far > 0) { _cam.UseViewDistanceSetting = false; _cam.Far = _far; } _cam.FovDegrees = 65f;
             var r = Engine.Renderer;
             r.Begin(_cam, _light, _t);
             _valley.Render(r, _cam, _t);
@@ -111,7 +115,7 @@ namespace BirdGame.Content
             ui.DrawTextShadow(string.Format("FOREST VALLEY PREVIEW  gen {0:0} ms + gpu {1:0} ms   draws {2}  tris {3:0.0}k   region {4}   pos {5:0},{6:0},{7:0}",
                 _genMs, _gpuMs, r.DrawCalls, r.Triangles / 1000f, _valley.GetRegion(_pos.X, _pos.Z), _pos.X, _pos.Y, _pos.Z), new Vector2(12 * s, 10 * s), 15 * s, Vector4.One);
             ui.End();
-            if (Engine.FrameCount % 120 == 30) BirdGame.Common.Log.Info("Valley frame: draws " + r.DrawCalls + ", tris " + r.Triangles);
+            if (Engine.FrameCount % 120 == 30) BirdGame.Common.Log.Info("Valley frame: draws " + r.DrawCalls + " (shadow " + r.ShadowDrawCalls + "), tris " + r.Triangles + "; valley main pass: draws " + _valley.LastDraws + ", tris " + _valley.LastTriangles + ", prop instances " + _valley.LastPropInstances);
         }
 
         public override void Exit()

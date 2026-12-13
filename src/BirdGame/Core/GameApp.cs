@@ -59,6 +59,8 @@ namespace BirdGame.Core
                 case "shop": return new ShopScene();
                 case "settings": return new SettingsScene("menu");
                 case "test": return new TestScene();
+                case "models": return new BirdGame.Content.ModelViewerScene();
+                case "valley": return new BirdGame.Content.ForestValleyPreviewScene();
                 default: return CreateMainMenu();
             }
         }

@@ -35,7 +35,14 @@ namespace BirdGame.Content.Models
                 if (appearance.SecondaryColor.HasValue) pal.Recolor(spec.SecondarySlots, appearance.SecondaryColor.Value);
             }
             BirdQuality q = lod >= 1 ? BirdQuality.Low : spec.Playable ? BirdQuality.Hi : BirdQuality.Mid;
+            // triangle budgets: playable 6000, NPC 2500, LOD1 600 (accessories excluded)
+            int budget = lod >= 1 ? 600 : spec.Playable ? 6000 : 2500;
             var model = BirdBuilder.Build(spec, pal, q, lod);
+            for (int i = 0; i < 4 && model.TriangleCount > budget; i++)
+            {
+                q = q.Reduced();
+                model = BirdBuilder.Build(spec, pal, q, lod);
+            }
             if (speciesId != null && speciesId != spec.Id) model.SpeciesId = speciesId;
             if (appearance != null)
                 foreach (var acc in appearance.Accessories)

@@ -18,7 +18,31 @@ namespace BirdGame.Content.Models
         public int PanelU = 9, PanelV = 8, LegSides = 6, ToeSegs = 3;
         public bool Claws = true;
         public int FoldLevels = 7;
+        /// <summary>Split feathers at colour bands (wing bars). Off for distant LODs.</summary>
+        public bool Bands = true;
         public int MinPrimaries = 0, MaxPrimaries = 99, MaxSecondaries = 99, MaxTail = 99;
+
+        public BirdQuality Clone() { return (BirdQuality)MemberwiseClone(); }
+
+        /// <summary>A cheaper copy (used when a species exceeds its triangle budget).</summary>
+        public BirdQuality Reduced()
+        {
+            var q = Clone();
+            q.FeatherCount *= 0.8f;
+            q.FeatherAlong = Math.Max(1, q.FeatherAlong - 1);
+            q.BodyU = Math.Max(6, q.BodyU - 2); q.BodyV = Math.Max(6, q.BodyV - 2);
+            q.HeadU = Math.Max(5, q.HeadU - 1); q.HeadV = Math.Max(5, q.HeadV - 2);
+            q.PanelU = Math.Max(3, q.PanelU - 2); q.PanelV = Math.Max(3, q.PanelV - 2);
+            q.MaxPrimaries = Math.Min(q.MaxPrimaries, 9); q.MaxSecondaries = Math.Min(q.MaxSecondaries, 9); q.MaxTail = Math.Min(q.MaxTail, 10);
+            if (FeatherAlong <= 1)
+            {
+                // already at the coarsest level: trim counts and rings further
+                q.BodyU = Math.Max(5, BodyU - 1); q.BodyV = Math.Max(5, BodyV - 1); q.HeadU = Math.Max(4, HeadU - 1); q.HeadV = Math.Max(4, HeadV - 1);
+                q.PanelU = Math.Max(2, PanelU - 1); q.PanelV = Math.Max(2, PanelV - 1); q.EyeV = Math.Max(3, EyeV - 1);
+                q.MaxPrimaries = Math.Max(2, MaxPrimaries - 1); q.MaxTail = Math.Max(3, MaxTail - 1); q.LegSides = 3; q.ToeSegs = 1;
+            }
+            return q;
+        }
 
         public static readonly BirdQuality Hi = new BirdQuality();
         public static readonly BirdQuality Mid = new BirdQuality
@@ -31,7 +55,7 @@ namespace BirdGame.Content.Models
         {
             BodyU = 7, BodyV = 8, HeadU = 5, HeadV = 6, NeckU = 2, NeckV = 5, BeakU = 2, BeakV = 4, EyeV = 4, EyeRings = false, Highlight = false,
             FeatherAlong = 1, CovertAlong = 1, FeatherCount = 0.35f, Median = false, Greater = false, PrimaryCoverts = false, Tertials = false, TailCoverts = false,
-            PanelU = 4, PanelV = 4, LegSides = 3, ToeSegs = 1, Claws = false, FoldLevels = 3, MaxPrimaries = 4, MaxSecondaries = 3, MaxTail = 4,
+            PanelU = 4, PanelV = 4, LegSides = 3, ToeSegs = 1, Claws = false, FoldLevels = 3, MaxPrimaries = 4, MaxSecondaries = 3, MaxTail = 4, Bands = false,
         };
     }
 
@@ -366,9 +390,9 @@ namespace BirdGame.Content.Models
             int np = Math.Max(2, Math.Min(q.MaxPrimaries, (int)Math.Round(s.Primaries * Math.Max(0.6f, q.FeatherCount))));
             if (q == BirdQuality.Low) { ns = 3; np = 4; }
             float thick = layer * 0.35f;
-            float[] bandsS = s.FeatherBands != null ? s.FeatherBands(FeatherGroup.Secondary) : null;
-            float[] bandsP = s.FeatherBands != null ? s.FeatherBands(FeatherGroup.Primary) : null;
-            float[] bandsG = s.FeatherBands != null ? s.FeatherBands(FeatherGroup.GreaterCovert) : null;
+            float[] bandsS = s.FeatherBands != null && q.Bands ? s.FeatherBands(FeatherGroup.Secondary) : null;
+            float[] bandsP = s.FeatherBands != null && q.Bands ? s.FeatherBands(FeatherGroup.Primary) : null;
+            float[] bandsG = s.FeatherBands != null && q.Bands ? s.FeatherBands(FeatherGroup.GreaterCovert) : null;
             float soft = s.FeatherSoft;
 
             // secondaries (along forearm E -> W)
@@ -563,7 +587,7 @@ namespace BirdGame.Content.Models
             if (q == BirdQuality.Low) n = 3;
             int seed = s.Id.GetHashCode() ^ 77;
             float droop = s.TailDroop;
-            float[] bands = s.FeatherBands != null ? s.FeatherBands(FeatherGroup.Tail) : null;
+            float[] bands = s.FeatherBands != null && q.Bands ? s.FeatherBands(FeatherGroup.Tail) : null;
             for (int i = 0; i < n; i++)
             {
                 float x = n == 1 ? 0 : (float)i / (n - 1) * 2 - 1; // -1..1 across
