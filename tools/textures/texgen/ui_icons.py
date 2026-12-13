@@ -1,0 +1,3 @@
+FONT=None
+ICON_DIR=None
+TEXTURES = {}
