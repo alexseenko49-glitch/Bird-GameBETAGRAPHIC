@@ -112,7 +112,7 @@ namespace BirdGame.Content.Models
             {
                 float phi = v * F.TwoPi;
                 return Shade(s.BodyColor(pal, u, F.Cos(phi), F.Sin(phi), p), 1f);
-            }, new Vector2(3f, 4f));
+            }, new Vector2(4f, 6f));
             AddBodyAO(bodyMesh, body);
 
             // posture & pivots
@@ -376,7 +376,7 @@ namespace BirdGame.Content.Models
             {
                 float fr = ns == 1 ? 0 : (float)i / (ns - 1);
                 Vector2 b2 = Vector2.Lerp(E, W, (i + 0.5f) / ns);
-                float ang = F.Lerp(F.Lerp(98f, 84f, fr), F.Lerp(66f, 74f, fr), g);
+                float ang = F.Lerp(F.Lerp(98f, 84f, fr), F.Lerp(58f, 46f, fr), g);
                 Vector2 d2 = Dir2(ang);
                 float len = Ls * (1.04f - 0.08f * fr);
                 float wid = Math.Max(f / ns * 2.1f, len * 0.22f) * (q == BirdQuality.Low ? 1.15f : 1f);
@@ -392,7 +392,7 @@ namespace BirdGame.Content.Models
                 {
                     float fr = (float)i / (nt - 1);
                     Vector2 b2 = Vector2.Lerp(E, E * 0.55f, fr) + Dir2(F.Lerp(100f, 70f, g)) * 0.0f;
-                    float ang = F.Lerp(F.Lerp(104f, 118f, fr), F.Lerp(78f, 86f, fr), g);
+                    float ang = F.Lerp(F.Lerp(104f, 118f, fr), F.Lerp(76f, 84f, fr), g);
                     Vector2 d2 = Dir2(ang);
                     float len = Ls * (0.95f - 0.12f * fr);
                     float wid = len * 0.3f;
@@ -407,7 +407,7 @@ namespace BirdGame.Content.Models
                 for (int i = 0; i < ns; i++)
                 {
                     float fr = ns == 1 ? 0 : (float)i / (ns - 1);
-                    float ang = F.Lerp(F.Lerp(98f, 84f, fr), F.Lerp(70f, 76f, fr), g);
+                    float ang = F.Lerp(F.Lerp(98f, 84f, fr), F.Lerp(62f, 50f, fr), g);
                     Vector2 d2 = Dir2(ang);
                     Vector2 b2 = Vector2.Lerp(E, W, (i + 0.5f) / ns) - d2 * Ls * 0.04f;
                     float len = Ls * 0.42f;
@@ -423,7 +423,7 @@ namespace BirdGame.Content.Models
                 for (int i = 0; i < nm; i++)
                 {
                     float fr = (float)i / (nm - 1);
-                    float ang = F.Lerp(F.Lerp(96f, 84f, fr), F.Lerp(72f, 78f, fr), g);
+                    float ang = F.Lerp(F.Lerp(96f, 84f, fr), F.Lerp(64f, 54f, fr), g);
                     Vector2 d2 = Dir2(ang);
                     Vector2 b2 = Vector2.Lerp(E, W, (i + 0.5f) / nm) - d2 * Ls * 0.1f;
                     float len = Ls * 0.27f;
@@ -441,7 +441,7 @@ namespace BirdGame.Content.Models
                 Vector2 b2 = Vector2.Lerp(W, T, 0.08f + 0.9f * fr);
                 float spreadAng = F.Lerp(84f, 10f + 6f * s.TipRound, F.Pow(fr, 0.85f));
                 if (s.Fingers > 0 && fr > 0.45f) spreadAng -= s.Fingers * 8f * (fr - 0.45f) / 0.55f * F.Sin(fr * 9f) * 0.5f;
-                float ang = F.Lerp(spreadAng, F.Lerp(84f, 90f, fr), F.Smooth(0f, 0.85f, fold));
+                float ang = F.Lerp(spreadAng, F.Lerp(78f, 86f, fr), F.Smooth(0f, 0.85f, fold));
                 Vector2 d2 = Dir2(ang);
                 float lf = F.Lerp(Ls * 1.05f / s.PrimaryLen, 1f, F.Smooth(0f, 0.7f, fr));
                 lf *= 1f - s.TipRound * 0.22f * F.Smooth(0.7f, 1f, fr);

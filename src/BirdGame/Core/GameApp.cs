@@ -63,23 +63,15 @@ namespace BirdGame.Core
             }
         }
 
-        /// <summary>
-        /// The main menu is the Graphics agent's MainMenuScene. It is created by name so this file compiles before
-        /// that scene exists. TODO(Lead): once BirdGame.Scenes.MainMenuScene is merged, replace with `new MainMenuScene()`.
-        /// Until then LOCAL MODE doubles as a minimal main menu (it shows Shop / Settings / Exit buttons).
-        /// </summary>
+        /// <summary>Main menu (Graphics agent's MainMenuScene). Falls back to LOCAL MODE as a minimal menu if it fails to construct.</summary>
         Scene CreateMainMenu()
         {
-            var t = typeof(GameApp).Assembly.GetType("BirdGame.Scenes.MainMenuScene");
-            if (t != null && typeof(Scene).IsAssignableFrom(t))
-            {
-                try { return (Scene)Activator.CreateInstance(t); }
-                catch (Exception ex) { Log.Error("MainMenuScene failed to construct", ex); }
-            }
+            try { return new MainMenuScene(); }
+            catch (Exception ex) { Log.Error("MainMenuScene failed to construct", ex); }
             return new LocalModeScene(true);
         }
 
-        public static bool MainMenuAvailable { get { return typeof(GameApp).Assembly.GetType("BirdGame.Scenes.MainMenuScene") != null; } }
+        public static bool MainMenuAvailable { get { return true; } }
 
         /// <summary>Switch to a scene by name (see CreateScene). Usable from any scene, e.g. the main menu: GameApp.Go("local").</summary>
         public void GoTo(string name) { Engine.SetScene(CreateScene(name)); }

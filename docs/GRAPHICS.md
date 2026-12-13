@@ -49,16 +49,16 @@ no `layout(binding)`, no GL 4.x calls, ASCII-only shaders. Also runs on Mesa llv
 `ApplySettings(GraphicsSettings)` applies all of this live (shadow map re-created, FBOs re-created on the next frame).
 Texture quality changes apply to textures loaded afterwards (AssetManager caps sizes at load time).
 
-### Measured on Mesa llvmpipe (software rasterizer, 1280x720, menu scene, ~520k tris on Medium+)
+### Measured on Mesa llvmpipe (software rasterizer, 1280x720, menu scene, fallback scenery)
 
-| Preset | ms/frame | draw calls (shadow) | note |
-|---|---|---|---|
-| Low | ~88 | ~108 (0) | direct path |
-| Medium | ~254 | ~307 (129) | |
-| High | ~970 | ~446 (257) | |
-| Ultra | ~1530 | ~644 (454) | MSAA 4x is very expensive in software |
+| Preset | ms/frame | draw calls (shadow) | triangles | note |
+|---|---|---|---|---|
+| Low | ~107 | 99 (0) | 126k | direct path, no shadows/post |
+| Medium | ~313 | 301 (128) | 333k | HDR + FXAA, 1x1024 shadows |
+| High | ~524 | 446 (255) | 522k | HDR + FXAA, 2x2048 shadows |
+| Ultra | ~1148 | 644 (453) | 769k | MSAA 4x (very expensive in software), 3x2048 shadows |
 
-(llvmpipe is CPU-only; real GPUs are 1-2 orders of magnitude faster. Ratios are what matter: Low is ~3x cheaper than Medium.)
+(llvmpipe is CPU-only; real GPUs are 1-2 orders of magnitude faster. Ratios are what matter: Low is ~3x cheaper than Medium, ~10x cheaper than Ultra.)
 
 ## Windows 7 / low-end fallback table
 

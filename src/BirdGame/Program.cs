@@ -27,7 +27,8 @@ namespace BirdGame
                     Height = gameArgs.Height > 0 ? gameArgs.Height : g.ResolutionHeight,
                     Fullscreen = gameArgs.Fullscreen ?? g.Fullscreen,
                     VSync = !gameArgs.NoVSync && g.VSync,
-                    Samples = g.AntiAliasing >= 2 ? g.AntiAliasing : 0,
+                    // With post-processing (Effects >= 1) MSAA runs in the renderer's own framebuffer; only the direct path needs window MSAA.
+                    Samples = (g.EffectsQuality == 0 && g.AntiAliasing >= 2) ? g.AntiAliasing : 0,
                     FixedTimestep = gameArgs.FixedDt,
                 };
                 var engine = new Engine(options, settings);

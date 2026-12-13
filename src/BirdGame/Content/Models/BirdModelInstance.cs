@@ -189,7 +189,7 @@ namespace BirdGame.Content.Models
                 Albedo = a.OptionalTexture("textures/birds/feather_detail.png", true, false),
                 Normal = a.OptionalTexture("textures/birds/feather_normal.png", true, false),
                 Roughness = 0.7f,
-                NormalStrength = 0.6f,
+                NormalStrength = 0.45f,
                 Rim = 0.5f,
                 UVScale = 1f,
             };
