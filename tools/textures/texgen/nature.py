@@ -108,9 +108,17 @@ def birch_bark(out, W=512, H=1024):
 
 
 # =========================================================================== CARDS
-def _finish_card(path, cv, rgb_layer='rgb', a_layer='a', alpha_gamma=1.0):
+def _finish_card(path, cv, rgb_layer='rgb', a_layer='a', alpha_gamma=1.0, cells=1, margin=3):
     rgb = srgb_to_linear(cv.get(rgb_layer))
     a = cv.get(a_layer)
+    if cells > 1:
+        # keep every atlas cell inside its own rect (no bleed into neighbours / across the wrap)
+        h, w = a.shape
+        yy = np.arange(h) % (h // cells)
+        xx = np.arange(w) % (w // cells)
+        my = smoothstep(margin - 1, margin + 1, np.minimum(yy, h // cells - 1 - yy))
+        mx = smoothstep(margin - 1, margin + 1, np.minimum(xx, w // cells - 1 - xx))
+        a = a * my[:, None] * mx[None, :]
     # canvas RGB is drawn over black -> un-premultiply
     col = rgb / np.maximum(a[..., None], 1e-3)
     col = np.clip(col, 0, 1)
@@ -194,7 +202,7 @@ def pine_needles(out, S=512):
     for idx, style in enumerate([0, 1, 2, 3]):
         ox, oy = (idx % 2) * cs, (idx // 2) * cs
         _needle_sprig(cv, r, ox, oy, cs, cs, style)
-    _finish_card(f'{out}/nature/pine_needles_albedo.png', cv)
+    _finish_card(f'{out}/nature/pine_needles_albedo.png', cv, cells=2)
 
 
 def _oak_leaf_outline(L, Wd, lobes, r, n=90):
@@ -276,7 +284,7 @@ def leaves(out, S=512):
     for idx in range(4):
         ox, oy = (idx % 2) * cs, (idx // 2) * cs
         _leaf_cluster(cv, r, ox, oy, cs, cs, late if idx == 3 else summer, [11, 13, 10, 12][idx])
-    _finish_card(f'{out}/nature/leaves_albedo.png', cv)
+    _finish_card(f'{out}/nature/leaves_albedo.png', cv, cells=2)
 
 
 def grass_blades(out, W=256, H=512):

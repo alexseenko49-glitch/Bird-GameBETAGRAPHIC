@@ -208,7 +208,7 @@ def granite_maps(W, H, seed, plates=(5, 5), crack_scale=1.0, lichen=0.6, strata=
     # ---- strata (subtle banding)
     Y, X = np.mgrid[0:H, 0:W].astype(np.float32)
     ph = 2 * math.pi * (1 * X / W + 6 * Y / H) + 2.0 * spectral_noise(H, W, seed + 13, beta=3.0, fmin=2)
-    bands = (0.5 + 0.5 * np.sin(ph)) * (0.5 + 0.5 * np.sin(ph * 2.7 + 1.3))
+    bands = (0.5 + 0.5 * np.sin(ph)) * (0.5 + 0.5 * np.sin(ph * 3.0 + 1.3))
     # ---- height
     rid = ridged(H, W, seed + 14, octaves=5, f0=5, gain=0.55)
     height = (0.45 * rid + 0.14 * plate_h * bevel + 0.10 * bevel + 0.25 * facet * bevel

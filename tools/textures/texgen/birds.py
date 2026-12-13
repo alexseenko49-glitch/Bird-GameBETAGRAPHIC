@@ -69,14 +69,14 @@ def feather_detail(out, S=512):
     bottom. Grey 0.70..1.0 (multiplied with plumage vertex colour). Tiles in U and V."""
     seed = 6001
     cols, rows = 16, 22
-    t, dx, fid = _scale_rows(S, S, cols, rows, seed, a_fac=0.64, b_fac=0.9, jitter=1.6)
+    t, dx, fid = _scale_rows(S, S, cols, rows, seed, a_fac=0.66, b_fac=0.9, jitter=2.6)
     rnd = rng(seed + 1).random(cols * rows).astype(np.float32)
     tn = np.clip(t, 0, 1.6)
     # barbs: chevrons running from the rachis toward the tip
     rowH = S / rows
     barb = 0.5 + 0.5 * np.sin((tn * rowH * 1.15 + np.abs(dx) * 9.0) * 1.9)
     fine = band_noise(S, S, seed + 2, 120, 260)
-    rachis = np.exp(-(dx / 0.05) ** 2) * smoothstep(0.15, 0.6, tn)
+    rachis = 0.4 * np.exp(-(dx / 0.04) ** 2) * smoothstep(0.15, 0.6, tn)
     # shading: bright at own tip, shadowed under the overlapping feather above
     shade = 1.0 - 0.22 * smoothstep(0.25, 1.15, tn)
     rim = smoothstep(0.0, 0.07, tn)                           # thin dark outline at the tip edge
@@ -114,8 +114,8 @@ def wing_feathers(out, W=1024, H=256):
         ddx = (ddx + W / 2) % W - W / 2
         ddx = ddx - (Y - H * 0.25) * lean
         s = np.clip(Y / ty, 0, 1)                      # 0 at base, 1 at tip
-        tipround = np.sqrt(np.clip(1 - ((Y - (ty - 40)) / 40.0) ** 2, 0, 1))
-        tipround = np.where(Y < ty - 40, 1.0, tipround)
+        tipround = np.clip(1 - ((Y - (ty - 70)) / 70.0) ** 2, 0, 1) ** 0.7
+        tipround = np.where(Y < ty - 70, 1.0, tipround)
         wl_y = wl * tipround
         wt_y = wt * tipround
         inside = ((ddx >= -wl_y) & (ddx <= wt_y)) & (Y <= ty)
@@ -123,7 +123,8 @@ def wing_feathers(out, W=1024, H=256):
         # barbs angled toward the tip, both vanes
         barb_phase = (Y - np.abs(ddx) * 1.6) * 0.75
         barb = 0.5 + 0.5 * np.sin(barb_phase)
-        split = smoothstep(0.75, 0.95, band_noise(H, W, seed + i, 6, 14)) * (np.abs(u) > 0.35)
+        split = (smoothstep(0.985, 1.0, np.sin(barb_phase * 0.11 + 7.0 * i)) * (np.abs(u) > 0.3)
+                 * smoothstep(0.4, 1.0, band_noise(H, W, seed + i, 3, 8)))
         rachis = np.exp(-(ddx / 1.6) ** 2) * (Y < ty - 6)
         edge_shadow = smoothstep(0.55, 1.0, u)          # trailing edge darkens (under next feather)
         v = (0.86 - 0.06 * barb - 0.16 * edge_shadow + 0.14 * rachis - 0.10 * split
@@ -182,7 +183,7 @@ def eye(out, S=128):
     iris = lerp(inner, mid, smoothstep(0.0, 0.55, t))
     iris = lerp(iris, outer, smoothstep(0.6, 1.0, t))
     iris = iris * (0.75 + 0.45 * fib)[..., None]
-    col = np.where((rr < R_pupil)[..., None], hexcol('#050404'), iris)
+    col = np.where((rr < R_pupil)[..., None], hexcol('#020202'), iris)
     col = np.where((rr > R_iris)[..., None], hexcol('#0e0a08'), col)
     # spherical shading (darker toward the rim, lower-right)
     shade = 1.0 - 0.45 * smoothstep(0.5, 1.0, rr) - 0.15 * np.clip(dx + dy, 0, 1)
@@ -190,7 +191,8 @@ def eye(out, S=128):
     # specular catch-lights
     hl = np.exp(-(((dx + 0.32) / 0.20) ** 2 + ((dy + 0.36) / 0.14) ** 2) ** 1.5)
     hl2 = np.exp(-(((dx - 0.38) / 0.09) ** 2 + ((dy - 0.40) / 0.07) ** 2) ** 1.5) * 0.55
-    gloss = 0.10 * smoothstep(0.9, 0.2, np.sqrt((dx + 0.2) ** 2 + (dy + 0.25) ** 2))
+    gloss = 0.035 * smoothstep(0.9, 0.2, np.sqrt((dx + 0.2) ** 2 + (dy + 0.25) ** 2))
+    gloss = gloss * np.where(rr < R_pupil, 0.25, 1.0)
     col = col + (hl + hl2 + gloss)[..., None] * np.array([0.95, 0.97, 1.0], np.float32)
     col = np.clip(col, 0, 1)
     a = smoothstep(R_ball, R_ball - 0.02, rr)
