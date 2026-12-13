@@ -155,7 +155,7 @@ namespace BirdGame.Scenes
             _player = new PlayerController(_species, _world, spawn) { Yaw = yaw };
             _player.BodyHeight = Math.Max(0.1f, _playerVisual.Model.Height);
             float mh = Math.Max(0.15f, Math.Max(_playerVisual.Model.Height, _playerVisual.Model.Length * 0.6f));
-            _tpc.Configure(MathX.Clamp(mh * 6f, 1.4f, 8f), mh * 0.9f);
+            _tpc.Configure(MathX.Clamp(mh * 4.5f, 1.2f, 7f), mh * 0.9f); // bird fills ~15 % of the screen height; mouse wheel zooms
             _tpc.Yaw = yaw;
 
             // nest = respawn point

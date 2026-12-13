@@ -57,7 +57,8 @@ namespace BirdGame.Rendering
     /// <summary>Texture loading conventions in one place.</summary>
     public static class Tex
     {
-        public static Texture2D Albedo(AssetManager a, string path) { return a.OptionalTexture(path, true, true); }
+        // srgb=false: lit.frag converts albedo to linear itself (toLinear in common.glsl); sRGB sampling would darken twice.
+        public static Texture2D Albedo(AssetManager a, string path) { return a.OptionalTexture(path, true, false); }
         public static Texture2D Normal(AssetManager a, string path) { return a.OptionalTexture(path, true, false); }
         public static Texture2D Ui(AssetManager a, string path) { return a.Exists(path) ? a.Texture(path, false, false) : null; }
     }
