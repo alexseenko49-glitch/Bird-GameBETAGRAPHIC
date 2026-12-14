@@ -210,6 +210,25 @@ namespace BirdGame.Scenes
                     Engine.Audio.PlayAt(heavy ? "sfx/attack_whoosh_heavy" : "sfx/attack_whoosh", f.Body.Position, AudioBus.Effects, 0.75f, Rand(0.92f, 1.08f), 3f, 50f);
                 }
                 foreach (var f in _arena.Dodges) Engine.Audio.PlayAt("sfx/dodge", f.Body.Position, AudioBus.Effects, 0.6f, 1f, 3f, 40f);
+                foreach (var f in _arena.AbilityUses)
+                {
+                    // NPC abilities: the same sound and burst the player's ability makes
+                    var d = f.Body.Ability.Def; var p = f.Body.Position + Vector3.UnitY * 0.3f; var parts = Engine.Renderer.Particles;
+                    if (!string.IsNullOrEmpty(d.Sound)) Engine.Audio.PlayAt(d.Sound, f.Body.Position, AudioBus.Effects, 0.9f, 1f, 4f, 70f);
+                    switch (d.Kind)
+                    {
+                        case AbilityKind.EchoCall: parts.Burst(ParticlePreset.EchoWave, p, Vector3.UnitY, 0, null); break;
+                        case AbilityKind.QuickDash: case AbilityKind.PowerSprint: parts.Burst(ParticlePreset.SpeedLines, p, f.Body.Forward, 0, null); break;
+                        case AbilityKind.SkyDive: case AbilityKind.StoopStrike: parts.Burst(ParticlePreset.DiveTrail, p, -Vector3.UnitY, 0, null); break;
+                        case AbilityKind.ShadowFlight: case AbilityKind.SilentSwoop: parts.Burst(ParticlePreset.ShadowSmoke, p, Vector3.UnitY, 0, null); break;
+                        case AbilityKind.AirBrake: parts.Burst(ParticlePreset.BrakeBurst, p, f.Body.Forward, 0, null); break;
+                        case AbilityKind.BellySlide: parts.Burst(ParticlePreset.SnowPuff, f.Body.Position, -f.Body.Forward, 0, null); break;
+                        case AbilityKind.BeakBash: parts.Burst(ParticlePreset.Feathers, p, f.Body.Forward, 4, null); break;
+                    }
+                }
+                foreach (var f in _arena.Fighters)
+                    if (f.IsBot && f.Alive && (f.Body.Diving || f.Body.Sliding || f.Body.Ability.IsActive && (f.Body.Ability.Def.Kind == AbilityKind.ShadowFlight || f.Body.Ability.Def.Kind == AbilityKind.SilentSwoop)) && _frame % 4 == 0)
+                        Engine.Renderer.Particles.Burst(f.Body.Diving ? ParticlePreset.DiveTrail : f.Body.Sliding ? ParticlePreset.SnowPuff : ParticlePreset.ShadowSmoke, f.Body.Position + Vector3.UnitY * 0.2f, -f.Body.Velocity * 0.2f, 2, null);
                 foreach (var f in _arena.Fighters)
                 {
                     if (!f.IsBot) continue;

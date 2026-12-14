@@ -149,6 +149,21 @@ namespace BirdGame.Tests
             return match;
         }
 
+        [Fact]
+        public void NpcFightersFlyAndUseAbilities()
+        {
+            var m = BotMatch(MatchMode.Ranked5v5, 0.7f, 0.7f, 21);
+            int air = 0, abilities = 0;
+            for (int i = 0; i < 30 * 120 && m.State.Phase != MatchPhase.MatchEnd; i++)
+            {
+                m.Update(1f / 30f);
+                abilities += m.AbilityUses.Count;
+                if (m.State.Phase == MatchPhase.Fight) foreach (var f in m.Fighters) if (f.Body.Airborne) air++;
+            }
+            Assert.True(abilities >= 5, "abilities used: " + abilities);
+            Assert.True(air > 30 * 5, "airborne fighter-frames: " + air);
+        }
+
         [Theory]
         [InlineData(MatchMode.Ranked5v5, 11)]
         [InlineData(MatchMode.Ranked5v5, 12)]

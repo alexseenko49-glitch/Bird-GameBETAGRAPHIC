@@ -230,6 +230,11 @@ the inventory and saving are off in a match.
 **NPC skill** (0.12 … 1.0) is set by the player's Elo: `0.12 + 0.68 × Elo/3000` up to 3000 Elo, then it climbs to 1.0 at
 10000 Elo. In 5x5 every NPC gets a random ±0.06 on top. Skill controls reaction time (0.65 → 0.08 s), aim error,
 strafing, air chases, charged attacks, dodging, and the damage multiplier (0.7 + 0.45 × skill).
+NPC fighters that can fly also make **attack runs**: every 5–15 s (more often for better bots) they take off, climb
+6–11 m above their target while circling, then dive onto it (dive strikes hit harder) and land to keep fighting.
+They use their **species ability** when it helps: Quick Dash / Power Sprint to close in, Sky Dive / Stoop Strike
+from above, Air Brake next to the target, Belly Slide and Beak Bash at close range, Shadow Flight / Silent Swoop
+(next hit critical) and Echo Call when engaging. NPC abilities deal the same damage as the player's.
 
 **Elo.** It starts at 0 and never goes below 0. The amount is random in each range:
 

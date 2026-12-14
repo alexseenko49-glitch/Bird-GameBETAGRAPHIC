@@ -28,6 +28,9 @@ namespace BirdGame.Gameplay
         public float DamageDealt;
         // visuals (bots)
         public float AttackAnim, HurtFlash, DodgeDir = 1f;
+        /// <summary>Silent Swoop: the next attack is a critical hit. Stoop/slide hit timers.</summary>
+        public bool SwoopCrit;
+        public float StoopCheck, SlideHitTimer;
         public byte AttackSeq;
 
         public bool Alive { get { return Body.Stats.Hp > 0f; } }
@@ -47,6 +50,11 @@ namespace BirdGame.Gameplay
         readonly Rng _rng;
         int _target = -1;
         float _retarget, _react, _hold, _strafePhase, _strafeDir = 1f, _dodgeRoll, _aimError, _aimTimer, _chaseAir;
+        // air attack runs: take off, climb above the target, then dive onto it
+        float _airPlan = -1f, _runTime, _runAlt, _abilityThink;
+        bool _attackRun;
+        int _runAttacks;
+        public bool AttackRun { get { return _attackRun; } }
         bool _holding, _wasInRange;
         int _seenCharge = -1;
 
@@ -121,6 +129,22 @@ namespace BirdGame.Gameplay
                     if (_chaseAir > Lerp(2.5f, 0.4f)) { pin.FlyPressed = true; pin.FlyHeld = true; _chaseAir = 0f; }
                 }
                 else _chaseAir = 0f;
+                if (_attackRun) { _runTime += dt; if (_runTime > 1f) _attackRun = false; } // landed (or never got up)
+                // now and then take off for an attack run from the air (more often for better bots)
+                if (me.Species.CanFly && !targetHigh)
+                {
+                    if (_airPlan < 0f) _airPlan = _rng.Range(Lerp(6f, 3f), Lerp(12f, 7f));
+                    _airPlan -= dt;
+                    if (_airPlan <= 0f)
+                    {
+                        _airPlan = _rng.Range(Lerp(9f, 5f), Lerp(15f, 9f));
+                        if (body.Stats.Stamina > 55f && flat > 4f && flat < 30f && _rng.Chance(Lerp(0.45f, 0.85f)))
+                        {
+                            pin.FlyPressed = true; pin.FlyHeld = true;
+                            _attackRun = true; _runTime = 0f; _runAlt = _rng.Range(6f, 11f); _runAttacks = me.Combat.Attacks;
+                        }
+                    }
+                }
                 if (flat > reach * 0.85f)
                 {
                     pin.Move = new Vector2(0, 1);
@@ -138,12 +162,36 @@ namespace BirdGame.Gameplay
             else
             {
                 // ---- in the air ----
+                if (_attackRun)
+                {
+                    _runTime += dt;
+                    float above = body.Position.Y - t.Body.Position.Y;
+                    bool climbing = _runTime < 3.5f && above < _runAlt && body.Stats.Stamina > 15f;
+                    if (climbing)
+                    {
+                        // climb while circling out to a striking distance
+                        pin.FlyHeld = true;
+                        pin.Move = new Vector2(0, 1f);
+                        if (flat < 9f) pin.CameraYaw = yawTo + 1.4f * _strafeDir;
+                    }
+                    else
+                    {
+                        // dive onto the target
+                        pin.Move = new Vector2(0, 1f);
+                        pin.DescendHeld = above > 0.8f;
+                        pin.SprintHeld = flat > 6f && body.Stats.Stamina > 20f;
+                    }
+                    if (_runTime > 9f || body.Stats.Stamina < 8f || (me.Combat.Attacks != _runAttacks && !climbing)) _attackRun = false; // struck: back to normal fighting
+                }
+                else
+                {
                 pin.Move = new Vector2(0, flat > 3f ? 1f : 0.2f);
                 float dy = t.Body.Position.Y + 0.3f - body.Position.Y;
                 if (dy > 0.6f && body.Stats.Stamina > 8f) pin.FlyHeld = true;
                 else if (dy < -1.5f) pin.DescendHeld = true;
                 if (!t.Body.Airborne && flat < 7f) pin.DescendHeld = true; // land next to a grounded target
                 pin.SprintHeld = flat > 12f && body.Stats.Stamina > 45f;
+                }
             }
 
             // ---- attacks: tap, sometimes a charged strike ----
@@ -195,6 +243,33 @@ namespace BirdGame.Gameplay
                     if (_dodgeRoll <= 0f) { _dodgeRoll = 1f; if (_rng.Chance(Lerp(0.0f, 0.22f))) { cin.DodgePressed = true; pin.Move = new Vector2(_strafeDir, -0.3f); } }
                 }
             }
+            UseAbility(dt, me, t, to, flat, dist, reach, inRange, ref pin);
+        }
+
+        /// <summary>Uses the species ability when it helps (checked a few times a second; better bots use it more often and better).</summary>
+        void UseAbility(float dt, Fighter me, Fighter t, Vector3 to, float flat, float dist, float reach, bool inRange, ref PlayerInput pin)
+        {
+            var body = me.Body; var ab = body.Ability;
+            if (!ab.IsReady || ab.IsActive || me.Combat.Stunned) return;
+            _abilityThink -= dt;
+            if (_abilityThink > 0f) return;
+            _abilityThink = _rng.Range(0.2f, 0.45f);
+            if (!_rng.Chance(Lerp(0.35f, 0.95f))) return;
+            bool air = body.Airborne, use = false;
+            switch (ab.Def.Kind)
+            {
+                case AbilityKind.EchoCall: use = flat < 12f; break;
+                case AbilityKind.QuickDash: use = flat > reach + 1.5f && flat < 12f; if (use) pin.Move = new Vector2(0, 1f); break;
+                case AbilityKind.SkyDive:
+                case AbilityKind.StoopStrike: use = air && to.Y < -2.5f && flat < 14f; break;
+                case AbilityKind.ShadowFlight:
+                case AbilityKind.SilentSwoop: use = flat < 12f && flat > reach * 0.6f; break;
+                case AbilityKind.PowerSprint: use = !air && flat > 7f; if (use) pin.Move = new Vector2(0, 1f); break;
+                case AbilityKind.AirBrake: use = air && flat < 3f && Math.Abs(to.Y) < 2.5f; break;
+                case AbilityKind.BellySlide: use = !air && flat > 2.5f && flat < 8f; if (use) body.Yaw = (float)Math.Atan2(to.X, to.Z); break;
+                case AbilityKind.BeakBash: use = !air && inRange; if (use) body.Yaw = (float)Math.Atan2(to.X, to.Z); break;
+            }
+            if (use) pin.AbilityPressed = true;
         }
 
         void ReleaseHold(ref CombatInput cin)
@@ -289,6 +364,7 @@ namespace BirdGame.Gameplay
                 st.Hp = st.MaxHp; st.Hunger = 100f; st.Thirst = 100f; st.Warmth = 80f;
                 f.Body.Teleport(f.SpawnPos, f.SpawnYaw);
                 f.Body.Ability.ResetCooldown();
+                f.SwoopCrit = false;
                 f.Combat.Reset();
                 f.AttackAnim = 0; f.HurtFlash = 0;
             }
@@ -306,7 +382,7 @@ namespace BirdGame.Gameplay
         /// <summary>Simulates the NPC fighters and the round flow. fightAllowed = false freezes everybody (countdown, round end).</summary>
         public void Update(float dt)
         {
-            Hits.Clear(); Swings.Clear(); Dodges.Clear();
+            Hits.Clear(); Swings.Clear(); Dodges.Clear(); AbilityUses.Clear();
             bool fight = State.Phase == MatchPhase.Fight;
             foreach (var f in Fighters)
             {
@@ -330,6 +406,7 @@ namespace BirdGame.Gameplay
                     }
                 if (!f.Alive) { pin = new PlayerInput { CameraYaw = f.Body.Yaw }; }
                 f.Body.Update(dt, pin);
+                if (fight && f.Alive) AbilityEffects(dt, f);
                 if (fired && fight && f.Alive)
                 {
                     if (!f.Body.Airborne) f.Body.Yaw = pin.CameraYaw;
@@ -348,8 +425,68 @@ namespace BirdGame.Gameplay
         /// Resolves an attack of any fighter against the enemy fighters (no friendly fire). Hits on NPC fighters are applied here;
         /// hits on the player are only reported (GameScene applies them with its own i-frames / knockback / HUD).
         /// </summary>
+        /// <summary>NPC fighters that used their ability this frame (the scene plays its sound and particles).</summary>
+        public readonly List<Fighter> AbilityUses = new List<Fighter>();
+
+        /// <summary>The combat side of the abilities for NPC fighters (the player's are handled by GameScene the same way):
+        /// Beak Bash strikes at once, Silent Swoop makes the next attack critical, Stoop Strike hits the first enemy touched
+        /// while diving, Belly Slide knocks enemies over.</summary>
+        void AbilityEffects(float dt, Fighter f)
+        {
+            var b = f.Body; var d = b.Ability.Def;
+            foreach (var ev in b.Events)
+            {
+                if (ev != PlayerEvent.AbilityUsed) continue;
+                AbilityUses.Add(f);
+                if (d.Kind == AbilityKind.BeakBash) { var a = AbilityAttack(f, d.Power, 0.5f, 9f, 1.5f); a.ArcCos = 0.15f; Attack(f, a, f.Center, b.Forward, Hits); }
+                else if (d.Kind == AbilityKind.SilentSwoop) f.SwoopCrit = true;
+            }
+            if (d.Kind == AbilityKind.StoopStrike && b.Ability.IsActive && b.Diving)
+            {
+                f.StoopCheck -= dt;
+                if (f.StoopCheck <= 0f)
+                {
+                    f.StoopCheck = 0.08f;
+                    if (EnemyNear(f, f.Species.Radius + 1.6f))
+                    {
+                        var a = AbilityAttack(f, 2.5f * PlayerCombat.DiveMultiplier(b.Velocity.Length(), -b.Velocity.Y, f.Species.Combat.DiveBonus), 1.3f, 12f, 1.2f);
+                        a.Airborne = true; a.ArcCos = -0.2f;
+                        Attack(f, a, f.Center, MathX.SafeNormalize(b.Velocity, b.Forward), Hits);
+                        b.Ability.EndEffect();
+                    }
+                }
+            }
+            if (b.Sliding)
+            {
+                f.SlideHitTimer -= dt;
+                if (f.SlideHitTimer <= 0f)
+                {
+                    f.SlideHitTimer = 0.3f;
+                    if (EnemyNear(f, f.Species.Radius + 1.2f)) { var a = AbilityAttack(f, 1.2f, 0.6f, 8f, 0.6f); a.ArcCos = 0.2f; Attack(f, a, f.Center, b.Forward, Hits); }
+                }
+            }
+        }
+
+        static AttackInfo AbilityAttack(Fighter f, float dmgMul, float rangeAdd, float knockback, float stun)
+        {
+            var c = f.Species.Combat;
+            return new AttackInfo
+            {
+                Kind = AttackKind.AbilityStrike, Damage = c.Damage * dmgMul * f.DamageMul, Range = c.Range + rangeAdd, ArcCos = 0.3f, Knockback = knockback,
+                Stun = stun, Airborne = f.Body.Airborne, CritChance = c.CritChance, CritMultiplier = c.CritMultiplier,
+            };
+        }
+
+        bool EnemyNear(Fighter me, float radius)
+        {
+            float r2 = radius * radius;
+            foreach (var f in Fighters) if (f.Team != me.Team && f.Alive && Vector3.DistanceSquared(f.Body.Position, me.Body.Position) < r2) return true;
+            return false;
+        }
+
         public void Attack(Fighter attacker, AttackInfo a, Vector3 pos, Vector3 fwd, List<HitResult> output)
         {
+            if (attacker.SwoopCrit) { a.CritChance = 1f; attacker.SwoopCrit = false; }
             attacker.AttackSeq++;
             attacker.AttackAnim = a.Kind == AttackKind.Charged ? 0.55f : 0.35f;
             attacker.Combat.ForceAttack(a.Kind);
