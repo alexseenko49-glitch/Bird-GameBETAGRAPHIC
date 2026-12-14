@@ -18,6 +18,8 @@ namespace BirdGame.Content.Models
         readonly BirdModelData _model;
         /// <summary>Model-space transform of every part (same order as model.Parts), updated by Update().</summary>
         public readonly Matrix4x4[] PartTransforms;
+        /// <summary>Disables the idle look-around saccades (preview close-ups).</summary>
+        public bool NoLookAround;
         /// <summary>Mesh variant to draw per part (-1 = part.Mesh). Wings use fold-level variants.</summary>
         public readonly int[] PartVariant;
         public float Time { get; private set; }
@@ -229,6 +231,7 @@ namespace BirdGame.Content.Models
                 _lookTargetPitch = (Rand() * 2 - 1) * 0.18f;
                 if (Rand() < 0.3f) { _lookTargetYaw *= 0.2f; }
             }
+            if (NoLookAround) { _lookTargetYaw = 0; _lookTargetPitch = 0; }
             _lookYaw = MathXDamp(_lookYaw, _lookTargetYaw, 16f, dt);
             _lookPitch = MathXDamp(_lookPitch, _lookTargetPitch, 16f, dt);
             _flickTimer -= dt;

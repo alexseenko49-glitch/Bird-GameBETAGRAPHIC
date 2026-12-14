@@ -20,6 +20,8 @@ namespace BirdGame.Content.Models
         public int FoldLevels = 7;
         /// <summary>Split feathers at colour bands (wing bars). Off for distant LODs.</summary>
         public bool Bands = true;
+        /// <summary>High-detail face (Ultra): sculpted head, eyeballs with lids and brow, two-part modelled beak.</summary>
+        public bool FaceDetail;
         public int MinPrimaries = 0, MaxPrimaries = 99, MaxSecondaries = 99, MaxTail = 99;
 
         public BirdQuality Clone() { return (BirdQuality)MemberwiseClone(); }
@@ -47,8 +49,9 @@ namespace BirdGame.Content.Models
         /// <summary>High/Super tier (BirdModels.HighDetail): ~2x the triangles of Hi.</summary>
         public static readonly BirdQuality Ultra = new BirdQuality
         {
-            BodyU = 22, BodyV = 24, HeadU = 14, HeadV = 18, NeckU = 7, NeckV = 12, BeakU = 8, BeakV = 12, EyeV = 12,
+            BodyU = 22, BodyV = 24, HeadU = 22, HeadV = 30, NeckU = 7, NeckV = 16, BeakU = 22, BeakV = 26, EyeV = 24,
             FeatherAlong = 5, CovertAlong = 3, FeatherCount = 1.2f, PanelU = 12, PanelV = 10, LegSides = 8, ToeSegs = 4, FoldLevels = 9,
+            FaceDetail = true,
         };
         public static readonly BirdQuality Hi = new BirdQuality();
         public static readonly BirdQuality Mid = new BirdQuality
@@ -125,7 +128,7 @@ namespace BirdGame.Content.Models
     }
 
     /// <summary>The shared parametric bird builder. All species go through here with their BirdSpec.</summary>
-    public static class BirdBuilder
+    public static partial class BirdBuilder
     {
         const float LayerUnitBase = 0.0035f;
 
@@ -182,7 +185,8 @@ namespace BirdGame.Content.Models
             var head = MakeHeadShape(s);
             var headMesh = new MeshData();
             Vector3 hc = s.HeadCenter;
-            MeshKit.Grid(headMesh, q.HeadU, q.HeadV, (u, v) => head.Eval(u, v), (u, v, p) =>
+            SurfaceFn headSurf = q.FaceDetail ? (SurfaceFn)((u, v) => SculptHead(s, head.Eval(u, v))) : (u, v) => head.Eval(u, v);
+            MeshKit.Grid(headMesh, q.HeadU, q.HeadV, headSurf, (u, v, p) =>
             {
                 Vector3 n = new Vector3((p.X - hc.X) / s.HeadW, (p.Y - hc.Y) / Math.Max(s.HeadTop, s.HeadBot), (p.Z - hc.Z) / (s.HeadLen * 0.5f));
                 return Shade(s.HeadColor(pal, n, F.Cos(v * F.TwoPi)), 1f);
@@ -195,7 +199,7 @@ namespace BirdGame.Content.Models
             anchors.HeadRadius = Math.Max(s.HeadW, Math.Max(s.HeadTop, s.HeadLen * 0.45f));
             if (s.FacialDisc > 0) AddFacialDisc(headMesh, s, pal, head, q);
             // eyes
-            Vector3 eyeL, eyeR; AddEyes(headMesh, s, head, q, out eyeL, out eyeR);
+            Vector3 eyeL, eyeR; AddEyes(headMesh, s, pal, head, headSurf, q, out eyeL, out eyeR);
             anchors.EyeL = eyeL; anchors.EyeRt = eyeR; anchors.EyeRadius = s.EyeR;
             // crest / hackles
             if (s.CrestCount > 0) AddCrest(headMesh, s, pal, head, q, layer);
@@ -206,8 +210,19 @@ namespace BirdGame.Content.Models
             // ---------------- beak ----------------
             Vector3 beakBase = head.Eval(s.BeakT, 0.5f) * new Vector3(0, 0, 1) + new Vector3(0, hc.Y + s.BeakY * s.HeadBot, 0);
             beakBase.Z = F.Lerp(head.Z0, head.Z1, s.BeakT);
-            var beakMesh = BuildBeak(s, pal, q);
-            model.Parts.Add(new BirdPart { Name = "beak", Parent = headIdx, Pivot = beakBase, Mesh = beakMesh });
+            if (q.FaceDetail)
+            {
+                MeshData upper, lower; Vector3 gape;
+                BuildBeakHD(s, pal, q, out upper, out lower, out gape);
+                model.Parts.Add(new BirdPart { Name = "beak", Parent = headIdx, Pivot = beakBase, Mesh = upper });
+                model.Parts.Add(new BirdPart { Name = "beak_lower", Parent = headIdx, Pivot = beakBase + gape, Mesh = lower });
+                AddFaceExtras(headMesh, s, pal, head, beakBase, eyeL);
+            }
+            else
+            {
+                var beakMesh = BuildBeak(s, pal, q);
+                model.Parts.Add(new BirdPart { Name = "beak", Parent = headIdx, Pivot = beakBase, Mesh = beakMesh });
+            }
 
             // ---------------- tail ----------------
             Vector3 tailPivot = new Vector3(0, body.Cy(0.12f) + body.Ht(0.12f) * 0.15f, body.Z0 + s.BodyLen * 0.1f);
@@ -633,12 +648,12 @@ namespace BirdGame.Content.Models
 
         // ------------------------------------------------------------------ head details
 
-        static void AddEyes(MeshData m, BirdSpec s, LoftShape head, BirdQuality q, out Vector3 eyeL, out Vector3 eyeR)
+        static void AddEyes(MeshData m, BirdSpec s, BirdPalette pal, LoftShape head, SurfaceFn surfFn, BirdQuality q, out Vector3 eyeL, out Vector3 eyeR)
         {
             // eye position on the head surface: angle around from top: 90deg = side; EyeUp raises it
             float v = 0.25f - s.EyeUp * 0.25f;
-            Vector3 surf = head.Eval(s.EyeT, v);
-            Vector3 surfIn = head.Eval(s.EyeT, v) - new Vector3(0, 0, 0);
+            Vector3 surf = surfFn(s.EyeT, v);
+            Vector3 surfIn = surf;
             Vector3 c0 = new Vector3(0, head.Cy(s.EyeT), surf.Z);
             Vector3 outward = Vector3.Normalize(new Vector3(surf.X - c0.X, (surf.Y - c0.Y) * 0.6f, 0));
             Vector3 axis = Vector3.Normalize(Vector3.Lerp(outward, Vector3.UnitZ, s.EyeFront));
@@ -651,7 +666,7 @@ namespace BirdGame.Content.Models
             {
                 Vector3 c = side == 0 ? center : new Vector3(-center.X, center.Y, center.Z);
                 Vector3 ax = side == 0 ? axis : new Vector3(-axis.X, axis.Y, axis.Z);
-                BuildEye(m, s, c, ax, r, q);
+                if (q.FaceDetail) BuildEyeHD(m, s, pal, c, ax, r, q); else BuildEye(m, s, c, ax, r, q);
             }
         }
 

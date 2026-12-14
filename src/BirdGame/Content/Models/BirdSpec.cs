@@ -113,6 +113,19 @@ namespace BirdGame.Content.Models
         // beak
         public BeakStyle Beak = BeakStyle.Pointed;
         public float BeakLen = 0.018f, BeakW = 0.004f, BeakH = 0.005f, BeakHook = 0.1f, BeakDroop = 8f * F.Deg, BeakT = 0.9f, BeakY = -0.1f;
+        // ---- 0.2 high-detail face (BirdQuality.FaceDetail only; lower tiers ignore these)
+        /// <summary>Supra-orbital brow ridge (raptors' fierce look): 0..1.</summary>
+        public float Brow;
+        /// <summary>Serrated cutting edge on the upper mandible (toucan): 0..1.</summary>
+        public float BeakSerration;
+        /// <summary>Where the beak_tip colour starts along the bill (0..1).</summary>
+        public float BeakTipFrom = 0.6f;
+        /// <summary>Lower mandible length relative to the upper (hooked bills overhang).</summary>
+        public float LowerBeakLen = 0.95f;
+        /// <summary>Eyelid / orbital ring colour; W = 0 picks the surrounding head colour.</summary>
+        public Vector4 EyeLidColor;
+        /// <summary>Max lower-mandible opening (radians) for calls/attacks.</summary>
+        public float BeakGape = 24f * F.Deg;
         // crest
         public int CrestCount; public float CrestLen; public float CrestAngle = 35f * F.Deg;
         public int HackleCount; public float HackleLen;

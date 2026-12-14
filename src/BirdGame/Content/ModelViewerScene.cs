@@ -21,7 +21,7 @@ namespace BirdGame.Content
     public sealed class ModelViewerScene : Scene
     {
 
-        BirdAction _action = BirdAction.None; float _atime;        sealed class Entry { public string Id; public BirdModelInstance Inst; public BirdAnimator Anim; public Vector3 Pos; public float Scale; public float Height; }
+        BirdAction _action = BirdAction.None; float _atime; bool _face;        sealed class Entry { public string Id; public BirdModelInstance Inst; public BirdAnimator Anim; public Vector3 Pos; public float Scale; public float Height; }
 
         readonly List<Entry> _birds = new List<Entry>();
         readonly Camera _cam = new Camera();
@@ -52,6 +52,7 @@ namespace BirdGame.Content
             string action = args.Get("action");
             if (action != null) { BirdAction ac; if (Enum.TryParse(action, true, out ac)) _action = ac; }
             _atime = args.GetFloat("atime", 0);
+            _face = args.GetFloat("face", 0) > 0;
             if (args.GetFloat("hd", 0) > 0) _lod = -1;
             _birdMat = BirdMaterials.Create(Engine);
             _groundMat = new Material { Albedo = Engine.Assets.OptionalTexture("textures/terrain/grass_albedo.png", true, false), UVScale = 1f, Roughness = 0.95f };
@@ -87,6 +88,7 @@ namespace BirdGame.Content
                     ids[i], _lod, model.TriangleCount, model.Parts.Count, model.Height, model.Length, model.Wingspan));
                 var e = new Entry { Id = ids[i], Inst = new BirdModelInstance(Engine.GL, model), Anim = new BirdAnimator(model) };
                 e.Anim.Desync(i * 31 + 7);
+                e.Anim.NoLookAround = args.GetFloat("face", 0) > 0;
                 float norm = real ? 1f : 0.75f / Math.Max(model.Length, model.Height);
                 if (_single != null) norm = real ? 1f : 1.2f / Math.Max(model.Length, model.Height);
                 e.Scale = norm;
@@ -123,9 +125,20 @@ namespace BirdGame.Content
 
         public override void Render(float dt)
         {
+            if (_face && _birds.Count > 0)
+            {
+                // face close-up: track the head (anchors are in head-part space)
+                var e0 = _birds[0]; var md = e0.Inst.Model; int hi = md.IndexOf("head");
+                if (hi >= 0 && md.Anchors != null)
+                {
+                    var world0 = Matrix4x4.CreateScale(e0.Scale) * Matrix4x4.CreateRotationY(_birdYaw) * Matrix4x4.CreateTranslation(e0.Pos);
+                    Vector3 hc = md.Anchors.HeadCenter + (md.Anchors.HeadFront - md.Anchors.HeadCenter) * 0.3f;
+                    _focus = Vector3.Transform(Vector3.Transform(hc, e0.Anim.PartTransforms[hi]), world0);
+                }
+            }
             _cam.Target = _focus;
             _cam.Position = _focus + new Vector3(F.Sin(_yaw) * F.Cos(_pitch), F.Sin(_pitch), F.Cos(_yaw) * F.Cos(_pitch)) * _dist;
-            _cam.Near = 0.02f; _cam.Far = 400f; _cam.FovDegrees = 45f;
+            _cam.Near = _face ? 0.005f : 0.02f; _cam.Far = 400f; _cam.FovDegrees = 45f;
             var r = Engine.Renderer;
             r.Begin(_cam, _light, _t);
             r.Draw(_ground, _groundMat, Matrix4x4.Identity);
