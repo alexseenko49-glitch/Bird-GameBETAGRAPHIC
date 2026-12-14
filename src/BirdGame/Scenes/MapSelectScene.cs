@@ -94,6 +94,7 @@ namespace BirdGame.Scenes
             _leaving = true;
             Engine.Audio.PlayUI("ui/map_select");
             if (GameApp.Instance != null) GameApp.Instance.SelectedMap = _maps[_sel].Id;
+            BirdGame.Rendering.MapGrading.Apply(Engine.Renderer, _maps[_sel].Id);
         }
 
         public override void Update(float dt)

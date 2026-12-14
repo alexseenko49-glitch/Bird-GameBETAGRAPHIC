@@ -5,7 +5,10 @@
                                           (RGBA shown over a checkerboard).
   screenshots/textures_lit_preview.png    each albedo+normal pair tiled 2x2 and lit with a Lambert
                                           light from the upper left (checks seams and normal sign).
-Usage: python3 tools/textures/preview_sheet.py
+  screenshots/textures_hd_contact_sheet.png  Extreme set: each <name>.png next to <name>@hd.png, the same
+                                          texture region shown at the same on-screen scale (base crop
+                                          upscaled 2x bicubic vs. native @hd pixels).
+Usage: python3 tools/textures/preview_sheet.py [--hd-only]
 """
 import glob
 import os
@@ -41,7 +44,7 @@ def thumb(path, box):
 
 
 def contact_sheet():
-    files = sorted(glob.glob(os.path.join(TEX, '**', '*.png'), recursive=True))
+    files = sorted(p for p in glob.glob(os.path.join(TEX, '**', '*.png'), recursive=True) if '@hd' not in p)
     files += sorted(glob.glob(os.path.join(ICONS, '*.png')))
     box, pad, lab = 170, 8, 30
     cols = 11
@@ -97,7 +100,47 @@ def lit_preview():
     sheet.save(os.path.join(OUT, 'textures_lit_preview.png'), optimize=True)
 
 
+def hd_sheet():
+    hds = sorted(glob.glob(os.path.join(TEX, '**', '*@hd.png'), recursive=True))
+    pairs = [(h.replace('@hd.png', '.png'), h) for h in hds]
+    pairs = [(b, h) for b, h in pairs if os.path.exists(b)]
+    box, pad, lab, cols = 300, 10, 32, 3
+    pw = 2 * box + 4
+    rows = (len(pairs) + cols - 1) // cols
+    sheet = Image.new('RGB', (cols * (pw + pad) + pad, 44 + rows * (box + pad + lab) + pad), (24, 26, 30))
+    d = ImageDraw.Draw(sheet)
+    f = ImageFont.truetype(FONT, 12)
+    ft = ImageFont.truetype(FONT, 18)
+    tot = sum(os.path.getsize(h) for _, h in pairs)
+    d.text((pad, 12), f'Extreme (@hd) set: {len(pairs)} files, {tot / 1e6:.1f} MB.  Each pair: normal (left, upscaled 2x) vs @hd (right), same region, same scale.',
+           font=ft, fill=(230, 230, 230))
+    for i, (b, h) in enumerate(pairs):
+        ib, ih = Image.open(b).convert('RGBA'), Image.open(h).convert('RGBA')
+        cb = box // 2
+        x0, y0 = int(ib.width * 0.3), int(ib.height * 0.3)
+        x0, y0 = min(x0, ib.width - cb), min(y0, ib.height - cb)
+        sb = ib.crop((x0, y0, x0 + cb, y0 + cb)).resize((box, box), Image.BICUBIC)
+        kx, ky = ih.width / ib.width, ih.height / ib.height
+        sh = ih.crop((int(x0 * kx), int(y0 * ky), int((x0 + cb) * kx), int((y0 + cb) * ky)))
+        if sh.size != (box, box):
+            sh = sh.resize((box, box), Image.LANCZOS)
+        r, c = divmod(i, cols)
+        x, y = pad + c * (pw + pad), 44 + pad + r * (box + pad + lab)
+        for k, im in enumerate((sb, sh)):
+            bg = checker(box, box)
+            bg.alpha_composite(im)
+            sheet.paste(bg.convert('RGB'), (x + k * (box + 4), y))
+        d.text((x, y + box + 2), os.path.relpath(h, TEX), font=f, fill=(220, 220, 220))
+        d.text((x, y + box + 16), f'{ib.width}x{ib.height} -> {ih.width}x{ih.height} {ih.mode}  {os.path.getsize(h) // 1024} KB',
+               font=f, fill=(150, 150, 150))
+    sheet.save(os.path.join(OUT, 'textures_hd_contact_sheet.png'), optimize=True)
+
+
 if __name__ == '__main__':
+    hd_sheet()
+    if '--hd-only' in sys.argv:
+        print('wrote', os.path.join(OUT, 'textures_hd_contact_sheet.png'))
+        sys.exit(0)
     contact_sheet()
     lit_preview()
     print('wrote', os.path.join(OUT, 'textures_contact_sheet.png'), 'and textures_lit_preview.png')

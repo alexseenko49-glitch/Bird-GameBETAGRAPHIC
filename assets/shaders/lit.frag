@@ -136,9 +136,12 @@ vec4 traceSSR(vec3 P, vec3 R, float dist)
 {
     mat4 vp = uProj * uView;
     float stepLen = 0.6 + dist * 0.01;
+    int steps = uDetail >= 4 ? 48 : 24;
+    float grow = uDetail >= 4 ? 1.09 : 1.18;
     vec3 Q = P + R * stepLen * (0.5 + hash12(gl_FragCoord.xy) * 0.5);
-    for (int i = 0; i < 24; i++)
+    for (int i = 0; i < 48; i++)
     {
+        if (i >= steps) break;
         vec4 clip = vp * vec4(Q, 1.0);
         if (clip.w <= 0.05) break;
         vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
@@ -147,13 +150,27 @@ vec4 traceSSR(vec3 P, vec3 R, float dist)
         float diff = clip.w - sceneZ;
         if (diff > 0.0 && diff < stepLen * 2.5 + 0.5)
         {
+            if (uDetail >= 4)
+            {
+                // Extreme: binary refinement of the hit between the last two samples
+                vec3 a = Q - R * stepLen, b = Q;
+                for (int k = 0; k < 5; k++)
+                {
+                    vec3 m = (a + b) * 0.5;
+                    vec4 cm = vp * vec4(m, 1.0);
+                    vec2 um = cm.xy / cm.w * 0.5 + 0.5;
+                    if (cm.w - linearDepth(texture(uSceneDepth, um).r) > 0.0) b = m; else a = m;
+                }
+                vec4 cb = vp * vec4(b, 1.0);
+                uv = clamp(cb.xy / cb.w * 0.5 + 0.5, vec2(0.001), vec2(0.999));
+            }
             vec2 e = min(uv, 1.0 - uv);
             float edge = smoothstep(0.0, 0.08, min(e.x, e.y));
-            float fade = edge * (1.0 - float(i) / 24.0) * (1.0 - smoothstep(0.85, 1.0, sceneZ / uNearFar.y));
+            float fade = edge * (1.0 - float(i) / float(steps)) * (1.0 - smoothstep(0.85, 1.0, sceneZ / uNearFar.y));
             return vec4(texture(uSceneColor, uv).rgb, fade);
         }
         Q += R * stepLen;
-        stepLen *= 1.18;
+        stepLen *= grow;
     }
     return vec4(0.0);
 }
@@ -182,6 +199,18 @@ void main()
         col += alb * vec3(0.12, 0.3, 0.42) * uAmbientSky * 0.5; // subsurface blue
         vec3 R = reflect(-V, N);
         col = mix(col, skyFull(vec3(R.x, abs(R.y), R.z), false), F * 0.6);
+        if (uDetail >= 4 && dist < 120.0)
+        {
+            // Extreme: frost glints on ice
+            vec3 cellI = floor(P * 22.0);
+            vec3 rnd = hash33(cellI);
+            if (rnd.x > 0.86)
+            {
+                vec3 cn = normalize(N + (rnd - 0.5) * 1.2);
+                float g = pow(max(dot(reflect(-uSunDir, cn), V), 0.0), 900.0);
+                col += uSunColor * g * 24.0 * shadow * (1.0 - smoothstep(60.0, 120.0, dist));
+            }
+        }
         if (uHasSceneCopy == 1)
         {
             vec3 below = texture(uSceneColor, suv + N.xz * 0.01).rgb;
@@ -204,15 +233,26 @@ void main()
         vec3 R = reflect(-V, N);
         R.y = abs(R.y);
         vec3 refl = skyFull(R, false);
-        if (uDetail >= 3 && uHasSceneCopy == 1 && dist < 260.0)
+        float ssrFar = uDetail >= 4 ? 520.0 : 260.0;
+        if (uDetail >= 3 && uHasSceneCopy == 1 && dist < ssrFar)
         {
-            vec3 Rs = normalize(vec3(R.x, R.y, R.z) + vec3(N.x, 0.0, N.z) * 0.15);
+            vec3 Rs = normalize(vec3(R.x, R.y, R.z) + vec3(N.x, 0.0, N.z) * (uDetail >= 4 ? 0.1 : 0.15));
             vec4 ssr = traceSSR(P, Rs, dist);
-            refl = mix(refl, ssr.rgb, ssr.a * (1.0 - smoothstep(180.0, 260.0, dist)));
+            refl = mix(refl, ssr.rgb, ssr.a * (1.0 - smoothstep(ssrFar * 0.7, ssrFar, dist)));
         }
         vec3 H = normalize(uSunDir + V);
         float nh = max(dot(N, H), 0.0);
         float spec = pow(nh, 900.0) * 40.0 + pow(nh, 120.0) * 1.2;
+        if (uDetail >= 4 && dist < 220.0)
+        {
+            // Extreme: sun glints - sparse micro-facets on a fine animated normal field
+            vec2 gp = P.xz * 3.0 + uTime * vec2(0.35, 0.21);
+            vec3 gn = texture(uWaterNormal, gp * 0.25).xyz * 2.0 - 1.0;
+            vec3 Ng2 = normalize(vec3(gn.x * 0.9, 1.0, -gn.y * 0.9));
+            float g = pow(max(dot(reflect(-uSunDir, Ng2), V), 0.0), 2200.0);
+            float cell = step(0.72, hash12(floor(gp * 4.0)));
+            spec += g * cell * 160.0 * (1.0 - smoothstep(120.0, 220.0, dist));
+        }
         vec3 deep = vec3(0.012, 0.05, 0.06) * (uAmbientSky * 1.2 + uSunColor * 0.12 * max(uSunDir.y, 0.0));
         vec3 refr;
         if (uHasSceneCopy == 1)
@@ -346,6 +386,38 @@ void main()
         vec3 trans = base * vec3(0.9, 1.0, 0.55) * uSunColor * (back + fwd * 0.45) * uTranslucency;
         color += trans * mix(0.25, 1.0, shadow);
     }
+#ifndef TERRAIN
+    if (uDetail >= 4 && uRim > 0.3 && dist < 60.0)
+    {
+        // Extreme bird shading (bird materials are the Lit materials with Rim >= 0.45).
+        // Smooth parts (eyes, beak, claws) have near-constant UVs; feathers tile ~10x per metre.
+        vec2 uvd = fwidth(vUV);
+        float uvRate = length(uvd) / max(length(fwidth(P)), 1e-5);
+        float smoothPart = 1.0 - smoothstep(0.6, 2.5, uvRate);
+        float lumB = luma(base);
+        float H = 0.0;
+        vec3 Hv = normalize(uSunDir + V);
+        // feathers: Kajiya-Kay anisotropic sheen along the feather direction (U runs base -> tip)
+        vec3 dpx = dFdx(P), dpy = dFdy(P);
+        vec2 dux = dFdx(vUV), duy = dFdy(vUV);
+        vec3 T = dpx * duy.y - dpy * dux.y;
+        if (dot(T, T) > 1e-12)
+        {
+            T = normalize(T - N * dot(N, T));
+            float th = dot(T, Hv);
+            float sheen = pow(sqrt(max(1.0 - th * th, 0.0)), 90.0) * max(dot(N, uSunDir), 0.0);
+            float sheen2 = pow(sqrt(max(1.0 - th * th, 0.0)), 18.0) * max(dot(N, uSunDir), 0.0);
+            color += uSunColor * shadow * (sheen * 0.22 + sheen2 * 0.04) * mix(vec3(1.0), base * 2.0 + 0.2, 0.5) * (1.0 - smoothPart);
+        }
+        // eyes / beak: glossy coat (wet eye highlight on very dark parts, lacquered beak)
+        float eye = smoothPart * (1.0 - smoothstep(0.03, 0.09, lumB));
+        float beak = smoothPart * (1.0 - eye);
+        float NoH = max(dot(N, Hv), 0.0);
+        color += uSunColor * shadow * (pow(NoH, 1400.0) * 60.0 * eye + pow(NoH, 120.0) * 1.4 * beak);
+        vec3 Rr = reflect(-V, N);
+        color += skyGradient(vec3(Rr.x, abs(Rr.y), Rr.z)) * (0.04 + 0.5 * pow(1.0 - max(dot(N, V), 0.0), 4.0)) * (eye * 0.9 + beak * 0.25);
+    }
+#endif
     if (uRim > 0.0)
     {
         float rim = pow(1.0 - max(dot(N, V), 0.0), 3.5) * uRim;

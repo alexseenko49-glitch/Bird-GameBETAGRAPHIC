@@ -47,7 +47,9 @@ namespace BirdEngine.Graphics
 
         // program ids (draw order of the opaque pass)
         const int PLitInst = 0, PLit = 1, PUnlitInst = 2, PUnlit = 3, PTerrainInst = 4, PTerrain = 5, PWaterInst = 6, PWater = 7, ProgCount = 8;
-        const int UnitAlbedo = 0, UnitNormal = 1, UnitLayer0 = 2, UnitLayerN0 = 6, UnitShadow = 10, UnitSceneColor = 11, UnitSceneDepth = 12, UnitClouds = 13, UnitWaterNormal = 14;
+        const int UnitAlbedo = 0, UnitNormal = 1, UnitLayer0 = 2, UnitLayerN0 = 6, UnitShadow = 10, UnitSceneColor = 11, UnitSceneDepth = 12, UnitClouds = 13, UnitWaterNormal = 14, UnitShadowRaw = 15;
+        uint _rawShadowSampler;
+        bool _softDepthThisFrame;
         static readonly string[] LayerNames = { "uLayer0", "uLayer1", "uLayer2", "uLayer3" };
         static readonly string[] LayerNormalNames = { "uLayerN0", "uLayerN1", "uLayerN2", "uLayerN3" };
 
@@ -84,6 +86,9 @@ namespace BirdEngine.Graphics
         public ParticleSystem Particles { get; private set; } = new ParticleSystem();
         public Camera Camera { get; private set; }
         public Lighting Lighting { get; private set; }
+        /// <summary>Extreme preset: per-map colour balance that survives scene changes (scenes own their Lighting objects).
+        /// When set it replaces Lighting.MapGrade in the composite. Set by MapSelectScene / BirdGame.Rendering.MapGrading; null = use Lighting.MapGrade.</summary>
+        public Vector3? MapGradeOverride { get; set; }
         public float Time { get; private set; }
         public int Width { get; private set; }
         public int Height { get; private set; }
@@ -104,11 +109,11 @@ namespace BirdEngine.Graphics
         /// <summary>Density factor for optional detail (grass, small props, ambient particles): 0.4 low, 0.7 medium, 1 high.</summary>
         public float DetailDensity { get { return Settings.EffectsQuality <= 0 ? 0.4f : Settings.EffectsQuality == 1 ? 0.7f : Settings.EffectsQuality == 2 ? 1f : 1f; } }
         /// <summary>Generation-time multiplier for grass/detail instance counts (world builds this many times more detail instances; DetailDensity stays a 0..1 fraction): 1, Super 1.5.</summary>
-        public float DetailSpawnScale { get { return Settings != null && Settings.EffectsQuality >= 3 ? 1.5f : 1f; } }
+        public float DetailSpawnScale { get { return Settings == null ? 1f : Settings.EffectsQuality >= 4 ? 2.2f : Settings.EffectsQuality >= 3 ? 1.5f : 1f; } }
         /// <summary>Suggested max distance for small detail (grass, pebbles, flowers) in metres.</summary>
-        public float DetailDistance { get { return Settings.EffectsQuality <= 0 ? 45f : Settings.EffectsQuality == 1 ? 75f : Settings.EffectsQuality == 2 ? 110f : 170f; } }
+        public float DetailDistance { get { return Settings.EffectsQuality <= 0 ? 45f : Settings.EffectsQuality == 1 ? 75f : Settings.EffectsQuality == 2 ? 110f : Settings.EffectsQuality == 3 ? 170f : 260f; } }
         /// <summary>Multiplier for world LOD switch distances: 0.75 (Low) .. 1 (Medium/High) .. 1.25 (Ultra) .. 1.6 (Super). World code multiplies its LOD distances by this.</summary>
-        public float LodDistanceScale { get { var s = Settings; if (s == null) return 1f; return s.EffectsQuality >= 3 ? 1.6f : s.ShadowQuality >= 3 ? 1.25f : s.EffectsQuality <= 0 ? 0.75f : 1f; } }
+        public float LodDistanceScale { get { var s = Settings; if (s == null) return 1f; return s.EffectsQuality >= 4 ? 2.6f : s.EffectsQuality >= 3 ? 1.6f : s.ShadowQuality >= 3 ? 1.25f : s.EffectsQuality <= 0 ? 0.75f : 1f; } }
         /// <summary>True on the Super preset (EffectsQuality 3): the world may use its highest-detail model tier.</summary>
         public bool SuperDetail { get { return Settings != null && Settings.EffectsQuality >= 3; } }
 
@@ -144,6 +149,7 @@ namespace BirdEngine.Graphics
             _sky = ShaderLibrary.Create(_gl, _assets, "sky", "shaders/sky.vert", "shaders/sky.frag");
             _sky.Use(); _sky.Set("uClouds", UnitClouds);
             _particleShader = ShaderLibrary.Create(_gl, _assets, "particles", "shaders/particle.vert", "shaders/particle.frag");
+            _particleShader.Use(); _particleShader.Set("uSceneDepth", UnitSceneDepth);
         }
 
         void Make(int id, string name, string v, string f, params string[] defines)
@@ -153,7 +159,7 @@ namespace BirdEngine.Graphics
             s.Set("uAlbedo", UnitAlbedo); s.Set("uNormalMap", UnitNormal);
             for (int i = 0; i < 4; i++) { s.Set(LayerNames[i], UnitLayer0 + i); s.Set(LayerNormalNames[i], UnitLayerN0 + i); }
             s.Set("uShadowMap", UnitShadow); s.Set("uSceneColor", UnitSceneColor); s.Set("uSceneDepth", UnitSceneDepth);
-            s.Set("uClouds", UnitClouds); s.Set("uWaterNormal", UnitWaterNormal);
+            s.Set("uClouds", UnitClouds); s.Set("uWaterNormal", UnitWaterNormal); s.Set("uShadowRaw", UnitShadowRaw);
             _progs[id] = new Prog { S = s, Id = id, LocModel = s.Loc("uModel") };
         }
 
@@ -343,6 +349,7 @@ namespace BirdEngine.Graphics
             // bind global textures for this frame
             if (_shadowsThisFrame) _shadow.Bind(UnitShadow);
             else { _gl.ActiveTexture(TextureUnit.Texture0 + UnitShadow); _gl.BindTexture(TextureTarget.Texture2DArray, _dummyShadowTex); }
+            BindRawShadow();
             _clouds.Bind(UnitClouds);
             _waterNormal.Bind(UnitWaterNormal);
 
@@ -385,11 +392,23 @@ namespace BirdEngine.Graphics
                 _gl.Disable(EnableCap.Blend);
             }
 
+            // Extreme: soft particles need the opaque depth as a texture (copy it unless the water pass already did)
+            _softDepthThisFrame = false;
+            if (_postThisFrame && Settings.EffectsQuality >= 4)
+            {
+                RenderTarget copy = null;
+                if (_sceneCopyThisFrame || _post.CopySceneForRefraction(out copy))
+                {
+                    if (!_sceneCopyThisFrame && copy != null) { copy.BindColor(UnitSceneColor); copy.BindDepth(UnitSceneDepth); }
+                    _softDepthThisFrame = true;
+                }
+            }
             int pdc = Particles.RenderInternal(_gl, _particleShader, this);
             DrawCalls += pdc;
 
             if (_postThisFrame)
             {
+                if (MapGradeOverride.HasValue) Lighting.MapGrade = MapGradeOverride.Value;
                 _post.Finish(Lighting, Width, Height, Camera);
                 DrawCalls += 3 + _post.BloomLevels * 2 + (_post.Ssao ? 2 : 0);
             }
@@ -511,8 +530,10 @@ namespace BirdEngine.Graphics
             s.Set("uStars", Smooth(0.02f, -0.16f, sun.Y));
             s.Set("uCloudParams", new Vector4(_cloudOffset, L.CloudCoverage, L.CloudOpacity));
             s.Set("uWindParams", new Vector3(L.WindDirection, L.WindStrength));
-            s.Set("uCloudDetail", Settings.EffectsQuality >= 3 ? 1 : 0);
-            s.Set("uDetail", Settings.EffectsQuality <= 0 ? 0 : Settings.EffectsQuality >= 3 ? 3 : Settings.EffectsQuality >= 2 || Settings.TextureQuality >= 2 ? 2 : 1);
+            s.Set("uCloudDetail", Settings.EffectsQuality >= 4 ? 2 : Settings.EffectsQuality >= 3 ? 1 : 0);
+            s.Set("uDetail", Settings.EffectsQuality <= 0 ? 0 : Settings.EffectsQuality >= 4 ? 4 : Settings.EffectsQuality >= 3 ? 3 : Settings.EffectsQuality >= 2 || Settings.TextureQuality >= 2 ? 2 : 1);
+            s.Set("uAerial", Settings.EffectsQuality >= 4 ? 1 : 0);
+            s.Set("uSoftParticles", _softDepthThisFrame ? 1 : 0);
             // shadows
             if (_shadowsThisFrame)
             {
@@ -531,6 +552,24 @@ namespace BirdEngine.Graphics
         }
 
         internal void SetParticleUniforms(ShaderProgram s) { SetCommon(s); _lastProg = -1; }
+
+        /// <summary>Extreme: the shadow array bound a second time without depth comparison (GL 3.3 sampler object) for the PCSS blocker search.</summary>
+        void BindRawShadow()
+        {
+            if (_rawShadowSampler == 0)
+            {
+                _rawShadowSampler = _gl.GenSampler();
+                _gl.SamplerParameter(_rawShadowSampler, SamplerParameterI.CompareMode, (int)GLEnum.None);
+                _gl.SamplerParameter(_rawShadowSampler, SamplerParameterI.MinFilter, (int)GLEnum.Nearest);
+                _gl.SamplerParameter(_rawShadowSampler, SamplerParameterI.MagFilter, (int)GLEnum.Nearest);
+                _gl.SamplerParameter(_rawShadowSampler, SamplerParameterI.WrapS, (int)GLEnum.ClampToEdge);
+                _gl.SamplerParameter(_rawShadowSampler, SamplerParameterI.WrapT, (int)GLEnum.ClampToEdge);
+            }
+            _gl.ActiveTexture(TextureUnit.Texture0 + UnitShadowRaw);
+            _gl.BindTexture(TextureTarget.Texture2DArray, _shadowsThisFrame ? _shadow.Handle : _dummyShadowTex);
+            _gl.BindSampler((uint)UnitShadowRaw, _rawShadowSampler);
+            _gl.ActiveTexture(TextureUnit.Texture0);
+        }
 
         static Vector3 ToLinear(Vector3 c)
         {

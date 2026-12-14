@@ -16,11 +16,14 @@ namespace BirdEngine.Graphics
     {
         readonly GL _gl;
         readonly uint _vao;
-        ShaderProgram _down, _downPrefilter, _up, _composite, _fxaa, _copy, _ssao, _blur4;
+        ShaderProgram _down, _downPrefilter, _up, _composite, _fxaa, _copy, _ssao, _blur4, _blurBilateral;
         RenderTarget _scene, _msaa, _ldr, _copyTarget, _aoA, _aoB;
         RenderTarget[] _bloom = new RenderTarget[0];
         int _w, _h, _samples, _bloomLevels;
-        bool _hdr, _fxaaOn, _wantPost, _ssaoWanted, _ssaoOn;
+        bool _hdr, _fxaaOn, _wantPost, _ssaoWanted, _ssaoOn, _extreme;
+        /// <summary>True when the Extreme (effects 4) post chain runs: full-res SSAO with bilateral blur, 64-step shafts, CA/grain/map grade.</summary>
+        public bool Extreme { get { return _extreme && Active; } }
+        float _timeSeed;
         /// <summary>True when the Super-preset SSAO + light-shaft pass is running.</summary>
         public bool Ssao { get { return _ssaoOn; } }
         bool _ssaoFailed;
@@ -52,6 +55,7 @@ namespace BirdEngine.Graphics
             {
                 _ssao = ShaderLibrary.Create(gl, assets, "ssao", "shaders/post.vert", "shaders/ssao.frag");
                 _blur4 = ShaderLibrary.Create(gl, assets, "blur4", "shaders/post.vert", "shaders/blur4.frag");
+                _blurBilateral = ShaderLibrary.Create(gl, assets, "blur_bilateral", "shaders/post.vert", "shaders/blur_bilateral.frag");
             }
             catch (Exception ex)
             {
@@ -68,9 +72,11 @@ namespace BirdEngine.Graphics
             int samples = s.AntiAliasing >= 2 ? Math.Min(s.AntiAliasing, Math.Max(0, GLDevice.MaxSamples)) : 0;
             if (samples < 2) samples = 0;
             bool fxaa = s.AntiAliasing == 1;
-            int bloomLevels = s.EffectsQuality >= 2 ? 6 : s.EffectsQuality == 1 ? 4 : 0;
+            int bloomLevels = s.EffectsQuality >= 4 ? 7 : s.EffectsQuality >= 2 ? 6 : s.EffectsQuality == 1 ? 4 : 0;
             if (!hdr) bloomLevels = 0;
             bool ssao = hdr && s.EffectsQuality >= 3 && !_ssaoFailed;
+            bool extreme = hdr && s.EffectsQuality >= 4;
+            if (extreme != _extreme) { _extreme = extreme; _w = -1; }
             if (w == _w && h == _h && wantPost == _wantPost && hdr == _hdr && samples == _samples && fxaa == _fxaaOn && bloomLevels == _bloomLevels && ssao == _ssaoWanted && (Active || !wantPost))
                 return Active;
             Release();
@@ -114,13 +120,14 @@ namespace BirdEngine.Graphics
             }
             if (ssao && _hdr)
             {
-                _aoA = new RenderTarget(_gl, Math.Max(4, w / 2), Math.Max(4, h / 2), TargetFormat.Rgba8, true, false, 0);
-                _aoB = new RenderTarget(_gl, Math.Max(4, w / 2), Math.Max(4, h / 2), TargetFormat.Rgba8, true, false, 0);
+                int div = _extreme ? 1 : 2; // Extreme: full-resolution AO / shafts
+                _aoA = new RenderTarget(_gl, Math.Max(4, w / div), Math.Max(4, h / div), TargetFormat.Rgba8, true, false, 0);
+                _aoB = new RenderTarget(_gl, Math.Max(4, w / div), Math.Max(4, h / div), TargetFormat.Rgba8, true, false, 0);
                 if (_aoA.Valid && _aoB.Valid) _ssaoOn = true;
                 else { _aoA.Dispose(); _aoB.Dispose(); _aoA = _aoB = null; Log.Warn("SSAO targets unsupported - SSAO/light shafts off"); }
             }
             Active = true;
-            Log.Info("Post-processing: " + (hdr ? "HDR16F" : "LDR8") + ", MSAA " + _samples + ", FXAA " + _fxaaOn + ", bloom levels " + _bloomLevels + ", SSAO+shafts " + _ssaoOn + " (" + w + "x" + h + ")");
+            Log.Info("Post-processing: " + (hdr ? "HDR16F" : "LDR8") + ", MSAA " + _samples + ", FXAA " + _fxaaOn + ", bloom levels " + _bloomLevels + ", SSAO+shafts " + _ssaoOn + (_extreme ? " (Extreme: full-res AO, bilateral blur, 64-step shafts, CA/grain)" : "") + " (" + w + "x" + h + ")");
             return true;
         }
 
@@ -174,7 +181,9 @@ namespace BirdEngine.Graphics
                 _ssao.Set("uDepth", 0);
                 _ssao.Set("uProj", new Vector4(near, far, tanY * cam.Aspect, tanY));
                 _ssao.Set("uTexel", new Vector2(1f / _scene.Width, 1f / _scene.Height));
-                _ssao.Set("uAORadius", 0.9f);
+                _ssao.Set("uAORadius", _extreme ? 1.1f : 0.9f);
+                _ssao.Set("uAOSamples", _extreme ? 24 : 12);
+                _ssao.Set("uShaftSteps", _extreme ? 64 : 28);
                 // sun position on screen
                 Vector3 sunUV = Vector3.Zero;
                 Vector3 sd = L.SunDirection;
@@ -188,16 +197,29 @@ namespace BirdEngine.Graphics
                         float vis = 1f - Math.Max(0f, Math.Min(1f, (edge + 0.05f) / 0.45f));
                         vis *= Math.Max(0f, Math.Min(1f, (sd.Y + 0.05f) / 0.15f));
                         sunUV = new Vector3(u, v, vis);
-                        shaftColor = L.SunColor * (L.LightShafts * vis);
+                        shaftColor = L.SunColor * (L.LightShafts * vis * (_extreme ? 1.4f : 1f));
                     }
                 }
                 _ssao.Set("uSunUV", sunUV);
                 Fullscreen();
                 _aoB.Bind();
-                _blur4.Use();
-                _aoA.BindColor(0);
-                _blur4.Set("uSource", 0);
-                _blur4.Set("uTexel", new Vector2(1f / _aoA.Width, 1f / _aoA.Height));
+                if (_extreme && _blurBilateral != null)
+                {
+                    _blurBilateral.Use();
+                    _aoA.BindColor(0);
+                    _scene.BindDepth(1);
+                    _blurBilateral.Set("uSource", 0);
+                    _blurBilateral.Set("uDepth", 1);
+                    _blurBilateral.Set("uTexel", new Vector2(1f / _aoA.Width, 1f / _aoA.Height));
+                    _blurBilateral.Set("uNearFar", new Vector2(near, far));
+                }
+                else
+                {
+                    _blur4.Use();
+                    _aoA.BindColor(0);
+                    _blur4.Set("uSource", 0);
+                    _blur4.Set("uTexel", new Vector2(1f / _aoA.Width, 1f / _aoA.Height));
+                }
                 Fullscreen();
             }
 
@@ -257,6 +279,12 @@ namespace BirdEngine.Graphics
             _composite.Set("uHasAO", ao ? 1 : 0);
             _composite.Set("uAOStrength", L.AOStrength);
             _composite.Set("uShaftColor", shaftColor);
+            _composite.Set("uExtreme", _extreme && _hdr ? 1 : 0);
+            _composite.Set("uMapGrade", L.MapGrade);
+            _composite.Set("uChromatic", L.ChromaticAberration);
+            _composite.Set("uGrain", L.FilmGrain);
+            _timeSeed = (_timeSeed + 0.6180339f) % 1f;
+            _composite.Set("uTimeSeed", _timeSeed);
             Fullscreen();
 
             if (_fxaaOn)
@@ -291,7 +319,7 @@ namespace BirdEngine.Graphics
         public void Dispose()
         {
             Release();
-            foreach (var s in new[] { _down, _downPrefilter, _up, _composite, _fxaa, _copy, _ssao, _blur4 }) if (s != null) s.Dispose();
+            foreach (var s in new[] { _down, _downPrefilter, _up, _composite, _fxaa, _copy, _ssao, _blur4, _blurBilateral }) if (s != null) s.Dispose();
         }
     }
 }

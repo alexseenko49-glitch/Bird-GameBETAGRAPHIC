@@ -8,7 +8,8 @@ import math
 
 import numpy as np
 
-from .core import (hexcol, srgb_to_linear, lerp, smoothstep, ramp, normalize01, rng,
+from . import core
+from .core import (grid, rand_field, hexcol, srgb_to_linear, lerp, smoothstep, ramp, normalize01, rng,
                    spectral_noise, band_noise, ridged, blur, blur_aniso, worley, cell_random,
                    warp, height_to_normal, ambient_occlusion, poisson_points,
                    save_srgb, save_gray, save_normal)
@@ -26,7 +27,7 @@ def _c255(lin):
 
 def _sample(field, x, y):
     h, w = field.shape
-    return field[int(y) % h, int(x) % w]
+    return field[int(y * core.K) % h, int(x * core.K) % w]
 
 
 # =========================================================================== GRASS
@@ -121,7 +122,7 @@ def snow(out, size=SIZE):
     r = rng(2001)
     warp1 = spectral_noise(H, W, 21, beta=3.0, fmin=1, fmax=5)
     warp2 = spectral_noise(H, W, 22, beta=2.5, fmin=4, fmax=14)
-    Y, X = np.mgrid[0:H, 0:W].astype(np.float32)
+    Y, X = grid(H, W)
     u, v = X / W, Y / H
 
     def ripple(kx, ky, wamp, seed):
@@ -147,7 +148,7 @@ def snow(out, size=SIZE):
     dust = smoothstep(0.9, 2.2, spectral_noise(H, W, 28, beta=3.0, fmin=6))
     base = lerp(base, hexcol('#e0e0dd'), 0.3 * dust)
     base *= (1.0 + 0.012 * blur(grain, 0.7) / 0.5)[..., None]
-    sparkle = (r.random((H, W)) > 0.997).astype(np.float32)
+    sparkle = (rand_field(r, H, W) > 0.997).astype(np.float32)
     sparkle = np.clip(np.maximum(sparkle, blur(sparkle, 0.6) * 2.0), 0, 1)
     albedo = np.clip(base + 0.05 * sparkle[..., None], 0, 1)
     albedo = np.minimum(albedo, srgb_to_linear(np.float32(0.95)))
@@ -162,8 +163,8 @@ def snow(out, size=SIZE):
 def _warp_nearest(arr, dx, dy):
     h, w = arr.shape[:2]
     Y, X = np.mgrid[0:h, 0:w]
-    xi = np.round(X + dx).astype(np.int64) % w
-    yi = np.round(Y + dy).astype(np.int64) % h
+    xi = np.round(X + dx * core.K).astype(np.int64) % w
+    yi = np.round(Y + dy * core.K).astype(np.int64) % h
     return arr[yi, xi]
 
 
@@ -206,7 +207,7 @@ def granite_maps(W, H, seed, plates=(5, 5), crack_scale=1.0, lichen=0.6, strata=
     fmask = smoothstep(0.3, 1.0, band_noise(H, W, seed + 12, 3, 9))
     fcrack = (1 - smoothstep(0.0, 1.1 * crack_scale, fcw)) * fmask
     # ---- strata (subtle banding)
-    Y, X = np.mgrid[0:H, 0:W].astype(np.float32)
+    Y, X = grid(H, W)
     ph = 2 * math.pi * (1 * X / W + 6 * Y / H) + 2.0 * spectral_noise(H, W, seed + 13, beta=3.0, fmin=2)
     bands = (0.5 + 0.5 * np.sin(ph)) * (0.5 + 0.5 * np.sin(ph * 3.0 + 1.3))
     # ---- height

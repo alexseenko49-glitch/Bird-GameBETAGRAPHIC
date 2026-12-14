@@ -7,6 +7,7 @@ uniform int uShadowCount;      // 0 = shadows off
 uniform int uShadowTaps;       // PCF taps (1, 4, 8, 16, 24 = 16 rotated per pixel + wider penumbra)
 uniform float uShadowMapSize;  // texels per side
 uniform vec3 uCamForward;
+uniform sampler2DArray uShadowRaw; // same depth array without comparison (Extreme PCSS blocker search)
 
 const vec2 kPoisson[16] = vec2[](
     vec2(-0.94201624, -0.39906216), vec2(0.94558609, -0.76890725), vec2(-0.09418410, -0.92938870), vec2(0.34495938, 0.29387760),
@@ -25,6 +26,34 @@ float sampleCascade(int c, vec3 P, vec3 N)
     if (uShadowTaps <= 1) return texture(uShadowMap, vec4(uvz.xy, layer, uvz.z));
     float radius = 1.35 / uShadowMapSize;
     float sum = 0.0;
+    if (uShadowTaps >= 32)
+    {
+        // Extreme: PCSS. Blocker search, then a penumbra that widens with receiver-blocker distance
+        // (contact-hardening: sharp where things touch the ground, soft far from the caster).
+        float ang = hash12(gl_FragCoord.xy) * 6.2831853;
+        float ca = cos(ang), sa = sin(ang);
+        mat2 rot = mat2(ca, sa, -sa, ca);
+        float searchR = 6.0 / uShadowMapSize * (c == 0 ? 1.0 : 0.7);
+        float bsum = 0.0, bn = 0.0;
+        for (int i = 0; i < 16; i++)
+        {
+            float bd = texture(uShadowRaw, vec3(uvz.xy + rot * kPoisson[i] * searchR, layer)).r;
+            if (bd < uvz.z) { bsum += bd; bn += 1.0; }
+        }
+        if (bn < 0.5) return 1.0;
+        float blocker = bsum / bn;
+        // ortho light space: depth difference is linear in distance; scale to texels
+        float pen = clamp((uvz.z - blocker) * 250.0, 0.0, 1.0);
+        float r = mix(1.0, 7.0, pen) / uShadowMapSize * (c == 0 ? 1.0 : 0.75);
+        float sum2 = 0.0;
+        for (int i = 0; i < 16; i++)
+        {
+            vec2 o = rot * kPoisson[i] * r;
+            sum2 += texture(uShadowMap, vec4(uvz.xy + o, layer, uvz.z));
+            sum2 += texture(uShadowMap, vec4(uvz.xy - o.yx * 0.55, layer, uvz.z));
+        }
+        return sum2 / 32.0;
+    }
     if (uShadowTaps > 16)
     {
         // Super: per-pixel rotated Poisson disk, wider near cascades for soft contact-hardening look.

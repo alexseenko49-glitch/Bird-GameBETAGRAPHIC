@@ -8,6 +8,7 @@ import math
 import numpy as np
 from PIL import Image, ImageDraw
 
+from . import core
 from .core import wrapped_offsets
 
 
@@ -15,7 +16,8 @@ class WrapCanvas:
     def __init__(self, w, h, ss=2, layers=None, wrap=True):
         """layers: dict name -> (mode, fill). Coordinates passed to draw calls are in
         final-image pixels; they are scaled by `ss` internally."""
-        self.w, self.h, self.ss, self.wrap = w, h, ss, wrap
+        self.w, self.h, self.ss, self.wrap = w, h, ss * core.K, wrap
+        ss = self.ss
         layers = layers or {'rgb': ('RGB', (0, 0, 0))}
         self.img = {k: Image.new(m, (w * ss, h * ss), f) for k, (m, f) in layers.items()}
         self.drw = {k: ImageDraw.Draw(v) for k, v in self.img.items()}
@@ -72,8 +74,9 @@ class WrapCanvas:
     # ---------------------------------------------------------------- output
     def get(self, name, resample=Image.LANCZOS):
         im = self.img[name]
-        if self.ss != 1:
-            im = im.resize((self.w, self.h), Image.BOX)
+        ow, oh = self.w * core.K, self.h * core.K
+        if im.size != (ow, oh):
+            im = im.resize((ow, oh), Image.BOX)
         return np.asarray(im, dtype=np.float32) / 255.0
 
     def get_ss(self, name):

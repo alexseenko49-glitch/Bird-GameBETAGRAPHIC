@@ -3,7 +3,8 @@ import math
 
 import numpy as np
 
-from .core import (hexcol, srgb_to_linear, lerp, smoothstep, normalize01, rng, spectral_noise,
+from . import core
+from .core import (grid, hexcol, srgb_to_linear, lerp, smoothstep, normalize01, rng, spectral_noise,
                    band_noise, blur, height_to_normal, save_gray, save_normal, save_srgb, dilate_color)
 
 
@@ -20,10 +21,10 @@ def _scale_rows(W, H, cols, rows, seed, a_fac=0.62, b_fac=0.95, jitter=2.0):
     colW, rowH = W / cols, H / rows
     a = colW * a_fac
     b = rowH * b_fac
-    Y, X = np.mgrid[0:H, 0:W].astype(np.float32)
-    t = np.full((H, W), 9.0, np.float32)
-    dxo = np.zeros((H, W), np.float32)
-    fid = np.zeros((H, W), np.int32)
+    Y, X = grid(H, W)
+    t = np.full(Y.shape, 9.0, np.float32)
+    dxo = np.zeros(Y.shape, np.float32)
+    fid = np.zeros(Y.shape, np.int32)
     jx = r.normal(0, jitter, (rows, cols)).astype(np.float32)
     jy = r.normal(0, jitter, (rows, cols)).astype(np.float32)
     ws = (1 + r.normal(0, 0.06, (rows, cols))).astype(np.float32)

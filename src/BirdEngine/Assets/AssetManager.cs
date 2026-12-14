@@ -19,8 +19,23 @@ namespace BirdEngine.Assets
         readonly Dictionary<string, string> _texts = new Dictionary<string, string>();
         Texture2D _missing, _white, _flatNormal;
 
-        /// <summary>Texture quality from settings: 0 = max 512, 1 = max 1024, 2 = full size.</summary>
+        /// <summary>Texture quality from settings: 0 = max 512, 1 = max 1024, 2 = full size (max 4096),
+        /// 3 = Extreme: "&lt;name&gt;@hd.png|jpg" next to the normal file is loaded instead when it exists (max 8192), 16x anisotropy.</summary>
         public int TextureQuality = 2;
+
+        /// <summary>Extreme hi-res variant of a texture path: textures/nature/bark.png -> textures/nature/bark@hd.png (or .jpg). Null if none.</summary>
+        public string HdVariant(string relative)
+        {
+            int dot = relative.LastIndexOf('.');
+            if (dot <= 0) return null;
+            string stem = relative.Substring(0, dot);
+            if (stem.EndsWith("@hd")) return null;
+            string p = stem + "@hd" + relative.Substring(dot);
+            if (Exists(p)) return p;
+            p = stem + "@hd.png"; if (Exists(p)) return p;
+            p = stem + "@hd.jpg"; if (Exists(p)) return p;
+            return null;
+        }
 
         public AssetManager(string root) { Root = root; }
 
@@ -40,9 +55,11 @@ namespace BirdEngine.Assets
         {
             Texture2D tex;
             string key = relative + (repeat ? "|r" : "|c") + (srgb ? "|s" : "");
+            if (TextureQuality >= 3) key += "|hd";
             if (_textures.TryGetValue(key, out tex)) return tex;
             var gl = GLDevice.Gl;
-            string full = FullPath(relative);
+            string hd = TextureQuality >= 3 ? HdVariant(relative) : null;
+            string full = FullPath(hd ?? relative);
             if (!File.Exists(full))
             {
                 Log.Warn("Missing texture: " + relative);
@@ -50,7 +67,9 @@ namespace BirdEngine.Assets
             }
             else
             {
-                int maxSize = TextureQuality <= 0 ? 512 : TextureQuality == 1 ? 1024 : 4096;
+                int maxSize = TextureQuality <= 0 ? 512 : TextureQuality == 1 ? 1024 : TextureQuality == 2 ? 4096 : 8192;
+                Texture2D.AnisotropyLevel = TextureQuality >= 3 ? 16f : 8f;
+                if (GLDevice.MaxTextureSize > 0) maxSize = Math.Min(maxSize, GLDevice.MaxTextureSize);
                 try { tex = Texture2D.FromFile(gl, full, mipmaps, repeat, srgb, maxSize); }
                 catch (Exception ex) { Log.Error("Bad texture " + relative, ex); tex = MissingTexture; }
             }

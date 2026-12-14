@@ -6,7 +6,17 @@ in vec4 vColor;
 in vec2 vParams;
 in vec3 vWorldPos;
 #include "common.glsl"
+uniform sampler2D uSceneDepth;   // Extreme: opaque depth copy for soft particles
+uniform int uSoftParticles;
+uniform vec2 uScreenSize;
+uniform vec2 uNearFar;
 out vec4 FragColor;
+
+float linDepth(float d)
+{
+    float z = d * 2.0 - 1.0;
+    return uNearFar.x * uNearFar.y / (uNearFar.y - z * (uNearFar.y - uNearFar.x));
+}
 
 void main()
 {
@@ -43,6 +53,12 @@ void main()
     else if (shape == 6) { float r = length(p); a = 1.0 - smoothstep(0.35, 1.0, r); }
     else { float r = length(p); a = exp(-r * r * 5.0) + exp(-r * r * 40.0) * 0.6; }
     a *= vColor.a;
+    if (uSoftParticles == 1)
+    {
+        float sd = linDepth(texture(uSceneDepth, gl_FragCoord.xy / uScreenSize).r);
+        float pd = linDepth(gl_FragCoord.z);
+        a *= clamp((sd - pd) / 0.4, 0.0, 1.0);
+    }
     if (a < 0.003) discard;
     vec3 col = toLinear(vColor.rgb) * tint;
     float additive = 0.0;

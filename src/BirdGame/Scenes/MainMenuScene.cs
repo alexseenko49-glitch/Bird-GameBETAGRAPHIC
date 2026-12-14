@@ -47,6 +47,7 @@ namespace BirdGame.Scenes
             int vantage = 0;
             int.TryParse(args.Get("menu_cam", "0"), out vantage);
             _bg = new MenuBackground(Engine, 1337, vantage);
+            BirdGame.Rendering.MapGrading.Clear(Engine.Renderer);
             _gui = new Gui(Engine.UI, Engine.Input, Engine.Audio);
             _showUi = args.Get("menu_ui", "1") != "0";
             _showMultiplayer = args.Get("dialog") == "1";

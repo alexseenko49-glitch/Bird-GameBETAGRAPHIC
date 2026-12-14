@@ -11,6 +11,9 @@ namespace BirdEngine.Graphics
         public int Width { get; private set; }
         public int Height { get; private set; }
 
+        /// <summary>Anisotropic filtering requested for new mipmapped textures (8 by default, 16 = max on Extreme texture quality).</summary>
+        public static float AnisotropyLevel = 8f;
+
         public Texture2D(GL gl, int width, int height, byte[] rgba, bool mipmaps = true, bool repeat = true, bool srgb = false, bool linear = true)
         {
             _gl = gl; Width = width; Height = height;
@@ -29,7 +32,7 @@ namespace BirdEngine.Graphics
                 gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)GLEnum.LinearMipmapLinear);
                 gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)(linear ? GLEnum.Linear : GLEnum.Nearest));
                 if (GLDevice.HasAnisotropic)
-                    gl.TexParameter(TextureTarget.Texture2D, (TextureParameterName)0x84FE, Math.Min(8f, GLDevice.MaxAnisotropy));
+                    gl.TexParameter(TextureTarget.Texture2D, (TextureParameterName)0x84FE, Math.Min(AnisotropyLevel, GLDevice.MaxAnisotropy));
             }
             else
             {

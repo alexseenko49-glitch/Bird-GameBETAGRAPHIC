@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from .core import (hexcol, srgb_to_linear, lerp, smoothstep, ramp, normalize01, rng, spectral_noise,
+from .core import (rand_field, hexcol, srgb_to_linear, lerp, smoothstep, ramp, normalize01, rng, spectral_noise,
                    band_noise, ridged, blur, worley, cell_random, warp, height_to_normal, ambient_occlusion,
                    poisson_points, save_srgb, save_gray, save_normal)
 from .canvas import WrapCanvas, bezier
@@ -117,7 +117,7 @@ def snow_fresh(out, S=SIZE):
     col = lerp(hexcol('#edf1f5'), hexcol('#f7f8f9'), smoothstep(0.2, 0.85, hn))
     col = lerp(col, hexcol('#dbe5ef'), np.clip(cav * 8, 0, 0.35))
     col = col * (1 + 0.01 * grain)[..., None]
-    sp = (r.random((S, S)) > 0.9975).astype(np.float32)
+    sp = (rand_field(r, S, S) > 0.9975).astype(np.float32)
     sp = np.clip(np.maximum(sp, blur(sp, 0.6) * 2), 0, 1)
     col = np.minimum(col + 0.04 * sp[..., None], srgb_to_linear(np.float32(0.965)))
     save_srgb(f'{out}/terrain/snow_fresh_albedo.png', col)

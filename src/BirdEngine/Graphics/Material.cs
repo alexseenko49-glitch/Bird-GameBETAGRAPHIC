@@ -114,6 +114,12 @@ namespace BirdEngine.Graphics
         public float AOStrength = 0.8f;
         /// <summary>Super preset: sun light-shaft strength (0 = off).</summary>
         public float LightShafts = 0.45f;
+        /// <summary>Extreme preset: per-map colour balance applied in linear HDR before tone mapping (see BirdGame.Rendering.MapGrading).</summary>
+        public Vector3 MapGrade = new Vector3(1.03f, 1.0f, 0.97f);
+        /// <summary>Extreme preset: chromatic aberration at the screen corners (UV units, subtle; 0 = off).</summary>
+        public float ChromaticAberration = 0.0016f;
+        /// <summary>Extreme preset: film grain amplitude (subtle; 0 = off).</summary>
+        public float FilmGrain = 0.018f;
 
         /// <summary>
         /// Physically-inspired preset for a time of day: sets sun direction/color/intensity, sky, ambient and fog colors.

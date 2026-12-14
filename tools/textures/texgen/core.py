@@ -58,6 +58,48 @@ def normalize01(a, lo_pct=0.5, hi_pct=99.5):
     return np.clip((a - lo) / max(hi - lo, 1e-8), 0.0, 1.0).astype(np.float32)
 
 
+# --------------------------------------------------------------------------- HD mode
+# K = raster scale. Generators always work in *logical* (base) pixel units; with K=2 every core
+# function returns rasters K times larger, distances/sigmas/strengths are scaled accordingly and
+# noise spectra keep the base coefficients (same layout) plus new, finer octaves. Output files get
+# the suffix '@hd' (e.g. grass_albedo@hd.png).
+K = 1
+HD_SKIP = ('_roughness',)
+HD_PNG = ('_normal',)          # @hd files that stay lossless PNG
+HD_JPEG_Q = 93     # maps the engine does not read are not written in HD mode
+
+
+def grid(h, w):
+    """(Y, X) float coordinate grids in logical pixel units for an h x w logical image."""
+    Y, X = np.mgrid[0:h * K, 0:w * K].astype(np.float32)
+    return Y / K, X / K
+
+
+def rand_field(r, h, w):
+    return r.random((h * K, w * K))
+
+
+def _spec_random(seed, shape, as32):
+    r = rng(seed)
+    if as32:
+        return r.standard_normal(shape).astype(np.float32) + 1j * r.standard_normal(shape).astype(np.float32)
+    return r.standard_normal(shape) + 1j * r.standard_normal(shape)
+
+
+def _spectrum(seed, h, w, as32):
+    """Random complex rfft2 coefficients for a logical h x w image at raster scale K.
+    Low frequencies are identical to the K=1 draw, so the HD map has the same layout."""
+    base = _spec_random(seed, (h, w // 2 + 1), as32)
+    if K == 1:
+        return base
+    H, Wc = h * K, w * K // 2 + 1
+    big = _spec_random(seed + 7919, (H, Wc), as32)
+    hp = h // 2
+    big[:hp, :base.shape[1]] = base[:hp]
+    big[H - (h - hp):, :base.shape[1]] = base[hp:]
+    return big
+
+
 # --------------------------------------------------------------------------- noise
 
 def rng(seed):
@@ -75,6 +117,13 @@ def _freq_grid(h, w):
 
 def spectral_noise(h, w, seed, beta=2.0, fmin=1.0, fmax=None, stretch=(1.0, 1.0), angle=0.0,
                    low_gain=1.0):
+    return _spectral_noise(h, w, seed, beta, fmin, fmax, stretch, angle, low_gain)
+
+
+def _spectral_noise(h, w, seed, beta=2.0, fmin=1.0, fmax=None, stretch=(1.0, 1.0), angle=0.0,
+                    low_gain=1.0):
+    lh, lw = h, w
+    h, w = h * K, w * K
     """Periodic power-law (1/f^beta) noise by spectral synthesis. Zero mean, unit std.
 
     stretch=(sx, sy) > 1 compresses frequencies along that axis -> features elongated
@@ -96,8 +145,7 @@ def spectral_noise(h, w, seed, beta=2.0, fmin=1.0, fmax=None, stretch=(1.0, 1.0)
     if fmax is not None:
         amp *= np.exp(-np.square(np.maximum(f - fmax, 0) / (0.35 * fmax)))
     amp[0, 0] = 0.0
-    r = rng(seed)
-    spec = (r.standard_normal(f.shape).astype(np.float32) + 1j * r.standard_normal(f.shape).astype(np.float32)) * amp
+    spec = _spectrum(seed, lh, lw, True) * amp
     out = np.fft.irfft2(spec, s=(h, w)).astype(np.float32)
     out -= out.mean()
     sd = out.std()
@@ -106,6 +154,8 @@ def spectral_noise(h, w, seed, beta=2.0, fmin=1.0, fmax=None, stretch=(1.0, 1.0)
 
 def band_noise(h, w, seed, f0, f1, stretch=(1.0, 1.0), angle=0.0):
     """Flat-spectrum band-limited periodic noise between f0..f1 cycles. unit std."""
+    lh, lw = h, w
+    h, w = h * K, w * K
     fx, fy = _freq_grid(h, w)
     if angle:
         ca, sa = math.cos(angle), math.sin(angle)
@@ -113,8 +163,7 @@ def band_noise(h, w, seed, f0, f1, stretch=(1.0, 1.0), angle=0.0):
     f = np.sqrt((fx * stretch[0]) ** 2 + (fy * stretch[1]) ** 2)
     amp = smoothstep(f0 * 0.8, f0, f) * (1.0 - smoothstep(f1, f1 * 1.25, f))
     amp[0, 0] = 0
-    r = rng(seed)
-    spec = (r.standard_normal(f.shape) + 1j * r.standard_normal(f.shape)) * amp
+    spec = _spectrum(seed, lh, lw, False) * amp
     out = np.fft.irfft2(spec, s=(h, w)).astype(np.float32)
     out -= out.mean()
     return out / max(out.std(), 1e-8)
@@ -122,9 +171,9 @@ def band_noise(h, w, seed, f0, f1, stretch=(1.0, 1.0), angle=0.0):
 
 def ridged(h, w, seed, octaves=5, f0=4.0, lac=2.0, gain=0.5, stretch=(1.0, 1.0), angle=0.0):
     """Ridged multifractal built from band-limited periodic noise. ~0..1"""
-    total = np.zeros((h, w), np.float32)
+    total = np.zeros((h * K, w * K), np.float32)
     a, f, norm = 1.0, f0, 0.0
-    prev = np.ones((h, w), np.float32)
+    prev = np.ones((h * K, w * K), np.float32)
     for o in range(octaves):
         n = band_noise(h, w, seed + 101 * o, f, f * lac, stretch, angle)
         r = 1.0 - np.abs(n) / 2.2
@@ -141,12 +190,13 @@ def blur(img, sigma, wrap=True):
     """Gaussian blur via FFT (periodic). img HxW or HxWxC."""
     if sigma <= 0:
         return img
+    sigma = sigma * K
     img = np.asarray(img, np.float32)
     h, w = img.shape[:2]
     if not wrap:
         p = int(3 * sigma) + 1
         pads = ((p, p), (p, p)) + (((0, 0),) if img.ndim == 3 else ())
-        return blur(np.pad(img, pads, mode='edge'), sigma, True)[p:-p, p:-p]
+        return blur(np.pad(img, pads, mode='edge'), sigma / K, True)[p:-p, p:-p]
     ky = np.fft.fftfreq(h).astype(np.float32)
     kx = np.fft.rfftfreq(w).astype(np.float32)
     KX, KY = np.meshgrid(kx, ky)
@@ -160,6 +210,7 @@ def blur(img, sigma, wrap=True):
 
 
 def blur_aniso(img, sx, sy):
+    sx, sy = sx * K, sy * K
     h, w = img.shape[:2]
     ky = np.fft.fftfreq(h).astype(np.float32)
     kx = np.fft.rfftfreq(w).astype(np.float32)
@@ -177,6 +228,7 @@ def worley(h, w, nx, ny, seed, jitter=0.9, scale=(1.0, 1.0), radius=1):
     """
     r = rng(seed)
     pts = (r.random((ny, nx, 2)) - 0.5) * jitter + 0.5
+    h, w = h * K, w * K
     cw, ch = w / nx, h / ny
     ys = (np.arange(h, dtype=np.float32) + 0.5) / ch
     xs = (np.arange(w, dtype=np.float32) + 0.5) / cw
@@ -205,6 +257,8 @@ def worley(h, w, nx, ny, seed, jitter=0.9, scale=(1.0, 1.0), radius=1):
             ids = np.where(closer, iy * nx + ix, ids)
             vx = np.where(closer, ddx, vx)
             vy = np.where(closer, ddy, vy)
+    if K != 1:     # distances in logical pixels
+        f1, f2, vx, vy = f1 / K, f2 / K, vx / K, vy / K
     return {'f1': f1, 'f2': f2, 'id': ids, 'vx': vx, 'vy': vy}
 
 
@@ -219,8 +273,8 @@ def warp(img, dx, dy):
     """Bilinear wrapped resample: out(x,y) = img(x+dx, y+dy). dx/dy in pixels."""
     h, w = img.shape[:2]
     Y, X = np.mgrid[0:h, 0:w].astype(np.float32)
-    x = X + dx
-    y = Y + dy
+    x = X + dx * K
+    y = Y + dy * K
     x0 = np.floor(x)
     y0 = np.floor(y)
     fx = x - x0
@@ -246,6 +300,7 @@ def height_to_normal(hgt, strength=1.0):
     +Y = towards the TOP of the image, i.e. bumps appear lit from above).  `strength`
     multiplies the slope measured in height-units per pixel.  Returns HxWx3 in 0..1."""
     h = np.asarray(hgt, np.float32)
+    strength = strength * K
     # Sobel with wrap
     def sh(a, oy, ox):
         return np.roll(np.roll(a, oy, axis=0), ox, axis=1)
@@ -434,5 +489,18 @@ def save_image(path, img):
 
 
 def _save(img, path):
+    if K != 1:
+        if any(t in path for t in HD_SKIP):
+            return
+        path = path[:-4] + '@hd' + path[-4:]
+        if img.mode in ('RGB', 'L') and not any(t in path for t in HD_PNG):
+            # Opaque colour/grey @hd maps: JPEG (4:4:4) keeps the Extreme set within its size budget.
+            # AssetManager looks for <name>@hd.png first, then <name>@hd.jpg (content-sniffed loader).
+            if os.path.exists(path):
+                os.remove(path)
+            path = path[:-4] + '.jpg'
+            _ensure_dir(path)
+            img.save(path, format='JPEG', quality=HD_JPEG_Q, subsampling=0, optimize=True)
+            return
     _ensure_dir(path)
     img.save(path, format='PNG', optimize=True, compress_level=9)

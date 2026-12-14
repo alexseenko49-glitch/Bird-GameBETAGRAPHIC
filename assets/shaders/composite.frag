@@ -17,6 +17,11 @@ uniform sampler2D uAO;       // R = ambient occlusion, G = light-shaft mask (Sup
 uniform int uHasAO;
 uniform float uAOStrength;
 uniform vec3 uShaftColor;    // sun color * shaft strength (HDR)
+uniform int uExtreme;        // Extreme: chromatic aberration, film grain, per-map grade, filmic shoulder
+uniform vec3 uMapGrade;      // per-map colour balance (warm forest / cold snow), linear gain
+uniform float uChromatic;    // max UV offset at the screen corners
+uniform float uGrain;        // film grain amplitude
+uniform float uTimeSeed;
 out vec4 FragColor;
 
 float hash12(vec2 p)
@@ -31,8 +36,16 @@ vec3 acesFilm(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 
 void main()
 {
     vec3 c = texture(uScene, vUV).rgb;
+    vec2 dc = vUV - 0.5;
+    if (uExtreme == 1 && uChromatic > 0.0)
+    {
+        vec2 off = dc * dot(dc, dc) * uChromatic * 4.0;
+        c.r = texture(uScene, vUV - off).r;
+        c.b = texture(uScene, vUV + off).b;
+    }
     if (uInputLDR == 0)
     {
+        if (uExtreme == 1) c *= uMapGrade;
         if (uHasAO == 1)
         {
             vec2 a = texture(uAO, vUV).rg;
@@ -40,7 +53,15 @@ void main()
             c += uShaftColor * a.g * a.g;
         }
         if (uHasBloom == 1) c += texture(uBloom, vUV).rgb * uBloomStrength;
-        c = acesFilm(c * uExposure);
+        if (uExtreme == 1)
+        {
+            // filmic: ACES with gentle highlight desaturation (keeps bright skies from clipping to cyan/white)
+            vec3 e = c * uExposure;
+            float lum = dot(e, vec3(0.2126, 0.7152, 0.0722));
+            e = mix(e, vec3(lum), smoothstep(2.5, 12.0, lum) * 0.35);
+            c = acesFilm(e);
+        }
+        else c = acesFilm(c * uExposure);
         c = pow(c, vec3(1.0 / 2.2));
     }
     c = c * uGrade + uLift * (1.0 - c);
@@ -49,6 +70,12 @@ void main()
     c = clamp((c - 0.5) * uContrast + 0.5, 0.0, 1.0);
     vec2 d = vUV - 0.5;
     c *= 1.0 - dot(d, d) * uVignette * 1.6;
+    if (uExtreme == 1 && uGrain > 0.0)
+    {
+        float g = hash12(gl_FragCoord.xy + vec2(uTimeSeed * 61.0, uTimeSeed * 17.0)) - 0.5;
+        float l2 = dot(c, vec3(0.299, 0.587, 0.114));
+        c += g * uGrain * (1.0 - l2 * 0.7);
+    }
     c += (hash12(gl_FragCoord.xy) - 0.5) / 255.0;
     FragColor = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)));
 }

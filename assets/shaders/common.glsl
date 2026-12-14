@@ -15,6 +15,7 @@ uniform float uTime;
 uniform float uExposure;
 uniform int uDirectOut;      // 1 = no post-processing: tonemap + gamma here
 uniform float uNight;        // 0 day .. 1 night
+uniform int uAerial;         // Extreme: wavelength-dependent aerial perspective + sun in-scattering
 
 const float PI = 3.14159265;
 
@@ -110,7 +111,18 @@ vec3 applyFog(vec3 col, vec3 P)
     float dist = length(d);
     vec3 rd = d / max(dist, 1e-4);
     float f = fogDensityAlong(rd, dist);
-    col = mix(col, fogColorFor(rd), clamp(f, 0.0, 1.0));
+    if (uAerial == 1)
+    {
+        // Rayleigh-like: blue light scatters more, so distant hills turn blue-grey before they vanish;
+        // Mie-like forward lobe adds a warm glow around the sun.
+        float tau = -log(max(1.0 - clamp(f, 0.0, 0.999), 1e-3));
+        vec3 T = exp(-tau * vec3(0.72, 0.9, 1.22));
+        float sd = max(dot(rd, uSunDir), 0.0);
+        float sunUp = clamp(uSunDir.y * 4.0 + 0.6, 0.0, 1.0);
+        vec3 inScatter = fogColorFor(rd) + uSunTint * pow(sd, 10.0) * 0.35 * sunUp * (1.0 - uNight);
+        col = col * T + inScatter * (1.0 - T);
+    }
+    else col = mix(col, fogColorFor(rd), clamp(f, 0.0, 1.0));
     float farFade = smoothstep(uFarDistance * 0.78, uFarDistance * 0.97, dist);
     return mix(col, hazedSky(rd), farFade);
 }

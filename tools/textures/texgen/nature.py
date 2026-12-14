@@ -3,7 +3,7 @@ import math
 
 import numpy as np
 
-from .core import (hexcol, srgb_to_linear, linear_to_srgb, lerp, smoothstep, ramp, normalize01, rng,
+from .core import (rand_field, hexcol, srgb_to_linear, linear_to_srgb, lerp, smoothstep, ramp, normalize01, rng,
                    spectral_noise, band_noise, blur, blur_aniso, worley, cell_random, warp,
                    height_to_normal, ambient_occlusion, dilate_color, poisson_points,
                    save_srgb, save_gray, save_normal)
@@ -422,7 +422,7 @@ def snow_cover(out, S=512):
     hn = normalize01(hgt)
     col = lerp(hexcol('#e7ebf0'), hexcol('#f5f6f7'), smoothstep(0.2, 0.85, hn))
     col = lerp(col, hexcol('#d8e1eb'), np.clip(cav * 6, 0, 0.3))
-    sp = (r.random((S, S)) > 0.996).astype(np.float32)
+    sp = (rand_field(r, S, S) > 0.996).astype(np.float32)
     col = np.minimum(col + 0.05 * sp[..., None], srgb_to_linear(np.float32(0.96)))
     save_srgb(f'{out}/nature/snow_cover_albedo.png', col)
     save_normal(f'{out}/nature/snow_cover_normal.png', height_to_normal(hgt, 3.0))
