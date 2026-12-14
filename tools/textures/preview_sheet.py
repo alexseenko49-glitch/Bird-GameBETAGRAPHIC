@@ -101,8 +101,8 @@ def lit_preview():
 
 
 def hd_sheet():
-    hds = sorted(glob.glob(os.path.join(TEX, '**', '*@hd.png'), recursive=True))
-    pairs = [(h.replace('@hd.png', '.png'), h) for h in hds]
+    hds = sorted(glob.glob(os.path.join(TEX, '**', '*@hd.*'), recursive=True))
+    pairs = [(h[:h.index('@hd')] + '.png', h) for h in hds]
     pairs = [(b, h) for b, h in pairs if os.path.exists(b)]
     box, pad, lab, cols = 300, 10, 32, 3
     pw = 2 * box + 4
@@ -119,6 +119,14 @@ def hd_sheet():
         cb = box // 2
         x0, y0 = int(ib.width * 0.3), int(ib.height * 0.3)
         x0, y0 = min(x0, ib.width - cb), min(y0, ib.height - cb)
+        if Image.open(b).mode == 'RGBA':  # cards: crop where the foliage is, not empty atlas space
+            a = np.asarray(ib)[..., 3].astype(np.float32)
+            best = -1
+            for yy in range(0, ib.height - cb + 1, max(1, cb // 4)):
+                for xx in range(0, ib.width - cb + 1, max(1, cb // 4)):
+                    m = a[yy:yy + cb, xx:xx + cb].mean()
+                    if m > best:
+                        best, x0, y0 = m, xx, yy
         sb = ib.crop((x0, y0, x0 + cb, y0 + cb)).resize((box, box), Image.BICUBIC)
         kx, ky = ih.width / ib.width, ih.height / ib.height
         sh = ih.crop((int(x0 * kx), int(y0 * ky), int((x0 + cb) * kx), int((y0 + cb) * ky)))
@@ -131,7 +139,7 @@ def hd_sheet():
             bg.alpha_composite(im)
             sheet.paste(bg.convert('RGB'), (x + k * (box + 4), y))
         d.text((x, y + box + 2), os.path.relpath(h, TEX), font=f, fill=(220, 220, 220))
-        d.text((x, y + box + 16), f'{ib.width}x{ib.height} -> {ih.width}x{ih.height} {ih.mode}  {os.path.getsize(h) // 1024} KB',
+        d.text((x, y + box + 16), f'{ib.width}x{ib.height} -> {ih.width}x{ih.height} {Image.open(h).mode} {os.path.splitext(h)[1][1:].upper()}  {os.path.getsize(h) // 1024} KB',
                font=f, fill=(150, 150, 150))
     sheet.save(os.path.join(OUT, 'textures_hd_contact_sheet.png'), optimize=True)
 

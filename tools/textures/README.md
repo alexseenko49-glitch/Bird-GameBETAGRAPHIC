@@ -125,3 +125,37 @@ trimmed by those 2–3 px at the bottom edge).
 
 The fern atlas uses the same cell UV rects as the other 2×2 atlases (cell 0 top-left, 1 top-right,
 2 bottom-left, 3 bottom-right). Alpha is forced to 0 within 2 px of the cell borders.
+
+## Extreme (@hd) set — TextureQuality 3
+
+`python3 tools/textures/generate_textures.py --hd` (about 4.5 min) re-renders 26 jobs with the same
+generator and the same seeds at **2× raster scale** (`texgen.core.K = 2`). `--only` still works with `--hd`.
+
+- **Naming:** `<path>/<name>@hd.<ext>` next to the normal file. `AssetManager` tries `@hd` with the
+  same extension, then `@hd.png`, then `@hd.jpg`, and only when TextureQuality >= 3. The normal files
+  are not changed by `--hd` (verified by md5 over the full normal set).
+- **Format:** opaque colour / grey maps (albedo, `feather_detail_hi`, `clouds`) are **JPEG q93, 4:4:4**
+  (`@hd.jpg`). Normal maps and RGBA cards stay **PNG** (`@hd.png`). Channel layout, orientation, tiling
+  and atlas cell layout are identical to the normal file (the loader sniffs the content, not the extension).
+- **How the detail is added:** every spectrum keeps the base random coefficients and adds the new
+  finer octaves from a second seed. Worley cells, warps, blurs and normal strength are scaled with K.
+  Vector-drawn parts (blades, needles, leaves, ivy, fern, bubbles, cracks) are re-rasterised at 2×.
+  So the @hd map is the same image with real extra high-frequency detail, not an upscale.
+- **Not produced:** `_roughness@hd`, because the engine does not read roughness maps (`lit.frag` uses
+  `uRoughness`). There is no sand or terrain-ice layer (ice is `water/ice_*`). `frost_bark` and
+  `moss_bark` have no own normal map; they use `bark_normal@hd`. `feather_detail` (the 1024 version),
+  `wing_feathers`, `eye` and the UI have no @hd version.
+
+| @hd file(s) | Size |
+|---|---|
+| `terrain/{grass,snow,rock,dirt,moss,leaf_litter,snow_fresh,frozen_dirt}_albedo@hd.jpg` + `_normal@hd.png` | 2048² |
+| `water/ice_albedo@hd.jpg`, `water/ice_normal@hd.png`, `sky/clouds@hd.jpg` (L) | 2048² |
+| `nature/{bark,birch_bark,ancient_bark}_albedo@hd.jpg` + `_normal@hd.png`, `nature/{frost_bark,moss_bark}_albedo@hd.jpg` | 1024×2048 |
+| `nature/{pine_needles,snowy_needles,leaves,fern,ivy,bush}_albedo@hd.png` (RGBA atlases) | 1024² |
+| `nature/grass_blades_albedo@hd.png` (RGBA) | 512×1024 |
+| `nature/{rock_detail,snow_cover}_albedo@hd.jpg` + `_normal@hd.png`, `water/water_normal@hd.png` | 1024² |
+| `birds/feather_detail_hi@hd.jpg` (L) + `birds/feather_normal_hi@hd.png` | 4096² |
+
+In total there are 41 files, about 113 MB; the largest single file is `feather_normal_hi@hd.png` (16 MB).
+`python3 tools/textures/preview_sheet.py --hd-only` writes `screenshots/textures_hd_contact_sheet.png`,
+which shows each normal map next to its @hd version: the same region, at the same on-screen scale.
