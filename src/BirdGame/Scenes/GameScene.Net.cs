@@ -416,7 +416,7 @@ namespace BirdGame.Scenes
             }
             else rows.Add(new[] { GameApp.Instance.PlayerName, T(_species.NameKey), T("net.local_mode") });
             float rowH = 34 * s;
-            var panel = RectF.Centered(new Vector2(W / 2, H * 0.4f), 560 * s, 90 * s + rows.Count * rowH);
+            var panel = RectF.Centered(new Vector2(W / 2, H * 0.4f), (InMatch ? 720 : 560) * s, 90 * s + rows.Count * rowH);
             ui.FillRoundedRect(panel, 14 * s, new Vector4(0.02f, 0.06f, 0.15f, 0.88f));
             ui.StrokeRoundedRect(panel, 14 * s, new Vector4(0.45f, 0.7f, 1f, 0.6f));
             string title = _server != null ? _server.Config.Name : _client != null ? _client.ServerName : T("menu.local_mode");
@@ -442,7 +442,7 @@ namespace BirdGame.Scenes
             if (!InMatch) return "";
             int t = TeamOfId(id);
             if (t < 0 && _server != null) t = _server.TeamOf(id);
-            return (t == 0 ? T("match.blue") : t == 1 ? T("match.red") : "") + "  •  " + RankName(RankTable.For(elo)) + "  ";
+            return (t == 0 ? T("match.blue") : t == 1 ? T("match.red") : "") + "  •  " + RankName(RankTable.For(elo)) + " (" + elo + ")  ";
         }
 
         void DrawDisconnected(UIRenderer ui, float s, float W, float H)

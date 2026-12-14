@@ -37,6 +37,7 @@ namespace BirdGame.Scenes
         MatchPhase _seenPhase = MatchPhase.Waiting;
         int _seenSerial = -1, _seenRoundEnd = -1;
         bool _playedThisMatch, _matchFinished;
+        Vector3? _arenaCenterPre;
         float _bannerTime, _fightFlash;
         string _banner, _bannerSub;
         Vector4 _bannerColor = Vector4.One;
@@ -125,7 +126,7 @@ namespace BirdGame.Scenes
                 var c = TeamColors[t];
                 _teamRingMats[t] = new Material { Kind = MaterialKind.Unlit, Tint = c, DoubleSided = true, CastShadows = false, Emissive = new Vector3(c.X, c.Y, c.Z) * 0.9f };
             }
-            Vector3 center = FindArenaCenter();
+            Vector3 center = _arenaCenterPre ?? FindArenaCenter();
             int seed = Environment.TickCount;
             _arena = new ArenaMatch(_mode, center, _valley.GetGroundHeight, seed);
             _arenaLocal = !Multiplayer;
@@ -181,6 +182,12 @@ namespace BirdGame.Scenes
             _arena.ResetRound();
             _tpc.Yaw = _player.Yaw;
             _playedThisMatch = true;
+            // screenshots of the result screen: --set matchresult=win|loss [--set matchresultat=T]
+            if (Args.Has("matchresult")) Timed(Args.GetFloat("matchresultat", 2f), () =>
+            {
+                var st = _arena.State; bool win = Args.Get("matchresult") == "win";
+                st.MatchWinner = win ? 0 : 1; st.Score[0] = win ? 3 : 1; st.Score[1] = win ? 1 : 3; st.Phase = MatchPhase.MatchEnd; // MatchEvents finishes it
+            });
             Log.Info("Match: local " + _mode + " at " + Fmt(center) + ", Elo " + elo + " (" + RankTable.For(elo).Id + "), bot skill " + skill.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
         }
 
@@ -219,7 +226,7 @@ namespace BirdGame.Scenes
         {
             if (!h.KnockedOut) return;
             string a = FighterName(h.AttackerId), b = FighterName(h.TargetId);
-            _killFeed.Add(a + "  ✕  " + b);
+            _killFeed.Add(a + "  ✖  " + b);
             _killFeedTime.Add(6f);
             if (_killFeed.Count > 5) { _killFeed.RemoveAt(0); _killFeedTime.RemoveAt(0); }
         }
@@ -441,7 +448,7 @@ namespace BirdGame.Scenes
             if (_teamRingMats == null || team < 0 || team > 1 || !alive) return;
             float g = _valley.GetGroundHeight(p.X, p.Z);
             if (p.Y - g > 6f) return; // high in the air: no ground ring
-            float sc = Math.Max(0.9f, radius * 3.2f + 0.4f);
+            float sc = Math.Max(0.75f, radius * 2f + 0.3f);
             r.Draw(_ringMesh, _teamRingMats[team], Matrix4x4.CreateScale(sc) * Matrix4x4.CreateTranslation(new Vector3(p.X, g + 0.04f, p.Z)));
         }
 

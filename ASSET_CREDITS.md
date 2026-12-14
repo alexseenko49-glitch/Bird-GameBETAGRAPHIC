@@ -37,3 +37,5 @@ Quality note: the music is programmatic synthesis and should be considered demo 
 | NAudio.Core, NAudio.WinMM 2.2.1 | MIT |
 | NVorbis 0.10.5 | MIT |
 | System.Text.Json, System.Memory and other Microsoft BCL packages | MIT |
+
+* Rank emblems, Ranked/Duel mode cards and HUD icons (`assets/textures/ui/ranks/*`, `assets/textures/ui/modes/*`) are generated procedurally by `tools/textures/generate_textures.py` (`texgen/ui_ranked.py`) with fixed seeds; 100% original, no external images, no text.

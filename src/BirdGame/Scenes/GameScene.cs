@@ -141,6 +141,13 @@ namespace BirdGame.Scenes
             _mapInfo = MapCatalog.Get(_mapId) ?? MapCatalog.All[0];
             _mapId = _mapInfo.Id;
             _valley = MapCatalog.Create(_mapId, seed);
+            if (_mode != MatchMode.FreeRoam)
+            {
+                // the arena floor is found before the graphics are built so its tall grass can be left out (birds were hidden in it)
+                _arenaCenterPre = FindArenaCenter();
+                var pw = _valley as ProceduralWorld;
+                if (pw != null) pw.ClearZones.Add(new Vector3(_arenaCenterPre.Value.X, (_mode == MatchMode.Duel ? 34f : 46f) * 0.85f, _arenaCenterPre.Value.Z));
+            }
             BirdGame.Rendering.MapGrading.Apply(Engine.Renderer, _mapId); // Extreme per-map grade (new game, continue, multiplayer)
             _valley.LoadGraphics(e);
             _world = new ValleyWorld(_valley);
@@ -376,6 +383,12 @@ namespace BirdGame.Scenes
         {
             if (_loaded)
             {
+                // closing the game during a running match counts as leaving it (a loss); not when the server went away
+                if (InMatch && !_matchFinished && _playedThisMatch && MatchSt.Running && MeInRound && _overlay != Overlay.Disconnected)
+                {
+                    _matchFinished = true;
+                    try { FinishMatch(false, true); } catch (Exception ex) { Log.Error("Match result on exit failed", ex); }
+                }
                 SaveNow(false);
                 StopAudio();
                 if (Engine.Audio.Microphone.IsActive) Engine.Audio.Microphone.Stop();

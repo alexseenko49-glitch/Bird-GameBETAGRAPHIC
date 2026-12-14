@@ -38,6 +38,8 @@ namespace BirdGame.Core
             if (map != null && MapCatalog.Exists(map)) SelectedMap = map;
             Net = NetLaunch.FromArgs(args, engine.Settings.Multiplayer, SelectedMap);
             if (Net == null) LocalMatch = NetLaunch.ParseMode(args.Get("mode"));
+            int elo;
+            if (int.TryParse(args.Get("elo", ""), out elo)) { Profile.Elo = Math.Max(0, elo); Profile.BestElo = Math.Max(Profile.BestElo, Profile.Elo); } // screenshots/tests (saved with the profile)
         }
 
         /// <summary>Local player name for multiplayer (settings → profile-free fallback).</summary>

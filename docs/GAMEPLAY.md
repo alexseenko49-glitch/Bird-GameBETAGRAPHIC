@@ -1,7 +1,7 @@
 # BIRD GAME — Gameplay reference (Code agent)
 
 All numbers come from the code. If you change one, update it here too:
-`src/BirdGame/Gameplay/BirdSpecies.cs`, `Abilities.cs`, `Survival.cs`, `Inventory.cs`, `NpcBirds.cs`, `Achievements.cs`, `Shop.cs`.
+`src/BirdGame/Gameplay/BirdSpecies.cs`, `Abilities.cs`, `Survival.cs`, `Inventory.cs`, `NpcBirds.cs`, `Achievements.cs`, `Shop.cs`, `Ranked.cs`, `Arena.cs`.
 
 ## Scene flow
 
@@ -17,13 +17,14 @@ All numbers come from the code. If you change one, update it here too:
 | `continue` | Loads save slot 1 (the save stores the map id) |
 | `servers` | Server Browser (LAN list, direct connect, create server) — see `docs/MULTIPLAYER.md` |
 | `host` | Host settings (server name, max players, PvP, port) → `select` → `game` |
+| `ranked` | RANKED: rank emblem, Elo, progress, W/L, the rank ladder, and the 5x5 Ranked / Duel cards (local NPC match → `mapselect` → `select` → game) |
 | `shop`, `settings` | Shop, settings (full screen) |
 
 Flows: LOCAL MODE → New Game → map select → bird select → loading → game.
 MULTIPLAYER → `servers` → CREATE SERVER → `MapSelectScene("host")` → `host` → `select` → game (hosting); or JOIN → `select` → game.
 `local`, `mapselect` and `servers` clear any pending multiplayer plan.
 
-The main menu calls `GameApp.Go("local")`, `GameApp.Go("shop")`, `GameApp.Go("settings")`.
+The main menu calls `GameApp.Go("local")`, `GameApp.Go("ranked")`, `GameApp.Go("shop")`, `GameApp.Go("settings")`. LOCAL MODE also has a RANKED button.
 
 ## Birds (all free)
 
@@ -198,10 +199,72 @@ Performance: birds farther than 110 m update every 0.25 s. NPCs are drawn only w
 | dive_bomber | 5 dive hits | 15 |
 | dodge_master | Dodge 25 times | 10 |
 | pvp_first | Knock out a player (multiplayer, PvP on) | 15 |
+| ranked_first_win | Win a 5x5 Ranked or Duel match | 20 |
+| ranked_wins_10 | Win 10 ranked matches | 50 |
+| duel_first_win | Win a Duel | 15 |
+| rank_gold | Reach Gold (800 Elo) | 40 |
 
 The in-game toast reads: "Achievement unlocked: X / +N (reward added to your Shop balance)". The balance is never shown during gameplay. The starting balance is 150.
 
 Shop catalog: 8 feather colors (30–60) and 8 accessories (20–90). Only one color can be equipped per bird; accessories stack. Everything is cosmetic.
+
+## 5x5 Ranked and Duel
+
+Code: `Gameplay/Ranked.cs` (ranks, Elo, the round flow), `Gameplay/Arena.cs` (the local arena and its NPC fighters),
+`Scenes/GameScene.Match.cs` (arena, HUD, result screen), `Net/GameServer.Match.cs` (the multiplayer side).
+
+**Rules (both modes).** Two teams: blue and red. Each round, every fighter respawns with full HP (2× the species HP,
+so rounds last long enough to be fun). A round ends when one team is fully knocked out. The first team to win
+**3 rounds** wins the match. Each round has a 4 s countdown (nobody can move or attack), then up to 150 s of fighting.
+At the time limit, the team with more HP in % wins the round; an exact tie replays the round and nobody scores. Between
+rounds the result shows for 4 s. A knocked-out player watches a living teammate until the next round. The fight
+takes place in a round arena (radius 46 m, ceiling 24 m; Duel: 34 m and 18 m) on a flat, dry spot near the map spawn.
+Leaving the arena pushes you back. There is no friendly fire. Survival stats (hunger, thirst, cold), items,
+the inventory and saving are off in a match.
+
+| Mode | Local Mode | Multiplayer |
+|---|---|---|
+| **5x5 Ranked** | You + 4 NPC allies vs 5 NPC enemies. Species are random for every NPC; teams are drawn fresh each match | Up to 10 players. Teams are balanced on join (5 vs 5 max); the host starts the match (Enter), or a full lobby starts by itself after 6 s |
+| **Duel** | You vs 1 NPC that adapts to your Elo (see below), and inside the match: +0.07 skill each time you win a round, −0.05 each time you lose one | 2 players, 1 vs 1 |
+
+**NPC skill** (0.12 … 1.0) is set by the player's Elo: `0.12 + 0.68 × Elo/3000` up to 3000 Elo, then it climbs to 1.0 at
+10000 Elo. In 5x5 every NPC gets a random ±0.06 on top. Skill controls reaction time (0.65 → 0.08 s), aim error,
+strafing, air chases, charged attacks, dodging, and the damage multiplier (0.7 + 0.45 × skill).
+
+**Elo.** It starts at 0 and never goes below 0. The amount is random in each range:
+
+| Result | 5x5 Ranked (local and MP), Duel (MP) | Duel vs NPC (×0.75) |
+|---|---|---|
+| Win | +30 … +80 | +23 … +60 |
+| Loss | −10 … −86 | −8 … −65 |
+
+Leaving a running match counts as a loss. Elo is stored in `profile.json` (`Elo`, `BestElo`, `RankedWins`,
+`RankedLosses`, `DuelWins`, `DuelLosses`, `LastEloChange`). In multiplayer, each player's own game updates that
+player's Elo when the server reports the end of the match.
+
+**Ranks**
+
+| Elo | Rank (ru) |
+|---|---|
+| 0–100 | Novice (Новичок) |
+| 100–200 | Novice II |
+| 200–300 | Novice III |
+| 300–500 | Silver (Сильвер) |
+| 500–700 | Silver II |
+| 700–800 | Silver III |
+| 800–1000 | Gold (Золото) |
+| 1000–1300 | Gold II |
+| 1300–1600 | Gold III |
+| 1600–2000 | Pro League (Профессиональная Лига) |
+| 2000–2500 | Pro League II |
+| 2500–3000 | Pro League III |
+| 3000–5000 | Grandmaster (Грандмастер) |
+| 5000–7000 | Grandmaster II |
+| 7000–10000 | Grandmaster III |
+| 10000+ | Elite League (Элитная Лига) |
+
+The lower bound belongs to the rank (100 Elo = Novice II). The emblems are `assets/textures/ui/ranks/<id>.png`
+(Texture agent). The result screen counts the Elo change up, shows the new rank, and shows RANK UP / rank lost.
 
 ## Saves
 
@@ -279,4 +342,7 @@ All keys except F1/F3 can be rebound in Settings › Controls.
 | `bigmap=1` | Open the big map |
 | `playerlist=1` | Show the player list |
 | `sendchat=text` / `sendchatat=T` | Send a chat message (through the server in multiplayer) |
+| `mode=ranked5v5\|duel` | With `--scene game` (no `mp=`): start a local NPC match. With `mp=host`: host a 5x5 / Duel server |
+| `matchstart=T` | Host of a match server: start the match at T seconds |
+| `ranked_play=ranked5v5\|duel` | `--scene ranked`: press PLAY on that card at once |
 | `mp=…`, `mpname=…` etc. | Multiplayer flags, see `docs/MULTIPLAYER.md` |

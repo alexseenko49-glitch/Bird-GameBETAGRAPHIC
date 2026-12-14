@@ -510,7 +510,8 @@ namespace BirdGame.Net
             }
         }
 
-        byte[] BuildInfo()
+        /// <summary>The LAN discovery reply (public for tests).</summary>
+        public byte[] BuildInfo()
         {
             using (var ms = new MemoryStream())
             using (var w = new BinaryWriter(ms, Encoding.UTF8))

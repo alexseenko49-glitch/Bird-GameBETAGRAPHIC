@@ -178,6 +178,7 @@ namespace BirdGame.World
                     // grass/fern clumps standing right on the spawn point or a nest hid the bird (all presets): shrink them away.
                     // Render-only: the generated instance list, perches and world hash are unchanged.
                     if (g.Detail && i < li.Count && NearNestOrSpawn(it.X, it.Z, 3.5f)) it.S *= 0.01f;
+                    if (g.Detail && ClearZones.Count > 0 && InClearZone(it.X, it.Z)) it.S *= 0.01f; // arena floor
                     g.M[i] = it.Matrix; g.P[i] = it.Pos;
                     cell.Min.Y = Math.Min(cell.Min.Y, it.Y);
                     cell.Max.Y = Math.Max(cell.Max.Y, it.Y + top * it.S);
@@ -374,6 +375,21 @@ namespace BirdGame.World
                 default: d = far; break;
             }
             return Math.Min(d, far);
+        }
+
+        /// <summary>Render-only zones (x, radius, z) where grass and fern clumps are hidden, e.g. the 5x5 / Duel arena.
+        /// Fill before <see cref="LoadGraphics"/>.</summary>
+        public readonly List<Vector3> ClearZones = new List<Vector3>();
+
+        bool InClearZone(float x, float z)
+        {
+            for (int i = 0; i < ClearZones.Count; i++)
+            {
+                var c = ClearZones[i];
+                float dx = x - c.X, dz = z - c.Z;
+                if (dx * dx + dz * dz < c.Y * c.Y) return true;
+            }
+            return false;
         }
 
         bool NearNestOrSpawn(float x, float z, float rad)

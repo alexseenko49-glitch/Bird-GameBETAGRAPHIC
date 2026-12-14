@@ -62,22 +62,40 @@ It uses only `System.Net.Sockets`; no extra packages.
 
 The host's own actions go straight into the server object (no socket). Clients never run the NPC or item simulation; Esc opens the pause menu, but the world keeps running.
 
-## Wire protocol (version 3)
+## 5x5 Ranked and Duel servers
+
+CREATE SERVER has a **Mode** selector: Free roam / 5x5 Ranked / Duel. A match server forces PvP on and sets max
+players to 10 (5x5) or 2 (Duel). The server list shows a mode tag on each match server.
+
+* The host (`GameServer.Match.cs`) gives each joining player a team (whichever has fewer players) and runs the round
+  flow (`MatchState`: 4 s countdown, fight up to 150 s, 4 s round result, first to 3 rounds, 12 s result screen, then
+  back to the lobby). The host starts a match with **Enter** once both teams have a player; a full lobby starts by
+  itself after 6 s.
+* At the start of every round the server sends a roster: team, "in this round" and a spawn point per player. Each
+  game revives its own bird at its spawn point. Players who join during a match wait for the next round.
+* Attacks are ignored outside the fight phase, by players not in the round, against teammates, and against NPCs.
+  NPC density is halved during a match.
+* A round is lost when every player of a team reports HP 0 / knocked out. At the time limit, HP % decides. A team
+  with no players left forfeits the match.
+* Elo: each game applies its own Elo change (+30…80 / −10…86) when the match ends. Elo is shown in the player list
+  (with team and rank) and sent in `Hello` so everyone sees everyone's rank.
+
+## Wire protocol (version 4)
 
 * **TCP 47777.** Each frame is an `int32` little-endian length (of type + payload), then a 1-byte `MsgType`, then the payload. Frames are at most 512 KB.
 * The first client frame is `Hello`: magic `0x504D4742` ("BGMP"), protocol version, name, bird, cosmetics. The server answers in one of two ways:
-  * `Welcome`: your id, server name, map id, world seed, PvP, max players, time of day, the player list, the item bits and the server ID.
+  * `Welcome`: your id, server name, map id, world seed, PvP, max players, time of day, the player list, the item bits, the server ID and the match mode (0 free roam, 1 5x5 Ranked, 2 Duel).
   * `Reject`: one of `version`, `full` or `protocol`. Duplicate names get a "#2" suffix.
-* Message types: Hello, Welcome, Reject, PlayerJoined, PlayerLeft, PlayerState, PlayerSnapshot, NpcSnapshot, Chat, Attack, Hit, PickupRequest, PickupGranted, ItemState, Shutdown, Ping/Pong (RTT shown in the player list), Goodbye, Respawn.
-* **UDP 47778 discovery.** The client broadcasts `BGDISCOVER` + version to 255.255.255.255 and to loopback. Hosts answer `BGSERVER` with: name, map, players, max, PvP, version, TCP port, host name and the server ID.
-  Version 3 (server IDs) cannot talk to version 2; older servers are listed as incompatible.
+* Message types: Hello, Welcome, Reject, PlayerJoined, PlayerLeft, PlayerState, PlayerSnapshot, NpcSnapshot, Chat, Attack, Hit, PickupRequest, PickupGranted, ItemState, Shutdown, Ping/Pong (RTT shown in the player list), Goodbye, Respawn, MatchState (mode, phase, round, score, round/match winner, round serial, phase time, round-end reason, arena centre/radius/ceiling, roster). Player info carries Elo.
+* **UDP 47778 discovery.** The client broadcasts `BGDISCOVER` + version to 255.255.255.255 and to loopback. Hosts answer `BGSERVER` with: name, map, players, max, PvP, version, TCP port, host name, the server ID and the match mode.
+  Version 4 (match modes, Elo) cannot talk to version 3 or older; older servers are listed as incompatible.
 * Threading: one blocking reader thread per socket. Messages queue into a `ConcurrentQueue` and are applied on the main thread in `GameServer.Tick` / `GameClient.Poll`, so the game state is never touched from another thread.
 
 ## Automation flags (`--set key=value`)
 
 | key | meaning |
 |---|---|
-| `mp=host` | Start `--scene game` as a host (no UI). Optional: `servername=`, `maxplayers=`, `pvp=0`, `port=`, `map=` |
+| `mp=host` | Start `--scene game` as a host (no UI). Optional: `servername=`, `maxplayers=`, `pvp=0`, `port=`, `map=`, `mode=ranked5v5\|duel`, `matchstart=T` (start the match at T s) |
 | `mp=join:IP[:PORT]` | Start `--scene game` as a client of IP:PORT |
 | `mp=join:K7QF-M2XA` | Find the server with this ID on the LAN (up to 4 s), then join it |
 | `serverid=K7QF-M2XA` | Host: use this ID instead of a random one (tests) |
