@@ -105,7 +105,7 @@ namespace BirdGame.Scenes
                 if (_gui.Button(new RectF(r.X, r.Y, r.W, r.H - 16 * s), T(sp.NameKey), sel ? ButtonStyle.Blue : ButtonStyle.Tab, true, 16)) Select(i, true);
                 bool isNew = Array.IndexOf(BirdSpecies.NewIds, sp.Id) >= 0;
                 UiKit.Badge(ui, new Vector2(r.Right - 30 * s, r.Bottom - 10 * s), isNew ? T("select.new") : T("menu.free"), isNew ? new Vector4(0.85f, 0.3f, 0.6f, 1) : new Vector4(0.2f, 0.7f, 0.25f, 1), s, 10);
-                if (!sp.CanFly) UiKit.Badge(ui, new Vector2(r.X + 36 * s, r.Bottom - 10 * s), T("select.ground"), new Vector4(0.75f, 0.45f, 0.15f, 1), s, 10);
+                if (!sp.CanFly) UiKit.Badge(ui, new Vector2(r.X + 36 * s, r.Bottom - 10 * s), T(sp.Id == "penguin" ? "select.swimmer" : "select.ground"), new Vector4(0.75f, 0.45f, 0.15f, 1), s, 10);
             }
             var net = GameApp.Instance.Net;
             if (net != null)

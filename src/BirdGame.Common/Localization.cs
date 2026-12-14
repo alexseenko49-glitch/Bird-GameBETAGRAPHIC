@@ -257,6 +257,7 @@ namespace BirdGame.Common
             { "select.cooldown", new[] { "Cooldown: {0} s", "Перезарядка: {0} с", "Перезаряджання: {0} с" } },
             { "select.drag_hint", new[] { "Drag to rotate  •  ← → to switch", "Тяните, чтобы вращать  •  ← → — сменить", "Тягніть, щоб обертати  •  ← → — змінити" } },
             { "select.ground", new[] { "RUNNER", "БЕГУН", "БІГУН" } },
+            { "select.swimmer", new[] { "SWIMMER", "ПЛОВЕЦ", "ПЛАВЕЦЬ" } },
             { "local.save_info", new[] { "{0}  •  Day {1}  •  {2}", "{0}  •  День {1}  •  {2}", "{0}  •  День {1}  •  {2}" } },
             { "local.no_save", new[] { "No saved game yet", "Сохранений пока нет", "Збережень поки немає" } },
             { "local.offline_note", new[] { "Local Mode runs entirely on this PC. Progress is saved automatically.", "Локальный режим работает полностью на этом ПК. Прогресс сохраняется автоматически.", "Локальний режим працює повністю на цьому ПК. Прогрес зберігається автоматично." } },

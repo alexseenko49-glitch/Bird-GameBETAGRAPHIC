@@ -1,10 +1,13 @@
-# BIRD GAME — BETA GRAPHICS (Version 0.1 Beta)
+# BIRD GAME — BETA FULL (Version 0.2 Beta)
 
 A third-person 3D bird survival game for Windows, written in C# on a small custom engine
 (**BIRD ENGINE**: OpenGL 3.3 via Silk.NET/GLFW, no Unity/Unreal). It ships with a separate
 **BIRD GAME LAUNCHER** (WinForms).
 
-> **Status: beta / prototype.** This is a playable 0.1 beta, not a finished game.
+BETA FULL (0.2) is built on BIRD GAME BETA GRAPHICS (0.1). It adds three maps, combat, LAN multiplayer,
+four new playable birds, the Super graphics preset and a minimap.
+
+> **Status: beta.** This is a playable 0.2 beta, not a finished game.
 > See "Known limitations" below and `WINDOWS_7_COMPATIBILITY.md` for what has and has not been tested.
 
 ## Download
@@ -12,33 +15,42 @@ A third-person 3D bird survival game for Windows, written in C# on a small custo
 Every push builds Windows packages on GitHub Actions:
 **Actions → "Build BIRD GAME (Windows)" → latest run → Artifacts**
 
-- `BirdGame-0.1-beta-win-x64` — 64-bit Windows 7 SP1 / 8 / 8.1 / 10 / 11
-- `BirdGame-0.1-beta-win-x86` — 32-bit Windows
+- `BirdGame-0.2-beta-full-win-x64` — 64-bit Windows 7 SP1 / 8 / 8.1 / 10 / 11
+- `BirdGame-0.2-beta-full-win-x86` — 32-bit Windows
 
-Unzip anywhere and start **`BIRD GAME LAUNCHER.exe`**. The first start runs a short setup
-(language, graphics, audio, system check). Everything runs offline; there is no account.
+Unzip the whole folder anywhere and start **`BIRD GAME LAUNCHER.exe`**. The first start runs a short setup
+(language, graphics, audio, system check). There is no account, and Local Mode works offline.
 
 Requirements: .NET Framework 4.8 (included in Windows 10 1903+ and 11; a free download for
 Windows 7 SP1 / 8.1), a GPU with **OpenGL 3.3** drivers.
 
 ## What is in the game
 
-- **Six free birds**, each with a passive and a Q ability: Parrot (Mimicry / Echo Call),
-  Hummingbird (Lightweight Wings / Quick Dash), Eagle (Sharp Sight / Sky Dive),
-  Raven (Cunning / Shadow Flight), Ostrich (Powerful Legs / Power Sprint, cannot fly),
-  Pigeon (Urban Habit / Air Brake).
-- **Forest Valley** map: forest in the west, winter in the centre (frozen lake, snow),
-  plains in the east.
-- **Survival**: HP, Hunger, Thirst, Stamina, Temperature. Items: berries, water, seeds,
-  acorns, ice crystals, feathers. No sleeping system.
-- **NPC birds**: Blue Jay, Woodpecker, Owl (nocturnal), Robin, Wild Goose, Magpie — they fly,
-  walk, perch, forage, rest, use nests and react to the player and to sounds/voice.
-- **Local chat (T)** and **local voice (V)**: microphone loudness is measured locally so
-  NPC birds react; nothing is sent anywhere.
-- **Shop** with 💎 Diamonds (local, cosmetic only, no real-money purchases).
-- Day/night cycle, region particles (falling leaves, snowfall, pollen, fireflies at night), region ambience, music and sound effects. No dynamic weather system yet.
-- Save/load of local progress, graphics presets Low/Medium/High/Ultra.
-- Multiplayer is **not** available: the button shows "MULTIPLAYER SERVERS ARE NOT OPEN YET."
+- **Three maps** with a map selection screen:
+  - **Forest Valley**, the 0.1 map, unchanged: forest in the west, winter in the centre, plains in the east.
+  - **Snowy Fall**: about 90 % snow-laden forest and 10 % windswept snowy plain, with frozen lakes and streams.
+  - **Endless Forest**: deep forest with ancient giant trees, mossy groves, ferns, streams and hidden meadows.
+- **Ten playable birds, all free.** Each has a passive and a Q ability:
+  - From 0.1: Parrot, Hummingbird, Eagle, Raven, Ostrich, Pigeon.
+  - New in 0.2: **Peregrine Falcon** (Stoop Strike), **Snowy Owl** (Silent Swoop), **Penguin** (Belly Slide; swims, cannot fly)
+    and **Toucan** (Beak Bash).
+- **Bird Attack System**:
+  - **LMB** attacks. On the ground it is a peck combo with a finisher; in the air it is a talon strike, or a dive strike when diving.
+  - **Holding LMB** charges a heavy attack. **RMB** dodges (a hop on the ground, a barrel roll in the air).
+  - Hits can be critical and cause knockback and stun.
+  - Some NPC birds (hawk, crow, magpie and others) attack you on their own; others defend themselves or flee.
+- **NPC birds**: the 0.1 species plus hawk, crow and snow bunting. NPC density is about 1.45× that of 0.1.
+- **Multiplayer (LAN / direct IP)**:
+  - The game looks for servers on your network by itself. If none are found, it offers to create your own.
+  - Your own server runs inside your game on your PC; the players who join do no server work.
+  - The server closes when its creator leaves or turns the PC off.
+  - Text chat, a player list (P) and an optional PvP setting are included. Details: [`docs/MULTIPLAYER.md`](docs/MULTIPLAYER.md).
+- **Minimap** in the top-right or top-left corner (or off), with zoom and rotation options; **M** opens the big map.
+- **Graphics presets** Low / Medium / High / Ultra and the new **Super** preset: 4 shadow cascades, SSAO, light shafts,
+  reflective water and richer clouds. Higher-detail bird models are used on High and above.
+- **Survival**: HP, Hunger, Thirst, Stamina and Temperature.
+- **Shop** with 💎 Diamonds and a redesigned layout. Diamonds are local and cosmetic only; there are no real-money purchases.
+- Day/night cycle, region particles, ambience, map and combat music.
 
 Details: [`docs/GAMEPLAY.md`](docs/GAMEPLAY.md) · Controls: [`CONTROLS.md`](CONTROLS.md)
 
@@ -48,11 +60,12 @@ Details: [`docs/GAMEPLAY.md`](docs/GAMEPLAY.md) · Controls: [`CONTROLS.md`](CON
 |---|---|
 | [`BUILD.md`](BUILD.md) | Building, testing, packaging, running headless |
 | [`CONTROLS.md`](CONTROLS.md) | Keyboard/mouse controls and rebinding |
-| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Engine, game and launcher structure |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Engine, game, maps, multiplayer and launcher structure |
 | [`WINDOWS_7_COMPATIBILITY.md`](WINDOWS_7_COMPATIBILITY.md) | Windows 7 target, test status, checklist |
 | [`ASSET_CREDITS.md`](ASSET_CREDITS.md) | Origin and license of every asset and library |
-| [`docs/GAMEPLAY.md`](docs/GAMEPLAY.md) | Birds, abilities, survival numbers, NPCs, shop |
-| [`docs/GRAPHICS.md`](docs/GRAPHICS.md) | Renderer, presets, shaders |
+| [`docs/GAMEPLAY.md`](docs/GAMEPLAY.md) | Birds, abilities, combat, survival numbers, NPCs, shop |
+| [`docs/MULTIPLAYER.md`](docs/MULTIPLAYER.md) | How hosting, joining and discovery work; ports; limitations |
+| [`docs/GRAPHICS.md`](docs/GRAPHICS.md) | Renderer, presets (incl. Super), shaders |
 | [`docs/MUSIC.md`](docs/MUSIC.md) | Music and sound design |
 | [`docs/TEAM.md`](docs/TEAM.md) | How the work was split between the five agents |
 
@@ -70,22 +83,45 @@ See `BUILD.md` for the Windows package and Linux development runs.
 
 ## Screenshots
 
-Taken from the running game (Linux developer build, Mesa software OpenGL, 1280×720, Medium preset).
-All screenshots: [`screenshots/final/`](screenshots/final).
+These are taken from the running game: a Linux developer build with Mesa software OpenGL, mostly the High preset.
+All 0.2 screenshots are in [`screenshots/final_0.2/`](screenshots/final_0.2), and the multiplayer test screenshots are in
+[`screenshots/multiplayer/`](screenshots/multiplayer). The 0.1 set is in [`screenshots/final/`](screenshots/final).
 
 | | |
 |---|---|
-| ![Main menu](screenshots/final/01_main_menu.jpg) | ![Bird selection](screenshots/final/04_bird_select.jpg) |
-| ![Forest](screenshots/final/05_gameplay_forest.jpg) | ![Winter](screenshots/final/06_gameplay_winter_eagle.jpg) |
-| ![Plains](screenshots/final/07_gameplay_plains_ostrich.jpg) | ![Shop](screenshots/final/11_shop.jpg) |
+| ![Main menu](screenshots/final_0.2/01_main_menu.jpg) | ![Map selection](screenshots/final_0.2/02_map_select.jpg) |
+| ![Snowy Fall](screenshots/final_0.2/04_snowy_fall_snowy_owl.jpg) | ![Endless Forest](screenshots/final_0.2/05_endless_forest_toucan.jpg) |
+| ![Combat](screenshots/final_0.2/07_combat_npc_attack.jpg) | ![Big map](screenshots/final_0.2/08_big_map.jpg) |
+| ![Server browser](screenshots/final_0.2/12_server_browser_lan.jpg) | ![Shop](screenshots/final_0.2/09_shop.jpg) |
 
-## Known limitations (0.1 Beta)
+## Multiplayer test (what was actually checked)
+
+Two real game processes were run on one Linux machine (software OpenGL), with these results:
+
+- The host started a server and the client joined. Both saw each other at the correct positions; positions were logged with `--set netlog=1`.
+- Chat went both ways, and the player list showed 2 players without duplicates.
+- PvP hits landed in both directions with damage and knockback.
+- When the host quit normally, the client showed "The host left the game — the server was closed".
+- When the host process was killed abruptly, the client showed "The connection was lost".
+- The Server Browser found the host by LAN discovery. Joining was done with **real mouse clicks**: server row, JOIN, pick a bird, START.
+- After the host disappeared, the browser showed "No servers found" with **Create your own server**. Creating a server by clicks worked too.
+
+Two PCs on a real network and Windows Firewall have **not** been tested yet. The Windows CI also runs a host and a client
+`BirdGame.exe` over loopback (informational; see `smoke_log.txt` in the CI artifact).
+
+## Known limitations (0.2 Beta)
 
 - **Windows 7 / 8 / 10 / 11 on real hardware is not tested yet.** CI builds and smoke-tests on Windows Server 2022 with a
   software OpenGL driver only. See `WINDOWS_7_COMPATIBILITY.md`.
+- **Multiplayer**:
+  - It works on a local network or by direct IP only. There is no internet server list, NAT traversal or relay; internet play
+    needs the host to forward TCP port 47777.
+  - There is no encryption or account system, and no host migration.
+  - Windows Firewall will ask the host to allow the game.
+- **Performance on real GPUs is unmeasured.** All frame times come from a CPU software renderer. Super is meant for strong GPUs.
+- **Music and sound** are original, fully synthesised by code, and have not been listened to or mixed by ear (`docs/MUSIC.md`).
 - **Audio output and microphone** (NAudio WinMM) have not been tested on real Windows hardware.
-- **Music** is original but fully synthesised by code; it is demo quality and has not been mixed by ear (`docs/MUSIC.md`).
-- **Performance on real GPUs is unmeasured**; all frame times so far come from a CPU software renderer.
-- Visual rough edges: snowy pines look layered up close, folded wings are messy at close range, birds can fly through foliage
-  (collision is trunks/rocks only), no dropdown widget in settings.
-- Multiplayer and transmitted voice chat do not exist (by design for this beta).
+- **Visual rough edges**:
+  - Birds can fly through foliage (collision is trunks and rocks only).
+  - Snowy Fall's frozen streams have straight edges.
+- Voice is never transmitted; the microphone only makes NPC birds react locally.

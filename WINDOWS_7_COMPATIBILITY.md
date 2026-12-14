@@ -1,20 +1,30 @@
 # Windows 7 compatibility
 
-Windows 7 SP1 is the **first** compatibility target of BIRD GAME BETA GRAPHICS. This document lists every
+Windows 7 SP1 is the **first** compatibility target of BIRD GAME (0.1 BETA GRAPHICS and 0.2 BETA FULL). This document lists every
 decision taken for it, what has been verified, and — honestly — what has **not** been verified yet.
 
-## Verification status (Version 0.1 Beta)
+## Verification status (Version 0.2 Beta)
 
 | Platform | Status |
 |---|---|
 | Windows 7 SP1 (x86 / x64) | **NOT TESTED YET.** No Windows 7 machine or VM was available to the development team. Compatibility is designed for (see below) but unverified. |
 | Windows 8 / 8.1 | **NOT TESTED YET.** |
 | Windows 10 | **NOT TESTED on a real PC.** |
-| Windows Server 2022 (GitHub Actions `windows-2022`, Windows 10/11 code base) | **Verified in CI:** build (net48 x64/x86 + launcher), 52 unit tests, packaging, and a runtime smoke test with Mesa software OpenGL (GL probe, main menu, bird selection and gameplay start and exit cleanly; launcher screens render). Screenshots are in the run's `ci-test-results-and-screenshots` artifact. No sound card and no real GPU in CI. |
+| Windows Server 2022 (GitHub Actions `windows-2022`, Windows 10/11 code base) | **Verified in CI:** build (net48 x64/x86 + launcher), the unit tests (80 in 0.2), packaging, and a runtime smoke test with Mesa software OpenGL (GL probe, main menu, bird selection and gameplay start and exit cleanly; launcher screens render). Screenshots are in the run's `ci-test-results-and-screenshots` artifact. No sound card and no real GPU in CI. |
 | Linux (Ubuntu 24.04, Mesa llvmpipe, net8.0 developer build) | Game runs; all development screenshots were taken here. |
 
 A successful build on modern Windows does **not** prove Windows 7 runtime compatibility. Before calling the game
 Windows 7 compatible, run the checklist at the end of this document on a real Windows 7 SP1 PC or VM.
+
+## 0.2 notes for Windows 7
+
+* **Multiplayer** uses only `System.Net.Sockets` (TCP + UDP broadcast), available in .NET Framework 4.8 on Windows 7 SP1. When a
+  player creates a server, Windows Firewall may ask whether BirdGame.exe may accept connections: allow it for **private networks**,
+  otherwise other PCs cannot see or join the server. Two game processes talking over loopback were tested on Linux; the Windows CI
+  smoke test also starts a host and a client `BirdGame.exe` (see the run's `smoke_log.txt`, line `MULTIPLAYER SMOKE`).
+* **Super** graphics (4 shadow cascades at 3072 px, SSAO, light shafts, SSR water) is meant for strong desktop GPUs. On typical
+  Windows 7-era hardware use Low or Medium; the launcher's system check still recommends a preset.
+* Package size grew to about 110 MB unpacked (new textures and music).
 
 ## Design decisions for Windows 7
 
