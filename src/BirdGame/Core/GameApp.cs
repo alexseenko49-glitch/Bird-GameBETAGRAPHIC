@@ -23,6 +23,8 @@ namespace BirdGame.Core
         public string SelectedMap = "forest_valley";
         /// <summary>Multiplayer plan for the next GameScene (null = Local Mode). Set by the host screen / server browser / --set mp=...</summary>
         public NetLaunch Net;
+        /// <summary>Local Mode game mode for the next GameScene: free roam, or a 5x5 Ranked / Duel match against NPC fighters.</summary>
+        public MatchMode LocalMatch = MatchMode.FreeRoam;
         int _shotIndex;
         double _startTime;
         bool _firstScene = true;
@@ -35,6 +37,7 @@ namespace BirdGame.Core
             string map = args.Get("map");
             if (map != null && MapCatalog.Exists(map)) SelectedMap = map;
             Net = NetLaunch.FromArgs(args, engine.Settings.Multiplayer, SelectedMap);
+            if (Net == null) LocalMatch = NetLaunch.ParseMode(args.Get("mode"));
         }
 
         /// <summary>Local player name for multiplayer (settings → profile-free fallback).</summary>
@@ -66,7 +69,8 @@ namespace BirdGame.Core
             {
                 case "local": Net = null; return new LocalModeScene();
                 case "select": return new BirdSelectScene();
-                case "mapselect": Net = null; return CreateMapSelect("select");
+                case "mapselect": Net = null; LocalMatch = MatchMode.FreeRoam; return CreateMapSelect("select");
+                case "ranked": Net = null; return new RankedScene();
                 case "servers": Net = null; return new ServerBrowserScene();
                 case "host": return new HostSetupScene();
                 case "game":

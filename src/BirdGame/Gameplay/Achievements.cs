@@ -43,6 +43,11 @@ namespace BirdGame.Gameplay
             new AchievementDef { Id = "dive_bomber", Stat = "dive_hits", Target = 5, Reward = 15 },
             new AchievementDef { Id = "dodge_master", Stat = "dodges", Target = 25, Reward = 10 },
             new AchievementDef { Id = "pvp_first", Stat = "pvp_knockouts", Target = 1, Reward = 15 },
+            // ---- 0.2.2: 5x5 Ranked / Duel ----
+            new AchievementDef { Id = "ranked_first_win", Stat = "matches_won", Target = 1, Reward = 20 },
+            new AchievementDef { Id = "ranked_wins_10", Stat = "matches_won", Target = 10, Reward = 50 },
+            new AchievementDef { Id = "duel_first_win", Stat = "duels_won", Target = 1, Reward = 15 },
+            new AchievementDef { Id = "rank_gold", Stat = "best_elo", Target = 800, Reward = 40 },
         };
 
         public readonly PlayerProfile Profile;

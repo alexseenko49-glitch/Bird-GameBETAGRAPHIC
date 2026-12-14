@@ -159,3 +159,16 @@ generator and the same seeds at **2× raster scale** (`texgen.core.K = 2`). `--o
 In total there are 41 files, about 113 MB; the largest single file is `feather_normal_hi@hd.png` (16 MB).
 `python3 tools/textures/preview_sheet.py --hd-only` writes `screenshots/textures_hd_contact_sheet.png`,
 which shows each normal map next to its @hd version: the same region, at the same on-screen scale.
+
+## Ranked / Duel UI art (`texgen/ui_ranked.py`)
+
+`python3 tools/textures/generate_textures.py --only ui/ranks --only ui/modes`, then
+`python3 tools/textures/preview_sheet.py --ranked` to write `screenshots/ranked_assets_sheet.png`.
+The art contains no text.
+
+| File | Size | Notes |
+|---|---|---|
+| `ui/ranks/{novice,silver,gold,pro,grandmaster}_{1,2,3}.png`, `ui/ranks/elite.png` | 256² RGBA | Rank emblems, centred, with at least about 12 px of margin. Each family has its own shape and material: a bronze and wood badge with a feather; a silver winged shield; a gold winged shield with an eagle and a gem; a purple crest with a gold laurel and a sapphire; a crimson and black crest with black eagle wings and a crown; and the iridescent elite phoenix crest with an aura and a crown. The tier is shown by 1, 2 or 3 stars under the emblem, and tier III also gets extra ornament. |
+| `ui/modes/ranked5v5.jpg`, `ui/modes/duel.jpg` | 640×360 JPEG q92 | Mode cards. The bottom 35 % is darkened for the title and Elo text. |
+| `ui/modes/{icon_ranked,icon_duel,elo,team_blue,team_red,crown}.png` | 64² RGBA | HUD icons in the same style as `ui/net`. |
+| `ui/modes/{round_win,round_empty}.png` | 32² RGBA | Round pips: a filled gold pip, and an empty dark ring with a light outline. |

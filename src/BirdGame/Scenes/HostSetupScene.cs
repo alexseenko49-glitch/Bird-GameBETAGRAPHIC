@@ -24,6 +24,8 @@ namespace BirdGame.Scenes
         string _name = "", _port = "";
         int _maxIndex;
         bool _pvp = true;
+        int _modeIndex;   // 0 free roam, 1 5x5 Ranked, 2 Duel
+        static readonly MatchMode[] Modes = { MatchMode.FreeRoam, MatchMode.Ranked5v5, MatchMode.Duel };
         static readonly string[] MaxOptions = { "2", "3", "4", "5", "6", "8", "10", "12", "16" };
 
         static string T(string k) { return Localization.T(k); }
@@ -39,7 +41,7 @@ namespace BirdGame.Scenes
             _port = (ms.Port > 0 ? ms.Port : NetProtocol.DefaultPort).ToString(CultureInfo.InvariantCulture);
             _maxIndex = Math.Max(0, Array.IndexOf(MaxOptions, ms.MaxPlayers.ToString(CultureInfo.InvariantCulture)));
             if (Array.IndexOf(MaxOptions, ms.MaxPlayers.ToString(CultureInfo.InvariantCulture)) < 0) _maxIndex = Array.IndexOf(MaxOptions, "8");
-            if (app.Net != null && app.Net.Host) { _name = app.Net.Server.Name; _pvp = app.Net.Server.Pvp; }
+            if (app.Net != null && app.Net.Host) { _name = app.Net.Server.Name; _pvp = app.Net.Server.Pvp; _modeIndex = Math.Max(0, Array.IndexOf(Modes, app.Net.Server.Mode)); }
             Engine.Input.CursorLocked = false;
             Engine.Audio.PlayMusic("music/multiplayer", 2f);
         }
@@ -63,12 +65,15 @@ namespace BirdGame.Scenes
             int port;
             if (!int.TryParse(_port, NumberStyles.Integer, CultureInfo.InvariantCulture, out port) || port < 1024 || port > 65535) port = NetProtocol.DefaultPort;
             int max = int.Parse(MaxOptions[_maxIndex], CultureInfo.InvariantCulture);
+            var mode = Modes[_modeIndex];
             var app = GameApp.Instance;
             var ms = Engine.Settings.Multiplayer;
             ms.ServerName = NetProtocol.CleanName(_name, NetProtocol.MaxServerNameLength, "Bird Server");
-            ms.MaxPlayers = max; ms.Port = port;
+            if (mode == MatchMode.FreeRoam) ms.MaxPlayers = max;
+            ms.Port = port;
             app.SaveSettings();
-            app.Net = NetLaunch.HostServer(ms.ServerName, app.SelectedMap, max, _pvp, port);
+            if (mode != MatchMode.FreeRoam) max = MatchState.TeamSize(mode) * 2;
+            app.Net = NetLaunch.HostServer(ms.ServerName, app.SelectedMap, max, _pvp || mode != MatchMode.FreeRoam, port, mode);
             GameApp.Go("select");
         }
 
@@ -81,7 +86,7 @@ namespace BirdGame.Scenes
             _gui.Begin(dt);
             UiKit.Title(ui, T("net.create_server"), W, s);
 
-            var panel = new RectF(60 * s, 100 * s, 620 * s, 500 * s);
+            var panel = new RectF(60 * s, 100 * s, 620 * s, 560 * s);
             _gui.Panel(panel, T("net.host_settings"));
             float x = panel.X + 30 * s, w = panel.W - 60 * s, y = panel.Y + 66 * s;
 
@@ -94,10 +99,19 @@ namespace BirdGame.Scenes
             ui.DrawText(T("net.server_name"), new Vector2(x, y + 9 * s), 15 * s, Vector4.One, TextAlign.Left, true);
             _gui.TextField(new RectF(x + 200 * s, y, w - 200 * s, 38 * s), "sname", ref _name, "Bird Server");
             y += 54 * s;
-            _maxIndex = _gui.Selector(new RectF(x, y, w, 42 * s), T("net.max_players"), _maxIndex, MaxOptions);
+            _modeIndex = _gui.Selector(new RectF(x, y, w, 42 * s), T("host.mode"), _modeIndex, new[] { T("mode.free_roam"), T("mode.ranked5v5"), T("mode.duel") });
             y += 54 * s;
-            _pvp = _gui.Toggle(new RectF(x, y, w, 42 * s), T("net.pvp"), _pvp);
-            y += 54 * s;
+            if (Modes[_modeIndex] == MatchMode.FreeRoam)
+            {
+                _maxIndex = _gui.Selector(new RectF(x, y, w, 42 * s), T("net.max_players"), _maxIndex, MaxOptions);
+                y += 54 * s;
+                _pvp = _gui.Toggle(new RectF(x, y, w, 42 * s), T("net.pvp"), _pvp);
+                y += 54 * s;
+            }
+            else
+            {
+                y += UiKit.Paragraph(ui, T("host.mode_note"), new Vector2(x, y + 4 * s), 14 * s, w, new Vector4(1f, 0.9f, 0.6f, 1f)) + 22 * s;
+            }
             ui.DrawText(T("net.port"), new Vector2(x, y + 9 * s), 15 * s, Vector4.One, TextAlign.Left, true);
             _gui.TextField(new RectF(x + 200 * s, y, 140 * s, 38 * s), "port", ref _port, NetProtocol.DefaultPort.ToString(CultureInfo.InvariantCulture));
             y += 56 * s;

@@ -85,6 +85,12 @@ namespace BirdGame.Net
         public string ServerName { get; private set; }
         /// <summary>The server's random ID ("K7QF-M2XA"), from Welcome.</summary>
         public string ServerId { get; private set; } = "";
+        /// <summary>Game mode of the server (from Welcome).</summary>
+        public MatchMode Mode { get; private set; }
+        /// <summary>Latest match state from the host (5x5 Ranked / Duel), null before the first one.</summary>
+        public NetMatchInfo Match { get; private set; }
+        /// <summary>A MatchState message arrived since the last Poll.</summary>
+        public bool MatchUpdated { get; private set; }
         public string MapId { get; private set; }
         public int Seed { get; private set; }
         public bool Pvp { get; private set; }
@@ -186,6 +192,7 @@ namespace BirdGame.Net
                     }
                     ReadItemBits(r);
                     ServerId = r.ReadString();
+                    Mode = (MatchMode)r.ReadByte();
                 }
                 _me.Id = LocalId;
                 Status = ClientStatus.Connected;
@@ -220,7 +227,7 @@ namespace BirdGame.Net
         public void Poll(float dt)
         {
             NewChat.Clear(); Hits.Clear(); Joined.Clear(); Left.Clear(); Pickups.Clear();
-            NpcsUpdated = false; ItemsUpdated = false; TimeUpdated = false;
+            NpcsUpdated = false; ItemsUpdated = false; TimeUpdated = false; MatchUpdated = false;
             byte[] f;
             int guard = 0;
             while (guard++ < 4000 && _inbox.TryDequeue(out f))
@@ -305,6 +312,7 @@ namespace BirdGame.Net
                             break;
                         }
                     case MsgType.ItemState: ReadItemBits(r); break;
+                    case MsgType.MatchState: Match = NetMatchInfo.Read(r); MatchUpdated = true; break;
                     case MsgType.Pong:
                         {
                             long stamp = r.ReadInt64();
@@ -379,6 +387,7 @@ namespace BirdGame.Net
         public string Id = "";
         public int Players, MaxPlayers, Version;
         public bool Pvp;
+        public MatchMode Mode;
         public int PingMs;
         public bool Compatible { get { return Version == NetProtocol.Version; } }
         public bool Full { get { return Players >= MaxPlayers; } }
@@ -502,6 +511,7 @@ namespace BirdGame.Net
                     s.Players = r.ReadInt32(); s.MaxPlayers = r.ReadInt32(); s.Port = r.ReadInt32(); s.Pvp = r.ReadBoolean();
                     s.HostName = r.ReadString();
                     if (r.BaseStream.Position < r.BaseStream.Length) s.Id = r.ReadString(); // 0.2 protocol 2 servers have no ID (shown as incompatible)
+                    if (r.BaseStream.Position < r.BaseStream.Length) s.Mode = (MatchMode)r.ReadByte(); // protocol 4: game mode
                     return s;
                 }
             }

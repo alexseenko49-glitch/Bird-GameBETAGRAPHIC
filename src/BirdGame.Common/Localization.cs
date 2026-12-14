@@ -67,6 +67,7 @@ namespace BirdGame.Common
             yield return new KeyValuePair<string, Dictionary<string, string[]>>("gameplay", GameplayTable());
             yield return new KeyValuePair<string, Dictionary<string, string[]>>("graphics", GraphicsTable());
             yield return new KeyValuePair<string, Dictionary<string, string[]>>("world", WorldTable());
+            yield return new KeyValuePair<string, Dictionary<string, string[]>>("ranked", RankedTable());
         }
 
         static Dictionary<string, string[]> BaseTable() { return new Dictionary<string, string[]>

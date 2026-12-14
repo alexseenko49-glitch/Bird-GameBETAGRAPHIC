@@ -168,6 +168,15 @@ namespace BirdGame.Scenes
                     ui.FillRoundedRect(tr, 6 * s, new Vector4(0.05f, 0.12f, 0.28f, 0.75f));
                     ui.DrawText(tag, new Vector2(tr.X + 6 * s, tr.Y + 3 * s), 12 * s, new Vector4(1f, 0.86f, 0.4f, 1), TextAlign.Left, true);
                 }
+                if (sv.Mode != BirdGame.Gameplay.MatchMode.FreeRoam)
+                {
+                    // mode tag (5x5 Ranked / Duel) at the right end of the name column
+                    string mt = T(sv.Mode == BirdGame.Gameplay.MatchMode.Duel ? "mode.duel" : "mode.ranked5v5");
+                    float mw = ui.MeasureText(mt, 12 * s, true).X + 12 * s;
+                    var mr = new RectF(panel.X + 318 * s - mw, r.Y + 30 * s, mw, 18 * s);
+                    ui.FillRoundedRect(mr, 6 * s, sv.Mode == BirdGame.Gameplay.MatchMode.Duel ? new Vector4(0.55f, 0.12f, 0.12f, 0.85f) : new Vector4(0.45f, 0.3f, 0.05f, 0.85f));
+                    ui.DrawText(mt, new Vector2(mr.X + 6 * s, mr.Y + 2 * s), 12 * s, Vector4.One, TextAlign.Left, true);
+                }
                 string sub = (sv.HostName != "" ? "★ " + sv.HostName + "  •  " : "") + sv.Endpoint + (sv.Pvp ? "  •  " + T("net.pvp_on") : "  •  " + T("net.pvp_off"));
                 if (!sv.Compatible) sub = T("net.incompatible") + "  •  " + sub;
                 ui.DrawText(sub, new Vector2(r.X + 12 * s, r.Y + 30 * s), 12 * s, Gui.TextDim, TextAlign.Left, false);

@@ -57,7 +57,7 @@ namespace BirdGame.Scenes
             _gui.Interactive = !_confirmNew;
 
             UiKit.Title(ui, _asMainMenu ? GameInfo.ReleaseTitle : T("menu.local_mode"), W, s);
-            var panel = new RectF(70 * s, 110 * s, 440 * s, (_asMainMenu ? 540 : 420) * s);
+            var panel = new RectF(70 * s, 110 * s, 440 * s, (_asMainMenu ? 600 : 480) * s);
             _gui.Panel(panel, _asMainMenu ? T("menu.local_mode") : T("hud.forest_valley"));
             float x = panel.X + 30 * s, bw = panel.W - 60 * s, y = panel.Y + 66 * s;
 
@@ -82,7 +82,10 @@ namespace BirdGame.Scenes
             {
                 if (_save != null) _confirmNew = true; else GameApp.Go("mapselect");
             }
-            y += 74 * s;
+            y += 64 * s;
+            // 5x5 RANKED / DUEL against NPCs
+            if (_gui.Button(new RectF(x, y, bw, 50 * s), T("menu.ranked"), ButtonStyle.Blue)) GameApp.Go("ranked");
+            y += 66 * s;
             if (_asMainMenu)
             {
                 if (_gui.Button(new RectF(x, y, bw, 50 * s), T("menu.shop"))) GameApp.Go("shop");

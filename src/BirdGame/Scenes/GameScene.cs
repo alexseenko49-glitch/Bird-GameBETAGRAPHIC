@@ -30,7 +30,7 @@ namespace BirdGame.Scenes
         public static GameScene NewGame(string bird) { return new GameScene(bird, null); }
         public static GameScene FromSave(SaveGame save) { return new GameScene(save.Bird, save); }
 
-        enum Overlay { None, Inventory, Chat, Pause, Settings, Dead, Disconnected }
+        enum Overlay { None, Inventory, Chat, Pause, Settings, Dead, Disconnected, MatchResult }
 
         public const float AutosaveInterval = 120f;
         public const int SaveSlot = 1;
@@ -118,6 +118,7 @@ namespace BirdGame.Scenes
             _mapId = save != null ? (MapCatalog.Exists(save.Map) ? save.Map : MapCatalog.DefaultMapId) : app.SelectedMap;
             _net = save == null ? app.Net : null;
             if (_net != null && _net.Host) _mapId = _net.Server.MapId;
+            _mode = save != null ? MatchMode.FreeRoam : _net != null ? (_net.Host ? _net.Server.Mode : MatchMode.FreeRoam) : app.LocalMatch;
         }
 
         GameArgs Args { get { return GameApp.Instance.Args; } }
@@ -136,6 +137,7 @@ namespace BirdGame.Scenes
             var e = Engine;
             int seed = (MapCatalog.Get(_mapId) ?? MapCatalog.All[0]).DefaultSeed;
             NetPrepare(ref _mapId, ref seed); // host: start the server; client: connect and get the host's map + seed
+            if (_client != null) _mode = _client.Mode;
             _mapInfo = MapCatalog.Get(_mapId) ?? MapCatalog.All[0];
             _mapId = _mapInfo.Id;
             _valley = MapCatalog.Create(_mapId, seed);
@@ -211,6 +213,7 @@ namespace BirdGame.Scenes
             // NPCs: Local Mode density follows the effects quality; multiplayer always uses 1.0 so host and clients spawn the same birds
             int fx = Engine.Settings.Graphics.EffectsQuality;
             float density = Multiplayer ? 1f : fx == 0 ? 0.75f : fx >= 2 ? 1.2f : 1f;
+            if (InMatch) density *= 0.5f; // a match: fewer ambient birds (they ignore the fight)
             int npcSeed = _mapId == MapCatalog.DefaultMapId && !Multiplayer ? 4242 : seed + 7;
             _npcs = new NpcManager(new ValleyNpcWorld(_valley), npcSeed, density, _mapInfo.NpcSpecies);
             _npcAnims = new BirdAnimator[_npcs.Birds.Count];
@@ -246,12 +249,13 @@ namespace BirdGame.Scenes
 
             InitCombat();
             NetAttach();
+            InitMatch();
             ApplyAutomation();
             _tpc.Update(0.016f, Vector2.Zero, 0, _player.Position, _player.Yaw, _player.Airborne, 0, _valley.GetGroundHeight);
             _tpc.Snap();
             InitAudio();
             _loaded = true;
-            Log.Info("Gameplay loaded: map=" + _mapId + " bird=" + _birdId + " npcs=" + _npcs.Birds.Count + " items=" + _items.Points.Count + (_net != null ? " net=" + _net.Describe() : ""));
+            Log.Info("Gameplay loaded: map=" + _mapId + " bird=" + _birdId + (InMatch ? " mode=" + _mode : "") + " npcs=" + _npcs.Birds.Count + " items=" + _items.Points.Count + (_net != null ? " net=" + _net.Describe() : ""));
         }
 
         // ================= automation (--set key=value, see docs/GAMEPLAY.md) =================
@@ -358,7 +362,7 @@ namespace BirdGame.Scenes
 
         void SaveNow(bool showToast)
         {
-            if (!_loaded || _player.Stats.IsDead || Multiplayer || _net != null) return; // multiplayer never touches the Local Mode save
+            if (!_loaded || _player.Stats.IsDead || Multiplayer || _net != null || InMatch) return; // multiplayer and matches never touch the Local Mode save
             try
             {
                 BuildSave().Save(SaveSlot);
@@ -383,6 +387,7 @@ namespace BirdGame.Scenes
                 foreach (var v in _npcVisuals.Values) v.Dispose();
                 if (!ItemMeshes.UsingModelAgentMeshes) foreach (var m in _itemMeshes) m.Dispose();
                 _ringMesh.Dispose();
+                DisposeMatch();
             }
             else ShutdownNet();
             Engine.Input.CursorLocked = false;
@@ -443,12 +448,14 @@ namespace BirdGame.Scenes
             var input = Engine.Input;
 
             // ---------- overlay keys ----------
-            if (_player.Stats.IsDead && _overlay != Overlay.Dead) EnterDeath();
+            if (_player.Stats.IsDead && _overlay != Overlay.Dead && !InMatch) EnterDeath();
+            if (InMatch && _player.Stats.IsDead && _overlay == Overlay.Inventory) CloseOverlay();
             switch (_overlay)
             {
                 case Overlay.None:
                     if (input.ActionPressed("Pause")) OpenOverlay(Overlay.Pause);
-                    else if (input.ActionPressed("Inventory")) OpenOverlay(Overlay.Inventory);
+                    else if (input.ActionPressed("Inventory") && !InMatch) OpenOverlay(Overlay.Inventory);
+                    else if (InMatch && _server != null && input.WasPressed(Key.Enter) && _server.CanStartMatch) _server.StartMatch();
                     else if (input.ActionPressed("Chat")) { OpenOverlay(Overlay.Chat); _chatText = ""; _chatJustOpened = true; }
                     else if (input.WasPressed(Key.F3)) _debug = !_debug;
                     else if (input.WasPressed(Key.F1)) _hudVisible = !_hudVisible;
@@ -465,6 +472,9 @@ namespace BirdGame.Scenes
                     break;
                 case Overlay.Settings:
                     if (input.ActionPressed("Pause") && !_settings.CapturingKey) { _settings.Close(); _overlay = Overlay.Pause; }
+                    break;
+                case Overlay.MatchResult:
+                    if (!LocalNpcMatch && MatchSt.Phase == MatchPhase.Waiting) CloseOverlay(); // the host opened the lobby again
                     break;
             }
             SetCursorLock(_overlay == Overlay.None);
@@ -484,7 +494,7 @@ namespace BirdGame.Scenes
             _toasts.Update(dt);
 
             // ---------- player input ----------
-            bool control = _overlay == Overlay.None && !_player.Stats.IsDead;
+            bool control = _overlay == Overlay.None && !_player.Stats.IsDead && !MatchFrozen && (!InMatch || !Multiplayer || MatchSt.Phase == MatchPhase.Waiting || MeInRound);
             var pin = new PlayerInput { CameraYaw = _tpc.Yaw };
             if (control)
             {
@@ -500,7 +510,8 @@ namespace BirdGame.Scenes
             _player.Update(dt, pin);
             HandlePlayerEvents();
             UpdateCombatPost(dt);
-            if (control) HandleInteraction(input);
+            if (control && !InMatch) HandleInteraction(input);
+            UpdateMatch(dt);
             UpdateVoice(control && input.ActionDown("Voice"), control && input.ActionPressed("Voice"));
 
             // ---------- survival ----------
@@ -519,7 +530,7 @@ namespace BirdGame.Scenes
                 Exerting = _player.Flapping || _player.Boosting || _player.Sprinting,
                 InWater = _player.State == MoveState.Swim || _player.Wading,
             };
-            _player.Stats.Update(dt, ctx);
+            if (!InMatch) _player.Stats.Update(dt, ctx); // a match has no hunger / thirst / cold
 
             // ---------- clock / regions / stats ----------
             if (_clock.JustNightfall) { _aliveSinceNightfall = true; _toasts.Add(T("hud.nightfall"), T("hud.nightfall_sub"), 4f, new Vector4(0.6f, 0.75f, 1f, 1)); }
@@ -550,7 +561,7 @@ namespace BirdGame.Scenes
             };
             if (_client == null)
             {
-                nctx.Targets = BuildNpcTargets(visibility);
+                nctx.Targets = InMatch ? (IList<NpcTarget>)new List<NpcTarget>() : BuildNpcTargets(visibility);
                 _npcs.Update(dt, nctx);
                 HandleNpcHits();
                 if (_npcs.AttackingCount > 0)
@@ -592,7 +603,10 @@ namespace BirdGame.Scenes
                 look = new Vector2(input.MouseDelta.X * sens, input.MouseDelta.Y * sens * (c.InvertY ? -1f : 1f));
             }
             float speed = _player.Airborne ? _player.AirSpeed : _player.HorizontalSpeed;
-            _tpc.Update(dt, look, _overlay == Overlay.None ? input.Scroll : 0f, _player.Position, _player.Yaw, _player.Airborne, speed, _valley.GetGroundHeight);
+            Vector3 camAt = _player.Position; float camYaw = _player.Yaw; bool camAir = _player.Airborne;
+            if (SpectateTarget(out camAt, out camYaw, out camAir)) speed = 0f; // knocked out in a match: watch a teammate
+            else { camAt = _player.Position; camYaw = _player.Yaw; camAir = _player.Airborne; }
+            _tpc.Update(dt, look, _overlay == Overlay.None ? input.Scroll : 0f, camAt, camYaw, camAir, speed, _valley.GetGroundHeight);
             _cam.FovDegrees = Engine.Settings.Graphics.FieldOfView + Math.Min(12f, Math.Max(0, speed - 12f) * 0.5f);
             _cam.Near = 0.05f;
             _cam.Far = Engine.Settings.Graphics.ViewDistance;
@@ -928,6 +942,7 @@ namespace BirdGame.Scenes
             _valley.Render(r, _cam, _time);
             DrawPlayer(r);
             DrawRemotePlayers(r);
+            DrawFighters(r);
             DrawNpcs(r, dt);
             DrawItems(r);
             r.End();

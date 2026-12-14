@@ -194,6 +194,12 @@ namespace BirdGame.Scenes
         bool AnyTargetNear(Vector3 pos, float radius)
         {
             float r2 = radius * radius;
+            if (InMatch)
+            {
+                if (LocalNpcMatch) { foreach (var f in _arena.Fighters) if (f.Team != _meF.Team && f.Alive && Vector3.DistanceSquared(f.Body.Position, pos) < r2) return true; return false; }
+                foreach (var rp in RemotePlayers()) if (TeamOfId(rp.Info.Id) != MyTeam && Vector3.DistanceSquared(rp.Latest.Position, pos) < r2) return true;
+                return false;
+            }
             foreach (var b in _npcs.Birds)
                 if (!b.KnockedOut && NpcVisibleNet(b.Index) && Vector3.DistanceSquared(b.Position, pos) < r2) return true;
             foreach (var rp in RemotePlayers())
@@ -228,6 +234,14 @@ namespace BirdGame.Scenes
             if (heavy) _shake = Math.Max(_shake, 0.25f);
             _ach.Add("attacks", 1);
 
+            if (LocalNpcMatch)
+            {
+                // Local 5x5 / Duel: resolve against the enemy NPC fighters (no friendly fire)
+                _hitBuf.Clear();
+                if (MatchFight) _arena.Attack(_meF, a, pos, fwd, _hitBuf);
+                for (int i = 0; i < _hitBuf.Count; i++) { OnHit(_hitBuf[i]); KillFeed(_hitBuf[i]); }
+                return;
+            }
             if (_server != null) { _server.HostAttack(a, pos, fwd, _species.Radius); return; }
             if (_client != null) { _client.SendAttack(a, pos, fwd, _species.Radius); return; }
             // Local Mode: resolve right here
@@ -272,7 +286,11 @@ namespace BirdGame.Scenes
                 {
                     _knockouts++;
                     AddRun("knockouts", 1);
-                    if (h.TargetIsPlayer) _ach.Add("pvp_knockouts", 1);
+                    if (h.TargetIsPlayer)
+                    {
+                        if (InMatch) _toasts.Add(Localization.Format("hud.knocked_out_npc", FighterName(h.TargetId)), null, 2.5f, new Vector4(1f, 0.85f, 0.4f, 1));
+                        if (!LocalNpcMatch) _ach.Add("pvp_knockouts", 1);
+                    }
                     else
                     {
                         _ach.Add("birds_knocked_out", 1);
@@ -302,6 +320,7 @@ namespace BirdGame.Scenes
                 int idx = -1 - h.AttackerId;
                 if (idx >= 0 && idx < _npcs.Birds.Count) ShowHintOnce2("hud.attacked_by", T(_npcs.Birds[idx].Def.NameKey));
             }
+            else if (InMatch) ShowHintOnce2("hud.attacked_by", FighterName(h.AttackerId));
             else
             {
                 var rp = FindRemote(h.AttackerId);

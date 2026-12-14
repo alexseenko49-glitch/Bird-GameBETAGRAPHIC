@@ -8,7 +8,8 @@
   screenshots/textures_hd_contact_sheet.png  Extreme set: each <name>.png next to <name>@hd.png, the same
                                           texture region shown at the same on-screen scale (base crop
                                           upscaled 2x bicubic vs. native @hd pixels).
-Usage: python3 tools/textures/preview_sheet.py [--hd-only]
+  screenshots/ranked_assets_sheet.png     rank emblems (256 + 48 px), mode cards and HUD icons (--ranked).
+Usage: python3 tools/textures/preview_sheet.py [--hd-only | --ranked]
 """
 import glob
 import os
@@ -144,7 +145,53 @@ def hd_sheet():
     sheet.save(os.path.join(OUT, 'textures_hd_contact_sheet.png'), optimize=True)
 
 
+def ranked_sheet():
+    """screenshots/ranked_assets_sheet.png: 16 rank emblems at 256 and 48 px, mode cards, HUD icons."""
+    ids = ['novice_1', 'novice_2', 'novice_3', 'silver_1', 'silver_2', 'silver_3', 'gold_1', 'gold_2', 'gold_3',
+           'pro_1', 'pro_2', 'pro_3', 'grandmaster_1', 'grandmaster_2', 'grandmaster_3', 'elite']
+    cols, cw, ch = 8, 270, 350
+    W = cols * cw + 20
+    sheet = Image.new('RGB', (W, 2 * ch + 60 + 400 + 140), (16, 18, 24))
+    d = ImageDraw.Draw(sheet)
+    f = ImageFont.truetype(FONT, 13)
+    ft = ImageFont.truetype(FONT, 18)
+    d.text((10, 12), 'Ranked / Duel UI art (procedural, tools/textures/texgen/ui_ranked.py): emblems at 256 px and 48 px',
+           font=ft, fill=(230, 230, 230))
+    for i, rid in enumerate(ids):
+        r, c = divmod(i, cols)
+        x, y = 10 + c * cw, 50 + r * ch
+        im = Image.open(os.path.join(TEX, 'ui', 'ranks', rid + '.png')).convert('RGBA')
+        sheet.paste(im, (x, y), im)
+        sm = im.resize((48, 48), Image.LANCZOS)
+        sheet.paste(sm, (x + 10, y + 262), sm)
+        sm2 = im.resize((96, 96), Image.LANCZOS)
+        sheet.paste(sm2, (x + 80, y + 250 - 10), sm2)
+        d.text((x + 140, y + 290), rid, font=f, fill=(220, 220, 220))
+    y0 = 50 + 2 * ch + 10
+    x = 10
+    for name in ('ranked5v5.jpg', 'duel.jpg'):
+        im = Image.open(os.path.join(TEX, 'ui', 'modes', name)).convert('RGB')
+        sheet.paste(im, (x, y0))
+        d.text((x, y0 + 362), f'ui/modes/{name}  640x360  {os.path.getsize(os.path.join(TEX, "ui", "modes", name)) // 1024} KB',
+               font=f, fill=(220, 220, 220))
+        x += 660
+    icons = ['icon_ranked', 'icon_duel', 'elo', 'team_blue', 'team_red', 'crown', 'round_win', 'round_empty']
+    for j, name in enumerate(icons):
+        im = Image.open(os.path.join(TEX, 'ui', 'modes', name + '.png')).convert('RGBA')
+        xx, yy = 1340 + (j % 4) * 200, y0 + (j // 4) * 190
+        sheet.paste(im, (xx, yy), im)
+        big = im.resize((128, 128), Image.NEAREST if im.width < 64 else Image.LANCZOS)
+        sheet.paste(big, (xx + 68, yy), big)
+        d.text((xx, yy + 134), f'{name} {im.width}px', font=f, fill=(220, 220, 220))
+    os.makedirs(OUT, exist_ok=True)
+    sheet.save(os.path.join(OUT, 'ranked_assets_sheet.png'), optimize=True)
+
+
 if __name__ == '__main__':
+    if '--ranked' in sys.argv:
+        ranked_sheet()
+        print('wrote', os.path.join(OUT, 'ranked_assets_sheet.png'))
+        sys.exit(0)
     hd_sheet()
     if '--hd-only' in sys.argv:
         print('wrote', os.path.join(OUT, 'textures_hd_contact_sheet.png'))

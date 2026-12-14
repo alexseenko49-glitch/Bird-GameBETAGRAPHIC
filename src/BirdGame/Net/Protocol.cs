@@ -15,8 +15,8 @@ namespace BirdGame.Net
     /// </summary>
     public static class NetProtocol
     {
-        /// <summary>3 = 0.2 with server IDs (discovery reply and Welcome carry the ID).</summary>
-        public const int Version = 3;
+        /// <summary>3 = 0.2 with server IDs; 4 = 0.2.1 with game modes (5x5 Ranked / Duel), teams, rounds and Elo in the player info.</summary>
+        public const int Version = 4;
         public const uint Magic = 0x504D4742; // "BGMP"
         public const int DefaultPort = 47777;
         public const int DiscoveryPort = 47778;
@@ -82,6 +82,8 @@ namespace BirdGame.Net
         Hello = 1, Welcome = 2, Reject = 3, PlayerJoined = 4, PlayerLeft = 5, PlayerState = 6, PlayerSnapshot = 7,
         NpcSnapshot = 8, Chat = 9, Attack = 10, Hit = 11, PickupRequest = 12, PickupGranted = 13, ItemState = 14,
         Shutdown = 15, Ping = 16, Pong = 17, Goodbye = 18, Respawn = 19,
+        /// <summary>Server → clients: mode, phase, round, score, arena and the team roster with spawn points (5x5 Ranked / Duel).</summary>
+        MatchState = 20,
     }
 
     /// <summary>Static info about a player (sent on join).</summary>
@@ -93,12 +95,15 @@ namespace BirdGame.Net
         public bool IsHost;
         /// <summary>Equipped shop item ids (feather color + accessories) — rebuilt with ShopService.Apply.</summary>
         public List<string> Cosmetics = new List<string>();
+        /// <summary>The player's Elo (shown in the player list and the match scoreboard).</summary>
+        public int Elo;
 
         public void Write(BinaryWriter w)
         {
             w.Write(Id); w.Write(Name ?? ""); w.Write(Bird ?? "parrot"); w.Write(IsHost);
             w.Write((byte)Math.Min(Cosmetics.Count, 16));
             for (int i = 0; i < Cosmetics.Count && i < 16; i++) w.Write(Cosmetics[i] ?? "");
+            w.Write(Elo);
         }
 
         public static NetPlayerInfo Read(BinaryReader r)
@@ -106,6 +111,7 @@ namespace BirdGame.Net
             var p = new NetPlayerInfo { Id = r.ReadInt32(), Name = r.ReadString(), Bird = r.ReadString(), IsHost = r.ReadBoolean() };
             int n = r.ReadByte();
             for (int i = 0; i < n; i++) p.Cosmetics.Add(r.ReadString());
+            p.Elo = Math.Max(0, r.ReadInt32());
             if (!BirdSpecies.Exists(p.Bird)) p.Bird = "parrot";
             p.Name = NetProtocol.CleanName(p.Name, NetProtocol.MaxNameLength, "Bird");
             return p;
@@ -205,6 +211,57 @@ namespace BirdGame.Net
             b.StunTime = (Flags & 8) != 0 ? 0.2f : 0f; b.HitFlash = (Flags & 16) != 0 ? 0.15f : 0f;
             if ((Flags & 32) != 0) b.SinceStrike = 0;
             b.Hp = Hp01 * b.MaxHp; b.Bank = Bank; b.Pitch = Pitch;
+        }
+    }
+
+    /// <summary>One player in the match roster: team, whether they fight in the current round, and their spawn point.</summary>
+    public struct NetRosterEntry
+    {
+        public int Id;
+        public byte Team;
+        public bool InRound;
+        public Vector3 Spawn;
+        public float Yaw;
+    }
+
+    /// <summary>The host's match state (5x5 Ranked / Duel), broadcast 4 times a second and on every phase change.</summary>
+    public sealed class NetMatchInfo
+    {
+        public MatchMode Mode;
+        public MatchPhase Phase;
+        public int Round, Score0, Score1, RoundWinner = -1, MatchWinner = -1, Serial;
+        public float PhaseTime;
+        public string Reason = "";
+        public Vector3 ArenaCenter;
+        public float ArenaRadius, ArenaCeiling;
+        public readonly List<NetRosterEntry> Roster = new List<NetRosterEntry>();
+
+        public void Write(BinaryWriter w)
+        {
+            w.Write((byte)Mode); w.Write((byte)Phase); w.Write(Round); w.Write(Score0); w.Write(Score1);
+            w.Write((sbyte)RoundWinner); w.Write((sbyte)MatchWinner); w.Write(Serial); w.Write(PhaseTime); w.Write(Reason ?? "");
+            Wire.Write(w, ArenaCenter); w.Write(ArenaRadius); w.Write(ArenaCeiling);
+            w.Write(Roster.Count);
+            foreach (var e in Roster) { w.Write(e.Id); w.Write(e.Team); w.Write(e.InRound); Wire.Write(w, e.Spawn); w.Write(e.Yaw); }
+        }
+
+        public static NetMatchInfo Read(BinaryReader r)
+        {
+            var m = new NetMatchInfo();
+            m.Mode = (MatchMode)r.ReadByte(); m.Phase = (MatchPhase)r.ReadByte(); m.Round = r.ReadInt32(); m.Score0 = r.ReadInt32(); m.Score1 = r.ReadInt32();
+            m.RoundWinner = r.ReadSByte(); m.MatchWinner = r.ReadSByte(); m.Serial = r.ReadInt32(); m.PhaseTime = r.ReadSingle(); m.Reason = r.ReadString();
+            m.ArenaCenter = Wire.ReadVector3(r); m.ArenaRadius = r.ReadSingle(); m.ArenaCeiling = r.ReadSingle();
+            int n = Math.Min(64, r.ReadInt32());
+            for (int i = 0; i < n; i++)
+                m.Roster.Add(new NetRosterEntry { Id = r.ReadInt32(), Team = r.ReadByte(), InRound = r.ReadBoolean(), Spawn = Wire.ReadVector3(r), Yaw = r.ReadSingle() });
+            return m;
+        }
+
+        public bool TryGet(int id, out NetRosterEntry e)
+        {
+            foreach (var x in Roster) if (x.Id == id) { e = x; return true; }
+            e = default(NetRosterEntry);
+            return false;
         }
     }
 

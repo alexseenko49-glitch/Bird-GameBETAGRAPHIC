@@ -63,7 +63,7 @@ namespace BirdGame.Scenes
 
         NetPlayerInfo LocalInfo()
         {
-            var info = new NetPlayerInfo { Name = GameApp.Instance.PlayerName, Bird = _birdId };
+            var info = new NetPlayerInfo { Name = GameApp.Instance.PlayerName, Bird = _birdId, Elo = Profile.Elo };
             List<string> eq;
             if (Profile.Equipped.TryGetValue(_birdId, out eq)) info.Cosmetics.AddRange(eq);
             return info;
@@ -387,13 +387,16 @@ namespace BirdGame.Scenes
                 string name = (rp.Info.IsHost ? "★ " : "") + rp.Info.Name;
                 var size = ui.MeasureText(name, 14 * s, true);
                 var r = RectF.Centered(sc, size.X + 14 * s, 22 * s);
-                ui.FillRoundedRect(r, 8 * s, new Vector4(0.02f, 0.08f, 0.2f, 0.6f * a));
+                int team = InMatch ? TeamOfId(rp.Info.Id) : -1;
+                var bg = team >= 0 ? new Vector4(TeamColors[team].X * 0.3f, TeamColors[team].Y * 0.3f, TeamColors[team].Z * 0.35f, 0.75f * a) : new Vector4(0.02f, 0.08f, 0.2f, 0.6f * a);
+                ui.FillRoundedRect(r, 8 * s, bg);
                 ui.DrawText(name, new Vector2(sc.X, r.Y + 3 * s), 14 * s, new Vector4(0.75f, 0.92f, 1f, a), TextAlign.Center, true);
                 if (d < 35f && st.MaxHp > 0)
                 {
                     var hb = new RectF(r.X + 4 * s, r.Bottom + 3 * s, r.W - 8 * s, 5 * s);
                     ui.FillRect(hb, new Vector4(0, 0, 0, 0.5f * a));
-                    ui.FillRect(new RectF(hb.X, hb.Y, hb.W * MathX.Clamp01(st.Hp / st.MaxHp), hb.H), new Vector4(0.3f, 0.9f, 0.4f, a));
+                    var hc = team >= 0 ? TeamColors[team] : new Vector4(0.3f, 0.9f, 0.4f, 1f);
+                    ui.FillRect(new RectF(hb.X, hb.Y, hb.W * MathX.Clamp01(st.Hp / st.MaxHp), hb.H), new Vector4(hc.X, hc.Y, hc.Z, a));
                 }
             }
         }
@@ -404,12 +407,12 @@ namespace BirdGame.Scenes
             var rows = new List<string[]>();
             if (_server != null)
             {
-                foreach (var p in _server.PlayerInfos) rows.Add(new[] { (p.IsHost ? "★ " : "") + p.Name, T(BirdSpecies.Get(p.Bird).NameKey), p.Id == LocalId ? T("net.you") : "" });
+                foreach (var p in _server.PlayerInfos) rows.Add(new[] { (p.IsHost ? "★ " : "") + p.Name, T(BirdSpecies.Get(p.Bird).NameKey), MatchTag(p.Id, p.Elo) + (p.Id == LocalId ? T("net.you") : "") });
             }
             else if (_client != null)
             {
-                rows.Add(new[] { GameApp.Instance.PlayerName, T(_species.NameKey), T("net.you") + "  •  " + _client.RttMs + " ms" });
-                foreach (var rp in _client.Players.Values) rows.Add(new[] { (rp.Info.IsHost ? "★ " : "") + rp.Info.Name, T(BirdSpecies.Get(rp.Info.Bird).NameKey), "" });
+                rows.Add(new[] { GameApp.Instance.PlayerName, T(_species.NameKey), MatchTag(LocalId, Profile.Elo) + T("net.you") + "  •  " + _client.RttMs + " ms" });
+                foreach (var rp in _client.Players.Values) rows.Add(new[] { (rp.Info.IsHost ? "★ " : "") + rp.Info.Name, T(BirdSpecies.Get(rp.Info.Bird).NameKey), MatchTag(rp.Info.Id, rp.Info.Elo) });
             }
             else rows.Add(new[] { GameApp.Instance.PlayerName, T(_species.NameKey), T("net.local_mode") });
             float rowH = 34 * s;
@@ -431,6 +434,15 @@ namespace BirdGame.Scenes
                 ui.DrawText(row[2], new Vector2(panel.Right - 28 * s, y + 7 * s), 15 * s, new Vector4(0.7f, 1f, 0.7f, 1), TextAlign.Right, false);
                 y += rowH;
             }
+        }
+
+        /// <summary>"Blue • Gold II  " in a match (team + rank), empty in free roam.</summary>
+        string MatchTag(int id, int elo)
+        {
+            if (!InMatch) return "";
+            int t = TeamOfId(id);
+            if (t < 0 && _server != null) t = _server.TeamOf(id);
+            return (t == 0 ? T("match.blue") : t == 1 ? T("match.red") : "") + "  •  " + RankName(RankTable.For(elo)) + "  ";
         }
 
         void DrawDisconnected(UIRenderer ui, float s, float W, float H)

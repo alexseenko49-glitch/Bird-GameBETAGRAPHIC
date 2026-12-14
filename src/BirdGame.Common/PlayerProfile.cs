@@ -19,6 +19,17 @@ namespace BirdGame.Common
         public Dictionary<string, float> Stats { get; set; } = new Dictionary<string, float>();
         public string LastBird { get; set; } = "parrot";
 
+        // ---- 5x5 Ranked / Duel (0.2.1): one Elo for both modes, local and multiplayer ----
+        /// <summary>Elo rating (0 = Novice). See BirdGame.Gameplay.RankTable for the ranks.</summary>
+        public int Elo { get; set; }
+        public int BestElo { get; set; }
+        public int RankedWins { get; set; }
+        public int RankedLosses { get; set; }
+        public int DuelWins { get; set; }
+        public int DuelLosses { get; set; }
+        /// <summary>Elo change of the last finished match (shown on the Ranked screen).</summary>
+        public int LastEloChange { get; set; }
+
         public static PlayerProfile Load()
         {
             var p = Json.ReadFileOrDefault(GamePaths.ProfileFile, () => new PlayerProfile());
@@ -27,6 +38,8 @@ namespace BirdGame.Common
             if (p.Achievements == null) p.Achievements = new List<string>();
             if (p.Stats == null) p.Stats = new Dictionary<string, float>();
             if (p.Diamonds < 0) p.Diamonds = 0;
+            if (p.Elo < 0) p.Elo = 0;
+            if (p.BestElo < p.Elo) p.BestElo = p.Elo;
             return p;
         }
 

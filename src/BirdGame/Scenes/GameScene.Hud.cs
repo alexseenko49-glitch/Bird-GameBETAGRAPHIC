@@ -81,7 +81,7 @@ namespace BirdGame.Scenes
             ui.Begin(Engine.Width, Engine.Height);
             _gui.Begin(dt);
             _gui.Interactive = _overlay != Overlay.None;
-            if (_hudVisible && _overlay != Overlay.Dead && _overlay != Overlay.Disconnected) DrawHud(ui, s, W, H);
+            if (_hudVisible && _overlay != Overlay.Dead && _overlay != Overlay.Disconnected && _overlay != Overlay.MatchResult) DrawHud(ui, s, W, H);
             if (_debug) DrawDebug(ui, s);
             if (_bigMap && _overlay == Overlay.None) DrawBigMap(ui, s, W, H);
             if (_showPlayerList && _overlay == Overlay.None) DrawPlayerList(ui, s, W, H);
@@ -96,6 +96,7 @@ namespace BirdGame.Scenes
                     break;
                 case Overlay.Dead: DrawDeath(ui, s, W, H, dt); break;
                 case Overlay.Disconnected: DrawDisconnected(ui, s, W, H); break;
+                case Overlay.MatchResult: DrawMatchResult(ui, s, W, H, dt); break;
             }
             _gui.End();
             ui.End();
@@ -106,9 +107,20 @@ namespace BirdGame.Scenes
         {
             var st = _player.Stats;
             DrawCombatHud(ui, s, W, H);
+            if (InMatch) DrawFighterTags(ui, s, W, H);
             // ---- minimap (top-left / top-right / off) ----
             var mm = MinimapRect(s, W);
             if (mm.W > 0) DrawMinimap(ui, s, mm, false);
+            if (InMatch)
+            {
+                DrawMatchStats(ui, s, W, H);
+                DrawAbility(ui, s, W, H);
+                DrawCombatButtons(ui, s, W, H, W - 112 * s - 10 * s);
+                DrawMatchHud(ui, s, W, H);
+                _toasts.Draw(ui, W / 2, H * 0.78f, s);
+                DrawChatLog(ui, s, H - 130 * s, false);
+                return;
+            }
             // ---- survival bars (bottom-left) ----
             var panel = new RectF(16 * s, H - 196 * s, 300 * s, 180 * s);
             ui.FillRoundedRect(panel, 10 * s, new Vector4(0.02f, 0.06f, 0.14f, 0.55f));
@@ -424,12 +436,17 @@ namespace BirdGame.Scenes
             y += 72 * s;
             if (_gui.Button(new RectF(x, y, w, 58 * s), T("menu.settings"))) OpenOverlay(Overlay.Settings);
             y += 72 * s;
-            if (_gui.Button(new RectF(x, y, w, 58 * s), T("menu.save_and_quit"), ButtonStyle.Red, true, 18))
+            if (InMatch)
+            {
+                if (_gui.Button(new RectF(x, y, w, 58 * s), T(Multiplayer ? "match.leave_server" : "match.leave"), ButtonStyle.Red, true, 18)) LeaveMatch();
+                if (MatchSt.Running && MeInRound) ui.DrawTextShadow(T("match.leave_warning"), new Vector2(panel.Center.X, panel.Bottom - 36 * s), 13 * s, new Vector4(1f, 0.7f, 0.6f, 1), TextAlign.Center, false, 1f);
+            }
+            else if (_gui.Button(new RectF(x, y, w, 58 * s), T("menu.save_and_quit"), ButtonStyle.Red, true, 18))
             {
                 SaveNow(false);
                 GameApp.Go("menu");
             }
-            ui.DrawTextShadow(Localization.Format("pause.autosave", (int)AutosaveInterval / 60), new Vector2(panel.Center.X, panel.Bottom - 36 * s), 13 * s, Gui.TextDim, TextAlign.Center, false, 1f);
+            if (!InMatch) ui.DrawTextShadow(Localization.Format("pause.autosave", (int)AutosaveInterval / 60), new Vector2(panel.Center.X, panel.Bottom - 36 * s), 13 * s, Gui.TextDim, TextAlign.Center, false, 1f);
 
             // controls help
             var help = new RectF(panel.Right + 20 * s, panel.Y, 340 * s, 380 * s);

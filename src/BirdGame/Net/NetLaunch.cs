@@ -1,6 +1,7 @@
 using System.Globalization;
 using BirdGame.Common;
 using BirdGame.Core;
+using BirdGame.Gameplay;
 using BirdGame.World;
 
 namespace BirdGame.Net
@@ -20,7 +21,7 @@ namespace BirdGame.Net
 
         public string Describe() { return Host ? "host '" + Server.Name + "' on " + Server.Port : "join " + Address + ":" + Port; }
 
-        public static NetLaunch HostServer(string name, string mapId, int maxPlayers, bool pvp, int port)
+        public static NetLaunch HostServer(string name, string mapId, int maxPlayers, bool pvp, int port, MatchMode mode = MatchMode.FreeRoam)
         {
             var info = MapCatalog.Get(mapId) ?? MapCatalog.All[0];
             return new NetLaunch
@@ -29,9 +30,18 @@ namespace BirdGame.Net
                 Server = new ServerConfig
                 {
                     Name = NetProtocol.CleanName(name, NetProtocol.MaxServerNameLength, "Bird Server"),
-                    MapId = info.Id, Seed = info.DefaultSeed, MaxPlayers = maxPlayers, Pvp = pvp, Port = port,
+                    MapId = info.Id, Seed = info.DefaultSeed, MaxPlayers = maxPlayers, Pvp = pvp, Port = port, Mode = mode,
                 },
             };
+        }
+
+        /// <summary>--set mode=ranked5v5 | 5v5 | duel (anything else = free roam).</summary>
+        public static MatchMode ParseMode(string s)
+        {
+            s = (s ?? "").ToLowerInvariant();
+            if (s == "ranked5v5" || s == "5v5" || s == "ranked" || s == "5x5") return MatchMode.Ranked5v5;
+            if (s == "duel") return MatchMode.Duel;
+            return MatchMode.FreeRoam;
         }
 
         public static NetLaunch Join(string address, int port) { return new NetLaunch { Address = address, Port = port }; }
@@ -46,7 +56,7 @@ namespace BirdGame.Net
                 if (!int.TryParse(a.Get("maxplayers", ""), NumberStyles.Integer, CultureInfo.InvariantCulture, out max)) max = ms != null ? ms.MaxPlayers : 8;
                 if (!int.TryParse(a.Get("port", ""), NumberStyles.Integer, CultureInfo.InvariantCulture, out port)) port = ms != null ? ms.Port : NetProtocol.DefaultPort;
                 string name = a.Get("servername", ms != null && !string.IsNullOrEmpty(ms.ServerName) ? ms.ServerName : "Bird Server");
-                var hl = HostServer(name, mapId, max, a.Get("pvp") != "0", port);
+                var hl = HostServer(name, mapId, max, a.Get("pvp") != "0", port, ParseMode(a.Get("mode")));
                 if (a.Has("serverid")) hl.Server.Id = a.Get("serverid"); // fixed ID for tests (normalized in GameServer.Start)
                 return hl;
             }

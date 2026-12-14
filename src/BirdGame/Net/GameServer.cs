@@ -20,6 +20,8 @@ namespace BirdGame.Net
         public int Seed = 1337;
         public int MaxPlayers = 8;
         public bool Pvp = true;
+        /// <summary>Game mode: free roam, 5x5 Ranked (teams of up to 5, max 10 players) or Duel (1 vs 1, max 2 players).</summary>
+        public MatchMode Mode = MatchMode.FreeRoam;
         /// <summary>Random server ID ("K7QF-M2XA"); generated in Start when empty. Shown in the server list and usable in Direct connect.</summary>
         public string Id = "";
         /// <summary>TCP port (0 = any free port, used by tests).</summary>
@@ -37,7 +39,7 @@ namespace BirdGame.Net
     /// The host's GameScene owns the NPC simulation and the items (<see cref="Npcs"/>, <see cref="Items"/>);
     /// clients only draw what the server sends them.
     /// </summary>
-    public sealed class GameServer : IDisposable
+    public sealed partial class GameServer : IDisposable
     {
         public const int HostId = 0;
 
@@ -102,6 +104,12 @@ namespace BirdGame.Net
             if (Running) return;
             Config.Name = NetProtocol.CleanName(Config.Name, NetProtocol.MaxServerNameLength, "Bird Server");
             Config.MaxPlayers = Math.Max(2, Math.Min(16, Config.MaxPlayers));
+            if (Config.Mode != MatchMode.FreeRoam)
+            {
+                Config.MaxPlayers = MatchState.TeamSize(Config.Mode) * 2;
+                Config.Pvp = true;
+                Match = new MatchState(Config.Mode);
+            }
             Config.Id = NetProtocol.NormalizeServerId(Config.Id) ?? NetProtocol.NewServerId();
             _listener = new TcpListener(IPAddress.Any, Config.Port);
             _listener.Start();
@@ -122,7 +130,7 @@ namespace BirdGame.Net
                 }
                 catch (Exception e) { Log.Warn("LAN discovery unavailable: " + e.Message); _udp = null; }
             }
-            Log.Info("Server '" + Config.Name + "' (ID " + Config.Id + ") started on TCP " + Port + (DiscoveryPortBound > 0 ? ", discovery UDP " + DiscoveryPortBound : ""));
+            Log.Info("Server '" + Config.Name + "' (ID " + Config.Id + ") started on TCP " + Port + (Config.Mode != MatchMode.FreeRoam ? ", mode " + Config.Mode : "") + (DiscoveryPortBound > 0 ? ", discovery UDP " + DiscoveryPortBound : ""));
         }
 
         // =================== players ===================
@@ -165,6 +173,7 @@ namespace BirdGame.Net
             info.Name = NetProtocol.CleanName(info.Name, NetProtocol.MaxNameLength, "Host");
             _host = info;
             _hadPlayers = true;
+            MatchJoin(HostId);
         }
 
         public NetPlayerInfo HostInfo { get { return _host; } }
@@ -221,6 +230,7 @@ namespace BirdGame.Net
                 catch (Exception e) { Log.Warn("Server: bad message from " + (m.C.Endpoint ?? "?") + ": " + e.Message); Drop(m.C, "protocol"); }
             }
             ResolveAttacks();
+            TickMatch(dt);
 
             _playerSnapTimer += dt; _npcSnapTimer += dt; _itemTimer += dt;
             if (_playerSnapTimer >= 1f / NetProtocol.PlayerSnapshotRate) { _playerSnapTimer = 0; SendPlayerSnapshot(); }
@@ -310,10 +320,13 @@ namespace BirdGame.Net
                 foreach (var p in others) p.Write(w);
                 WriteItemBits(w);
                 w.Write(Config.Id);
+                w.Write((byte)Config.Mode);
             }));
             BroadcastExcept(c, Wire.Frame(MsgType.PlayerJoined, w => info.Write(w)));
             Joined.Add(info);
             _hadPlayers = true;
+            MatchJoin(info.Id);
+            if (Match != null) Send(c, Wire.Frame(MsgType.MatchState, w => BuildMatchInfo().Write(w)));
             Log.Info("Server: player " + info.Id + " '" + info.Name + "' joined from " + c.Endpoint);
         }
 
@@ -374,11 +387,13 @@ namespace BirdGame.Net
             foreach (var a in _attacks)
             {
                 _targets.Clear(); _hitBuf.Clear();
-                if (Npcs != null) Npcs.GatherTargets(a.Position, 8f, _targets);
+                if (Match != null && !MatchCanAttack(a.PlayerId)) continue; // between rounds / not in this round
+                if (Npcs != null && Match == null) Npcs.GatherTargets(a.Position, 8f, _targets);
                 if (Config.Pvp)
                     foreach (var s in states)
                     {
                         if (s.Id == a.PlayerId || s.Has(NetPlayerFlags.KnockedOut) || s.Hp <= 0) continue;
+                        if (Match != null && !MatchCanHit(a.PlayerId, s.Id)) continue; // no friendly fire
                         _targets.Add(new CombatTarget
                         {
                             Id = s.Id, IsPlayer = true, Position = s.Position + Vector3.UnitY * 0.2f, Radius = 0.35f,
@@ -507,6 +522,7 @@ namespace BirdGame.Net
                 w.Write(Port); w.Write(Config.Pvp);
                 w.Write(_host != null ? _host.Name : "");
                 w.Write(Config.Id);
+                w.Write((byte)Config.Mode);
                 w.Flush();
                 _infoCache = ms.ToArray();
                 return _infoCache;
@@ -543,6 +559,7 @@ namespace BirdGame.Net
             if (wasPlayer)
             {
                 Left.Add(c.Info);
+                MatchLeave(c.Id);
                 Broadcast(Wire.Frame(MsgType.PlayerLeft, w => { w.Write(c.Id); w.Write(reason ?? ""); }));
                 Log.Info("Server: player " + c.Id + " '" + c.Info.Name + "' left (" + reason + ")");
             }

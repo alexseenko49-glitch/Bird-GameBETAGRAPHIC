@@ -11,7 +11,7 @@ namespace BirdGame.Scenes
 {
     /// <summary>
     /// MAIN MENU. Animated Forest Valley background, text-only "BIRD GAME / <GameInfo.Subtitle>" logo at the top,
-    /// one centered column of blue buttons (PLAY, SHOP, MULTIPLAYER, SETTINGS, EXIT), version label bottom-left.
+    /// one centered column of blue buttons (PLAY, RANKED, SHOP, MULTIPLAYER, SETTINGS, EXIT), version label bottom-left.
     /// No diamond balance here (diamonds appear only in the shop). Keyboard: Up/Down + Enter.
     /// Automation (--set): menu_ui=0 hides the UI, menu_cam=N picks a vantage, dialog=1 opens the multiplayer
     /// message, focus=N focuses a button, perf=1 logs frame timings every 2 s.
@@ -37,7 +37,7 @@ namespace BirdGame.Scenes
         int _galleryTab;
         float _gSlider = 0.65f; bool _gToggle = true; int _gSel = 1; string _gText = "Robin";
         float _burstTimer;
-        static readonly string[] Keys = { "menu.play", "menu.shop", "menu.multiplayer", "menu.settings", "menu.exit" };
+        static readonly string[] Keys = { "menu.play", "menu.ranked", "menu.shop", "menu.multiplayer", "menu.settings", "menu.exit" };
 
         public MainMenuScene() { }
 
@@ -128,10 +128,11 @@ namespace BirdGame.Scenes
             switch (index)
             {
                 case 0: Go("local"); break;
-                case 1: Go("shop"); break;
-                case 2: OpenMultiplayer(); break;
-                case 3: Go("settings"); break;
-                case 4: Engine.Quit(); break;
+                case 1: Go("ranked"); break;
+                case 2: Go("shop"); break;
+                case 3: OpenMultiplayer(); break;
+                case 4: Go("settings"); break;
+                case 5: Engine.Quit(); break;
             }
         }
 

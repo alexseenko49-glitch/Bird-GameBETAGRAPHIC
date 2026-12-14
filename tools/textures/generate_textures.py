@@ -20,7 +20,7 @@ ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, HERE)
 
 from texgen import core  # noqa: E402
-from texgen import terrain, nature, birds, water_sky, ui_icons, phase2, ui_phase2  # noqa: E402
+from texgen import terrain, nature, birds, water_sky, ui_icons, phase2, ui_phase2, ui_ranked  # noqa: E402
 
 
 # Jobs re-rendered for the Extreme preset (TextureQuality 3) by --hd: same generator, same seeds,
@@ -39,7 +39,7 @@ HD_JOBS = (
 def jobs():
     j = {}
     for mod, prefix in ((terrain, 'terrain/'), (nature, 'nature/'), (birds, 'birds/'),
-                        (water_sky, ''), (ui_icons, ''), (phase2, ''), (ui_phase2, '')):
+                        (water_sky, ''), (ui_icons, ''), (phase2, ''), (ui_phase2, ''), (ui_ranked, '')):
         for k, f in mod.TEXTURES.items():
             j[prefix + k] = f
     return j
