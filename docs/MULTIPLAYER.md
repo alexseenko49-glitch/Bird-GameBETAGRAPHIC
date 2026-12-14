@@ -1,0 +1,96 @@
+# BIRD GAME — Multiplayer (0.2 Beta, Code agent)
+
+Code: `src/BirdGame/Net/` (`Protocol.cs`, `GameServer.cs`, `GameClient.cs`, `NetLaunch.cs`),
+`Scenes/ServerBrowserScene.cs`, `Scenes/HostSetupScene.cs`, `Scenes/GameScene.Net.cs`.
+Tests: `tests/BirdGame.Tests/MultiplayerTests.cs` (a loopback server with two clients). The code builds and runs on both net48 and net8.0.
+It uses only `System.Net.Sockets`; no extra packages.
+
+## What it is (and what it is not)
+
+* **Host-authoritative, peer-hosted.** "Create Server" runs the server *inside the host's game process*. The host plays as player 0.
+  There is **no central server, no account and no internet lobby**. Local Mode never opens a socket.
+* **LAN:** servers on the same network appear in the Server Browser automatically (UDP broadcast discovery).
+* **Internet:** this works only if the host forwards **TCP 47777** (or the port they chose) on their router to their PC, and allows it in their firewall.
+  Friends then use *Direct connect* with the host's public IP. We do no NAT punch-through, UPnP or relay, so many home and mobile networks (CGNAT) cannot host for internet play at all.
+  The browser and host screens say this in plain words.
+* **Firewall:** on Windows, the first time you host, the firewall asks whether BirdGame may accept connections. Allow "Private networks" for LAN play.
+  Discovery uses UDP 47778. If it is blocked, LAN servers are not listed, but direct connect still works.
+* **Voice chat is never sent.** The microphone stays local and only scares nearby birds. Text chat is sent.
+* **Multiplayer sessions are not saved.** The Local Mode save is never touched while in a multiplayer game. Diamonds and achievements still count, because they are profile-wide.
+
+## Flow
+
+* Main menu **MULTIPLAYER** → `GameApp.Go("servers")` → **Server Browser** (music `music/multiplayer`):
+  * Your name field (saved to `Settings.Multiplayer.PlayerName`, max 16 characters).
+  * LAN list: name, map, players/max, ping and a PvP tag. Incompatible versions are greyed out. The list refreshes automatically every 6 s and with REFRESH.
+  * Select a server, then JOIN → bird select → game.
+  * If no servers are found, the list shows "No servers found" and a **Create your own server** button.
+  * **Direct connect** takes `IP` or `IP:PORT` (default port 47777) and is saved as `LastDirectAddress`.
+* **CREATE SERVER** → `MapSelectScene("host")` → **Host setup** (`"host"`):
+  * map + change map
+  * server name (≤ 32)
+  * max players 2–16 (default 8)
+  * PvP on/off
+  * TCP port
+  * Then CHOOSE BIRD → bird select → game. The server starts during loading. If the port is in use, the error is shown on the loading screen and Esc goes back.
+* In game:
+  * **P** (hold) shows the player list (name, bird, host star, your ping).
+  * **T** opens chat (sent to everyone).
+  * Remote players have floating name tags and appear on the minimap.
+  * The HUD shows "N online".
+* **Server shutdown:**
+  * When the host quits (menu, window close or scene exit), the server sends `Shutdown(host_left)`, and clients see a "Disconnected — the host left" overlay with a button back to the server browser.
+  * The server also stops when no players remain for 2 s (`EmptyShutdownDelay`).
+* **Client disconnect:** a lost connection shows the same overlay with the reason (`net.reason.*`: version, full, protocol, host_left, empty, timeout, refused, unreachable, lost…).
+
+## Authority — what is synced
+
+| Thing | Who simulates | How |
+|---|---|---|
+| Player movement | each client (own bird) | `PlayerState` 20 Hz → server → `PlayerSnapshot` 20 Hz to the others. Remote birds are interpolated 100 ms behind. |
+| NPC birds | **server only** | Host and clients spawn the same NPC list: multiplayer forces NPC density 1.0 and NPC seed = world seed + 7. The server sends `NpcSnapshot` at 10 Hz with the NPCs within 240 m of each client; clients smooth them and run no NPC AI. |
+| Items | server | Pickups are `PickupRequest` → `PickupGranted` (first come first served); an item bitset (`ItemState`) every 1 s keeps everyone in sync. |
+| Combat | **server** | Clients send `Attack` (kind, damage, range, position, forward). The server sanitizes it (damage ≤ 120, range ≤ 4 m, knockback ≤ 30, stun ≤ 2 s, crit ×≤ 3, position within 8 m of the last known state), resolves the hits against NPCs and players (players only with PvP on, and dodge/spawn i-frames respected), and broadcasts `Hit`. |
+| Chat | server relays | ≤ 120 characters, control characters stripped, sender name set by the server. |
+| Time of day | host | Sent in Welcome. |
+| Survival (hunger, thirst, warmth) | each client | Not authoritative; HP is reported in the state for name tags and the player list. |
+
+The host's own actions go straight into the server object (no socket). Clients never run the NPC or item simulation; Esc opens the pause menu, but the world keeps running.
+
+## Wire protocol (version 2)
+
+* **TCP 47777.** Each frame is an `int32` little-endian length (of type + payload), then a 1-byte `MsgType`, then the payload. Frames are at most 512 KB.
+* The first client frame is `Hello`: magic `0x504D4742` ("BGMP"), protocol version, name, bird, cosmetics. The server answers in one of two ways:
+  * `Welcome`: your id, server name, map id, world seed, PvP, max players, time of day, the player list, and the item bits.
+  * `Reject`: one of `version`, `full` or `protocol`. Duplicate names get a "#2" suffix.
+* Message types: Hello, Welcome, Reject, PlayerJoined, PlayerLeft, PlayerState, PlayerSnapshot, NpcSnapshot, Chat, Attack, Hit, PickupRequest, PickupGranted, ItemState, Shutdown, Ping/Pong (RTT shown in the player list), Goodbye, Respawn.
+* **UDP 47778 discovery.** The client broadcasts `BGDISCOVER` + version to 255.255.255.255 and to loopback. Hosts answer `BGSERVER` with: name, map, players, max, PvP, version and TCP port.
+* Threading: one blocking reader thread per socket. Messages queue into a `ConcurrentQueue` and are applied on the main thread in `GameServer.Tick` / `GameClient.Poll`, so the game state is never touched from another thread.
+
+## Automation flags (`--set key=value`)
+
+| key | meaning |
+|---|---|
+| `mp=host` | Start `--scene game` as a host (no UI). Optional: `servername=`, `maxplayers=`, `pvp=0`, `port=`, `map=` |
+| `mp=join:IP[:PORT]` | Start `--scene game` as a client of IP:PORT |
+| `mpname=NAME` | Player name for this run (not saved) |
+| `direct=IP:PORT` | Server Browser: prefill direct connect |
+| `discoveryport=N` | Server Browser: use another discovery port (tests) |
+| `sendchat=text`, `sendchatat=T` | Send a chat message at T seconds |
+| `playerlist=1` | Show the player list |
+| `attack=T`, `attackcharge=T`, `dodge=T`, `attackrepeat=N`, `hostile=1` | Combat automation (see GAMEPLAY.md) |
+
+Example (two processes on one machine; verified with screenshots, chat both ways, join/leave and host shutdown):
+
+```
+BirdGame --scene game --bird eagle  --set mp=host --set mpname=Alice --set servername=TestServer --set port=47790
+BirdGame --scene game --bird toucan --set mp=join:127.0.0.1:47790 --set mpname=Bob --set sendchat=Hi --set playerlist=1
+```
+
+## Known limitations (0.2 Beta)
+
+* There is no internet server list, NAT traversal or relay (see above), and no encryption or authentication. Play with people you trust.
+* The host's machine runs the whole world. If the host lags or leaves, the session ends; there is no host migration.
+* Survival stats are client-side. A modified client could cheat its own HP or hunger, but not damage dealt to others, which is sanitized on the server.
+* Clients run no NPC AI. NPC calls and wing sounds are played locally from the snapshots, so distant NPC sounds can differ slightly between players.
+* Clients cannot pause the world in multiplayer.

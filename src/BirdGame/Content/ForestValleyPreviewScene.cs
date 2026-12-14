@@ -49,7 +49,13 @@ namespace BirdGame.Content
                 case "forest": _pos = new Vector3(-380, 0, -60); look = new Vector3(-300, 0, 20); _pos.Y = _valley.GetHeight(_pos.X, _pos.Z) + 28; look.Y = _valley.GetHeight(look.X, look.Z) + 8; break;
                 case "winter": _pos = new Vector3(-60, 0, -170); look = new Vector3(10, 0, -20); _pos.Y = _valley.GetHeight(_pos.X, _pos.Z) + 35; look.Y = _valley.GetHeight(look.X, look.Z); break;
                 case "plains": _pos = new Vector3(260, 0, -120); look = new Vector3(400, 0, 40); _pos.Y = _valley.GetHeight(_pos.X, _pos.Z) + 14; look.Y = _valley.GetHeight(look.X, look.Z) + 3; break;
-                case "lake": { var l = _valley.Lakes[Math.Min(_valley.Lakes.Count - 1, (int)args.GetFloat("lake", 0))]; _pos = l.Center + new Vector3(l.Radius * 1.6f, 0, l.Radius * 1.2f); _pos.Y = _valley.GetHeight(_pos.X, _pos.Z) + 9; look = l.Center + new Vector3(0, 1, 0); break; }
+                case "lake":
+                    {
+                        var l = _valley.Lakes[Math.Min(_valley.Lakes.Count - 1, (int)args.GetFloat("lake", 0))];
+                        _pos = l.Center + new Vector3(l.Radius * 1.6f, 0, l.Radius * 1.2f);
+                        if (_valley.MapId != ForestValley.Id) _pos = ClearLakeView(l); // FV keeps its 0.1 framing
+                        _pos.Y = _valley.GetHeight(_pos.X, _pos.Z) + 9; look = l.Center + new Vector3(0, 1, 0); break;
+                    }
                 case "spawn": _pos = _valley.PlayerSpawn + new Vector3(4, 2.5f, -5); look = _valley.PlayerSpawn + new Vector3(0, 0.6f, 0); break;
                 case "ground": _pos = new Vector3(-330, 0, 40); _pos.Y = _valley.GetHeight(_pos.X, _pos.Z) + 1.8f; look = _pos + new Vector3(30, 2, 10); break;
                 default: _pos = new Vector3(0, 720, 760); look = new Vector3(0, 0, 0); break;
@@ -65,6 +71,33 @@ namespace BirdGame.Content
             _birdMat = BirdMaterials.Create(Engine);
             _birds = new BirdModelCache(Engine.GL);
             _anims = new BirdAnimator[12];
+        }
+
+        /// <summary>Camera spot on the lake shore with the fewest branches (perches) between it and the water.</summary>
+        Vector3 ClearLakeView(BirdGame.World.Lake l)
+        {
+            Vector3 best = l.Center + new Vector3(l.Radius * 1.6f, 0, l.Radius * 1.2f);
+            float bestScore = float.MaxValue;
+            for (int k = 0; k < 24; k++)
+            {
+                float a = k * 6.2831853f / 24f;
+                var dir = new Vector3((float)Math.Cos(a), 0, (float)Math.Sin(a));
+                Vector3 cam = l.Center + dir * (l.Radius * 1.45f + 8f);
+                if (Math.Abs(cam.X) > _valley.HalfSizeX - 20 || Math.Abs(cam.Z) > _valley.HalfSizeZ - 20) continue;
+                float score = 0;
+                for (int i = 0; i <= 8; i++)
+                {
+                    Vector3 p = Vector3.Lerp(cam, l.Center + dir * l.Radius, i / 8f);
+                    foreach (var pr in _valley.Perches)
+                    {
+                        float dx = pr.Position.X - p.X, dz = pr.Position.Z - p.Z;
+                        if (dx * dx + dz * dz < 36f) score += 1f;
+                    }
+                }
+                score += Math.Max(0, _valley.GetHeight(cam.X, cam.Z) - l.WaterHeight - 6f) * 2f; // avoid steep banks
+                if (score < bestScore) { bestScore = score; best = cam; }
+            }
+            return best;
         }
 
         static Vector3 ParseV(string s, Vector3 def)

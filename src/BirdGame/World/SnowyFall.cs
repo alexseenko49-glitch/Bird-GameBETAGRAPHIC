@@ -195,9 +195,11 @@ namespace BirdGame.World
                 if (GetNormal(x, z).Y < 0.82f) return;
                 float wp = PlainsW(x, z);
                 float clearing = C01(-_nTree.Fbm(x / 55f, z / 55f, 3) * 1.4f);
-                float dens = wp * 0.5f * S(-0.2f, 0.5f, _nG.Fbm(x / 40f, z / 40f, 2)) + (1f - wp) * 0.12f * clearing;
+                // sparse, patchy and partly buried: none on open snow near lakes/streams, mostly on the windswept plains
+                if (LakeQ(x, z, out li) < 1.7f || StreamDist(x, z) < 4f) return;
+                float dens = wp * 0.3f * S(0.0f, 0.6f, _nG.Fbm(x / 40f, z / 40f, 2)) + (1f - wp) * 0.05f * clearing;
                 if (U(h, 2) > dens) return;
-                Add(PT.SnowGrass, x, z, h, 0.8f, 1.3f, 0.06f);
+                Add(PT.SnowGrass, x, z, h, 0.55f, 0.95f, 0.14f);
             });
 
             // ice crystals
@@ -223,7 +225,7 @@ namespace BirdGame.World
                     float rr = l.RadiusAt(a) * qq;
                     float x = l.Cx + (float)Math.Cos(a) * rr, z = l.Cz + (float)Math.Sin(a) * rr;
                     if (l.Frozen && U(h, 3) < 0.25f) { Add(PT.Ice, x, z, h, 0.6f, 1.1f, 0.05f); continue; }
-                    _inst.Add(new Inst { Type = (byte)(l.Frozen ? PT.FrozenReeds : PT.Reeds), Var = (byte)(Mix(h) % 2u), X = x, Z = z, Y = Math.Max(GetHeight(x, z), l.W - 0.5f) - 0.05f, Yaw = U(h, 4) * 6.283f, S = 0.7f + 0.5f * U(h, 5), Hash = h });
+                    _inst.Add(new Inst { Type = (byte)PT.FrozenReeds, Var = (byte)(Mix(h) % 2u), X = x, Z = z, Y = Math.Max(GetHeight(x, z), l.W - 0.5f) - 0.05f, Yaw = U(h, 4) * 6.283f, S = 0.7f + 0.5f * U(h, 5), Hash = h });
                 }
             }
             // frozen reeds along the streams

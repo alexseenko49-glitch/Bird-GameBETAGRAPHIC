@@ -82,6 +82,7 @@ namespace BirdGame.Tests
                 Assert.Equal("snowy_fall", a.MapId);
                 Assert.Equal(77, a.Seed);
                 Assert.True(a.Players.ContainsKey(GameServer.HostId)); // the host was listed in Welcome
+                Assert.False(a.Players.ContainsKey(a.LocalId)); // Players holds only the other players
                 var b = Join(s, "Alice", "penguin"); // duplicate name gets a suffix
                 var both = new[] { a, b };
                 Assert.True(Pump(s, both, got, () => got[0].Joined.Count == 1));
