@@ -60,7 +60,7 @@ Set-Content -Path (Join-Path $hostDir "settings.json") -Value $low -Encoding ASC
 Set-Content -Path (Join-Path $clientDir "settings.json") -Value $low -Encoding ASCII
 $ha = @("--width", "800", "--height", "450", "--windowed", "--data-dir", "`"$hostDir`"", "--scene", "game", "--bird", "eagle",
         "--set", "spawn=-410,0", "--set", "yaw=180", "--set", "mp=host", "--set", "mpname=Alice", "--set", "netlog=1", "--set", "servername=CI-Server",
-        "--set", "port=47790", "--set", "sendchat=HelloFromHost", "--set", "sendchatat=14", "--set", "attackrepeat=1.2",
+        "--set", "port=47790", "--set", "sendchat=HelloFromHost", "--set", "sendchatat=24", "--set", "attackrepeat=1.2",
         "--shots", "12:`"$Out\win_mp_host.png`",30:`"$Out\win_mp_host_2.png`"", "--quit-after-shots")
 $hp = Start-Process -FilePath $exe -ArgumentList $ha -WorkingDirectory $test -PassThru
 Start-Sleep -Seconds 20

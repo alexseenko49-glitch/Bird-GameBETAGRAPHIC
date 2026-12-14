@@ -106,8 +106,10 @@ Two real game processes were run on one Linux machine (software OpenGL), with th
 - The Server Browser found the host by LAN discovery. Joining was done with **real mouse clicks**: server row, JOIN, pick a bird, START.
 - After the host disappeared, the browser showed "No servers found" with **Create your own server**. Creating a server by clicks worked too.
 
-Two PCs on a real network and Windows Firewall have **not** been tested yet. The Windows CI also runs a host and a client
-`BirdGame.exe` over loopback (informational; see `smoke_log.txt` in the CI artifact).
+On **Windows** (GitHub Actions, Windows Server 2022, software OpenGL) the CI starts a real host and a real client `BirdGame.exe`.
+The client joined, both saw each other, chat and a PvP hit arrived, and the client showed "the host left" when the host quit
+(screenshots `win_mp_*.png` and `smoke_log.txt` in the CI artifact). Two separate PCs on a real network and Windows Firewall
+prompts have **not** been tested yet.
 
 ## Known limitations (0.2 Beta)
 
