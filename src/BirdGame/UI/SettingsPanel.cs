@@ -130,7 +130,7 @@ namespace BirdGame.UI
             float x0 = c.X, x1 = c.X + colW + 40 * s, y = c.Y;
             bool changed = false;
 
-            string[] presets = { L("set.low"), L("set.medium"), L("set.high"), L("set.ultra"), L("set.super"), L("set.custom") }; // order = GraphicsPreset enum
+            string[] presets = { L("set.low"), L("set.medium"), L("set.high"), L("set.ultra"), L("set.super"), L("set.extreme"), L("set.custom") }; // order = GraphicsPreset enum
             int p = _gui.Selector(new RectF(x0, y, colW, 36 * s), L("set.preset"), (int)g.Preset, presets);
             if (p != (int)g.Preset)
             {
@@ -155,15 +155,15 @@ namespace BirdGame.UI
             if (vs != g.VSync) { g.VSync = vs; try { _engine.Window.VSync = vs; } catch (Exception) { } }
             y += rowH;
 
-            string[] shadowOpts = { L("set.off"), L("set.low"), L("set.medium"), L("set.high"), L("set.super") };
+            string[] shadowOpts = { L("set.off"), L("set.low"), L("set.medium"), L("set.high"), L("set.super"), L("set.extreme") };
             int sh = _gui.Selector(new RectF(x0, y, colW, 36 * s), L("set.shadows"), g.ShadowQuality, shadowOpts);
             if (sh != g.ShadowQuality) { g.ShadowQuality = sh; changed = true; }
             string[] lmh = { L("set.low"), L("set.medium"), L("set.high") };
-            int tq = _gui.Selector(new RectF(x1, y, colW, 36 * s), L("set.textures"), g.TextureQuality, lmh);
+            int tq = _gui.Selector(new RectF(x1, y, colW, 36 * s), L("set.textures"), g.TextureQuality, new[] { L("set.low"), L("set.medium"), L("set.high"), L("set.extreme") });
             if (tq != g.TextureQuality) { g.TextureQuality = tq; changed = true; _needsRestart = true; }
             y += rowH;
 
-            float vd = _gui.Slider(new RectF(x0, y, colW, 36 * s), L("set.view_distance"), g.ViewDistance, 150f, 1600f, ((int)g.ViewDistance) + " m");
+            float vd = _gui.Slider(new RectF(x0, y, colW, 36 * s), L("set.view_distance"), g.ViewDistance, 150f, 3000f, ((int)g.ViewDistance) + " m");
             if (Math.Abs(vd - g.ViewDistance) > 0.5f) { g.ViewDistance = (float)Math.Round(vd / 10f) * 10f; changed = true; }
             string[] aaOpts = { L("set.off"), "FXAA", "MSAA 2x", "MSAA 4x", "MSAA 8x" };
             int aaIdx = g.AntiAliasing == 0 ? 0 : g.AntiAliasing == 1 ? 1 : g.AntiAliasing == 2 ? 2 : g.AntiAliasing == 4 ? 3 : 4;
@@ -171,7 +171,7 @@ namespace BirdGame.UI
             if (na != aaIdx) { int[] map = { 0, 1, 2, 4, 8 }; bool msaaBefore = g.AntiAliasing >= 2; g.AntiAliasing = map[na]; changed = true; if (msaaBefore || g.AntiAliasing >= 2) _needsRestart = true; }
             y += rowH;
 
-            string[] fxOpts = { L("set.low"), L("set.medium"), L("set.high"), L("set.super") };
+            string[] fxOpts = { L("set.low"), L("set.medium"), L("set.high"), L("set.super"), L("set.extreme") };
             int fx = _gui.Selector(new RectF(x0, y, colW, 36 * s), L("set.effects"), g.EffectsQuality, fxOpts);
             if (fx != g.EffectsQuality) { g.EffectsQuality = fx; changed = true; }
             float fov = _gui.Slider(new RectF(x1, y, colW, 36 * s), L("set.fov"), g.FieldOfView, 50f, 100f, ((int)g.FieldOfView) + "°");

@@ -3,8 +3,8 @@ using System.Collections.Generic;
 
 namespace BirdGame.Common
 {
-    /// <summary>Stored as a string in settings.json. Super (BETA FULL) is above Ultra.</summary>
-    public enum GraphicsPreset { Low, Medium, High, Ultra, Super, Custom }
+    /// <summary>Stored as a string in settings.json. Super (BETA FULL) is above Ultra; Extreme (0.2.1) is above Super and ignores performance.</summary>
+    public enum GraphicsPreset { Low, Medium, High, Ultra, Super, Extreme, Custom }
 
     public sealed class GraphicsSettings
     {
@@ -13,15 +13,15 @@ namespace BirdGame.Common
         public int ResolutionHeight { get; set; } = 720;
         public bool Fullscreen { get; set; } = false;
         public bool VSync { get; set; } = true;
-        /// <summary>0 = off, 1 = low, 2 = medium, 3 = high, 4 = super (renderer decides resolution/cascades/filtering per level).</summary>
+        /// <summary>0 = off, 1 = low, 2 = medium, 3 = high, 4 = super, 5 = extreme (renderer decides resolution/cascades/filtering per level).</summary>
         public int ShadowQuality { get; set; } = 2;
-        /// <summary>0 = low (half-res textures), 1 = medium, 2 = high (full res + anisotropic).</summary>
+        /// <summary>0 = low (half-res textures), 1 = medium, 2 = high (full res + anisotropic), 3 = extreme (extra hi-res texture set where it exists).</summary>
         public int TextureQuality { get; set; } = 1;
         /// <summary>Far view distance in metres.</summary>
         public float ViewDistance { get; set; } = 450f;
         /// <summary>0 = off, 1 = FXAA, 2 = MSAA 2x, 4 = MSAA 4x, 8 = MSAA 8x (clamped to the GPU maximum).</summary>
         public int AntiAliasing { get; set; } = 1;
-        /// <summary>0 = low, 1 = medium, 2 = high, 3 = super (grass density, particles, post-processing, SSAO, light shafts...).</summary>
+        /// <summary>0 = low, 1 = medium, 2 = high, 3 = super, 4 = extreme (grass density, particles, post-processing, SSAO, light shafts...).</summary>
         public int EffectsQuality { get; set; } = 1;
         public float FieldOfView { get; set; } = 70f;
 
@@ -40,6 +40,8 @@ namespace BirdGame.Common
                     ShadowQuality = 3; TextureQuality = 2; ViewDistance = 900f; AntiAliasing = 4; EffectsQuality = 2; break;
                 case GraphicsPreset.Super:
                     ShadowQuality = 4; TextureQuality = 2; ViewDistance = 1400f; AntiAliasing = 4; EffectsQuality = 3; break;
+                case GraphicsPreset.Extreme:
+                    ShadowQuality = 5; TextureQuality = 3; ViewDistance = 2400f; AntiAliasing = 8; EffectsQuality = 4; break;
             }
         }
 
@@ -47,11 +49,11 @@ namespace BirdGame.Common
         {
             ResolutionWidth = Math.Max(640, Math.Min(7680, ResolutionWidth));
             ResolutionHeight = Math.Max(480, Math.Min(4320, ResolutionHeight));
-            ShadowQuality = Math.Max(0, Math.Min(4, ShadowQuality));
-            TextureQuality = Math.Max(0, Math.Min(2, TextureQuality));
-            ViewDistance = Math.Max(150f, Math.Min(1600f, ViewDistance));
+            ShadowQuality = Math.Max(0, Math.Min(5, ShadowQuality));
+            TextureQuality = Math.Max(0, Math.Min(3, TextureQuality));
+            ViewDistance = Math.Max(150f, Math.Min(3000f, ViewDistance));
             if (AntiAliasing != 0 && AntiAliasing != 1 && AntiAliasing != 2 && AntiAliasing != 4 && AntiAliasing != 8) AntiAliasing = 1;
-            EffectsQuality = Math.Max(0, Math.Min(3, EffectsQuality));
+            EffectsQuality = Math.Max(0, Math.Min(4, EffectsQuality));
             FieldOfView = Math.Max(50f, Math.Min(100f, FieldOfView));
         }
     }

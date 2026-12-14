@@ -49,7 +49,7 @@ namespace BirdGame.Tests
             s.Sanitize();
             Assert.Equal("en", s.Language);
             Assert.Equal(1f, s.Audio.Master);
-            Assert.Equal(4, s.Graphics.ShadowQuality); // 4 = Super (BETA FULL)
+            Assert.Equal(5, s.Graphics.ShadowQuality); // 5 = Extreme (0.2.1)
         }
 
         [Fact]
@@ -99,6 +99,25 @@ namespace BirdGame.Tests
             Assert.Equal(BirdGame.Common.MinimapPosition.Right, s.Interface.MinimapPosition);
             Assert.Equal(47777, s.Multiplayer.Port);
             Assert.Equal("MouseLeft", s.Controls.KeyBindings["Attack"]);
+        }
+
+        [Fact]
+        public void ExtremePresetIsAboveSuperAndSurvivesSanitize()
+        {
+            var g = new BirdGame.Common.GraphicsSettings();
+            g.ApplyPreset(BirdGame.Common.GraphicsPreset.Extreme);
+            g.Clamp();
+            Assert.Equal(BirdGame.Common.GraphicsPreset.Extreme, g.Preset);
+            Assert.Equal(5, g.ShadowQuality);
+            Assert.Equal(3, g.TextureQuality);
+            Assert.Equal(4, g.EffectsQuality);
+            Assert.Equal(8, g.AntiAliasing);
+            Assert.Equal(2400f, g.ViewDistance);
+            var json = BirdGame.Common.Json.Serialize(new BirdGame.Common.GameSettings { Graphics = g });
+            Assert.Contains("\"Extreme\"", json); // stored by name, so the enum insert before Custom is safe
+            g.ShadowQuality = 9; g.EffectsQuality = 9; g.TextureQuality = 9; g.ViewDistance = 99999f;
+            g.Clamp();
+            Assert.Equal(5, g.ShadowQuality); Assert.Equal(4, g.EffectsQuality); Assert.Equal(3, g.TextureQuality); Assert.Equal(3000f, g.ViewDistance);
         }
     }
 }

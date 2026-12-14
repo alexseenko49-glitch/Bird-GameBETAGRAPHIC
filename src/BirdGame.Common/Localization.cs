@@ -187,6 +187,7 @@ namespace BirdGame.Common
             { "set.high", new[] { "High", "Высокое", "Висока" } },
             { "set.ultra", new[] { "Ultra", "Ультра", "Ультра" } },
             { "set.super", new[] { "Super", "Супер", "Супер" } },
+            { "set.extreme", new[] { "Extreme", "Экстрим", "Екстрим" } },
             { "set.custom", new[] { "Custom", "Своё", "Власна" } },
             { "set.off", new[] { "Off", "Выкл", "Вимк" } },
             { "set.on", new[] { "On", "Вкл", "Увімк" } },

@@ -175,7 +175,7 @@ namespace BirdGame.Scenes
 
             // 0.2 hi-detail bird meshes/feather textures on High+ presets (must be set before any BirdVisual is built)
             var gs = e.Settings.Graphics;
-            BirdModels.HighDetail = gs.Preset == GraphicsPreset.High || gs.Preset == GraphicsPreset.Ultra || gs.Preset == GraphicsPreset.Super
+            BirdModels.HighDetail = gs.Preset == GraphicsPreset.High || gs.Preset == GraphicsPreset.Ultra || gs.Preset == GraphicsPreset.Super || gs.Preset == GraphicsPreset.Extreme
                 || (gs.Preset == GraphicsPreset.Custom && gs.TextureQuality >= 2 && gs.EffectsQuality >= 2);
             var appearance = ShopService.AppearanceFor(Profile, _birdId);
             _playerVisual = new BirdVisual(e, _birdId, appearance);
