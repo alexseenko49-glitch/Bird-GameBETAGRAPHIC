@@ -106,6 +106,7 @@ namespace BirdGame.Scenes
                 _server.TimeOfDay = () => _clock.TimeOfDay;
                 _server.Day = () => _clock.Day;
                 _session.PostSystem(Localization.Format("net.hosting", _server.Config.Name, _server.Port), 0);
+                _session.PostSystem(Localization.Format("net.id_share", _server.Config.Id), 0);
                 foreach (var ip in LocalAddresses()) _session.PostSystem(Localization.Format("net.your_address", ip + ":" + _server.Port), 0);
             }
             if (_client != null)
@@ -115,6 +116,7 @@ namespace BirdGame.Scenes
                 ApplyItemBits();
                 _clock.TimeOfDay = _client.TimeOfDay; _clock.Day = Math.Max(1, _client.Day);
                 _session.PostSystem(Localization.Format("net.joined", _client.ServerName), 0);
+                if (!string.IsNullOrEmpty(_client.ServerId)) _session.PostSystem(Localization.Format("net.server_id", _client.ServerId), 0);
             }
         }
 
@@ -416,7 +418,9 @@ namespace BirdGame.Scenes
             ui.StrokeRoundedRect(panel, 14 * s, new Vector4(0.45f, 0.7f, 1f, 0.6f));
             string title = _server != null ? _server.Config.Name : _client != null ? _client.ServerName : T("menu.local_mode");
             ui.DrawTextShadow(title, new Vector2(panel.Center.X, panel.Y + 12 * s), 24 * s, Vector4.One, TextAlign.Center, true, 2 * s);
-            string sub = Multiplayer ? Localization.Format("net.players_count", PlayerCountNet, _server != null ? _server.Config.MaxPlayers : _client.MaxPlayers) + "  •  " + T(NetPvp ? "net.pvp_on" : "net.pvp_off") : "";
+            string sid = _server != null ? _server.Config.Id : _client != null ? _client.ServerId : "";
+            string sub = Multiplayer ? Localization.Format("net.players_count", PlayerCountNet, _server != null ? _server.Config.MaxPlayers : _client.MaxPlayers) + "  •  " + T(NetPvp ? "net.pvp_on" : "net.pvp_off")
+                + (string.IsNullOrEmpty(sid) ? "" : "  •  " + Localization.Format("net.id_short", sid)) : "";
             ui.DrawText(sub, new Vector2(panel.Center.X, panel.Y + 44 * s), 15 * s, new Vector4(0.75f, 0.85f, 1f, 1), TextAlign.Center, false);
             float y = panel.Y + 74 * s;
             foreach (var row in rows)

@@ -20,6 +20,8 @@ namespace BirdGame.Net
         public int Seed = 1337;
         public int MaxPlayers = 8;
         public bool Pvp = true;
+        /// <summary>Random server ID ("K7QF-M2XA"); generated in Start when empty. Shown in the server list and usable in Direct connect.</summary>
+        public string Id = "";
         /// <summary>TCP port (0 = any free port, used by tests).</summary>
         public int Port = NetProtocol.DefaultPort;
         /// <summary>UDP discovery port (0 = any free port, -1 = no discovery).</summary>
@@ -100,6 +102,7 @@ namespace BirdGame.Net
             if (Running) return;
             Config.Name = NetProtocol.CleanName(Config.Name, NetProtocol.MaxServerNameLength, "Bird Server");
             Config.MaxPlayers = Math.Max(2, Math.Min(16, Config.MaxPlayers));
+            Config.Id = NetProtocol.NormalizeServerId(Config.Id) ?? NetProtocol.NewServerId();
             _listener = new TcpListener(IPAddress.Any, Config.Port);
             _listener.Start();
             Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
@@ -119,7 +122,7 @@ namespace BirdGame.Net
                 }
                 catch (Exception e) { Log.Warn("LAN discovery unavailable: " + e.Message); _udp = null; }
             }
-            Log.Info("Server '" + Config.Name + "' started on TCP " + Port + (DiscoveryPortBound > 0 ? ", discovery UDP " + DiscoveryPortBound : ""));
+            Log.Info("Server '" + Config.Name + "' (ID " + Config.Id + ") started on TCP " + Port + (DiscoveryPortBound > 0 ? ", discovery UDP " + DiscoveryPortBound : ""));
         }
 
         // =================== players ===================
@@ -306,6 +309,7 @@ namespace BirdGame.Net
                 w.Write(others.Count);
                 foreach (var p in others) p.Write(w);
                 WriteItemBits(w);
+                w.Write(Config.Id);
             }));
             BroadcastExcept(c, Wire.Frame(MsgType.PlayerJoined, w => info.Write(w)));
             Joined.Add(info);
@@ -502,6 +506,7 @@ namespace BirdGame.Net
                 w.Write(PlayerCount); w.Write(Config.MaxPlayers);
                 w.Write(Port); w.Write(Config.Pvp);
                 w.Write(_host != null ? _host.Name : "");
+                w.Write(Config.Id);
                 w.Flush();
                 _infoCache = ms.ToArray();
                 return _infoCache;

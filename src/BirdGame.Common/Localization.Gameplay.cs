@@ -74,7 +74,7 @@ namespace BirdGame.Common
             { "net.refresh", new[] { "Refresh", "Обновить", "Оновити" } },
             { "net.join", new[] { "JOIN", "ВОЙТИ", "УВІЙТИ" } },
             { "net.direct", new[] { "Direct connect", "Прямое подключение", "Пряме підключення" } },
-            { "net.direct_hint", new[] { "IP[:port] of the host. Internet play needs the host to forward TCP port 47777 — there is no central server.", "IP[:порт] хоста. Для игры через интернет хост должен пробросить TCP-порт 47777 — центрального сервера нет.", "IP[:порт] хоста. Для гри через інтернет хост має прокинути TCP-порт 47777 — центрального сервера немає." } },
+            { "net.direct_hint", new[] { "IP[:port] of the host, or a server ID (K7QF-M2XA) on your network. Internet play: the host forwards TCP 47777.", "IP[:порт] хоста или ID сервера (K7QF-M2XA) в вашей сети. Через интернет: хост пробрасывает TCP 47777.", "IP[:порт] хоста або ID сервера (K7QF-M2XA) у вашій мережі. Через інтернет: хост прокидає TCP 47777." } },
             { "net.connect", new[] { "Connect", "Подключиться", "Підключитися" } },
             { "net.bad_address", new[] { "Invalid address", "Неверный адрес", "Невірна адреса" } },
             { "net.lan_error", new[] { "LAN search unavailable:", "Поиск в сети недоступен:", "Пошук у мережі недоступний:" } },

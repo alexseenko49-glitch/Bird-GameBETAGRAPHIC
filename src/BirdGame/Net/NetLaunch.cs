@@ -46,12 +46,25 @@ namespace BirdGame.Net
                 if (!int.TryParse(a.Get("maxplayers", ""), NumberStyles.Integer, CultureInfo.InvariantCulture, out max)) max = ms != null ? ms.MaxPlayers : 8;
                 if (!int.TryParse(a.Get("port", ""), NumberStyles.Integer, CultureInfo.InvariantCulture, out port)) port = ms != null ? ms.Port : NetProtocol.DefaultPort;
                 string name = a.Get("servername", ms != null && !string.IsNullOrEmpty(ms.ServerName) ? ms.ServerName : "Bird Server");
-                return HostServer(name, mapId, max, a.Get("pvp") != "0", port);
+                var hl = HostServer(name, mapId, max, a.Get("pvp") != "0", port);
+                if (a.Has("serverid")) hl.Server.Id = a.Get("serverid"); // fixed ID for tests (normalized in GameServer.Start)
+                return hl;
             }
             if (mp.StartsWith("join"))
             {
                 string addr = mp.Length > 5 ? mp.Substring(5) : "127.0.0.1";
                 string host; int p;
+                string id = NetProtocol.NormalizeServerId(addr);
+                if (id != null)
+                {
+                    // mp=join:K7QF-M2XA — find the server with this ID on the LAN
+                    int dport;
+                    if (!int.TryParse(a.Get("discoveryport", ""), NumberStyles.Integer, CultureInfo.InvariantCulture, out dport)) dport = NetProtocol.DiscoveryPort;
+                    var found = LanDiscovery.FindById(id, 4000, dport);
+                    if (found != null) { Log.Info("Server ID " + id + " found at " + found.Endpoint); return Join(found.Address, found.Port); }
+                    Log.Warn("Server ID " + id + " not found on the LAN");
+                    return Join("127.0.0.1", NetProtocol.DefaultPort);
+                }
                 if (!GameClient.ParseAddress(addr, out host, out p)) { host = "127.0.0.1"; p = NetProtocol.DefaultPort; }
                 return Join(host, p);
             }

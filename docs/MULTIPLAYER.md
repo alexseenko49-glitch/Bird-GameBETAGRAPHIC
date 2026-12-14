@@ -15,6 +15,11 @@ It uses only `System.Net.Sockets`; no extra packages.
   The browser and host screens say this in plain words.
 * **Firewall:** on Windows, the first time you host, the firewall asks whether BirdGame may accept connections. Allow "Private networks" for LAN play.
   Discovery uses UDP 47778. If it is blocked, LAN servers are not listed, but direct connect still works.
+* **Server ID.** Every server gets a new random ID when it starts, for example `K7QF-M2XA`. It is 8 characters from an alphabet without
+  0/O and 1/I/L, so it can be read aloud, and it is made with a cryptographic random generator. The ID is shown in the server list (gold tag
+  next to the name), in the host's chat when the server starts, in the player list (P) and in the log. Typing the ID into *Direct connect*
+  (any case, with or without the dash) joins that server if it is on your network. The ID does not reach servers over the internet: there is
+  no central server that could look it up, so internet play still needs the host's IP.
 * **Voice chat is never sent.** The microphone stays local and only scares nearby birds. Text chat is sent.
 * **Multiplayer sessions are not saved.** The Local Mode save is never touched while in a multiplayer game. Diamonds and achievements still count, because they are profile-wide.
 
@@ -25,7 +30,7 @@ It uses only `System.Net.Sockets`; no extra packages.
   * LAN list: name, map, players/max, ping and a PvP tag. Incompatible versions are greyed out. The list refreshes automatically every 6 s and with REFRESH.
   * Select a server, then JOIN → bird select → game.
   * If no servers are found, the list shows "No servers found" and a **Create your own server** button.
-  * **Direct connect** takes `IP` or `IP:PORT` (default port 47777) and is saved as `LastDirectAddress`.
+  * **Direct connect** takes `IP`, `IP:PORT` (default port 47777) or a **server ID** (searched on the LAN for up to 3.5 s; "No server with ID … on your network" otherwise). It is saved as `LastDirectAddress`.
 * **CREATE SERVER** → `MapSelectScene("host")` → **Host setup** (`"host"`):
   * map + change map
   * server name (≤ 32)
@@ -57,14 +62,15 @@ It uses only `System.Net.Sockets`; no extra packages.
 
 The host's own actions go straight into the server object (no socket). Clients never run the NPC or item simulation; Esc opens the pause menu, but the world keeps running.
 
-## Wire protocol (version 2)
+## Wire protocol (version 3)
 
 * **TCP 47777.** Each frame is an `int32` little-endian length (of type + payload), then a 1-byte `MsgType`, then the payload. Frames are at most 512 KB.
 * The first client frame is `Hello`: magic `0x504D4742` ("BGMP"), protocol version, name, bird, cosmetics. The server answers in one of two ways:
-  * `Welcome`: your id, server name, map id, world seed, PvP, max players, time of day, the player list, and the item bits.
+  * `Welcome`: your id, server name, map id, world seed, PvP, max players, time of day, the player list, the item bits and the server ID.
   * `Reject`: one of `version`, `full` or `protocol`. Duplicate names get a "#2" suffix.
 * Message types: Hello, Welcome, Reject, PlayerJoined, PlayerLeft, PlayerState, PlayerSnapshot, NpcSnapshot, Chat, Attack, Hit, PickupRequest, PickupGranted, ItemState, Shutdown, Ping/Pong (RTT shown in the player list), Goodbye, Respawn.
-* **UDP 47778 discovery.** The client broadcasts `BGDISCOVER` + version to 255.255.255.255 and to loopback. Hosts answer `BGSERVER` with: name, map, players, max, PvP, version and TCP port.
+* **UDP 47778 discovery.** The client broadcasts `BGDISCOVER` + version to 255.255.255.255 and to loopback. Hosts answer `BGSERVER` with: name, map, players, max, PvP, version, TCP port, host name and the server ID.
+  Version 3 (server IDs) cannot talk to version 2; older servers are listed as incompatible.
 * Threading: one blocking reader thread per socket. Messages queue into a `ConcurrentQueue` and are applied on the main thread in `GameServer.Tick` / `GameClient.Poll`, so the game state is never touched from another thread.
 
 ## Automation flags (`--set key=value`)
@@ -73,6 +79,8 @@ The host's own actions go straight into the server object (no socket). Clients n
 |---|---|
 | `mp=host` | Start `--scene game` as a host (no UI). Optional: `servername=`, `maxplayers=`, `pvp=0`, `port=`, `map=` |
 | `mp=join:IP[:PORT]` | Start `--scene game` as a client of IP:PORT |
+| `mp=join:K7QF-M2XA` | Find the server with this ID on the LAN (up to 4 s), then join it |
+| `serverid=K7QF-M2XA` | Host: use this ID instead of a random one (tests) |
 | `mpname=NAME` | Player name for this run (not saved) |
 | `direct=IP:PORT` | Server Browser: prefill direct connect |
 | `discoveryport=N` | Server Browser: use another discovery port (tests) |

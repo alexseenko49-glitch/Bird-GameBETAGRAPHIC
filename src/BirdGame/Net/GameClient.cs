@@ -83,6 +83,8 @@ namespace BirdGame.Net
         public string Reason { get; private set; }
         public int LocalId { get; private set; }
         public string ServerName { get; private set; }
+        /// <summary>The server's random ID ("K7QF-M2XA"), from Welcome.</summary>
+        public string ServerId { get; private set; } = "";
         public string MapId { get; private set; }
         public int Seed { get; private set; }
         public bool Pvp { get; private set; }
@@ -183,12 +185,13 @@ namespace BirdGame.Net
                         if (p.Id != LocalId) Players[p.Id] = new RemotePlayer { Info = p }; // Players = the OTHER players
                     }
                     ReadItemBits(r);
+                    ServerId = r.ReadString();
                 }
                 _me.Id = LocalId;
                 Status = ClientStatus.Connected;
                 _reader = new Thread(ReadLoop) { IsBackground = true, Name = "BirdClient.Read" };
                 _reader.Start();
-                Log.Info("Connected to '" + ServerName + "' (" + Address + ") as player " + LocalId + ", map " + MapId);
+                Log.Info("Connected to '" + ServerName + "' (ID " + ServerId + ", " + Address + ") as player " + LocalId + ", map " + MapId);
                 return true;
             }
             catch (SocketException e) { Fail(e.SocketErrorCode == SocketError.ConnectionRefused ? "refused" : e.SocketErrorCode == SocketError.TimedOut ? "timeout" : "unreachable"); return false; }
@@ -372,6 +375,8 @@ namespace BirdGame.Net
         public string Address;
         public int Port;
         public string Name, MapId, HostName;
+        /// <summary>The server's random ID ("K7QF-M2XA").</summary>
+        public string Id = "";
         public int Players, MaxPlayers, Version;
         public bool Pvp;
         public int PingMs;
@@ -431,6 +436,32 @@ namespace BirdGame.Net
 
         public List<ServerInfo> Servers { get { lock (_lock) return new List<ServerInfo>(_servers); } }
 
+        /// <summary>The discovered server with this ID (any spelling NormalizeServerId accepts), or null.</summary>
+        public ServerInfo Find(string id)
+        {
+            id = NetProtocol.NormalizeServerId(id);
+            if (id == null) return null;
+            lock (_lock) return _servers.Find(s => s.Id == id);
+        }
+
+        /// <summary>Blocking LAN search for one server ID (asks again every 0.5 s until found or timeout).</summary>
+        public static ServerInfo FindById(string id, int timeoutMs, int discoveryPort = NetProtocol.DiscoveryPort)
+        {
+            using (var d = new LanDiscovery(discoveryPort))
+            {
+                var sw = Stopwatch.StartNew();
+                double next = 0;
+                while (sw.ElapsedMilliseconds < timeoutMs)
+                {
+                    if (sw.Elapsed.TotalSeconds >= next) { d.Refresh(); next = sw.Elapsed.TotalSeconds + 0.5; }
+                    Thread.Sleep(50);
+                    var f = d.Find(id);
+                    if (f != null) return f;
+                }
+            }
+            return null;
+        }
+
         void Loop()
         {
             while (_running)
@@ -445,7 +476,8 @@ namespace BirdGame.Net
                     lock (_lock)
                     {
                         // the same server can answer on loopback and on its LAN address: keep one entry per port + name
-                        int existing = _servers.FindIndex(s => s.Port == info.Port && s.Name == info.Name && s.HostName == info.HostName);
+                        int existing = info.Id != "" ? _servers.FindIndex(s => s.Id == info.Id)
+                            : _servers.FindIndex(s => s.Port == info.Port && s.Name == info.Name && s.HostName == info.HostName);
                         if (existing >= 0)
                         {
                             if (IPAddress.IsLoopback(from.Address)) _servers[existing] = info; // prefer loopback for our own PC
@@ -469,6 +501,7 @@ namespace BirdGame.Net
                     s.Version = r.ReadInt32(); s.Name = r.ReadString(); s.MapId = r.ReadString();
                     s.Players = r.ReadInt32(); s.MaxPlayers = r.ReadInt32(); s.Port = r.ReadInt32(); s.Pvp = r.ReadBoolean();
                     s.HostName = r.ReadString();
+                    if (r.BaseStream.Position < r.BaseStream.Length) s.Id = r.ReadString(); // 0.2 protocol 2 servers have no ID (shown as incompatible)
                     return s;
                 }
             }

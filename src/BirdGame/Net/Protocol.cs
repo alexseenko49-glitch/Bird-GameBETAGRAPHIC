@@ -15,7 +15,8 @@ namespace BirdGame.Net
     /// </summary>
     public static class NetProtocol
     {
-        public const int Version = 2;
+        /// <summary>3 = 0.2 with server IDs (discovery reply and Welcome carry the ID).</summary>
+        public const int Version = 3;
         public const uint Magic = 0x504D4742; // "BGMP"
         public const int DefaultPort = 47777;
         public const int DiscoveryPort = 47778;
@@ -29,6 +30,41 @@ namespace BirdGame.Net
         public const float ClientStateRate = 20f, PlayerSnapshotRate = 20f, NpcSnapshotRate = 10f, ItemSyncInterval = 1f;
         /// <summary>NPCs farther than this from a client are not sent to it.</summary>
         public const float NpcSyncRadius = 240f;
+
+        /// <summary>Letters of a server ID: no 0/O, 1/I/L, so an ID read aloud or typed by hand is unambiguous.</summary>
+        public const string ServerIdAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+        public const int ServerIdLength = 8;
+
+        /// <summary>A new random server ID like "K7QF-M2XA" (8 characters from <see cref="ServerIdAlphabet"/>, about 39 bits).</summary>
+        public static string NewServerId()
+        {
+            var bytes = new byte[ServerIdLength];
+            using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create()) rng.GetBytes(bytes);
+            var sb = new StringBuilder(ServerIdLength + 1);
+            for (int i = 0; i < ServerIdLength; i++)
+            {
+                if (i == ServerIdLength / 2) sb.Append('-');
+                sb.Append(ServerIdAlphabet[bytes[i] % ServerIdAlphabet.Length]);
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>Normalizes a typed server ID ("k7qf m2xa", "K7QFM2XA", " k7qf-m2xa ") to "K7QF-M2XA"; null if it is not an ID.</summary>
+        public static string NormalizeServerId(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return null;
+            var sb = new StringBuilder();
+            foreach (char ch in s.Trim())
+            {
+                if (ch == '-' || ch == ' ' || ch == '#') continue;
+                char u = char.ToUpperInvariant(ch);
+                if (ServerIdAlphabet.IndexOf(u) < 0) return null;
+                sb.Append(u);
+            }
+            if (sb.Length != ServerIdLength) return null;
+            sb.Insert(ServerIdLength / 2, '-');
+            return sb.ToString();
+        }
 
         public static string CleanName(string s, int max, string fallback)
         {

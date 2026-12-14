@@ -288,6 +288,60 @@ namespace BirdGame.Tests
         }
 
         [Fact]
+        public void ServerIdIsRandomReadableAndTravelsInWelcomeAndDiscovery()
+        {
+            // format: XXXX-XXXX from the unambiguous alphabet, different every time
+            var ids = new System.Collections.Generic.HashSet<string>();
+            for (int i = 0; i < 200; i++)
+            {
+                string id = NetProtocol.NewServerId();
+                Assert.Matches("^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$", id);
+                Assert.Equal(id, NetProtocol.NormalizeServerId(id));
+                ids.Add(id);
+            }
+            Assert.True(ids.Count >= 199);
+            // typed spellings
+            Assert.Equal("K7QF-M2XA", NetProtocol.NormalizeServerId(" k7qf m2xa "));
+            Assert.Equal("K7QF-M2XA", NetProtocol.NormalizeServerId("K7QFM2XA"));
+            Assert.Equal("K7QF-M2XA", NetProtocol.NormalizeServerId("#k7qf-m2xa"));
+            Assert.Null(NetProtocol.NormalizeServerId("192.168.1.20:47777"));
+            Assert.Null(NetProtocol.NormalizeServerId("K7QF-M2X"));   // too short
+            Assert.Null(NetProtocol.NormalizeServerId("K7QF-M2X0"));  // 0 is not in the alphabet
+            Assert.Null(NetProtocol.NormalizeServerId(""));
+
+            using (var s = StartServer(discovery: 0))
+            {
+                Assert.NotNull(NetProtocol.NormalizeServerId(s.Config.Id)); // generated on Start
+                s.AddHost(new NetPlayerInfo { Name = "Host", Bird = "parrot" });
+                var a = Join(s, "Alice", "falcon");
+                var got = new[] { new Collected() };
+                Assert.True(Pump(s, new[] { a }, got, () => s.PlayerCount == 2));
+                Assert.Equal(s.Config.Id, a.ServerId);
+                using (var lan = new LanDiscovery(s.DiscoveryPortBound))
+                {
+                    lan.Refresh();
+                    var sw = Stopwatch.StartNew();
+                    while (lan.Find(s.Config.Id.ToLowerInvariant()) == null && sw.ElapsedMilliseconds < 3000) Thread.Sleep(20);
+                    var f = lan.Find(s.Config.Id.Replace("-", ""));
+                    Assert.NotNull(f);
+                    Assert.Equal(s.Port, f.Port);
+                    Assert.Equal(s.Config.Id, f.Id);
+                }
+                var byId = LanDiscovery.FindById(s.Config.Id, 3000, s.DiscoveryPortBound);
+                Assert.NotNull(byId);
+                Assert.Equal(s.Port, byId.Port);
+                Assert.Null(LanDiscovery.FindById("ZZZZ-ZZZZ", 600, s.DiscoveryPortBound));
+                a.Leave();
+            }
+            // a fixed ID from the config is kept (normalized)
+            using (var s2 = new GameServer(new ServerConfig { Port = 0, DiscoveryPort = -1, Id = "abcd efgh" }))
+            {
+                s2.Start();
+                Assert.Equal("ABCD-EFGH", s2.Config.Id);
+            }
+        }
+
+        [Fact]
         public void AddressParsingAndLaunchArgs()
         {
             string h; int p;

@@ -26,6 +26,7 @@ namespace BirdGame.Scenes
         int _selected = -1;
         float _sinceRefresh, _autoRefresh;
         string _name = "", _direct = "", _error;
+        string _pendingId; float _pendingTime; // Direct connect by server ID: waiting for a discovery reply
 
         static string T(string k) { return Localization.T(k); }
 
@@ -83,6 +84,17 @@ namespace BirdGame.Scenes
             string selKey = _selected >= 0 && _selected < _servers.Count ? _servers[_selected].Endpoint : null;
             if (list.Count > 0 || _sinceRefresh > 1.5f) _servers = list;
             _selected = selKey == null ? -1 : _servers.FindIndex(x => x.Endpoint == selKey);
+            if (_pendingId != null)
+            {
+                var f = _lan.Find(_pendingId);
+                if (f != null) { string id = _pendingId; _pendingId = null; if (f.Compatible && !f.Full) Join(f.Address, f.Port); else { _error = Localization.Format("net.id_not_found", id); Engine.Audio.PlayUI("ui/error"); } }
+                else
+                {
+                    _pendingTime += dt;
+                    if (_pendingTime > 0.5f && _pendingTime - dt <= 0.5f) _lan.Refresh();
+                    if (_pendingTime > 3.5f) { _error = Localization.Format("net.id_not_found", _pendingId); _pendingId = null; Engine.Audio.PlayUI("ui/error"); }
+                }
+            }
             if (Engine.Input.ActionPressed("Pause") && _gui.FocusedTextField == null) { Engine.Audio.PlayUI("ui/back"); GameApp.Go("menu"); }
         }
 
@@ -147,6 +159,15 @@ namespace BirdGame.Scenes
                 var map = MapCatalog.Get(sv.MapId);
                 var textCol = sv.Compatible ? Vector4.One : new Vector4(0.7f, 0.7f, 0.7f, 1);
                 ui.DrawTextShadow(sv.Name, new Vector2(r.X + 12 * s, r.Y + 6 * s), 18 * s, textCol, TextAlign.Left, true, 1f);
+                if (sv.Id != "")
+                {
+                    // server ID tag right after the name
+                    float nx = r.X + 12 * s + ui.MeasureText(sv.Name, 18 * s, true).X + 10 * s;
+                    string tag = "#" + sv.Id;
+                    var tr = new RectF(nx, r.Y + 7 * s, ui.MeasureText(tag, 12 * s, true).X + 12 * s, 19 * s);
+                    ui.FillRoundedRect(tr, 6 * s, new Vector4(0.05f, 0.12f, 0.28f, 0.75f));
+                    ui.DrawText(tag, new Vector2(tr.X + 6 * s, tr.Y + 3 * s), 12 * s, new Vector4(1f, 0.86f, 0.4f, 1), TextAlign.Left, true);
+                }
                 string sub = (sv.HostName != "" ? "★ " + sv.HostName + "  •  " : "") + sv.Endpoint + (sv.Pvp ? "  •  " + T("net.pvp_on") : "  •  " + T("net.pvp_off"));
                 if (!sv.Compatible) sub = T("net.incompatible") + "  •  " + sub;
                 ui.DrawText(sub, new Vector2(r.X + 12 * s, r.Y + 30 * s), 12 * s, Gui.TextDim, TextAlign.Left, false);
@@ -168,11 +189,20 @@ namespace BirdGame.Scenes
             // ---- direct connect ----
             var dc = new RectF(40 * s, by + 70 * s, 760 * s, 48 * s);
             ui.DrawTextShadow(T("net.direct"), new Vector2(dc.X, dc.Y + 10 * s), 15 * s, Vector4.One, TextAlign.Left, true, 1f);
-            bool enter = _gui.TextField(new RectF(dc.X + 170 * s, dc.Y, 360 * s, 38 * s), "direct", ref _direct, "192.168.1.20:" + NetProtocol.DefaultPort);
+            bool enter = _gui.TextField(new RectF(dc.X + 170 * s, dc.Y, 360 * s, 38 * s), "direct", ref _direct, "192.168.1.20:" + NetProtocol.DefaultPort + "  /  K7QF-M2XA");
             if (_gui.Button(new RectF(dc.X + 544 * s, dc.Y - 4 * s, 216 * s, 46 * s), T("net.connect"), ButtonStyle.Green, _direct.Trim().Length > 0) || (enter && _direct.Trim().Length > 0))
             {
                 string host; int port;
-                if (GameClient.ParseAddress(_direct, out host, out port))
+                string id = NetProtocol.NormalizeServerId(_direct);
+                if (id != null)
+                {
+                    // a server ID: join the LAN server that has it (discovery answers within a second)
+                    _error = null;
+                    var f = _lan.Find(id);
+                    if (f != null && f.Compatible && !f.Full) Join(f.Address, f.Port);
+                    else { _pendingId = id; _pendingTime = 0; _lan.Refresh(); }
+                }
+                else if (GameClient.ParseAddress(_direct, out host, out port))
                 {
                     Engine.Settings.Multiplayer.LastDirectAddress = _direct.Trim();
                     GameApp.Instance.SaveSettings();
@@ -181,7 +211,8 @@ namespace BirdGame.Scenes
                 else { _error = T("net.bad_address"); Engine.Audio.PlayUI("ui/error"); }
             }
             ui.DrawText(T("net.direct_hint"), new Vector2(dc.X, dc.Y + 44 * s), 12 * s, Gui.TextDim, TextAlign.Left, false);
-            if (_error != null) ui.DrawTextShadow(_error, new Vector2(dc.X + 544 * s, dc.Y + 46 * s), 13 * s, new Vector4(1f, 0.5f, 0.4f, 1), TextAlign.Left, true, 1f);
+            if (_pendingId != null) ui.DrawTextShadow(Localization.Format("net.id_searching", _pendingId), new Vector2(dc.X + 170 * s, dc.Y + 62 * s), 13 * s, new Vector4(0.6f, 0.85f, 1f, 1), TextAlign.Left, true, 1f);
+            else if (_error != null) ui.DrawTextShadow(_error, new Vector2(dc.X + 170 * s, dc.Y + 62 * s), 13 * s, new Vector4(1f, 0.5f, 0.4f, 1), TextAlign.Left, true, 1f);
             if (_lan.Error != null) ui.DrawText(T("net.lan_error") + " " + _lan.Error, new Vector2(panel.X + 14 * s, panel.Bottom - 22 * s), 12 * s, new Vector4(1f, 0.6f, 0.5f, 1), TextAlign.Left, false);
 
             if (_gui.Button(new RectF(24 * s, H - 84 * s, 220 * s, 60 * s), T("menu.back"), ButtonStyle.Grey)) GameApp.Go("menu");
