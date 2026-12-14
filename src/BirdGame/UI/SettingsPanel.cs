@@ -40,7 +40,13 @@ namespace BirdGame.UI
         static readonly string[] Actions = { "MoveForward", "MoveBack", "MoveLeft", "MoveRight", "Fly", "Descend", "Sprint", "Attack", "Dodge", "Ability", "Interact", "Call", "Inventory", "Minimap", "PlayerList", "Chat", "Voice", "Pause" };
         int _captureFrames;
 
-        public SettingsPanel(Engine engine, Gui gui) { _engine = engine; _gui = gui; }
+        public SettingsPanel(Engine engine, Gui gui)
+        {
+            _engine = engine; _gui = gui;
+            // screenshot hook: --set settings_tab=graphics|interface|audio|controls|language
+            string t = BirdGame.Core.GameArgs.Current != null ? BirdGame.Core.GameArgs.Current.Get("settings_tab") : null;
+            if (t != null) { Tab parsed; if (Enum.TryParse(t, true, out parsed)) Current = parsed; }
+        }
 
         GameSettings S { get { return _engine.Settings; } }
         /// <summary>True while waiting for a key press (the host must not treat Esc as "close").</summary>

@@ -68,7 +68,7 @@ namespace BirdGame.World
             return DeepField(x, z) > 0.1f ? Region.DeepForest : Region.Forest;
         }
 
-        public override float GetSnowAmount(float x, float z) { return S(140f, 175f, GetHeight(x, z) + 15f * _nG.Sample(x / 60f, z / 60f)); }
+        public override float GetSnowAmount(float x, float z) { return S(235f, 275f, GetHeight(x, z) + 15f * _nG.Sample(x / 60f, z / 60f)); }
 
         // ---------------------------------------------------------------- props
         protected override void ChooseSpawn()
@@ -325,12 +325,20 @@ namespace BirdGame.World
         // ---------------------------------------------------------------- graphics
         protected override Material CreateTerrainMaterial(EnvironmentModels env) { return env.Mat.TerrainWith("moss", "snow", "rock", "leaf_litter"); }
 
+        /// <summary>Distant ring: green/mossy lower slopes, rock above, snow only on the highest peaks.</summary>
+        protected override Vector4 RingSplat(float x, float z, float h, Vector3 nn)
+        {
+            float snow = S(260f, 340f, h + 40f * _nG.Sample(x / 300f, z / 300f));
+            float rock = Math.Min(1f - snow, S(0.8f, 0.55f, nn.Y) * 0.7f + S(150f, 260f, h) * 0.5f);
+            return new Vector4(Math.Max(0, 1 - snow - rock), snow, rock, 0);
+        }
+
         protected override Vector4 Splat(float x, float z, float h, Vector3 n)
         {
             float dw = DeepW(x, z), mw = MeadowW(x, z);
             float rock = S(0.84f, 0.66f, n.Y);
             rock = Math.Max(rock, S(0.3f, 0.9f, MountainT(x, z)) * S(0.0f, 0.4f, _nA.Sample(x / 35f, z / 35f) + 0.2f) * 0.7f);
-            float snow = S(140f, 175f, h + 15f * _nG.Sample(x / 60f, z / 60f));
+            float snow = S(235f, 275f, h + 15f * _nG.Sample(x / 60f, z / 60f));
             float litter = (1f - mw) * (0.35f + 0.45f * S(-0.2f, 0.5f, _nB.Sample(x / 26f + 4f, z / 26f))) * (1f - dw * 0.5f);
             int li;
             float q = LakeQ(x, z, out li);

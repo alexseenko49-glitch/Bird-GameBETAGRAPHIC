@@ -34,6 +34,15 @@ namespace BirdGame.Gameplay
             new AchievementDef { Id = "long_flight", Stat = "distance_flown", Target = 2000, Reward = 15 },
             new AchievementDef { Id = "bird_friend", Stat = "npc_answers", Target = 5, Reward = 10 },
             new AchievementDef { Id = "high_flyer", Stat = "max_altitude", Target = 150, Reward = 10 },
+            // ---- 0.2 Beta: combat ----
+            new AchievementDef { Id = "first_knockout", Stat = "birds_knocked_out", Target = 1, Reward = 10 },
+            new AchievementDef { Id = "knockouts_25", Stat = "birds_knocked_out", Target = 25, Reward = 25 },
+            new AchievementDef { Id = "hawk_hunter", Stat = "hawks_defeated", Target = 3, Reward = 25 },
+            new AchievementDef { Id = "critical_10", Stat = "critical_hits", Target = 10, Reward = 10 },
+            new AchievementDef { Id = "combo_master", Stat = "combo_finishers", Target = 10, Reward = 10 },
+            new AchievementDef { Id = "dive_bomber", Stat = "dive_hits", Target = 5, Reward = 15 },
+            new AchievementDef { Id = "dodge_master", Stat = "dodges", Target = 25, Reward = 10 },
+            new AchievementDef { Id = "pvp_first", Stat = "pvp_knockouts", Target = 1, Reward = 15 },
         };
 
         public readonly PlayerProfile Profile;

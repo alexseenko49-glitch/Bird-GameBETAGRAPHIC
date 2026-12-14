@@ -595,7 +595,7 @@ namespace BirdGame.Scenes
             _ach.Max("regions_visited", _discovered.Count);
         }
 
-        public static string RegionKey(Region r) { return r == Region.Forest ? "hud.region_forest" : r == Region.Winter ? "hud.region_winter" : "hud.region_plains"; }
+        public static string RegionKey(Region r) { return "hud.region_" + BirdSpecies.Snake(r.ToString()); }
 
         BirdAnimParams PlayerAnimParams()
         {

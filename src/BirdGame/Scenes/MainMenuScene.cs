@@ -31,6 +31,9 @@ namespace BirdGame.Scenes
         bool _leaving;
         // test hooks (screenshots only): --set ui_gallery=1, --set particles=1
         bool _gallery, _particleTest;
+        int _minimapTest;           // --set minimap_test=1 (corner maps) | 2 (big map) | 3 (loading screen)
+        BirdGame.World.MinimapImage _testMap;
+        readonly System.Collections.Generic.List<BirdGame.UI.MinimapMarker> _testMarkers = new System.Collections.Generic.List<BirdGame.UI.MinimapMarker>();
         int _galleryTab;
         float _gSlider = 0.65f; bool _gToggle = true; int _gSel = 1; string _gText = "Robin";
         float _burstTimer;
@@ -49,6 +52,7 @@ namespace BirdGame.Scenes
             _showMultiplayer = args.Get("dialog") == "1";
             _perf = args.Get("perf") == "1";
             _gallery = args.Get("ui_gallery") == "1";
+            int.TryParse(args.Get("minimap_test", "0"), out _minimapTest);
             _particleTest = args.Get("particles") == "1";
             int f;
             if (int.TryParse(args.Get("focus", "-1"), out f)) _focus = f;
@@ -187,6 +191,7 @@ namespace BirdGame.Scenes
                 ui.DrawTextShadow(GameInfo.VersionLabel, new Vector2(16 * s, H - 34 * s), 17 * s, new Vector4(1, 1, 1, 0.9f), TextAlign.Left, false, 1.5f * s);
 
                 if (_gallery) DrawGallery(ui, s, W, H);
+                if (_minimapTest != 0) DrawMinimapTest(ui, s, W, H);
 
                 if (_showMultiplayer)
                 {
@@ -197,6 +202,27 @@ namespace BirdGame.Scenes
             _gui.End();
             if (_fade < 1f) ui.FillRect(new RectF(0, 0, W, H), new Vector4(0, 0, 0, 1f - MathX.SmoothStep(0f, 1f, _fade)));
             ui.End();
+        }
+
+        void DrawMinimapTest(UIRenderer ui, float s, float W, float H)
+        {
+            if (_minimapTest == 3) { BirdGame.UI.LoadingScreen.Draw(ui, (_time * 0.25f) % 1f, Localization.T("loading.title"), GameArgs.Current.Get("map", "snowy_fall")); return; }
+            if (_testMap == null)
+            {
+                using (var w = BirdGame.World.MapCatalog.Create(GameArgs.Current.Get("map", "forest_valley"), -1)) _testMap = w.BuildMinimap(256);
+                var M = BirdGame.UI.MinimapMarkerKind.Npc;
+                _testMarkers.Add(new BirdGame.UI.MinimapMarker(new Vector3(20, 0, 40), M));
+                _testMarkers.Add(new BirdGame.UI.MinimapMarker(new Vector3(-35, 0, 10), BirdGame.UI.MinimapMarkerKind.HostileNpc));
+                _testMarkers.Add(new BirdGame.UI.MinimapMarker(new Vector3(10, 0, -30), BirdGame.UI.MinimapMarkerKind.Item));
+                _testMarkers.Add(new BirdGame.UI.MinimapMarker(new Vector3(-60, 0, -50), BirdGame.UI.MinimapMarkerKind.Nest));
+                _testMarkers.Add(new BirdGame.UI.MinimapMarker(new Vector3(300, 0, 200), BirdGame.UI.MinimapMarkerKind.OtherPlayer, "Robin42", 1.2f));
+                _testMarkers.Add(new BirdGame.UI.MinimapMarker(new Vector3(-50, 0, 90), BirdGame.UI.MinimapMarkerKind.Objective, "Lake"));
+            }
+            var p = new Vector3(0, 0, 0);
+            float yaw = 0.6f;
+            if (_minimapTest == 2) { BirdGame.UI.Minimap.DrawBigMap(ui, _testMap, p, yaw, _testMarkers, _time); return; }
+            BirdGame.UI.Minimap.Draw(ui, BirdGame.UI.Minimap.CornerRect(ui, BirdGame.Common.MinimapPosition.Right), _testMap, p, yaw, true, 1f, _testMarkers);
+            BirdGame.UI.Minimap.Draw(ui, BirdGame.UI.Minimap.CornerRect(ui, BirdGame.Common.MinimapPosition.Left), _testMap, p, yaw, false, 0.6f, _testMarkers);
         }
 
         void DrawGallery(UIRenderer ui, float s, float W, float H)

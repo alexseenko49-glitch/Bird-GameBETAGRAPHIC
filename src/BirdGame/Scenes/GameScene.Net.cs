@@ -389,7 +389,7 @@ namespace BirdGame.Scenes
             var panel = RectF.Centered(new Vector2(W / 2, H * 0.4f), 560 * s, 90 * s + rows.Count * rowH);
             ui.FillRoundedRect(panel, 14 * s, new Vector4(0.02f, 0.06f, 0.15f, 0.88f));
             ui.StrokeRoundedRect(panel, 14 * s, new Vector4(0.45f, 0.7f, 1f, 0.6f));
-            string title = _server != null ? _server.Config.Name : _client != null ? _client.ServerName : T("local.title");
+            string title = _server != null ? _server.Config.Name : _client != null ? _client.ServerName : T("menu.local_mode");
             ui.DrawTextShadow(title, new Vector2(panel.Center.X, panel.Y + 12 * s), 24 * s, Vector4.One, TextAlign.Center, true, 2 * s);
             string sub = Multiplayer ? Localization.Format("net.players_count", PlayerCountNet, _server != null ? _server.Config.MaxPlayers : _client.MaxPlayers) + "  •  " + T(NetPvp ? "net.pvp_on" : "net.pvp_off") : "";
             ui.DrawText(sub, new Vector2(panel.Center.X, panel.Y + 44 * s), 15 * s, new Vector4(0.75f, 0.85f, 1f, 1), TextAlign.Center, false);
