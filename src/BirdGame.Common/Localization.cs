@@ -158,7 +158,7 @@ namespace BirdGame.Common
             // ---------------- Chat ----------------
             { "chat.title", new[] { "LOCAL CHAT", "ЛОКАЛЬНЫЙ ЧАТ", "ЛОКАЛЬНИЙ ЧАТ" } },
             { "chat.hint", new[] { "Enter to send, Esc to close. Messages stay on this PC.", "Enter — отправить, Esc — закрыть. Сообщения остаются на этом ПК.", "Enter — надіслати, Esc — закрити. Повідомлення залишаються на цьому ПК." } },
-            { "chat.local_only", new[] { "Local Mode: chat is not sent anywhere (no multiplayer servers yet).", "Локальный режим: чат никуда не отправляется (серверов пока нет).", "Локальний режим: чат нікуди не надсилається (серверів поки немає)." } },
+            { "chat.local_only", new[] { "Local Mode: chat stays on this PC. Join or host a server (MULTIPLAYER) to talk to other players.", "Локальный режим: чат остаётся на этом ПК. Чтобы общаться с другими игроками, зайдите на сервер или создайте свой (МУЛЬТИПЛЕЕР).", "Локальний режим: чат лишається на цьому ПК. Щоб спілкуватися з іншими гравцями, зайдіть на сервер або створіть свій (МУЛЬТИПЛЕЄР)." } },
 
             // ---------------- Shop ----------------
             { "shop.title", new[] { "SHOP", "МАГАЗИН", "МАГАЗИН" } },

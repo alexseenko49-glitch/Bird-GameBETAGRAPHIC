@@ -143,6 +143,20 @@ namespace BirdGame.Scenes
             _world = new ValleyWorld(_valley);
 
             Vector3 spawn = _valley.PlayerSpawn;
+            if (_client != null && _client.LocalId > 0)
+            {
+                // joiners appear in a ring around the host's spawn instead of inside the host's bird
+                for (int k = 0; k < 8; k++)
+                {
+                    float ang = _client.LocalId * 2.39996f + k * 0.785f, rad = 2.6f + 0.5f * (_client.LocalId % 4);
+                    float x = spawn.X + (float)Math.Cos(ang) * rad, z = spawn.Z + (float)Math.Sin(ang) * rad;
+                    float wh; bool frozen;
+                    if (_valley.GetWater(x, z, out wh, out frozen) && !frozen) continue;
+                    if (Math.Abs(_valley.GetGroundHeight(x, z) - spawn.Y) > 1.5f) continue;
+                    spawn = new Vector3(x, _valley.GetGroundHeight(x, z), z);
+                    break;
+                }
+            }
             float yaw = 0;
             if (_save != null) { spawn = new Vector3(_save.Position[0], _save.Position[1], _save.Position[2]); yaw = _save.Yaw; }
             string sp = Args.Get("spawn");

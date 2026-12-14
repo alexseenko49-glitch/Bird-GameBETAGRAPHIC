@@ -228,6 +228,7 @@ namespace BirdGame.Scenes
         void ReceiveChat(ChatMessage m)
         {
             _session.Receive(new ChatMessage { Sender = m.Sender, Text = m.Text, Time = _time });
+            if (Args.Get("netlog") == "1") Log.Info("netlog: chat " + m.Sender + ": " + m.Text);
             if (m.Sender != GameApp.Instance.PlayerName) Engine.Audio.PlayUI("ui/chat_message");
         }
 
@@ -285,9 +286,31 @@ namespace BirdGame.Scenes
             }
         }
 
+        float _netLogT;
+
         void UpdateRemoteVisuals(float dt)
         {
             double now = NetNow;
+            if (Args.Get("netlog") == "1")
+            {
+                // --set netlog=1: every 2 s log where this player and every remote player are (multiplayer tests)
+                _netLogT -= dt;
+                if (_netLogT <= 0f)
+                {
+                    _netLogT = 2f;
+                    var sb = new System.Text.StringBuilder("netlog: me " + LocalId + " at " + Fmt(_player.Position) + " hp " + _player.Stats.Hp.ToString("0"));
+                    foreach (var rp in RemotePlayers())
+                    {
+                        var sp = rp.Sample(now).Position;
+                        Vector2 sc;
+                        bool on = Project(sp + Vector3.UnitY * 0.5f, 1f, 1f, out sc);
+                        sb.Append(" | " + rp.Info.Id + " '" + rp.Info.Name + "' at " + Fmt(sp) + " hp " + rp.Latest.Hp.ToString("0")
+                            + (on ? " on screen " + sc.X.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "," + sc.Y.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : " off screen"));
+                    }
+                    sb.Append(" | cam " + Fmt(_cam.Position));
+                    Log.Info(sb.ToString());
+                }
+            }
             foreach (var rp in RemotePlayers())
             {
                 RemoteVisual v;
@@ -313,6 +336,8 @@ namespace BirdGame.Scenes
                 v.Anim.Update(dt, RemoteAnim(s, v));
             }
         }
+
+        static string Fmt(Vector3 v) { return "(" + v.X.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + ", " + v.Y.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + ", " + v.Z.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + ")"; }
 
         BirdAnimParams RemoteAnim(NetPlayerState s, RemoteVisual v)
         {

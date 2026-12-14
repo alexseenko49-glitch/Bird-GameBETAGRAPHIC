@@ -12,7 +12,7 @@ jobs:
   windows-build:
     name: Build, test, package (win-x64 + win-x86)
     runs-on: windows-2022
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       DOTNET_NOLOGO: 1
       DOTNET_CLI_TELEMETRY_OPTOUT: 1

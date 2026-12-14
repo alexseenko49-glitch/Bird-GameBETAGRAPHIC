@@ -50,6 +50,42 @@ Shoot "game" @("--scene", "game", "--bird", "eagle", "--shots", "20:`"$Out\win_g
 $gameLog = Join-Path $env:BIRDGAME_DATA_DIR "birdgame.log"
 if (Test-Path $gameLog) { Copy-Item $gameLog (Join-Path $Out "birdgame.log") }
 
+# 2b. Multiplayer: two real BirdGame.exe processes on this runner (host + client over loopback TCP).
+#     Informational: a slow software renderer can make it time out, so it never fails the build;
+#     the result line "MULTIPLAYER SMOKE: ..." is in smoke_log.txt.
+$hostDir = Join-Path $env:RUNNER_TEMP "mp-host"; $clientDir = Join-Path $env:RUNNER_TEMP "mp-client"
+New-Item -ItemType Directory -Force -Path $hostDir, $clientDir | Out-Null
+$low = '{"SchemaVersion":2,"Language":"en","FirstRunCompleted":true,"Graphics":{"Preset":0,"ResolutionWidth":800,"ResolutionHeight":450,"ShadowQuality":0,"TextureQuality":0,"ViewDistance":250,"AntiAliasing":0,"EffectsQuality":0}}'
+Set-Content -Path (Join-Path $hostDir "settings.json") -Value $low -Encoding ASCII
+Set-Content -Path (Join-Path $clientDir "settings.json") -Value $low -Encoding ASCII
+$ha = @("--width", "800", "--height", "450", "--windowed", "--data-dir", "`"$hostDir`"", "--scene", "game", "--bird", "eagle",
+        "--set", "spawn=-410,0", "--set", "yaw=180", "--set", "mp=host", "--set", "mpname=Alice", "--set", "netlog=1", "--set", "servername=CI-Server",
+        "--set", "port=47790", "--set", "sendchat=HelloFromHost", "--set", "sendchatat=14", "--set", "attackrepeat=1.2",
+        "--shots", "12:`"$Out\win_mp_host.png`",30:`"$Out\win_mp_host_2.png`"", "--quit-after-shots")
+$hp = Start-Process -FilePath $exe -ArgumentList $ha -WorkingDirectory $test -PassThru
+Start-Sleep -Seconds 20
+$ca = @("--width", "800", "--height", "450", "--windowed", "--data-dir", "`"$clientDir`"", "--scene", "game", "--bird", "toucan",
+        "--set", "spawn=-410,-1.8", "--set", "yaw=0", "--set", "mp=join:127.0.0.1:47790", "--set", "mpname=Bob", "--set", "netlog=1",
+        "--set", "sendchat=HiFromBob", "--set", "sendchatat=4", "--set", "attackrepeat=1.2", "--set", "playerlist=1",
+        "--shots", "10:`"$Out\win_mp_client.png`",45:`"$Out\win_mp_client_after_host_left.png`"", "--quit-after-shots")
+$cp = Start-Process -FilePath $exe -ArgumentList $ca -WorkingDirectory $test -PassThru
+if (-not $hp.WaitForExit(600000)) { Log "mp host timed out"; try { $hp.Kill() } catch {} }
+if (-not $cp.WaitForExit(600000)) { Log "mp client timed out"; try { $cp.Kill() } catch {} }
+$hl = Join-Path $hostDir "birdgame.log"; $cl = Join-Path $clientDir "birdgame.log"
+if (Test-Path $hl) { Copy-Item $hl (Join-Path $Out "mp_host.log") }
+if (Test-Path $cl) { Copy-Item $cl (Join-Path $Out "mp_client.log") }
+$checks = [ordered]@{
+  "server started"      = ((Test-Path $hl) -and (Select-String -Path $hl -Pattern "Server 'CI-Server' started" -Quiet))
+  "client joined"       = ((Test-Path $hl) -and (Select-String -Path $hl -Pattern "player 1 'Bob' joined" -Quiet))
+  "client connected"    = ((Test-Path $cl) -and (Select-String -Path $cl -Pattern "Connected to 'CI-Server'" -Quiet))
+  "host sees client"    = ((Test-Path $hl) -and (Select-String -Path $hl -Pattern "'Bob' at" -Quiet))
+  "client sees host"    = ((Test-Path $cl) -and (Select-String -Path $cl -Pattern "'Alice' at" -Quiet))
+  "chat host->client"   = ((Test-Path $cl) -and (Select-String -Path $cl -Pattern "HelloFromHost" -Quiet))
+  "server stopped"      = ((Test-Path $hl) -and (Select-String -Path $hl -Pattern "Server stopped" -Quiet))
+}
+foreach ($k in $checks.Keys) { Log ("  mp check: {0} = {1}" -f $k, $checks[$k]) }
+if (($checks.Values | Where-Object { -not $_ }).Count -eq 0) { Log "MULTIPLAYER SMOKE: PASS" } else { Log "MULTIPLAYER SMOKE: INCOMPLETE (see mp_host.log / mp_client.log)" }
+
 # 3. Launcher screenshots (no GPU needed)
 $launcher = Join-Path $test "BIRD GAME LAUNCHER.exe"
 foreach ($s in @(@("--screenshot-wizard", "0", "$Out\launcher_setup_language.png"),
