@@ -112,14 +112,14 @@ get a higher voice priority, so ambience and birds are stolen first when all 48 
 | forest_valley_2 | Frozen Lake Shuffle | F# minor | 118 / 16 % (shuffle) | 92 | 3:10 |
 | forest_valley_3 | Open Plains Groove | E minor | 128 / straight | 104 | 3:17 |
 | shop | Shiny Things | C major | 122 / 12 % | 84 | 2:48 |
-| snowy_fall_1 | Crystal Pines | C# minor / E major | 112 / 8 % | 100 | @SF1@ |
-| snowy_fall_2 | Frostlight | B minor | 120 / 20 % | 92 | @SF2@ |
-| endless_forest_1 | Canopy of Ages | G mixolydian / E minor | 116 / 10 % | 100 | @EF1@ |
-| endless_forest_2 | Mosslight Run | D dorian | 122 / 6 % | 100 | @EF2@ |
-| combat | Talons Out (seamless loop) | D minor | 140 / straight | 48 | @CB@ |
-| multiplayer | Lobby Lights | F major (lydian colour) | 112 / 14 % | 76 | @MP@ |
+| snowy_fall_1 | Crystal Pines | C# minor / E major | 112 / 8 % | 100 | 3:37 |
+| snowy_fall_2 | Frostlight | B minor | 120 / 20 % | 92 | 3:06 |
+| endless_forest_1 | Canopy of Ages | G mixolydian / E minor | 116 / 10 % | 100 | 3:28 |
+| endless_forest_2 | Mosslight Run | D dorian | 122 / 6 % | 100 | 3:18 |
+| combat | Talons Out (seamless loop) | D minor | 140 / straight | 48 | 1:22 (loop) |
+| multiplayer | Lobby Lights | F major (lydian colour) | 112 / 14 % | 76 | 2:45 |
 
-0.1 tracks: total 16:01, 17 MB (Vorbis q5). Measured: every track -16.0 LUFS integrated, sample peaks -1.1 to -2.1 dBFS, no DC offset.
+0.1 tracks: total 16:01, 17 MB (Vorbis q5). 0.2 tracks: total 17:16, 15.2 MB (Vorbis q4); each is -16.0 LUFS integrated, with decoded sample peaks of -0.7 to -2.7 dBFS. The limiter sits at -1.3 dBFS, and Vorbis encoding overshoots it by a few tenths of a dB. The combat loop wrap step is 0.008, against a typical sample-to-sample step of 0.02, so it has no click. All audio: 235 files, 43.6 MB. Measured: every track -16.0 LUFS integrated, sample peaks -1.1 to -2.1 dBFS, no DC offset.
 
 ### main_menu — "Wings of Morning"
 * **Mood:** hopeful, airy, uplifting house. The bird-whistle lead is the game's identity sound.
