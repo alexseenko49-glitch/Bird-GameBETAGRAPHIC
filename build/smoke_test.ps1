@@ -75,7 +75,7 @@ $hl = Join-Path $hostDir "birdgame.log"; $cl = Join-Path $clientDir "birdgame.lo
 if (Test-Path $hl) { Copy-Item $hl (Join-Path $Out "mp_host.log") }
 if (Test-Path $cl) { Copy-Item $cl (Join-Path $Out "mp_client.log") }
 $checks = [ordered]@{
-  "server started"      = ((Test-Path $hl) -and (Select-String -Path $hl -Pattern "Server 'CI-Server' started" -Quiet))
+  "server started"      = ((Test-Path $hl) -and (Select-String -Path $hl -Pattern "Server 'CI-Server' \(ID [A-Z0-9]{4}-[A-Z0-9]{4}\) started" -Quiet))
   "client joined"       = ((Test-Path $hl) -and (Select-String -Path $hl -Pattern "player 1 'Bob' joined" -Quiet))
   "client connected"    = ((Test-Path $cl) -and (Select-String -Path $cl -Pattern "Connected to 'CI-Server'" -Quiet))
   "host sees client"    = ((Test-Path $hl) -and (Select-String -Path $hl -Pattern "'Bob' at" -Quiet))
