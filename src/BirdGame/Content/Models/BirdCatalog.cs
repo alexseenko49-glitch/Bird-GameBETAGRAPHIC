@@ -655,6 +655,14 @@ namespace BirdGame.Content.Models
             s.FeatherColor = (pl, f, u, sv) => sv < 0 ? pl["underwing"] : pl["back"];
             // 0.2 high-detail face
             s.Palette.Set("beak_stripe", 0xF59A3C); s.LowerBeakLen = 0.97f; s.BeakGape = 16f * F.Deg; s.BeakTipFrom = 0.92f;
+            s.NeckColorHD = (pl, t, up, side, pos) =>
+            {
+                // HD: the ear patch lives on the head; on the neck only a narrow stripe runs down the side to the breast blush
+                float front = F.Smooth(0.05f, -0.2f, up + F.Abs(side) * 0.3f);
+                var c = F.Mix(pl["head"], pl["breast"], front * F.Smooth(0.6f, 0.1f, t));
+                float stripe = F.Smooth(0.15f, 0.6f, t) * F.Smooth(0.98f, 0.7f, t) * F.Smooth(0.55f, 0.8f, F.Abs(side)) * F.Smooth(-0.55f, -0.25f, up) * F.Smooth(0.15f, -0.1f, up);
+                return F.Mix(c, pl["ear"], stripe);
+            };
             return s;
         }
 

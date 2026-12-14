@@ -148,6 +148,8 @@ namespace BirdGame.Content.Models
 
         public BodyColorFn BodyColor;
         public BodyColorFn NeckColor;
+        /// <summary>Optional neck colouring for the high-detail face tiers only (null = NeckColor).</summary>
+        public BodyColorFn NeckColorHD;
         public HeadColorFn HeadColor;
         public FeatherColorFn FeatherColor;
         /// <summary>Extra u-breakpoints (crisp bands) per feather group.</summary>

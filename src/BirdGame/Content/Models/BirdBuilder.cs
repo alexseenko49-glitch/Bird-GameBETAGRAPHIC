@@ -180,11 +180,33 @@ namespace BirdGame.Content.Models
                 path[path.Count - 1] = path[path.Count - 1] - neckDir * s.NeckR1 * 0.35f; radii[radii.Count - 1] *= 0.8f;
                 path.Add(ne - nb - neckDir * s.NeckR1 * 0.1f); radii.Add(s.NeckR1 * 0.45f);
             }
+            else if (q.FaceDetail)
+            {
+                // HD: end the neck just past the head pivot (always inside the head, whatever its turn), so no open tube end
+                // shows behind the head (penguin)
+                float re = Math.Min(s.HeadW, s.HeadBot) * 0.9f;
+                radii[radii.Count - 1] = Math.Min(radii[radii.Count - 1], re * 0.85f);
+                path.Add(ne - nb + neckDir * s.NeckR1 * 0.15f); radii.Add(re * 0.55f);
+            }
             else { path.Add(ne - nb + neckDir * s.NeckR1 * 0.7f); radii.Add(s.NeckR1 * 0.8f); }
+            if (q.FaceDetail)
+            {
+                // the neck tapers from the body to no wider than the head where it enters it (penguin: no flat neck wall
+                // behind the head; owls: no ring at the head/neck join)
+                float tb = F.Clamp01((nb.Z - body.Z0) / Math.Max(1e-4f, body.Z1 - body.Z0));
+                float bw = Math.Min(body.W(tb), 0.5f * (body.Ht(tb) + body.Hb(tb)));
+                float rmax = Math.Min(s.HeadW, s.HeadBot) * 0.9f, r0 = Math.Max(rmax, Math.Min(s.NeckR0, bw * 0.95f));
+                for (int i = 0; i < radii.Count; i++)
+                {
+                    float t = radii.Count > 1 ? (float)i / (radii.Count - 1) : 1f;
+                    radii[i] = Math.Min(radii[i], F.Lerp(r0, rmax, F.Smooth(0.2f, 0.9f, t)));
+                }
+            }
             MeshKit.Tube(neckMesh, path, radii, q.NeckV, (t, v) =>
             {
                 float a = v * F.TwoPi;
-                return Shade(s.NeckColor(pal, t, F.Sin(a), F.Cos(a), Vector3.Zero), 1f);
+                var nf = q.FaceDetail && s.NeckColorHD != null ? s.NeckColorHD : s.NeckColor;
+                return Shade(nf(pal, t, F.Sin(a), F.Cos(a), Vector3.Zero), 1f);
             }, false, false, new Vector3(0, 0.3f, -1f), 2f, 6f / Math.Max(0.05f, s.NeckEnd.Length() + 0.05f), 1.0f);
             int neckIdx = model.Parts.Count;
             model.Parts.Add(new BirdPart { Name = "neck", Parent = 0, Pivot = nb, Mesh = neckMesh });
@@ -193,11 +215,37 @@ namespace BirdGame.Content.Models
             var head = MakeHeadShape(s);
             var headMesh = new MeshData();
             Vector3 hc = s.HeadCenter;
-            SurfaceFn headSurf = q.FaceDetail ? (SurfaceFn)((u, v) => SculptHead(s, head.Eval(u, v))) : (u, v) => head.Eval(u, v);
+            Vector3 beakBase = head.Eval(s.BeakT, 0.5f) * new Vector3(0, 0, 1) + new Vector3(0, hc.Y + s.BeakY * s.HeadBot, 0);
+            beakBase.Z = F.Lerp(head.Z0, head.Z1, s.BeakT);
+            BeakProf bp = null;
+            if (q.FaceDetail)
+            {
+                bp = MakeBeakProf(s, head, pal);
+                if (bp.BaseZ.HasValue) beakBase.Z = bp.BaseZ.Value;
+                if (bp.BaseY.HasValue) beakBase.Y = bp.BaseY.Value;
+            }
+            Vector3 bb = beakBase; BeakProf bpc = bp; bool hasCere = pal.Has("cere");
+            SurfaceFn headSurf = q.FaceDetail ? (SurfaceFn)((u, v) => SnoutBlend(s, bpc, bb, hasCere, u, v, SculptHead(s, head.Eval(u, v)))) : (u, v) => head.Eval(u, v);
+            if (q.FaceDetail && s.FacialDisc > 0)
+            {
+                // owls: the beak sits on the dished face, not in front of where the undished head would be
+                float fz = FrontZ(headSurf, 0f, beakBase.Y, s.HeadW * 0.08f);
+                if (fz > float.MinValue) beakBase.Z = fz - bp.L * 0.12f;
+            }
             MeshKit.Grid(headMesh, q.HeadU, q.HeadV, headSurf, (u, v, p) =>
             {
                 Vector3 n = new Vector3((p.X - hc.X) / s.HeadW, (p.Y - hc.Y) / Math.Max(s.HeadTop, s.HeadBot), (p.Z - hc.Z) / (s.HeadLen * 0.5f));
-                return Shade(s.HeadColor(pal, n, F.Cos(v * F.TwoPi)), 1f);
+                var hcol = s.HeadColor(pal, n, F.Cos(v * F.TwoPi));
+                if (q.FaceDetail && s.FacialDisc > 0)
+                {
+                    // carved facial disc: face colour inside, darker rim, head colour around
+                    float r = DiscR(s, p);
+                    float front = F.Smooth(-0.1f, 0.3f, n.Z);
+                    // soft gradients: face -> rim -> head, so the disc reads as part of a round head, not a hood edge
+                    hcol = F.Mix(hcol, pal["face"], front * F.Smooth(1.0f, 0.7f, r) * 0.6f);
+                    hcol = F.Mix(hcol, pal["disc_rim"], front * F.Smooth(0.62f, 0.88f, r) * F.Smooth(1.2f, 0.92f, r) * 0.7f);
+                }
+                return Shade(hcol, 1f);
             }, new Vector2(2f, 3f));
             var anchors = new BirdAnchors();
             anchors.HeadCenter = hc;
@@ -205,7 +253,7 @@ namespace BirdGame.Content.Models
             anchors.HeadFront = head.Eval(0.97f, 0f);
             anchors.HeadBack = head.Eval(0.03f, 0.5f);
             anchors.HeadRadius = Math.Max(s.HeadW, Math.Max(s.HeadTop, s.HeadLen * 0.45f));
-            if (s.FacialDisc > 0) AddFacialDisc(headMesh, s, pal, head, q);
+            if (s.FacialDisc > 0 && !q.FaceDetail) AddFacialDisc(headMesh, s, pal, head, q); // HD: the disc is carved into the head (SculptHead)
             // eyes
             Vector3 eyeL, eyeR; AddEyes(headMesh, s, pal, head, headSurf, q, out eyeL, out eyeR);
             anchors.EyeL = eyeL; anchors.EyeRt = eyeR; anchors.EyeRadius = s.EyeR;
@@ -216,21 +264,13 @@ namespace BirdGame.Content.Models
             int headIdx = model.Parts.Count - 1;
 
             // ---------------- beak ----------------
-            Vector3 beakBase = head.Eval(s.BeakT, 0.5f) * new Vector3(0, 0, 1) + new Vector3(0, hc.Y + s.BeakY * s.HeadBot, 0);
-            beakBase.Z = F.Lerp(head.Z0, head.Z1, s.BeakT);
             if (q.FaceDetail)
             {
-                if (s.FacialDisc > 0)
-                {
-                    // owls: the beak emerges from the middle of the facial disc instead of hiding behind it
-                    beakBase.Z = Math.Max(beakBase.Z, head.Z1 - s.BeakLen * 0.1f);
-                    beakBase.Y = Math.Min(beakBase.Y, hc.Y - s.HeadBot * 0.12f);
-                }
                 MeshData upper, lower; Vector3 gape;
-                BuildBeakHD(s, pal, q, out upper, out lower, out gape);
+                BuildBeakHD(s, pal, q, bp, out upper, out lower, out gape);
                 model.Parts.Add(new BirdPart { Name = "beak", Parent = headIdx, Pivot = beakBase, Mesh = upper });
                 model.Parts.Add(new BirdPart { Name = "beak_lower", Parent = headIdx, Pivot = beakBase + gape, Mesh = lower });
-                AddFaceExtras(headMesh, s, pal, head, beakBase, eyeL);
+                AddFaceExtras(headMesh, s, pal, head, beakBase, bp, q);
             }
             else
             {
@@ -674,6 +714,23 @@ namespace BirdGame.Content.Models
             float r = s.EyeR;
             Vector3 center = surfIn - outward * r * (0.55f - 0.25f * s.EyeFront) + axis * r * 0.05f;
             if (s.FacialDisc > 0) center = surfIn + axis * r * 0.1f;
+            if (s.FacialDisc > 0 && q.FaceDetail)
+            {
+                // owls (HD): the eyes look straight forward, set into the dished facial disc
+                float tx = s.HeadW * 0.42f, ty = surf.Y, tol = s.HeadW * 0.06f, bestZ = float.MinValue, bestD = float.MaxValue;
+                Vector3 best = surf, bestAny = surf;
+                for (int i = 0; i <= 80; i++)
+                    for (int j = 0; j <= 60; j++)
+                    {
+                        Vector3 p = surfFn(0.4f + 0.6f * i / 80f, 0.02f + 0.46f * j / 60f);
+                        float d = (p.X - tx) * (p.X - tx) + (p.Y - ty) * (p.Y - ty);
+                        if (d < bestD) { bestD = d; bestAny = p; }
+                        if (d < tol * tol && p.Z > bestZ) { bestZ = p.Z; best = p; }
+                    }
+                if (bestZ == float.MinValue) best = bestAny;
+                axis = Vector3.Normalize(new Vector3(0.22f, 0.02f, 1f));
+                center = best - axis * r * 0.8f;
+            }
             eyeL = center;
             eyeR = new Vector3(-center.X, center.Y, center.Z);
             for (int side = 0; side < 2; side++)
