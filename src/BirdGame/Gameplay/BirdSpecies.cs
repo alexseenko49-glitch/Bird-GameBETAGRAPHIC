@@ -255,7 +255,7 @@ namespace BirdGame.Gameplay
             SetCombat(d["falcon"], 10f, 1.1f, 0.4f, 0.15f, 5f, 0.08f); d["falcon"].Combat.DiveBonus = 1.6f;
             SetCombat(d["snowy_owl"], 11f, 1.2f, 0.5f, 0.18f, 5f, 0.12f); d["snowy_owl"].Combat.CritMultiplier = 1.9f;
             SetCombat(d["penguin"], 9f, 1.0f, 0.5f, 0.08f, 5f, 0.25f);
-            SetCombat(d["toucan"], 10.5f, 1.3f, 0.5f, 0.12f, 5f, 0.1f);
+            SetCombat(d["toucan"], 11.5f, 1.3f, 0.5f, 0.12f, 5.5f, 0.1f);
             return d;
         }
 

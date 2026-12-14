@@ -35,6 +35,7 @@ namespace BirdGame.Scenes
             foreach (var l in _loops.Values) if (l.Handle.IsValid) Engine.Audio.Stop(l.Handle, 0.8f);
             if (_wind.IsValid) Engine.Audio.Stop(_wind, 0.5f);
             if (_lowHealth.IsValid) Engine.Audio.Stop(_lowHealth, 0.3f);
+            if (_combatMusic) { Engine.Audio.SetCombatMusic(false, 0.5f); _combatMusic = false; }
             if (_slideLoop.IsValid) Engine.Audio.Stop(_slideLoop, 0.2f);
             Engine.Audio.StopMusic(1f);
         }
@@ -109,8 +110,8 @@ namespace BirdGame.Scenes
             // combat music crossfades in during fights, the map playlist resumes afterwards
             _sinceCombat += dt;
             bool fighting = _sinceCombat < 7f;
-            if (fighting && !_combatMusic) { _combatMusic = true; audio.PlayMusic("music/combat", 2f, true, 0.75f); }
-            else if (!fighting && _combatMusic) { _combatMusic = false; audio.StopMusic(4f); _musicTimer = 25f; }
+            if (fighting && !_combatMusic) { _combatMusic = true; audio.SetCombatMusic(true, 1.5f); }
+            else if (!fighting && _combatMusic) { _combatMusic = false; audio.SetCombatMusic(false, 4f); }
 
             // map music: tracks with quiet gaps in between
             if (!_combatMusic)

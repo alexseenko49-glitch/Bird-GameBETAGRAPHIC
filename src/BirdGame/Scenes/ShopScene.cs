@@ -61,7 +61,7 @@ namespace BirdGame.Scenes
             _shop = new ShopService(app.Profile);
             _ach = new Achievements(app.Profile);
             _birdIndex = Math.Max(0, Array.IndexOf(BirdSpecies.PlayableIds, app.SelectedBird));
-            _stage = new MenuStage(Engine) { ScreenOffset = 1.05f, Zoom = 0.86f, AutoRotateSpeed = 0.3f };
+            _stage = new MenuStage(Engine) { ScreenOffset = 1.0f, Zoom = 0.97f, AutoRotateSpeed = 0.3f };
             var args = app.Args;
             if (args.Get("tab") == "accessories") _tab = Tab.Accessories;
             if (args.Get("tab") == "challenges") _tab = Tab.Challenges;
@@ -425,7 +425,7 @@ namespace BirdGame.Scenes
             Vector2 ped = new Vector2(px + pw * 0.5f, H * 0.62f);
             ui.FillCircle(ped, 150 * s, new Vector4(0.4f, 0.7f, 1f, 0.05f));
             ui.FillCircle(ped, 90 * s, new Vector4(0.5f, 0.8f, 1f, 0.05f));
-            ui.DrawTextShadow(T("shop.drag_rotate"), new Vector2(ped.X, H * 0.68f), 13 * s, new Vector4(1, 1, 1, 0.55f), TextAlign.Center, false, 1f);
+            ui.DrawTextShadow(T("shop.drag_rotate"), new Vector2(ped.X, H - 266 * s), 13 * s, new Vector4(1, 1, 1, 0.55f), TextAlign.Center, false, 1f);
 
             var side = new RectF(px + (1f - intro) * 300 * s, H - 236 * s, pw, 212 * s);
             ui.FillRoundedRect(new RectF(side.X, side.Y + 5 * s, side.W, side.H), 16 * s, new Vector4(0, 0, 0, 0.35f));
@@ -446,14 +446,14 @@ namespace BirdGame.Scenes
             if (!_shop.Profile.Owns(it.Id))
             {
                 bool afford = _shop.CanAfford(it.Id);
-                string label = T("shop.buy") + "   " + it.Price;
+                string label = T("shop.buy") + "     " + it.Price;
                 if (_gui.Button(br, label, afford ? ButtonStyle.Green : ButtonStyle.Grey, true, 22))
                 {
                     if (afford) { _confirmItem = it.Id; _confirmAnim = 0f; Engine.Audio.PlayUI("ui/open"); }
                     else { Engine.Audio.PlayUI("ui/error"); _message = T("shop.not_enough"); _errorTime = 3f; }
                 }
                 var m = ui.MeasureText(label, 22 * s, true);
-                ui.DrawDiamondIcon(new Vector2(br.Center.X - m.X / 2 + ui.MeasureText(T("shop.buy") + " ", 22 * s, true).X + 6 * s, br.Center.Y), 18 * s);
+                ui.DrawDiamondIcon(new Vector2(br.Center.X - m.X / 2 + ui.MeasureText(T("shop.buy") + "  ", 22 * s, true).X + 6 * s, br.Center.Y), 18 * s);
             }
             else if (_shop.IsEquipped(Bird, it.Id))
             {

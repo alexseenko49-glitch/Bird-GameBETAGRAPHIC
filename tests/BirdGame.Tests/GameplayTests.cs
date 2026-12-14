@@ -40,9 +40,9 @@ namespace BirdGame.Tests
     public class BirdStatsTests
     {
         [Fact]
-        public void AllSixBirdsExistAndAreFree()
+        public void AllTenBirdsExistAndAreFree()
         {
-            Assert.Equal(new[] { "parrot", "hummingbird", "eagle", "raven", "ostrich", "pigeon" }, BirdSpecies.PlayableIds);
+            Assert.Equal(new[] { "parrot", "hummingbird", "eagle", "raven", "ostrich", "pigeon", "falcon", "snowy_owl", "penguin", "toucan" }, BirdSpecies.PlayableIds);
             foreach (var b in BirdSpecies.All)
             {
                 Assert.True(b.MaxHp > 0 && b.MaxStamina > 0 && b.WalkSpeed > 0 && b.SprintSpeed > b.WalkSpeed);
@@ -59,7 +59,7 @@ namespace BirdGame.Tests
             var o = BirdSpecies.Get("ostrich");
             Assert.False(o.CanFly);
             Assert.Equal(0f, o.FlightStat);
-            foreach (var b in BirdSpecies.All) if (b.Id != "ostrich") { Assert.True(b.CanFly); Assert.True(o.SprintSpeed > b.SprintSpeed); Assert.True(o.MaxHp > b.MaxHp); }
+            foreach (var b in BirdSpecies.All) if (b.Id != "ostrich") { Assert.Equal(b.Id != "penguin", b.CanFly); Assert.True(o.SprintSpeed > b.SprintSpeed); Assert.True(o.MaxHp > b.MaxHp); }
             var c = new PlayerController(o, new FlatWorld(), Vector3.Zero);
             c.Update(0.016f, new PlayerInput { FlyPressed = true, FlyHeld = true });
             Assert.False(c.Airborne);
@@ -473,7 +473,7 @@ namespace BirdGame.Tests
         {
             var w = new FlatWorld();
             var m = new NpcManager(w, 1);
-            Assert.InRange(m.Birds.Count, 40, 80);
+            Assert.InRange(m.Birds.Count, 90, 160); // 0.2 Beta: ~1.45x the 0.1 density
             foreach (var d in NpcSpeciesDef.All) Assert.Contains(m.Birds, b => b.Def.Id == d.Id);
             for (int i = 0; i < 200; i++) m.Update(0.05f, new NpcContext { PlayerPos = new Vector3(0, 1000, 0), PlayerVisibility = 1 });
             // a fast player right next to a bird scares it

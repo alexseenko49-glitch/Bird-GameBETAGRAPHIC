@@ -256,8 +256,10 @@ namespace BirdGame.UI
                 ui.FillCircle(mc, ms * 0.5f + 2 * s, new Vector4(0.3f, 0.55f, 0.95f, 1f));
                 ui.FillCircle(mc, ms * 0.5f - 1 * s, new Vector4(0.25f, 0.42f, 0.22f, 1f));
                 float ang = it.MinimapRotate ? 0f : 0.7f;
-                ui.DrawTextureRotated(null, mc, new Vector2(4 * s, ms * 0.45f), ang, new Vector4(1f, 0.92f, 0.35f, 1f));
-                ui.FillCircle(mc, 3 * s, new Vector4(1f, 0.92f, 0.35f, 1f));
+                float sn = (float)Math.Sin(ang), cs = (float)Math.Cos(ang), al = ms * 0.2f;
+                Vector2 up = new Vector2(sn, -cs), rt = new Vector2(cs, sn);
+                ui.FillTriangle(mc + up * al, mc - up * al * 0.7f - rt * al * 0.65f, mc - up * al * 0.35f, new Vector4(1f, 0.92f, 0.35f, 1f));
+                ui.FillTriangle(mc + up * al, mc - up * al * 0.35f, mc - up * al * 0.7f + rt * al * 0.65f, new Vector4(0.85f, 0.75f, 0.25f, 1f));
             }
             ui.DrawTextShadow(L("set.preview"), new Vector2(scr.Center.X, scr.Bottom + 12 * s), 14 * s, Gui.TextDim, TextAlign.Center, false, 1f);
         }

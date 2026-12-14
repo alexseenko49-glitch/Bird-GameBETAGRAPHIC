@@ -90,7 +90,7 @@ namespace BirdGame.Content.Environment
             FrostNeedles = Needles.Clone(); if (snowyNeedles != null) FrostNeedles.Albedo = snowyNeedles; else FrostNeedles.Tint = new Vector4(0.8f, 0.92f, 0.95f, 1); FrostNeedles.Sparkle = 0.4f;
             var fern = T("textures/nature/fern_albedo.png");
             Fern = new Material { Kind = MaterialKind.Foliage, Albedo = fern ?? Leaves.Albedo, AlphaCutoff = 0.42f, Wind = 0.5f, Roughness = 0.85f, DoubleSided = true, CastShadows = false, Tint = fern != null ? Vector4.One : new Vector4(0.75f, 0.95f, 0.6f, 1) };
-            FernAtlas = fern != null ? 1 : 2;
+            FernAtlas = 2; // fern_albedo is a 2x2 atlas like leaves
             var ivy = T("textures/nature/ivy_albedo.png");
             Ivy = new Material { Kind = MaterialKind.Foliage, Albedo = ivy ?? Leaves.Albedo, AlphaCutoff = 0.42f, Wind = 0.1f, Roughness = 0.8f, DoubleSided = true, Tint = ivy != null ? Vector4.One : new Vector4(0.55f, 0.75f, 0.45f, 1) };
             IvyAtlas = ivy != null ? 1 : 2;

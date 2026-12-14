@@ -158,7 +158,7 @@ namespace BirdGame.Scenes
             int n = _maps.Length;
             float gap = 26 * s;
             float cw = Math.Min(360 * s, (W - 80 * s - gap * (n - 1)) / Math.Max(1, n));
-            float ch = Math.Min(430 * s, H - 290 * s);
+            float ch = Math.Min(392 * s, H - 290 * s);
             float total = n * cw + (n - 1) * gap;
             float x0 = (W - total) * 0.5f, y0 = 128 * s;
             var mouse = Engine.Input.MousePosition;
@@ -185,7 +185,7 @@ namespace BirdGame.Scenes
                 ui.FillRoundedRect(r, 18 * s, new Vector4(0.08f, 0.16f, 0.32f, 0.97f * a), new Vector4(0.03f, 0.06f, 0.14f, 0.97f * a));
 
                 // preview
-                var pr = new RectF(r.X + 10 * s, r.Y + 10 * s, r.W - 20 * s, r.H * 0.5f);
+                var pr = new RectF(r.X + 10 * s, r.Y + 10 * s, r.W - 20 * s, r.H * 0.56f);
                 ui.FillRoundedRect(pr, 12 * s, new Vector4(0.05f, 0.1f, 0.12f, a));
                 if (_preview[i] != null)
                 {

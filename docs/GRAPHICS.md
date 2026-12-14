@@ -33,18 +33,19 @@ no `layout(binding)`, no GL 4.x calls, ASCII-only shaders. Also runs on Mesa llv
 
 ## Presets (GraphicsSettings → renderer)
 
-| Setting | Low | Medium | High | Ultra |
-|---|---|---|---|---|
-| Shadows (`ShadowQuality`) | off | 1 cascade 1024², 4-tap PCF, 70 m | 2 cascades 2048², 8-tap, 140 m | 3 cascades 2048², 16-tap Poisson PCF, 220 m |
-| Render path | **forward straight to back buffer**, tonemap in shaders | HDR16F FBO + post | HDR16F FBO + post | HDR16F FBO + post |
-| Anti-aliasing | off | FXAA | FXAA | MSAA 4x (FBO) |
-| Bloom | off | 4 mips | 6 mips | 6 mips |
-| Terrain detail (`uDetail`) | 0: single sample per layer, no normal maps | 1: + far-scale sample, layer normals | 2: + triplanar rock | 2 |
-| Material normal maps | off | on | on | on |
-| Snow sparkle | off | on | on | on |
-| Particles budget / ambient density | 600 / 35 % | 1500 / 65 % | 3000 / 100 % | 3000 / 100 % |
-| `DetailDensity` / `DetailDistance` (for world code) | 0.4 / 45 m | 0.7 / 75 m | 1.0 / 110 m | 1.0 / 110 m |
-| View distance (`camera.Far`, fog fade) | 250 m | 400 m | 600 m | 900 m |
+| Setting | Low | Medium | High | Ultra | Super (0.2) |
+|---|---|---|---|---|---|
+| Shadows (`ShadowQuality`) | off | 1 cascade 1024², 4-tap PCF, 70 m | 2 cascades 2048², 8-tap, 140 m | 3 cascades 2048², 16-tap Poisson PCF, 220 m | 4 cascades 3072², 16-tap per-pixel-rotated Poisson (wider penumbra), cascade blending, 340 m |
+| Render path | **forward straight to back buffer**, tonemap in shaders | HDR16F FBO + post | HDR16F FBO + post | HDR16F FBO + post | HDR16F + SSAO + sun shafts (half-res pass) |
+| Anti-aliasing | off | FXAA | FXAA | MSAA 4x (FBO) | MSAA 4x/8x (FBO) |
+| Bloom | off | 4 mips | 6 mips | 6 mips | 6 mips |
+| Terrain detail (`uDetail`) | 0: single sample per layer, no normal maps | 1: + far-scale sample, layer normals | 2: + triplanar rock | 2 | 3: + screen-space water reflections |
+| Material normal maps | off | on | on | on | on |
+| Snow sparkle | off | on | on | on | on |
+| Clouds | 2 octaves | 2 octaves | 2 octaves | 2 octaves | 3 octaves + light march (self-shadow, silver lining) + cirrus layer |
+| Particles budget / ambient density | 600 / 35 % | 1500 / 65 % | 3000 / 100 % | 3000 / 100 % | 5000 / 130 % |
+| `DetailDensity` / `DetailDistance` (for world code) | 0.4 / 45 m | 0.7 / 75 m | 1.0 / 110 m | 1.0 / 110 m | 1.0 / 170 m (`DetailSpawnScale` 1.5, `LodDistanceScale` 1.6) |
+| View distance (`camera.Far`, fog fade) | 250 m | 400 m | 600 m | 900 m | 1400 m |
 
 `ApplySettings(GraphicsSettings)` applies all of this live (shadow map re-created, FBOs re-created on the next frame).
 Texture quality changes apply to textures loaded afterwards (AssetManager caps sizes at load time).
@@ -59,6 +60,15 @@ Texture quality changes apply to textures loaded afterwards (AssetManager caps s
 | Ultra | ~1148 | 644 (453) | 769k | MSAA 4x (very expensive in software), 3x2048 shadows |
 
 (llvmpipe is CPU-only; real GPUs are 1-2 orders of magnitude faster. Ratios are what matter: Low is ~3x cheaper than Medium, ~10x cheaper than Ultra.)
+
+### Super preset notes (0.2 BETA FULL)
+- SSAO: 12-tap alchemy-style AO from the resolved depth (normals reconstructed from depth), half resolution, 4-tap blur,
+  faded out beyond 60-140 m; multiplied into the HDR colour before tone mapping (`Lighting.AOStrength`).
+- Light shafts: 28-step radial march toward the sun's screen position over the sky mask (depth = 1), same half-res pass
+  (G channel), added in the composite with `Lighting.SunColor * Lighting.LightShafts`.
+- Water: 24-step screen-space reflection against the opaque scene copy; falls back to the sky reflection.
+- All of it is GL 3.3 core / GLSL 330; if `ssao.frag` fails to compile or the targets are unsupported, Super runs as Ultra+.
+- Low is untouched (no new work on the direct path).
 
 ## Windows 7 / low-end fallback table
 
@@ -104,6 +114,14 @@ Conventions: albedo PNGs are sRGB-authored and loaded with `srgb: false` (shader
 are sRGB, sun/ambient colors are linear. Vertex color multiplies albedo; terrain vertex color = splat weights
 (grass, snow, rock, dirt). Foliage sway scales with object-space height (origin at the ground). `Begin(time)` must
 receive monotonically increasing time (wind, water, particles, clouds).
+
+### 0.2 additions
+- `SceneRenderer.LodDistanceScale`, `DetailSpawnScale`, `SuperDetail`; `PostProcess.Ssao`; `Lighting.AOStrength`, `Lighting.LightShafts`;
+  `ShadowMap.MaxCascades = 4`.
+- `ParticlePreset` appended: `HitSpark`, `FeatherBurst`, `StunStars`, `ChargeGlow`, `DodgeTrail`, `KnockoutPuff` (`SnowPuff` already existed).
+- `UIRenderer.Assets`, `DrawQuad`, `DrawQuadCircleMasked`, `DrawTextureRotated`, `FillTriangle`; `ButtonStyle.Gold`.
+- Game side: `BirdGame.UI.Minimap` (`Draw`, `DrawBigMap`, `CornerRect`, `Invalidate`), `MinimapMarker`, `MinimapMarkerKind`,
+  `BirdGame.UI.LoadingScreen.Draw`, `BirdGame.Scenes.MapSelectScene(nextScene)`.
 
 ## UI toolkit (`BirdEngine.UI`)
 

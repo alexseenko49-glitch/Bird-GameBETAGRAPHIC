@@ -249,6 +249,7 @@ namespace BirdGame.Scenes
             if (h.Stun > 0.3f) parts.Burst(ParticlePreset.StunStars, h.Position + Vector3.UnitY * 0.3f, Vector3.UnitY, 0, null);
             string snd = h.Crit ? "sfx/hit_critical" : h.Damage >= 14f ? "sfx/hit_heavy" : "sfx/hit_light";
             Engine.Audio.PlayAt(snd, h.Position, AudioBus.Effects, 0.9f, Rand(0.95f, 1.05f), 3f, 60f);
+            if (h.Crit || h.KnockedOut || h.Damage >= 14f) Engine.Audio.DuckMusic(0.5f, 0.25f);
             bool mine = h.AttackerId == LocalId;
             bool onMe = h.TargetIsPlayer && h.TargetId == LocalId;
             if (mine || onMe) _sinceCombat = 0;
