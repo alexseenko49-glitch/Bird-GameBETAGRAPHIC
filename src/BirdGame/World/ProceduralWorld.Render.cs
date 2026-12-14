@@ -50,7 +50,7 @@ namespace BirdGame.World
             if (_env != null) return;
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var needed = new HashSet<string> { "nest" };
-            foreach (var it in _inst) needed.Add(TypeSet[it.Type]);
+            foreach (var it in _inst) needed.Add(SetName(it.Type));
             _env = new EnvironmentModels(engine, needed);
             _terrainMat = CreateTerrainMaterial(_env);
             var gl = engine.GL;
@@ -119,7 +119,7 @@ namespace BirdGame.World
             for (int t = 0; t < (int)PT.Count; t++)
             {
                 Prefab[] arr;
-                if (!_env.Sets.TryGetValue(TypeSet[t], out arr)) continue;
+                if (!_env.Sets.TryGetValue(SetName(t), out arr)) continue;
                 for (int v = 0; v < 8; v++) { _prefabOfKey[t * 8 + v] = arr[v % arr.Length]; _typeOfKey[t * 8 + v] = (PT)t; }
             }
             int pcx = (int)Math.Ceiling((GX1 - GX0) / PropCell), pcz = (int)Math.Ceiling((GZ1 - GZ0) / PropCell);
@@ -140,6 +140,7 @@ namespace BirdGame.World
                 int ci = c % pcx, cj = c / pcx;
                 _cells[c] = new Cell { Min = new Vector3(GX0 + ci * PropCell, float.MaxValue, GZ0 + cj * PropCell), Max = new Vector3(GX0 + (ci + 1) * PropCell, float.MinValue, GZ0 + (cj + 1) * PropCell) };
             }
+            float spawnScale = engine.Renderer != null ? Math.Max(1f, Math.Min(3f, engine.Renderer.DetailSpawnScale)) : 1f;
             var sortedKeys = new List<long>(lists.Keys);
             sortedKeys.Sort();
             foreach (var key in sortedKeys)
@@ -157,9 +158,21 @@ namespace BirdGame.World
                     for (int i = li.Count - 1; i > 0; i--) { int j = r.Range(0, i + 1); int tmp = li[i]; li[i] = li[j]; li[j] = tmp; }
                 }
                 float top = _prefabOfKey[pk] != null ? _prefabOfKey[pk].Height : 2f;
-                for (int i = 0; i < li.Count; i++)
+                // Super: DetailSpawnScale (1.5) x more detail instances. Render-only extras placed next to the generated
+                // ones (the generated world, its instances, perches and hash are unchanged). Extras are appended after the
+                // shuffled originals, so DetailDensity prefixes still thin uniformly.
+                int extra = g.Detail && spawnScale > 1f ? (int)(li.Count * (spawnScale - 1f) + 0.5f) : 0;
+                if (extra > 0) { g.M = new Matrix4x4[li.Count + extra]; g.P = new Vector3[li.Count + extra]; }
+                for (int i = 0; i < li.Count + extra; i++)
                 {
-                    var it = _inst[li[i]];
+                    var it = _inst[li[i % li.Count]];
+                    if (i >= li.Count)
+                    {
+                        uint hh = it.Hash * 2654435761u + (uint)i * 40503u;
+                        float a = (hh & 0xFFFF) / 65535f * 6.2831853f, rr = 0.7f + ((hh >> 16) & 0xFF) / 255f * 1.3f;
+                        it.X += (float)Math.Cos(a) * rr; it.Z += (float)Math.Sin(a) * rr;
+                        it.Y = GetHeight(it.X, it.Z); it.Yaw += a * 3f; it.S *= 0.8f + ((hh >> 24) & 0xFF) / 255f * 0.35f;
+                    }
                     g.M[i] = it.Matrix; g.P[i] = it.Pos;
                     cell.Min.Y = Math.Min(cell.Min.Y, it.Y);
                     cell.Max.Y = Math.Max(cell.Max.Y, it.Y + top * it.S);
@@ -185,7 +198,7 @@ namespace BirdGame.World
             {
                 var p = _prefabOfKey[t * 8];
                 if (p == null) continue;
-                sb.Append(' ').Append(TypeSet[t]).Append('=');
+                sb.Append(' ').Append(SetName(t)).Append('=');
                 for (int l = 0; l < p.Lods.Length; l++) sb.Append(l > 0 ? "/" : "").Append(p.Lods[l].Triangles);
                 sb.Append('x').Append(perType[t]);
             }
@@ -366,6 +379,7 @@ namespace BirdGame.World
             Vector3 cp = camera.Position;
             float far = camera.Far;
             float q = Math.Max(0.65f, Math.Min(1.8f, r.ViewDistance / 400f));
+            float lodScale = Math.Max(0.25f, Math.Min(4f, r.LodDistanceScale)); // Super 1.6, High 1.25, Low 0.75
 
             int tris = 0, draws = 0;
             // terrain
@@ -375,7 +389,8 @@ namespace BirdGame.World
                 {
                     float d = BoxDist(cp, _chunkMin[cz, cx], _chunkMax[cz, cx]);
                     if (d > far) continue;
-                    int lod = d < 90f * q ? 0 : d < 200f * q ? 1 : d < 420f * q ? 2 : 3;
+                    float tq = q * lodScale;
+                    int lod = d < 90f * tq ? 0 : d < 200f * tq ? 1 : d < 420f * tq ? 2 : 3;
                     var cm = _chunks[cz, cx][lod];
                     r.Draw(cm, _terrainMat, Matrix4x4.Identity);
                     if (camera.SphereVisible((_chunkMin[cz, cx] + _chunkMax[cz, cx]) * 0.5f, (_chunkMax[cz, cx] - _chunkMin[cz, cx]).Length() * 0.5f)) { tris += cm.IndexCount / 3; draws++; }
@@ -387,7 +402,7 @@ namespace BirdGame.World
             Array.Clear(_cnt, 0, _cnt.Length);
             var maxD = new float[(int)PT.Count];
             for (int t = 0; t < maxD.Length; t++) maxD[t] = MaxDist((PT)t, r, far, q);
-            float density = r.DetailDensity;
+            float density = Math.Max(0f, Math.Min(1f, r.DetailDensity)); // robust to presets reporting > 1
             int total = 0;
             foreach (var cell in _cells)
             {
@@ -404,7 +419,7 @@ namespace BirdGame.World
                     if (cd > md) continue;
                     var pf = _prefabOfKey[g.Key];
                     if (pf == null) continue;
-                    int n = g.Detail ? (int)(g.M.Length * density + 0.5f) : g.M.Length;
+                    int n = g.Detail ? Math.Min(g.M.Length, (int)(g.M.Length * density + 0.5f)) : g.M.Length;
                     float md2 = md * md;
                     var ld = pf.LodDistances;
                     int nl = pf.Lods.Length;
@@ -416,7 +431,7 @@ namespace BirdGame.World
                         if (ld != null)
                         {
                             lod = -1;
-                            for (int k = 0; k < ld.Length && k < nl; k++) { float L = ld[k] * q; if (d2 < L * L) { lod = k; break; } }
+                            for (int k = 0; k < ld.Length && k < nl; k++) { float L = ld[k] * q * lodScale; if (d2 < L * L) { lod = k; break; } }
                             if (lod < 0) { if (IsTree(t) || t == PT.Boulder || t == PT.BigLog) lod = nl - 1; else continue; }
                         }
                         int bi = g.Key * 4 + lod;

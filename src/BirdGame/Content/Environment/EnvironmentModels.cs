@@ -185,6 +185,7 @@ namespace BirdGame.Content.Environment
             Add("snow_bush", 2, i => SnowMound(9500 + i));
             // ---- Phase 2 props (Snowy Fall, Endless Forest)
             Add("snow_spruce", 3, i => Conifer(2100 + i, true, true, 1));
+            Add("snow_pine_laden", 2, i => Conifer(2300 + i, true, false, 1));
             Add("frost_pine", 2, i => Swap(Swap(Conifer(2200 + i, false, i % 2 == 0), Mat.Needles, Mat.FrostNeedles), Mat.Bark, Mat.FrostBark));
             Add("giant_oak", 3, i => Scaled(Swap(Broadleaf(3100 + i, false), Mat.Bark, Mat.AncientBark), 2.3f + 0.25f * i));
             Add("giant_pine", 2, i => Scaled(Swap(Conifer(1100 + i, false, false), Mat.Bark, Mat.AncientBark), 1.7f + 0.2f * i));
@@ -418,6 +419,7 @@ namespace BirdGame.Content.Environment
             float maxLen = spruce ? H * 0.21f : H * 0.17f;
             Vector4 tint = F.Mul(Col(0.85f, 0.95f, 0.8f), r.Range(0.85f, 1.1f));
             if (snowy) tint = F.Mul(Col(0.8f, 0.9f, 0.85f), 0.95f);
+            if (style == 1) tint = Col(0.95f, 1f, 0.97f);
             var lods = new PropLod[3];
             var prefab = new Prefab { Height = H, CollisionRadius = trunkR * 1.4f, CollisionHeight = H };
             for (int lod = 0; lod < 2; lod++)
@@ -468,38 +470,44 @@ namespace BirdGame.Content.Environment
                             if (whorl % 3 == 1 && rel > 0.2f && rel < 0.75f && b % 3 == 0) prefab.Perches.Add(axis + d * len * 0.45f + Vector3.UnitY * 0.12f);
                         }
                     }
-                    if (style == 1)
+                    if (style == 1 && lod == 0)
                     {
-                        // heavy snow: lumpy slabs lying on (most) branches of this whorl
+                        // snow-laden spruce: the needle cards already carry snow (snowy_needles); add only thin, irregular
+                        // clumps lying along some branches, following the droop. LOD1 relies on the texture alone.
                         for (int b = 0; b < nb; b++)
                         {
-                            if (lod == 0 && ((b + whorl) % 3 == 2)) continue;
-                            if (lod == 1 && ((b + whorl) % 2 == 1)) continue;
                             uint hh = (uint)(seed * 7919 + whorl * 131 + b * 17);
+                            if (F.Hash((int)hh) > 0.45f + 0.25f * rel) continue;
                             float a = a0 + b * F.TwoPi / nb;
                             Vector3 d = new Vector3(F.Cos(a), 0, F.Sin(a));
                             float droop = F.Lerp(0.35f, 0.1f, rel);
-                            Vector3 tip = axis + d * len * 0.9f + Vector3.UnitY * (-droop * len * 0.9f + 0.16f);
-                            Vector3 st = axis + d * Math.Max(0.15f, trunkR) + Vector3.UnitY * 0.18f;
-                            float w = len * (lod == 0 ? 0.62f : 0.95f) * (0.42f + 0.1f * F.Hash((int)hh));
-                            var sp = new List<Vector3> { st, Vector3.Lerp(st, tip, 0.45f) + Vector3.UnitY * 0.05f, tip };
-                            var sr = new List<float> { w * 0.35f, w * 0.5f, w * 0.12f };
+                            Vector3 tip = axis + d * len + Vector3.UnitY * (-droop * len);
+                            float t0 = 0.12f + 0.15f * F.Hash((int)hh + 3), t1 = 0.6f + 0.3f * F.Hash((int)hh + 5);
+                            float w = len * (0.16f + 0.1f * F.Hash((int)hh + 7));
+                            var sp = new List<Vector3>(); var sr = new List<float>();
+                            for (int k = 0; k < 4; k++)
+                            {
+                                float t = F.Lerp(t0, t1, k / 3f);
+                                float bend = t * t * droop * len * 0.35f; // sag a little more than the straight card toward the tip
+                                sp.Add(Vector3.Lerp(axis, tip, t) + Vector3.UnitY * (0.09f - bend * 0.2f) + new Vector3(-d.Z, 0, d.X) * (F.Hash((int)hh + 11 + k) - 0.5f) * w * 0.6f);
+                                sr.Add(w * (k == 0 ? 0.5f : k == 3 ? 0.25f : 0.75f + 0.45f * F.Hash((int)hh + 20 + k)));
+                            }
                             int s0 = snow.VertexCount;
-                            MeshKit.Tube(snow, sp, sr, lod == 0 ? 4 : 3, (t, v) => Col(0.95f, 0.97f, 1f), false, true, Vector3.UnitY, 2f, 0.5f);
-                            Vector3 dir = tip - st; float dl = dir.Length(); dir /= Math.Max(1e-4f, dl);
+                            MeshKit.Tube(snow, sp, sr, 4, (t, v) => Col(0.95f, 0.97f, 1f), false, true, Vector3.UnitY, 2f, 0.5f);
+                            Vector3 st = sp[0], dir = sp[3] - sp[0]; float dl = dir.Length(); dir /= Math.Max(1e-4f, dl);
                             for (int i = s0; i < snow.VertexCount; i++)
                             {
                                 var p = snow.Positions[i];
                                 float t = F.Clamp01(Vector3.Dot(p - st, dir) / dl);
                                 Vector3 onLine = st + dir * dl * t;
                                 Vector3 off = p - onLine;
-                                off.Y *= 0.38f;
+                                off.Y *= off.Y > 0 ? 0.3f : 0.12f; // thin cap, almost flat underside
                                 snow.Positions[i] = onLine + off;
-                                if (off.Y < -0.01f) snow.Colors[i] = Col(0.72f, 0.76f, 0.84f);
+                                if (off.Y < -0.005f) snow.Colors[i] = Col(0.74f, 0.79f, 0.86f);
                             }
                         }
                     }
-                    else if (snowy)
+                    else if (snowy && style != 1)
                     {
                         // snow tier: a lumpy flattened white cone resting on the whorl
                         var sp = new List<Vector3>(); var sr = new List<float>();
@@ -521,13 +529,13 @@ namespace BirdGame.Content.Environment
                         // snow underside darker (shadowed)
                         for (int i = start; i < snow.VertexCount; i++) if (snow.Normals[i].Y < 0) snow.Colors[i] = Col(0.7f, 0.74f, 0.8f);
                     }
-                    y += step * rr.Range(0.85f, 1.15f) * (lod == 0 ? 1f : 1.6f);
+                    y += step * (style == 1 ? rr.Range(0.7f, 1.35f) : rr.Range(0.85f, 1.15f)) * (lod == 0 ? 1f : 1.6f);
                     whorl++;
                 }
                 // top tuft
                 FoliageCard(fol, new Vector3(lean.X, H - 1.4f, lean.Z), new Vector3(lean.X, H + 0.4f, lean.Z), Vector3.UnitX, 0.9f, 0f, 0, new Vector3(0, H - 1, 0), F.Mul(tint, 0.9f), tint, 1);
                 FoliageCard(fol, new Vector3(lean.X, H - 1.4f, lean.Z), new Vector3(lean.X, H + 0.4f, lean.Z), Vector3.UnitZ, 0.9f, 0f, 1, new Vector3(0, H - 1, 0), F.Mul(tint, 0.9f), tint, 1);
-                lods[lod] = Lod(bark, lod == 0 ? Mat.Bark : Mat.Bark, fol, Mat.Needles, snow, Mat.Snow);
+                lods[lod] = Lod(bark, Mat.Bark, fol, style == 1 ? Mat.FrostNeedles : Mat.Needles, snow, Mat.Snow);
             }
             prefab.Perches.Add(new Vector3(0, H + 0.2f, 0));
             // far LOD: stacked cones

@@ -500,10 +500,12 @@ namespace BirdGame.Content.Models
             }
 
             // leading-edge covert panel (patagium + lesser coverts): shoulder -> wrist (inner part), wrist -> hand end (tip part)
-            float panelChord = Ls * 0.62f + s.Chord * 0.05f;
-            float panelThick = Math.Max(layer * 1.4f, s.Chord * 0.07f);
-            AddPanel(bufIn, s, pal, S0 + (W - S0) * -0.05f, W, panelChord, panelChord * 0.75f, panelThick, Nv, to3, q.PanelU, q.PanelV, 0f, 0.75f, g, layer);
-            AddPanel(bufTip, s, pal, W, Vector2.Lerp(W, T, 0.92f), panelChord * 0.6f, panelChord * 0.15f, panelThick * 0.8f, Nv, to3, Math.Max(2, q.PanelU / 2), q.PanelV, 0.75f, 1f, g, layer);
+            // folded: the patagium/lesser-covert panel tucks in (shorter chord, thinner, starts behind the shoulder) so it
+            // does not stick out as a wedge in front of the folded wing
+            float panelChord = (Ls * 0.62f + s.Chord * 0.05f) * F.Lerp(1f, 0.62f, g);
+            float panelThick = Math.Max(layer * 1.4f, s.Chord * 0.07f) * F.Lerp(1f, 0.55f, g);
+            AddPanel(bufIn, s, pal, S0 + (W - S0) * F.Lerp(-0.05f, 0.15f, g), W, panelChord, panelChord * F.Lerp(0.75f, 0.35f, g), panelThick, Nv, to3, q.PanelU, q.PanelV, 0f, 0.75f, g, layer);
+            AddPanel(bufTip, s, pal, W, Vector2.Lerp(W, T, 0.92f), panelChord * F.Lerp(0.6f, 0.3f, g), panelChord * 0.15f, panelThick * 0.8f, Nv, to3, Math.Max(2, q.PanelU / 2), q.PanelV, 0.75f, 1f, g, layer);
 
             // shrink-wrap onto the body when folded
             float wrapW = F.Smooth(0.6f, 1f, fold);

@@ -302,6 +302,9 @@ namespace BirdGame.World
         // ---------------------------------------------------------------- graphics
         protected override Material CreateTerrainMaterial(EnvironmentModels env) { return env.Mat.TerrainWith("grass", "snow_fresh", "rock", "frozen_dirt"); }
 
+        /// <summary>Snowy Fall uses snow-laden pines (snowy needle cards + thin clumps) instead of Forest Valley's tiered snow pines.</summary>
+        protected override string SetName(int type) { return type == (int)PT.SnowPine ? "snow_pine_laden" : base.SetName(type); }
+
         protected override Vector4 Splat(float x, float z, float h, Vector3 n)
         {
             float wp = PlainsW(x, z);

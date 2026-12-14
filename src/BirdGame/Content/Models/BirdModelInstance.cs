@@ -198,7 +198,7 @@ namespace BirdGame.Content.Models
         /// <summary>With <see cref="BirdModels.HighDetail"/> the 0.2 hi-res feather textures are used when present.</summary>
         static Texture2D Pick(BirdEngine.Assets.AssetManager a, string hi, string normal)
         {
-            if (BirdModels.HighDetail && a.Exists(hi)) return a.OptionalTexture(hi, true, false);
+            if ((BirdModels.HighDetail || BirdModels.SuperDetail) && a.Exists(hi)) return a.OptionalTexture(hi, true, false);
             return a.OptionalTexture(normal, true, false);
         }
 

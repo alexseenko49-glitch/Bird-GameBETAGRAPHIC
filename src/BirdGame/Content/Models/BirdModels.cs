@@ -28,6 +28,12 @@ namespace BirdGame.Content.Models
         /// </summary>
         public static bool HighDetail;
 
+        /// <summary>True when the running engine's SceneRenderer.SuperDetail is set (Super preset); also selects the Ultra tier.</summary>
+        public static bool SuperDetail
+        {
+            get { var e = BirdEngine.Core.Engine.Instance; return e != null && e.Renderer != null && e.Renderer.SuperDetail; }
+        }
+
         public static BirdModelData Build(string speciesId, BirdAppearance appearance = null)
         {
             return Build(speciesId, appearance, 0);
@@ -43,7 +49,7 @@ namespace BirdGame.Content.Models
                 if (appearance.SecondaryColor.HasValue) pal.Recolor(spec.SecondarySlots, appearance.SecondaryColor.Value);
             }
             // lod -1 = the High/Super detail tier (also used for lod 0 when HighDetail is set)
-            bool ultra = lod < 0 || (lod == 0 && HighDetail);
+            bool ultra = lod < 0 || (lod == 0 && (HighDetail || SuperDetail));
             if (lod < 0) lod = 0;
             BirdQuality q = lod >= 1 ? BirdQuality.Low : ultra ? (spec.Playable ? BirdQuality.Ultra : BirdQuality.Hi) : spec.Playable ? BirdQuality.Hi : BirdQuality.Mid;
             // triangle budgets (accessories excluded): playable 6000 (Ultra 12000), NPC 2500 (Ultra 5000), LOD1 600

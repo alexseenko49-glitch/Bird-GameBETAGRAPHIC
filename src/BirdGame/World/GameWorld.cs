@@ -168,7 +168,8 @@ namespace BirdGame.World
             float wh; bool frozen;
             Vector3 n = GetNormal(x, z);
             float shade = 0.78f + 0.5f * Vector3.Dot(n, Vector3.Normalize(new Vector3(-0.5f, 0.75f, 0.45f))) - 0.28f;
-            if (GetWater(x, z, out wh, out frozen))
+            // water (streams) is only drawn inside the play area: outside it the stream beds are not rendered either
+            if (Math.Abs(x) <= HalfSizeX && Math.Abs(z) <= HalfSizeZ && GetWater(x, z, out wh, out frozen))
             {
                 float depth = Math.Max(0f, Math.Min(1f, (wh - GetHeight(x, z)) / 3f));
                 return frozen ? Vector3.Lerp(new Vector3(0.80f, 0.90f, 0.96f), new Vector3(0.62f, 0.80f, 0.92f), depth)

@@ -249,7 +249,7 @@ namespace BirdGame.Content.Models
             o[POST] = 1; o[WFO] = 1; o[TUCK] = 0; o[TS] = 0;
             o[TKY] = -s.Tibia * 0.35f; o[TKZL] = o[TKZR] = -s.Tibia * 0.9f;
             float twoPi = F.TwoPi;
-            float flapAmp = F.Lerp(62f, 42f, F.Clamp01((s.HalfSpan - 0.2f) / 0.8f)) * F.Deg;
+            float flapAmp = F.Lerp(52f, 42f, F.Clamp01((s.HalfSpan - 0.2f) / 0.8f)) * F.Deg;
             switch (m)
             {
                 case BirdLocomotion.Idle:
@@ -343,11 +343,13 @@ namespace BirdGame.Content.Models
                         float gl = _undGlide;
                         o[POST] = m == BirdLocomotion.TakeOff ? 0.35f : 0f;
                         o[TUCK] = m == BirdLocomotion.Fly ? 1f : m == BirdLocomotion.TakeOff ? F.Smooth(0.15f, 0.8f, _modeTime) * 0.8f : 0.15f;
-                        o[WF] = (sn * amp + 0.12f) * (1 - gl);
-                        o[WK] = F.Cos(ph - 0.9f) * amp * 0.45f * (1 - gl);
+                        // the downstroke ends ~25% shallower than the upstroke peak, and the hand flexes less, so the wings
+                        // never hang straight down below the body (0.1 "pigeon flap" looked broken at the bottom of the stroke)
+                        o[WF] = ((sn > 0 ? sn : sn * 0.6f) * amp + 0.14f) * (1 - gl);
+                        o[WK] = F.Cos(ph - 0.9f) * amp * 0.25f * (1 - gl);
                         o[WS] = F.Sin(ph) * 0.12f - 0.03f;
                         o[WT] = -F.Sin(ph) * 0.15f;
-                        float upFold = s.HalfSpan < 0.4f ? 0.38f : s.HalfSpan < 0.7f ? 0.25f : 0.12f;
+                        float upFold = s.HalfSpan < 0.4f ? 0.26f : s.HalfSpan < 0.7f ? 0.2f : 0.12f;
                         o[WFO] = F.Lerp(upFold * F.Pow(F.Max(0, -F.Sin(ph)), 1.5f), 1f, gl);
                         o[BY] = -sn * 0.04f * sz * (1 - gl);
                         o[TS] = 0.3f; o[TP] = 0.05f;

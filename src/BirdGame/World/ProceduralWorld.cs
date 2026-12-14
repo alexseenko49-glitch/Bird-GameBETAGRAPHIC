@@ -46,6 +46,9 @@ namespace BirdGame.World
             // Phase 2
             SnowSpruce, FrostPine, GiantOak, GiantPine, Fern, MossMound, BigLog, MossyLog, IvyTree, SnowLog, FrozenReeds, SnowGrass, Count
         }
+        /// <summary>EnvironmentModels set used for a prop type; maps may substitute their own variant (same collision/perch layout).</summary>
+        protected virtual string SetName(int type) { return TypeSet[type]; }
+
         protected internal static readonly string[] TypeSet =
         {
             "pine", "snow_pine", "oak", "birch", "dead_tree", "bush", "berry_bush", "grass", "tall_grass", "reeds", "flowers", "rock", "boulder", "snow_rock", "mossy_rock", "log", "stump", "nest", "mushrooms", "ice_crystals", "snow_bush",
@@ -553,11 +556,11 @@ namespace BirdGame.World
             if (r > _maxColR) _maxColR = r;
         }
 
-        static BirdGame.Content.Environment.Prefab PrefabOf(BirdGame.Content.Environment.EnvironmentModels prefabs, Inst it)
+        BirdGame.Content.Environment.Prefab PrefabOf(BirdGame.Content.Environment.EnvironmentModels prefabs, Inst it)
         {
             if (prefabs == null) return null;
             BirdGame.Content.Environment.Prefab[] arr;
-            if (!prefabs.Sets.TryGetValue(TypeSet[it.Type], out arr) || arr.Length == 0) return null;
+            if (!prefabs.Sets.TryGetValue(SetName(it.Type), out arr) || arr.Length == 0) return null;
             return arr[it.Var % arr.Length];
         }
 
