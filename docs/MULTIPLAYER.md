@@ -78,9 +78,11 @@ The host's own actions go straight into the server object (no socket). Clients n
 | `discoveryport=N` | Server Browser: use another discovery port (tests) |
 | `sendchat=text`, `sendchatat=T` | Send a chat message at T seconds |
 | `playerlist=1` | Show the player list |
+| `netlog=1` | Every 2 s log this player's and every remote player's position, HP and on-screen state, and log received chat (used by the Lead's two-process test and the Windows CI smoke test) |
+| `spawn=X,Z`, `yaw=DEG` | Start at a fixed point/heading (puts two test players next to each other for PvP) |
 | `attack=T`, `attackcharge=T`, `dodge=T`, `attackrepeat=N`, `hostile=1` | Combat automation (see GAMEPLAY.md) |
 
-Example (two processes on one machine; verified with screenshots, chat both ways, join/leave and host shutdown):
+Example (two processes on one machine; verified with screenshots, chat both ways, PvP hits both ways, join/leave, host shutdown and a killed host):
 
 ```
 BirdGame --scene game --bird eagle  --set mp=host --set mpname=Alice --set servername=TestServer --set port=47790
