@@ -80,6 +80,29 @@ Texture quality changes apply to textures loaded afterwards (AssetManager caps s
 - All of it is GL 3.3 core / GLSL 330; if `ssao.frag` fails to compile or the targets are unsupported, Super runs as Ultra+.
 - Low is untouched (no new work on the direct path).
 
+## Extreme preset (0.2.1) - above Super, performance is not a goal
+
+Settings: `ShadowQuality 5`, `TextureQuality 3`, `EffectsQuality 4`, `ViewDistance 2400`, `AntiAliasing 8` (clamped to `GL_MAX_SAMPLES`).
+Every feature below is gated on those new levels; Low..Super render exactly as before.
+
+| Area | Super | Extreme |
+|---|---|---|
+| Sun shadows | 4 x 3072, rotated 16-tap PCF, 340 m | 4 x 4096 (capped at 8192 / GL max), **PCSS contact-hardening** (16-tap blocker search through a non-comparing GL 3.3 sampler object on unit 15, 32-tap filter whose radius grows with receiver-blocker distance), 520 m |
+| SSAO | half-res, 12 samples, 4-tap box blur | **full-res, 24 samples, 5x5 depth-aware bilateral blur**, larger radius |
+| Light shafts | 28 steps | **64 steps**, 1.4x strength (volumetric look) |
+| Bloom | 6 mips | 7 mips |
+| Tone mapping / grade | ACES | ACES + highlight desaturation, **per-map grade** (`MapGrading`: warm Forest Valley, cold blue Snowy Fall, green-gold Endless Forest), subtle **chromatic aberration** (0.0016) and **film grain** (0.018) (`Lighting.ChromaticAberration`, `Lighting.FilmGrain`, `Lighting.MapGrade`) |
+| Fog | distance + height fog | **aerial perspective**: wavelength-dependent extinction (distant terrain turns blue-grey) + Mie-like sun in-scattering |
+| Water | 24-step SSR to 260 m | **48-step SSR + 5-step binary refinement** to 520 m, **sun glints** (sparse micro-facets), frost glints on ice |
+| Sky | 3 cloud octaves, 2-step light march, cirrus | **5 octaves**, 3-step light march, powder term, **limb-darkened sun disc + corona + aureole**, deeper sunset band |
+| Birds | rim light | **Kajiya-Kay feather sheen** along the feather direction (U axis), **wet eye highlight** + env reflection, lacquered beak (parts detected by their near-constant UVs) |
+| Vegetation | `DetailDistance` 170 m, spawn x1.5, LOD x1.6 | `DetailDistance` 260 m, `DetailSpawnScale` 2.2, `LodDistanceScale` 2.6 |
+| Particles | 5000 / 130 % | **9000 / 180 %**, **soft particles** (depth fade against an opaque depth copy) |
+| Textures | full size, 8x aniso | `<path>/<name>@hd.png|jpg` loaded instead of `<name>.png` when present (Texture agent's hi-res set), max 8192, **16x anisotropic** |
+
+HD texture naming (agreed with the Texture agent): `assets/textures/<dir>/<name>@hd.<ext>` next to the normal file; the loader
+(`AssetManager.HdVariant`) tries the same extension, then `.png`, then `.jpg`. Only used at TextureQuality 3.
+
 ## Windows 7 / low-end fallback table
 
 | Feature | Requirement | If missing / fails |
