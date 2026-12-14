@@ -128,7 +128,7 @@ namespace BirdGame.World
                 if (n.Y < 0.74f) return;
                 float wp = PlainsW(x, z);
                 float clump = _nTree.Fbm(x / 55f, z / 55f, 3);
-                float dens = (1f - wp) * C01(0.68f + 0.6f * clump) + wp * (0.02f + (clump > 0.45f ? 0.2f : 0f));
+                float dens = (1f - wp) * C01(0.56f + 0.6f * clump) + wp * (0.02f + (clump > 0.45f ? 0.2f : 0f));
                 dens *= 1f - S(120f, 160f, hh);
                 if (q < 1.8f) dens *= 0.5f;
                 if (U(h, 2) > dens || Occupied(x, z, 2f)) return;

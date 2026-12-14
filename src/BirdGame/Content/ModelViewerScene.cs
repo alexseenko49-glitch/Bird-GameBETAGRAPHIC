@@ -20,7 +20,8 @@ namespace BirdGame.Content
     /// </summary>
     public sealed class ModelViewerScene : Scene
     {
-        sealed class Entry { public string Id; public BirdModelInstance Inst; public BirdAnimator Anim; public Vector3 Pos; public float Scale; public float Height; }
+
+        BirdAction _action = BirdAction.None; float _atime;        sealed class Entry { public string Id; public BirdModelInstance Inst; public BirdAnimator Anim; public Vector3 Pos; public float Scale; public float Height; }
 
         readonly List<Entry> _birds = new List<Entry>();
         readonly Camera _cam = new Camera();
@@ -48,6 +49,10 @@ namespace BirdGame.Content
             _pitch = args.GetFloat("pitch", 0.22f);
             string anim = args.Get("anim");
             if (anim != null) { BirdLocomotion m; if (Enum.TryParse(anim, true, out m)) _mode = m; }
+            string action = args.Get("action");
+            if (action != null) { BirdAction ac; if (Enum.TryParse(action, true, out ac)) _action = ac; }
+            _atime = args.GetFloat("atime", 0);
+            if (args.GetFloat("hd", 0) > 0) _lod = -1;
             _birdMat = BirdMaterials.Create(Engine);
             _groundMat = new Material { Albedo = Engine.Assets.OptionalTexture("textures/terrain/grass_albedo.png", true, false), UVScale = 1f, Roughness = 0.95f };
             var g = new MeshData();
@@ -112,7 +117,7 @@ namespace BirdGame.Content
             {
                 var spec = e.Anim;
                 float sp = speed * (e.Inst.Model.Spec != null ? e.Inst.Model.Spec.StrideLength * 4f : 0.3f);
-                e.Anim.Update(dt, new BirdAnimParams { Mode = _mode, Speed = sp, FlapRate = 1, Bank = 0, Pitch = 0 });
+                e.Anim.Update(dt, new BirdAnimParams { Mode = _mode, Speed = sp, FlapRate = 1, Bank = 0, Pitch = 0, Action = _action, Charge = 0.8f, ActionTime = _atime > 0 ? _atime : (BirdAnimator.ActionDuration(_action) > 0 ? (float)(Engine.TotalTime % BirdAnimator.ActionDuration(_action)) + 0.001f : 0f) });
             }
         }
 

@@ -474,6 +474,7 @@ namespace BirdGame.Content.Environment
                         for (int b = 0; b < nb; b++)
                         {
                             if (lod == 0 && ((b + whorl) % 3 == 2)) continue;
+                            if (lod == 1 && ((b + whorl) % 2 == 1)) continue;
                             uint hh = (uint)(seed * 7919 + whorl * 131 + b * 17);
                             float a = a0 + b * F.TwoPi / nb;
                             Vector3 d = new Vector3(F.Cos(a), 0, F.Sin(a));
@@ -484,7 +485,7 @@ namespace BirdGame.Content.Environment
                             var sp = new List<Vector3> { st, Vector3.Lerp(st, tip, 0.45f) + Vector3.UnitY * 0.05f, tip };
                             var sr = new List<float> { w * 0.35f, w * 0.5f, w * 0.12f };
                             int s0 = snow.VertexCount;
-                            MeshKit.Tube(snow, sp, sr, lod == 0 ? 5 : 4, (t, v) => Col(0.95f, 0.97f, 1f), false, true, Vector3.UnitY, 2f, 0.5f);
+                            MeshKit.Tube(snow, sp, sr, lod == 0 ? 4 : 3, (t, v) => Col(0.95f, 0.97f, 1f), false, true, Vector3.UnitY, 2f, 0.5f);
                             Vector3 dir = tip - st; float dl = dir.Length(); dir /= Math.Max(1e-4f, dl);
                             for (int i = s0; i < snow.VertexCount; i++)
                             {
