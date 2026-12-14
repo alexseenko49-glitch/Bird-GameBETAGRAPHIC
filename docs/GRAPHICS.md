@@ -33,19 +33,19 @@ no `layout(binding)`, no GL 4.x calls, ASCII-only shaders. Also runs on Mesa llv
 
 ## Presets (GraphicsSettings → renderer)
 
-| Setting | Low | Medium | High | Ultra | Super (0.2) |
-|---|---|---|---|---|---|
-| Shadows (`ShadowQuality`) | off | 1 cascade 1024², 4-tap PCF, 70 m | 2 cascades 2048², 8-tap, 140 m | 3 cascades 2048², 16-tap Poisson PCF, 220 m | 4 cascades 3072², 16-tap per-pixel-rotated Poisson (wider penumbra), cascade blending, 340 m |
-| Render path | **forward straight to back buffer**, tonemap in shaders | HDR16F FBO + post | HDR16F FBO + post | HDR16F FBO + post | HDR16F + SSAO + sun shafts (half-res pass) |
-| Anti-aliasing | off | FXAA | FXAA | MSAA 4x (FBO) | MSAA 4x/8x (FBO) |
-| Bloom | off | 4 mips | 6 mips | 6 mips | 6 mips |
-| Terrain detail (`uDetail`) | 0: single sample per layer, no normal maps | 1: + far-scale sample, layer normals | 2: + triplanar rock | 2 | 3: + screen-space water reflections |
-| Material normal maps | off | on | on | on | on |
-| Snow sparkle | off | on | on | on | on |
-| Clouds | 2 octaves | 2 octaves | 2 octaves | 2 octaves | 3 octaves + light march (self-shadow, silver lining) + cirrus layer |
-| Particles budget / ambient density | 600 / 35 % | 1500 / 65 % | 3000 / 100 % | 3000 / 100 % | 5000 / 130 % |
-| `DetailDensity` / `DetailDistance` (for world code) | 0.4 / 45 m | 0.7 / 75 m | 1.0 / 110 m | 1.0 / 110 m | 1.0 / 170 m (`DetailSpawnScale` 1.5, `LodDistanceScale` 1.6) |
-| View distance (`camera.Far`, fog fade) | 250 m | 400 m | 600 m | 900 m | 1400 m |
+| Setting | Low | Medium | High | Ultra | Super (0.2) | Extreme (0.2.1) |
+|---|---|---|---|---|---|---|
+| Shadows (`ShadowQuality`) | off | 1 cascade 1024², 4-tap PCF, 70 m | 2 cascades 2048², 8-tap, 140 m | 3 cascades 2048², 16-tap Poisson PCF, 220 m | 4 cascades 3072², 16-tap per-pixel-rotated Poisson (wider penumbra), cascade blending, 340 m | 4 cascades 4096², **PCSS** (16-tap blocker search + 32-tap filter), 520 m |
+| Render path | **forward straight to back buffer**, tonemap in shaders | HDR16F FBO + post | HDR16F FBO + post | HDR16F FBO + post | HDR16F + SSAO + sun shafts (half-res pass) | HDR16F + **full-res** SSAO (24 taps, bilateral blur) + 64-step shafts, filmic grade, CA, grain |
+| Anti-aliasing | off | FXAA | FXAA | MSAA 4x (FBO) | MSAA 4x/8x (FBO) | MSAA 8x (clamped to GL_MAX_SAMPLES) |
+| Bloom | off | 4 mips | 6 mips | 6 mips | 6 mips | 7 mips |
+| Terrain detail (`uDetail`) | 0: single sample per layer, no normal maps | 1: + far-scale sample, layer normals | 2: + triplanar rock | 2 | 3: + screen-space water reflections | 4: + 48-step SSR with refinement, water/ice glints, aerial perspective |
+| Material normal maps | off | on | on | on | on | on |
+| Snow sparkle | off | on | on | on | on | on |
+| Clouds | 2 octaves | 2 octaves | 2 octaves | 2 octaves | 3 octaves + light march (self-shadow, silver lining) + cirrus layer | 5 octaves, 3-step light march, powder, sun disc + corona |
+| Particles budget / ambient density | 600 / 35 % | 1500 / 65 % | 3000 / 100 % | 3000 / 100 % | 5000 / 130 % | 9000 / 180 %, soft particles |
+| `DetailDensity` / `DetailDistance` (for world code) | 0.4 / 45 m | 0.7 / 75 m | 1.0 / 110 m | 1.0 / 110 m | 1.0 / 170 m (`DetailSpawnScale` 1.5, `LodDistanceScale` 1.6) | 1.0 / 260 m (`DetailSpawnScale` 2.2, `LodDistanceScale` 2.6) |
+| View distance (`camera.Far`, fog fade) | 250 m | 400 m | 600 m | 900 m | 1400 m | 2400 m |
 
 `ApplySettings(GraphicsSettings)` applies all of this live (shadow map re-created, FBOs re-created on the next frame).
 Texture quality changes apply to textures loaded afterwards (AssetManager caps sizes at load time).
@@ -70,6 +70,16 @@ Texture quality changes apply to textures loaded afterwards (AssetManager caps s
 | High | ~434 | 504 (278) | 1218k | HDR + FXAA, 2x2048 |
 | Ultra | ~1510 | 759 (481) | 2183k | MSAA 4x, 3x2048 |
 | Super | ~2015 | 1042 (718) | 2930k | MSAA 4x, SSAO + shafts, 4x3072 |
+
+Re-measured 0.2.1 (same setup; the scene now has the denser Super/Extreme vegetation of the Model agent's world code):
+
+| Preset | ms/frame | draw calls (shadow) | triangles | note |
+|---|---|---|---|---|
+| Super | ~2090-2160 | 1069-1101 (739-771) | 4565k | MSAA 4x, SSAO + shafts, 4x3072 |
+| Extreme | ~4075-4235 | 1207-1223 (871-887) | 7590k | MSAA 8x requested (llvmpipe clamps to 4x), full-res SSAO, PCSS 4x4096, 2400 m view |
+
+Extreme is ~2x Super on llvmpipe; most of the extra cost is the 2.2x vegetation (+65 % triangles), the 4x4096 shadow
+cascades (+15 % shadow draws over a 520 m range) and the full-resolution SSAO/shaft pass.
 
 ### Super preset notes (0.2 BETA FULL)
 - SSAO: 12-tap alchemy-style AO from the resolved depth (normals reconstructed from depth), half resolution, 4-tap blur,

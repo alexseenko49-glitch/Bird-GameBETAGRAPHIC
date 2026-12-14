@@ -172,7 +172,12 @@ namespace BirdGame.World
                         float a = (hh & 0xFFFF) / 65535f * 6.2831853f, rr = 0.7f + ((hh >> 16) & 0xFF) / 255f * 1.3f;
                         it.X += (float)Math.Cos(a) * rr; it.Z += (float)Math.Sin(a) * rr;
                         it.Y = GetHeight(it.X, it.Z); it.Yaw += a * 3f; it.S *= 0.8f + ((hh >> 24) & 0xFF) / 255f * 0.35f;
+                        // keep the clearings around nests and the spawn free of extra clumps (they hid the birds on Extreme)
+                        if (NearNestOrSpawn(it.X, it.Z, 8f)) { it.X = _inst[li[i % li.Count]].X; it.Z = _inst[li[i % li.Count]].Z; it.Y = _inst[li[i % li.Count]].Y; it.S *= 0.01f; }
                     }
+                    // grass/fern clumps standing right on the spawn point or a nest hid the bird (all presets): shrink them away.
+                    // Render-only: the generated instance list, perches and world hash are unchanged.
+                    if (g.Detail && i < li.Count && NearNestOrSpawn(it.X, it.Z, 3.5f)) it.S *= 0.01f;
                     g.M[i] = it.Matrix; g.P[i] = it.Pos;
                     cell.Min.Y = Math.Min(cell.Min.Y, it.Y);
                     cell.Max.Y = Math.Max(cell.Max.Y, it.Y + top * it.S);
@@ -371,6 +376,18 @@ namespace BirdGame.World
             return Math.Min(d, far);
         }
 
+        bool NearNestOrSpawn(float x, float z, float rad)
+        {
+            float r2 = rad * rad, dx = x - PlayerSpawn.X, dz = z - PlayerSpawn.Z;
+            if (dx * dx + dz * dz < r2) return true;
+            for (int n = 0; n < Nests.Count; n++)
+            {
+                dx = x - Nests[n].Position.X; dz = z - Nests[n].Position.Z;
+                if (dx * dx + dz * dz < r2) return true;
+            }
+            return false;
+        }
+
         /// <summary>Draws terrain, vegetation, water. time drives wind/water animation.</summary>
         public override void Render(SceneRenderer renderer, Camera camera, float time)
         {
@@ -378,7 +395,7 @@ namespace BirdGame.World
             var r = renderer;
             Vector3 cp = camera.Position;
             float far = camera.Far;
-            float q = Math.Max(0.65f, Math.Min(1.8f, r.ViewDistance / 400f));
+            float q = Math.Max(0.65f, Math.Min(r.ViewDistance > 1400f ? 3f : 1.8f, r.ViewDistance / 400f)); // Extreme (2400 m) reaches further; Low-Super unchanged
             float lodScale = Math.Max(0.25f, Math.Min(4f, r.LodDistanceScale)); // Super 1.6, High 1.25, Low 0.75
 
             int tris = 0, draws = 0;

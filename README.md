@@ -5,7 +5,7 @@ A third-person 3D bird survival game for Windows, written in C# on a small custo
 **BIRD GAME LAUNCHER** (WinForms).
 
 BETA FULL (0.2) is built on BIRD GAME BETA GRAPHICS (0.1). It adds three maps, combat, LAN multiplayer,
-four new playable birds, the Super graphics preset and a minimap.
+four new playable birds, the Super and Extreme graphics presets and a minimap.
 
 > **Status: beta.** This is a playable 0.2 beta, not a finished game.
 > See "Known limitations" below and `WINDOWS_7_COMPATIBILITY.md` for what has and has not been tested.
@@ -44,10 +44,17 @@ Windows 7 SP1 / 8.1), a GPU with **OpenGL 3.3** drivers.
   - The game looks for servers on your network by itself. If none are found, it offers to create your own.
   - Your own server runs inside your game on your PC; the players who join do no server work.
   - The server closes when its creator leaves or turns the PC off.
+  - Every server gets a random **server ID** such as `K7QF-M2XA`. It is shown in the server list, the player list and the
+    chat; friends can type the ID into Direct connect instead of an IP address.
   - Text chat, a player list (P) and an optional PvP setting are included. Details: [`docs/MULTIPLAYER.md`](docs/MULTIPLAYER.md).
 - **Minimap** in the top-right or top-left corner (or off), with zoom and rotation options; **M** opens the big map.
 - **Graphics presets** Low / Medium / High / Ultra and the new **Super** preset: 4 shadow cascades, SSAO, light shafts,
-  reflective water and richer clouds. Higher-detail bird models are used on High and above.
+  reflective water and richer clouds. Higher-detail bird models are used on High and above; on Super and Ultra the birds
+  also get detailed faces (shaped beaks with nostrils, eyes with lids and brows).
+- **Extreme** preset for powerful PCs, above Super: 4096 px PCSS soft shadows, full-resolution SSAO, 64-step light shafts,
+  per-map colour grading, aerial haze, longer water reflections, 2400 m view, 2.2× grass and fern density, 9000 particles
+  and a 2× resolution texture set (41 extra textures, 4096 px feathers). In our software-renderer measurements it costs
+  about 2× Super. See [`docs/GRAPHICS.md`](docs/GRAPHICS.md).
 - **Survival**: HP, Hunger, Thirst, Stamina and Temperature.
 - **Shop** with 💎 Diamonds and a redesigned layout. Diamonds are local and cosmetic only; there are no real-money purchases.
 - Day/night cycle, region particles, ambience, map and combat music.
@@ -120,7 +127,7 @@ prompts have **not** been tested yet.
     needs the host to forward TCP port 47777.
   - There is no encryption or account system, and no host migration.
   - Windows Firewall will ask the host to allow the game.
-- **Performance on real GPUs is unmeasured.** All frame times come from a CPU software renderer. Super is meant for strong GPUs.
+- **Performance on real GPUs is unmeasured.** All frame times come from a CPU software renderer. Super and Extreme are meant for strong GPUs.
 - **Music and sound** are original, fully synthesised by code, and have not been listened to or mixed by ear (`docs/MUSIC.md`).
 - **Audio output and microphone** (NAudio WinMM) have not been tested on real Windows hardware.
 - **Visual rough edges**:

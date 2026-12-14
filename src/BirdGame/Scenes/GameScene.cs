@@ -139,6 +139,7 @@ namespace BirdGame.Scenes
             _mapInfo = MapCatalog.Get(_mapId) ?? MapCatalog.All[0];
             _mapId = _mapInfo.Id;
             _valley = MapCatalog.Create(_mapId, seed);
+            BirdGame.Rendering.MapGrading.Apply(Engine.Renderer, _mapId); // Extreme per-map grade (new game, continue, multiplayer)
             _valley.LoadGraphics(e);
             _world = new ValleyWorld(_valley);
 
