@@ -116,7 +116,7 @@ namespace BirdGame.Scenes
             _gui.TextField(new RectF(top.X + 150 * s, top.Y, 300 * s, 36 * s), "name", ref _name, T("net.name_placeholder"));
 
             // ---- server list ----
-            var panel = new RectF(40 * s, 136 * s, 760 * s, 400 * s);
+            var panel = new RectF(40 * s, 136 * s, 760 * s, Math.Max(240f, Math.Min(400f, H / s - 400f)) * s); // leaves room for direct connect + BACK
             _gui.Panel(panel, T("net.lan_servers"));
             float y = panel.Y + 58 * s;
             float rowH = 54 * s;

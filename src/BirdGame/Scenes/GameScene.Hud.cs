@@ -52,8 +52,15 @@ namespace BirdGame.Scenes
             var ui = Engine.UI;
             float s = ui.Scale, W = Engine.Width, H = Engine.Height;
             ui.Begin(Engine.Width, Engine.Height);
+            if (_loadError == null)
+            {
+                // Graphics agent's loading screen (map preview, tips, progress). Loading runs in one frame, so the bar shows the start.
+                LoadingScreen.Draw(ui, Math.Min(0.9f, _frame * 0.3f), T("menu.loading") + "  " + T("bird." + _birdId), _mapId);
+                ui.End();
+                return;
+            }
             ui.FillRectGradient(new RectF(0, 0, W, H), new Vector4(0.1f, 0.25f, 0.45f, 1), new Vector4(0.02f, 0.06f, 0.12f, 1));
-            ui.DrawTextShadow(T("hud.forest_valley"), new Vector2(W / 2, H * 0.36f), 56 * s, Vector4.One, TextAlign.Center, true, 3 * s);
+            ui.DrawTextShadow(T(_mapInfo != null ? _mapInfo.NameKey : "hud.forest_valley"), new Vector2(W / 2, H * 0.36f), 56 * s, Vector4.One, TextAlign.Center, true, 3 * s);
             ui.DrawTextShadow(_loadError ?? T("menu.loading"), new Vector2(W / 2, H * 0.36f + 80 * s), 22 * s, _loadError != null ? new Vector4(1, 0.5f, 0.4f, 1) : Gui.TextDim, TextAlign.Center, false, 2 * s);
             ui.DrawTextShadow(T("bird." + _birdId), new Vector2(W / 2, H * 0.36f + 120 * s), 18 * s, Gui.Accent, TextAlign.Center, true, 1.5f * s);
             float t = (float)Engine.TotalTime;
@@ -341,7 +348,7 @@ namespace BirdGame.Scenes
             ui.FillRoundedRect(box, 8 * s, new Vector4(0.02f, 0.06f, 0.14f, 0.7f));
             ui.StrokeRoundedRect(box, 8 * s, Gui.PanelBorder);
             ui.DrawTextShadow(T("chat.title"), new Vector2(box.X + 10 * s, box.Y + 6 * s), 16 * s, Gui.Accent, TextAlign.Left, true, 1f);
-            ui.DrawTextShadow(T(Multiplayer ? "net.chat_online" : "chat.local_only"), new Vector2(box.X + 10 * s, box.Y + 28 * s), 12 * s, Gui.TextDim, TextAlign.Left, false, 1f);
+            ui.DrawTextShadow(T(Multiplayer ? "net.chat_online" : "net.chat_local"), new Vector2(box.X + 10 * s, box.Y + 28 * s), 12 * s, Gui.TextDim, TextAlign.Left, false, 1f);
             DrawChatLog(ui, s, H, true);
             var field = new RectF(12 * s, H - 262 * s, 548 * s, 38 * s);
             _gui.FocusedTextField = "chat";

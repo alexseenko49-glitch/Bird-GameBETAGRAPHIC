@@ -30,6 +30,7 @@ namespace BirdGame.Scenes
         bool _swoopCrit;
         int _knockouts;
         float _attackAnim;
+        float _dodgeDir = 1f;
         // automation
         float _autoHoldUntil = -1f;
         bool _autoPress, _autoDodge, _autoHeld;
@@ -114,6 +115,7 @@ namespace BirdGame.Scenes
                             var fwd = new Vector3((float)Math.Sin(cy), 0, (float)Math.Cos(cy));
                             var right = new Vector3(-(float)Math.Cos(cy), 0, (float)Math.Sin(cy));
                             _player.Dodge(fwd * pin.Y + right * pin.X, _species.Combat.DodgeSpeed);
+                            _dodgeDir = pin.X > 0.1f ? 1f : pin.X < -0.1f ? -1f : -_dodgeDir;
                             Sfx("sfx/dodge", 0.8f, Rand(0.95f, 1.1f));
                             parts.Burst(ParticlePreset.DodgeTrail, p, -_player.Velocity, 0, null);
                             _ach.Add("dodges", 1);
@@ -244,7 +246,7 @@ namespace BirdGame.Scenes
         void OnHit(HitResult h)
         {
             var parts = Engine.Renderer.Particles;
-            parts.Burst(ParticlePreset.HitSpark, h.Position, h.Knockback, h.Crit ? 18 : 10, null);
+            parts.Burst(ParticlePreset.HitSpark, h.Position, h.Knockback, h.Crit ? 18 : 10, h.Crit ? new Vector4(1f, 0.62f, 0.18f, 1f) : (Vector4?)null);
             if (h.Crit || h.KnockedOut) parts.Burst(ParticlePreset.FeatherBurst, h.Position, Vector3.UnitY, 0, null);
             if (h.Stun > 0.3f) parts.Burst(ParticlePreset.StunStars, h.Position + Vector3.UnitY * 0.3f, Vector3.UnitY, 0, null);
             string snd = h.Crit ? "sfx/hit_critical" : h.Damage >= 14f ? "sfx/hit_heavy" : "sfx/hit_light";

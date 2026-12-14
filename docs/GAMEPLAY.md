@@ -9,12 +9,19 @@ All numbers come from the code. If you change one, update it here too:
 
 | name | scene |
 |---|---|
-| `menu` | Graphics agent's `MainMenuScene`. It is created by reflection, so the game compiles without it. If it is missing, `LocalModeScene(asMainMenu: true)` stands in. |
-| `local` | LOCAL MODE: Continue (only if save slot 1 exists), New Game (asks before replacing a save), Back |
-| `select` | Bird selection (all six birds free) → START → `game` |
-| `game` | New game with `GameApp.Instance.SelectedBird` |
-| `continue` | Loads save slot 1 |
+| `menu` | Graphics agent's `MainMenuScene` (reflection; falls back to `LocalModeScene(asMainMenu: true)`) |
+| `local` | LOCAL MODE: Continue (only if save slot 1 exists), New Game → `mapselect`, Back |
+| `mapselect` | Graphics agent's `MapSelectScene("select")`: sets `GameApp.SelectedMap`, then → `select` |
+| `select` | Bird selection (10 birds, all free; NEW badge on the 4 new ones) → START → `game` |
+| `game` | New game with `SelectedBird` on `SelectedMap` (or the multiplayer plan in `GameApp.Net`) |
+| `continue` | Loads save slot 1 (the save stores the map id) |
+| `servers` | Server Browser (LAN list, direct connect, create server) — see `docs/MULTIPLAYER.md` |
+| `host` | Host settings (server name, max players, PvP, port) → `select` → `game` |
 | `shop`, `settings` | Shop, settings (full screen) |
+
+Flows: LOCAL MODE → New Game → map select → bird select → loading → game.
+MULTIPLAYER → `servers` → CREATE SERVER → `MapSelectScene("host")` → `host` → `select` → game (hosting); or JOIN → `select` → game.
+`local`, `mapselect` and `servers` clear any pending multiplayer plan.
 
 The main menu calls `GameApp.Go("local")`, `GameApp.Go("shop")`, `GameApp.Go("settings")`.
 
@@ -28,6 +35,10 @@ The main menu calls `GameApp.Go("local")`, `GameApp.Go("shop")`, `GameApp.Go("se
 | Raven | 2.3 / 4.2 | 14 / 22 | 5.0 | 1.3 | 105 | 110 | 6.5 | 13 | 110 | 3.2 / 3.6 | 0.40 |
 | Ostrich | 4.5 / 12.5 | cannot fly (jump 6.5 m/s) | – | – | – | 140 | – | – | 200 | 3.8 / 4.2 | 0.25 |
 | Pigeon | 2.0 / 3.6 | 14 / 21 | 5.2 | 1.5 | 100 | 120 | 5 | 11 | 95 | 2.6 / 3.0 | 0.30 |
+| Falcon (0.2) | 1.9 / 3.5 | 18 / 34 | 4.6 | 1.1 | 95 | 110 | 7.5 | 12 | 100 | 3.6 / 3.8 | 0.30 |
+| Snowy Owl (0.2) | 1.8 / 3.3 | 13 / 21 | 4.4 | 0.9 | 100 | 115 | 6.5 | 12 | 120 | 3.4 / 3.2 | 0.85 |
+| Penguin (0.2) | 1.4 / 2.6, swims 7.5 | cannot fly (jump 2.4 m/s) | – | – | 140 | 120 | – | – | 130 | 3.6 / 2.5 | 0.90 |
+| Toucan (0.2) | 2.0 / 3.7 | 12.5 / 19 | 4.8 | 1.7 | 105 | 105 | 7 | 14 | 110 | 3.6 / 4.0 | 0.05 |
 
 Stamina regenerates at about 12/s when standing. It regenerates at 60 % of that while walking (100 % for the ostrich, Powerful Legs) and at 2.5–4/s while gliding.
 Below 0 stamina the bird is **exhausted**: it cannot flap, boost or sprint until stamina is back to 25 %.
@@ -42,6 +53,10 @@ Below 0 stamina the bird is **exhausted**: it cannot flap, boost or sprint until
 | Raven | Cunning | 30 % chance of +1 extra item on pickup. Food and water values +25 %. |
 | Ostrich | Powerful Legs | Fastest runner, 6.5 m/s jump, full stamina regen while walking, 200 HP. |
 | Pigeon | Urban Habit | Lowest hunger/thirst drain. Seeds give +50 % food. |
+| Falcon | Aerodynamic | Highest top speed (34 m/s). Air attacks gain dive bonus ×1.6 (see Combat). |
+| Snowy Owl | Silent Wings | NPC notice distance ×0.6. Cold resistance 0.85. Critical hits ×1.9 instead of ×1.6. |
+| Penguin | Waterproof | Cannot fly; swims at 7.5 m/s (Shift faster), cold resistance 0.9, slow thirst. Uses Slide locomotion. |
+| Toucan | Big Beak | Strongest peck (11.5) with 1.3 m reach. Dislikes cold (0.05). |
 
 ### Active abilities (Q)
 
@@ -53,8 +68,59 @@ Below 0 stamina the bird is **exhausted**: it cannot flap, boost or sprint until
 | Shadow Flight | Raven | 30 s | 8 s | NPCs notice you at 25 % of the usual distance. The bird is drawn semi-transparent (Opacity 0.4). | – |
 | Power Sprint | Ostrich | 15 s | 5 s | Run speed ×1.7 (≈21 m/s), no sprint stamina cost. | ground |
 | Air Brake | Pigeon | 5 s | 0.6 s hover | Keeps 10 % of air speed and turns instantly to the camera direction. | air |
+| Stoop Strike | Falcon | 14 s | ≤ 3 s | Near-vertical stoop at 50 m/s. The first bird touched takes 2.5× damage and is stunned. | air |
+| Silent Swoop | Snowy Owl | 22 s | 6 s | Visibility 0.15 (almost invisible to NPCs), drawn ghosted. The next attack is a guaranteed crit. | – |
+| Belly Slide | Penguin | 10 s | 4 s | Slides at 11 m/s; every bird in the way is hit (every 0.3 s) and knocked over. Loop `sfx/slide_loop`. | ground |
+| Beak Bash | Toucan | 9 s | 0.4 s | Heavy strike: 3× damage in a wide cone (up to 3 targets), strong knockback, 1.5 s stun. | – |
 
 Each ability plays `sfx/ability_<id>` and a particle burst when used, and `sfx/ability_ready` when the cooldown ends. The HUD shows the ability icon (`textures/ui/abilities/<id>.png`), a cooldown overlay with seconds left, and a duration bar.
+
+## Combat (0.2)
+
+Code: `Gameplay/Combat.cs` (pure logic, unit-tested), `Scenes/GameScene.Combat.cs` (input, feedback, HUD).
+
+| Input | Action |
+|---|---|
+| LMB tap (< 0.25 s) | Attack. Ground: peck combo — hit 1 ×1.0, hit 2 ×1.15, hit 3 = finisher ×1.6 (knockback ×1.8, 0.6 s stun). The combo resets after 0.9 s. Air: Talon Strike, or Dive Strike when diving. |
+| LMB hold | Charged attack (full after 0.9 s): damage ×(1 + 1.5·charge), stun 0.4 + 0.9·charge s, up to 3 targets. Shown as a charge meter. |
+| RMB | Dodge: ground hop / air barrel roll, 9 m/s push, 0.4 s of i-frames, cooldown 1.2 s (hummingbird 0.7 s). |
+
+* Damage = base × multipliers × (crit ? 1.6 : 1) × (1 − defense), at least 1. Crit chance is per bird.
+* Air strikes: dive multiplier 1..2.5 from current speed vs. dive speed, scaled by the bird's DiveBonus (eagle 1.3, falcon 1.6).
+* Getting hit: 0.25 s i-frames, knockback, optional stun (no input). Spawn/respawn: 3 s i-frames.
+* Feedback: HitSpark particles (warm for crits), FeatherBurst, StunStars, ChargeGlow, DodgeTrail, KnockoutPuff; camera shake (Settings › Interface › Camera shake), floating damage numbers (Interface › Damage numbers), NPC health bars, red hurt vignette, combo counter, `audio.DuckMusic()` on heavy/crit hits and knock-outs, combat music for 7 s after the last fight action.
+* No gore: a knocked-out NPC lies down for 5 s, gets up with 60 % HP and flees; the player "faints" and respawns at the nest (death cause `death.attack_by`).
+* Animations use the Model agent's combat layer (`BirdAnimParams.Action`): Peck / TalonStrike, ChargeWindup, DodgeHop / BarrelRoll, Flinch, Stunned, KnockedOut, BellySlide + Slide.
+
+| Bird | Damage | Reach m | Cooldown s | Crit | Knockback | Defense |
+|---|---|---|---|---|---|---|
+| Parrot | 8 | 1.0 | 0.45 | 10 % | 4 | 0.05 |
+| Hummingbird | 4 | 0.7 | 0.25 | 25 % | 2 | 0 |
+| Eagle | 13 | 1.3 | 0.6 | 12 % | 6 | 0.15 |
+| Raven | 9 | 1.1 | 0.45 | 15 % | 4.5 | 0.10 |
+| Ostrich | 14 | 1.4 | 0.7 | 8 % | 8 | 0.25 |
+| Pigeon | 7 | 1.0 | 0.42 | 8 % | 3.5 | 0.08 |
+| Falcon | 10 | 1.1 | 0.4 | 15 % | 5 | 0.08 |
+| Snowy Owl | 11 | 1.2 | 0.5 | 18 % (×1.9) | 5 | 0.12 |
+| Penguin | 9 | 1.0 | 0.5 | 8 % | 5 | 0.25 |
+| Toucan | 11.5 | 1.3 | 0.5 | 12 % | 5.5 | 0.10 |
+
+### NPC aggression
+
+| Species | HP | Behaviour |
+|---|---|---|
+| Hawk (5) | 65 | **Hostile**: hunts players within 28 m, 9 dmg every 2.2 s, aerial dogfight passes, screeches. |
+| Crow (15, groups of 5) | 30 | **Group-hostile**: attacks when 3+ of its group are within 20 m of the player, or when one of them is hit; 4.5 dmg. |
+| Wild Goose (12, groups of 4) | 50 | **Territorial**: attacks players within 9 m of the group, 6 dmg. |
+| Magpie, Owl | 35 / 45 | **Defensive**: fight back when attacked (6 / 7 dmg). |
+| Others (blue jay, woodpecker, robin, snow bunting) | 15–25 | Passive: flee when hit. |
+
+NPC density is ×1.45 of 0.1 (about 90–160 birds per map, × effects quality). Far NPCs are drawn with `BirdModelCache.DrawLod`; full models only for the nearest 12/20/32/44 within 40–60 m (effects Low…Super).
+Maps limit species via `MapInfo.NpcSpecies` (e.g. snow buntings only on Snowy Fall).
+
+### Region temperatures
+
+`Survival.RegionOffset` is added to the ambient warmth target (78 − 70·snow − 18·night − altitude…): SnowyForest +14 (snowy, so still cold, but trees block the wind), SnowyPlains +4 (open snowfield: coldest), DeepForest −3 (shady). Being on the ground in a forest region (`IsSheltered`) adds +6.
 
 ## Survival
 
@@ -124,6 +190,14 @@ Performance: birds farther than 110 m update every 0.25 s. NPCs are drawn only w
 | long_flight | Fly 2000 m in total | 15 |
 | bird_friend | 5 NPC answers to your calls or voice | 10 |
 | high_flyer | Fly 150 m above the ground | 10 |
+| first_knockout | Knock out a bird | 10 |
+| knockouts_25 | Knock out 25 birds | 25 |
+| hawk_hunter | Defeat 3 hawks | 25 |
+| critical_10 | 10 critical hits | 10 |
+| combo_master | 10 combo finishers | 10 |
+| dive_bomber | 5 dive hits | 15 |
+| dodge_master | Dodge 25 times | 10 |
+| pvp_first | Knock out a player (multiplayer, PvP on) | 15 |
 
 The in-game toast reads: "Achievement unlocked: X / +N (reward added to your Shop balance)". The balance is never shown during gameplay. The starting balance is 150.
 
@@ -150,11 +224,15 @@ WASD move. Mouse orbits the camera and steers in flight. Wheel zooms.
 | Space | Take off, flap or climb (ostrich: jump) |
 | Ctrl | Descend |
 | Shift | Sprint on the ground, boost in the air |
+| LMB (tap / hold) | Attack / charged attack |
+| RMB | Dodge |
 | Q | Ability |
 | E | Pick up, drink, peck ice |
 | F | Bird call |
 | Tab | Inventory |
-| T | Chat (Enter sends, Esc closes; local only) |
+| T | Chat (Enter sends, Esc closes; sent to the server in multiplayer) |
+| M | Big map (corner minimap per Settings › Interface) |
+| P (hold) | Player list (multiplayer) |
 | V | Push-to-talk microphone (local loudness only) |
 | Esc | Pause |
 | F1 | Hide HUD |
@@ -194,3 +272,11 @@ All keys except F1/F3 can be rebound in Settings › Controls.
 | `tab=accessories\|challenges` | Shop scene tab |
 | `item=ID` | Shop: preselect an item |
 | `confirm=1` | Shop: open the purchase dialog |
+| `map=forest_valley\|snowy_fall\|endless_forest` | Map for a new game |
+| `attack=T` / `attackcharge=T` / `dodge=T` | Tap attack / charged attack / dodge at T seconds |
+| `attackrepeat=N` | Attack every N seconds (combat screenshots) |
+| `hostile=1` | Make nearby NPCs attack the player |
+| `bigmap=1` | Open the big map |
+| `playerlist=1` | Show the player list |
+| `sendchat=text` / `sendchatat=T` | Send a chat message (through the server in multiplayer) |
+| `mp=…`, `mpname=…` etc. | Multiplayer flags, see `docs/MULTIPLAYER.md` |

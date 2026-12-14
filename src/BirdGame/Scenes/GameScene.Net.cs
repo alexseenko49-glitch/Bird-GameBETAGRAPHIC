@@ -151,7 +151,7 @@ namespace BirdGame.Scenes
             return new NetPlayerState
             {
                 Id = LocalId, Position = _player.Position, Velocity = _player.Velocity, Yaw = _player.Yaw, Pitch = _player.BodyPitch,
-                Bank = _player.Bank + _player.RollProgress * MathX.TwoPi, Flags = f, Hp = _player.Stats.Hp, MaxHp = _player.Stats.MaxHp,
+                Bank = _player.Bank, Flags = f, Hp = _player.Stats.Hp, MaxHp = _player.Stats.MaxHp,
                 AttackSeq = _attackSeq, LastAttack = _combat.LastAttack, Charge = _combat.Charge01,
             };
         }
@@ -325,7 +325,8 @@ namespace BirdGame.Scenes
             else if (v.AttackAnim > 0) a.Mode = BirdLocomotion.Peck;
             else if (hs < 0.15f) a.Mode = BirdLocomotion.Idle;
             else a.Mode = hs <= sp.WalkSpeed * 1.15f ? BirdLocomotion.Walk : BirdLocomotion.Run;
-            ApplyCombatAnim(ref a, s.Has(NetPlayerFlags.Stunned), s.Has(NetPlayerFlags.KnockedOut), s.Has(NetPlayerFlags.Charging) ? s.Charge : 0f, v.AttackAnim, s.Has(NetPlayerFlags.Sliding));
+            ApplyCombatAnim(ref a, s.Has(NetPlayerFlags.Stunned), s.Has(NetPlayerFlags.KnockedOut), s.Has(NetPlayerFlags.Charging) ? s.Charge : 0f, v.AttackAnim, s.Has(NetPlayerFlags.Sliding),
+                s.Has(NetPlayerFlags.Dodging), 1f, false);
             return a;
         }
 
@@ -339,7 +340,6 @@ namespace BirdGame.Scenes
                 var s = rp.Sample(now);
                 if (!_cam.SphereVisible(s.Position, 2f)) continue;
                 float pitch = s.Pitch;
-                if (s.Has(NetPlayerFlags.Sliding)) pitch = -1.35f;
                 v.Visual.Draw(r, BirdVisual.World(s.Position, s.Yaw, pitch, s.Bank), v.Anim, s.Has(NetPlayerFlags.Ghost));
             }
         }

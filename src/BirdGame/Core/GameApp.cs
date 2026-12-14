@@ -103,13 +103,7 @@ namespace BirdGame.Core
         /// Falls back to the next scene with the current SelectedMap.</summary>
         public Scene CreateMapSelect(string next)
         {
-            try
-            {
-                var t = typeof(GameApp).Assembly.GetType("BirdGame.Scenes.MapSelectScene");
-                if (t != null) return (Scene)Activator.CreateInstance(t, next);
-            }
-            catch (Exception ex) { Log.Error("MapSelectScene failed to construct", ex); }
-            return next == "host" ? (Scene)new HostSetupScene() : new BirdSelectScene();
+            return new MapSelectScene(next);
         }
 
         /// <summary>Switch to a scene by name (see CreateScene). Usable from any scene, e.g. the main menu: GameApp.Go("local").</summary>

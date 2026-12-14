@@ -102,6 +102,7 @@ namespace BirdGame.Common
             { "net.players_short", new[] { "{0} online", "В сети: {0}", "У мережі: {0}" } },
             { "net.you", new[] { "you", "вы", "ви" } },
             { "net.local_mode", new[] { "Local Mode", "Локальный режим", "Локальний режим" } },
+            { "net.chat_local", new[] { "Local Mode: chat stays on this computer (MULTIPLAYER to chat).", "Локальный режим: чат остаётся на этом ПК (МУЛЬТИПЛЕЕР — для общения).", "Локальний режим: чат лишається на цьому ПК (МУЛЬТИПЛЕЄР — для спілкування)." } },
             { "net.chat_online", new[] { "Messages are sent to everyone on this server.", "Сообщения видят все на этом сервере.", "Повідомлення бачать усі на цьому сервері." } },
             { "net.disconnected", new[] { "Disconnected", "Соединение потеряно", "З'єднання втрачено" } },
             { "net.back_to_servers", new[] { "Back to servers", "К списку серверов", "До списку серверів" } },

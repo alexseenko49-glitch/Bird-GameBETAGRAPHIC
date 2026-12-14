@@ -159,6 +159,10 @@ namespace BirdGame.Scenes
             }
             if (Args.Has("yaw")) yaw = Args.GetFloat("yaw", 0) * MathX.Deg2Rad;
 
+            // 0.2 hi-detail bird meshes/feather textures on High+ presets (must be set before any BirdVisual is built)
+            var gs = e.Settings.Graphics;
+            BirdModels.HighDetail = gs.Preset == GraphicsPreset.High || gs.Preset == GraphicsPreset.Ultra || gs.Preset == GraphicsPreset.Super
+                || (gs.Preset == GraphicsPreset.Custom && gs.TextureQuality >= 2 && gs.EffectsQuality >= 2);
             var appearance = ShopService.AppearanceFor(Profile, _birdId);
             _playerVisual = new BirdVisual(e, _birdId, appearance);
             _playerAnim = new BirdAnimator(_playerVisual.Model);
@@ -187,7 +191,7 @@ namespace BirdGame.Scenes
 
             _ach = new Achievements(Profile);
             _session = new LocalSession(Multiplayer ? GameApp.Instance.PlayerName : T(_species.NameKey));
-            if (!Multiplayer) _session.PostSystem(T("chat.local_only"), 0);
+            if (!Multiplayer) _session.PostSystem(T("net.chat_local"), 0);
 
             // NPCs: Local Mode density follows the effects quality; multiplayer always uses 1.0 so host and clients spawn the same birds
             int fx = Engine.Settings.Graphics.EffectsQuality;
@@ -358,7 +362,7 @@ namespace BirdGame.Scenes
                 if (Engine.Audio.Microphone.IsActive) Engine.Audio.Microphone.Stop();
                 ShutdownNet();
                 _valley.Dispose();
-                if (_minimapTex != null) _minimapTex.Dispose();
+                Minimap.Invalidate();
                 if (_lodCache != null) _lodCache.Dispose();
                 _playerVisual.Dispose();
                 foreach (var v in _npcVisuals.Values) v.Dispose();
@@ -621,8 +625,8 @@ namespace BirdGame.Scenes
                 else if (hs <= _species.WalkSpeed * 1.15f) a.Mode = BirdLocomotion.Walk;
                 else a.Mode = BirdLocomotion.Run;
             }
-            ApplyCombatAnim(ref a, _combat.Stunned, _player.Stats.IsDead, _combat.Charge01, _attackAnim, _player.Sliding);
-            if (_player.RollProgress > 0) a.Bank += _player.RollProgress * MathX.TwoPi;
+            ApplyCombatAnim(ref a, _combat.Stunned, _player.Stats.IsDead, _combat.Charge01, _attackAnim, _player.Sliding,
+                _combat.Dodging || _player.RollProgress > 0, _dodgeDir, _hurtFlash > 0.2f);
             return a;
         }
         float _peckTimer;
@@ -920,7 +924,6 @@ namespace BirdGame.Scenes
             var p = _player.Position;
             var world = BirdVisual.World(p, _player.Yaw, _player.BodyPitch, _player.Bank);
             bool ghost = (_species.Ability == AbilityKind.ShadowFlight || _species.Ability == AbilityKind.SilentSwoop) && _player.Ability.IsActive;
-            if (_player.Sliding) world = BirdVisual.World(p + Vector3.UnitY * 0.1f, _player.Yaw, -1.35f, _player.Bank);
             bool blink = _combat.Invulnerable && !_combat.Dodging && _combat.IFrames > 0.3f && ((int)(_time * 12) & 1) == 0;
             _playerVisual.Draw(r, world, _playerAnim, ghost || blink);
         }
@@ -954,8 +957,8 @@ namespace BirdGame.Scenes
                 float d = Vector3.Distance(b.Position, cp);
                 bool full = n < maxFull && d < fullDist;
                 _npcAnims[i].Update(full ? dt : dt, NpcAnim(b));
-                float pitch = b.KnockedOut ? 0f : b.Pitch, bank = b.KnockedOut ? 1.45f : b.Bank;
-                var world = BirdVisual.World(b.Position + (b.KnockedOut ? Vector3.UnitY * 0.05f : Vector3.Zero), b.Yaw, pitch, bank);
+                float pitch = b.KnockedOut ? 0f : b.Pitch, bank = b.KnockedOut ? 0f : b.Bank; // KO pose comes from BirdAction.KnockedOut
+                var world = BirdVisual.World(b.Position, b.Yaw, pitch, bank);
                 if (full) vis.Draw(r, world, _npcAnims[i]);
                 else { _lodCache.DrawLod(r, vis.Material, world, _npcAnims[i], b.Def.Id); _npcLodDrawn++; }
             }
@@ -979,17 +982,23 @@ namespace BirdGame.Scenes
         }
 
         /// <summary>
-        /// Combat poses on top of the locomotion animation. Uses the Model agent's combat animation fields when they exist
-        /// (see report); until then: peck for strikes, alert posture for charging, lying on the side when knocked out.
+        /// Combat layer on top of the locomotion animation, using the Model agent's BirdAnimParams.Action API:
+        /// Peck (ground) / TalonStrike (air) for strikes, ChargeWindup while charging, DodgeHop (ground) / BarrelRoll (air),
+        /// Flinch when hit, Stunned, KnockedOut, and Slide + BellySlide for the penguin.
         /// </summary>
-        static void ApplyCombatAnim(ref BirdAnimParams a, bool stunned, bool knockedOut, float charge, float attack, bool sliding)
+        static void ApplyCombatAnim(ref BirdAnimParams a, bool stunned, bool knockedOut, float charge, float attack, bool sliding,
+            bool dodging = false, float dodgeDir = 1f, bool flinch = false)
         {
-            if (knockedOut) { a.Mode = BirdLocomotion.Idle; a.Alert = 0; a.Speed = 0; return; }
-            if (sliding) { a.Mode = BirdLocomotion.Swim; a.Speed = Math.Max(a.Speed, 4f); return; }
-            if (attack > 0 && a.Mode != BirdLocomotion.Fly && a.Mode != BirdLocomotion.Glide && a.Mode != BirdLocomotion.Dive && a.Mode != BirdLocomotion.Hover) a.Mode = BirdLocomotion.Peck;
-            if (attack > 0 && (a.Mode == BirdLocomotion.Glide)) { a.Mode = BirdLocomotion.Fly; a.FlapRate = 1.8f; }
-            if (charge > 0) a.Alert = 1f;
-            if (stunned) { a.HeadYaw = (float)Math.Sin(Environment.TickCount * 0.012) * 0.6f; a.Alert = 0f; }
+            bool air = a.Mode == BirdLocomotion.Fly || a.Mode == BirdLocomotion.Glide || a.Mode == BirdLocomotion.Dive
+                || a.Mode == BirdLocomotion.Hover || a.Mode == BirdLocomotion.TakeOff;
+            a.DodgeDir = dodgeDir < 0 ? -1f : 1f;
+            if (knockedOut) { a.Mode = BirdLocomotion.Idle; a.Speed = 0; a.Alert = 0; a.Action = BirdAction.KnockedOut; return; }
+            if (sliding) { a.Mode = BirdLocomotion.Slide; a.Speed = Math.Max(a.Speed, 4f); a.Action = BirdAction.BellySlide; return; }
+            if (dodging) a.Action = air ? BirdAction.BarrelRoll : BirdAction.DodgeHop;
+            else if (stunned) a.Action = BirdAction.Stunned;
+            else if (attack > 0) a.Action = air ? BirdAction.TalonStrike : BirdAction.Peck;
+            else if (charge > 0) { a.Action = BirdAction.ChargeWindup; a.Charge = MathX.Clamp01(charge); }
+            else if (flinch) a.Action = BirdAction.Flinch;
         }
 
         static BirdAnimParams NpcAnim(NpcBird b)
@@ -1016,7 +1025,8 @@ namespace BirdGame.Scenes
                     a.Mode = b.Pecking ? BirdLocomotion.Peck : (hs > 0.1f || b.Hopping) ? BirdLocomotion.Walk : BirdLocomotion.Idle;
                     break;
             }
-            ApplyCombatAnim(ref a, b.StunTime > 0, b.KnockedOut, 0f, b.SinceStrike < 0.3f ? 0.3f - b.SinceStrike : 0f, false);
+            ApplyCombatAnim(ref a, b.StunTime > 0, b.KnockedOut, 0f, b.SinceStrike < 0.3f ? 0.3f - b.SinceStrike : 0f, false,
+                false, (b.Index & 1) == 0 ? 1f : -1f, b.HitFlash > 0.02f);
             return a;
         }
 

@@ -180,7 +180,7 @@ namespace BirdGame.Net
                     for (int i = 0; i < n; i++)
                     {
                         var p = NetPlayerInfo.Read(r);
-                        Players[p.Id] = new RemotePlayer { Info = p };
+                        if (p.Id != LocalId) Players[p.Id] = new RemotePlayer { Info = p }; // Players = the OTHER players
                     }
                     ReadItemBits(r);
                 }
@@ -252,6 +252,7 @@ namespace BirdGame.Net
                     case MsgType.PlayerJoined:
                         {
                             var p = NetPlayerInfo.Read(r);
+                            if (p.Id == LocalId) break;
                             Players[p.Id] = new RemotePlayer { Info = p };
                             Joined.Add(p);
                             break;
