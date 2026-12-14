@@ -71,20 +71,6 @@ namespace ModelPreview
                     var pos = pt.Mesh != null ? pt.Mesh.Positions : null;
                     if (pos != null) foreach (var v in pos) { mn = System.Numerics.Vector3.Min(mn, v); mx = System.Numerics.Vector3.Max(mx, v); }
                     Console.WriteLine(string.Format("{0,-12} parent {1,2} pivot {2} bounds {3} .. {4} tris {5}", pt.Name, pt.Parent, pt.Pivot, mn, mx, pt.Mesh != null ? pt.Mesh.Indices.Count / 3 : 0));
-                    if (pos != null && pt.Name == "beak" && args.Length > 3)
-                        for (int i = 0; i < 21; i += 3) Console.WriteLine("   b" + i + " " + (pos[i] + pt.Pivot));
-                    if (pos != null && pt.Name == "head")
-                    {
-                        // front slice of the head (where it meets the beak)
-                        var fmn = new System.Numerics.Vector3(1e9f); var fmx = -fmn;
-                        foreach (var v in pos) if (v.Z > mx.Z - 0.004f * (mx.Z - mn.Z) * 25f) { fmn = System.Numerics.Vector3.Min(fmn, v); fmx = System.Numerics.Vector3.Max(fmx, v); }
-                        Console.WriteLine("  head front slice (last 10% of length) " + fmn + " .. " + fmx);
-                        if (args.Length > 3)
-                        {
-                            int r0 = int.Parse(args[3]), cnt = int.Parse(args[4]);
-                            for (int i = r0; i < r0 + cnt && i < pos.Count; i += 3) Console.WriteLine("   v" + i + " " + (pos[i] + pt.Pivot * 0));
-                        }
-                    }
                 }
                 return 0;
             }
