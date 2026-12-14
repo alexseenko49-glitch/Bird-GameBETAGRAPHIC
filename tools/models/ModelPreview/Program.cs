@@ -62,6 +62,18 @@ namespace ModelPreview
         public static int Main(string[] args)
         {
             if (args.Length > 0 && args[0] == "--birdtris") { BirdTris(); return 0; }
+            if (args.Length > 1 && args[0] == "--birdparts")
+            {
+                var md = BirdGame.Content.Models.BirdModels.Build(args[1], null, args.Length > 2 ? int.Parse(args[2]) : -1);
+                foreach (var pt in md.Parts)
+                {
+                    var mn = new System.Numerics.Vector3(1e9f); var mx = -mn;
+                    var pos = pt.Mesh != null ? pt.Mesh.Positions : null;
+                    if (pos != null) foreach (var v in pos) { mn = System.Numerics.Vector3.Min(mn, v); mx = System.Numerics.Vector3.Max(mx, v); }
+                    Console.WriteLine(string.Format("{0,-12} parent {1,2} pivot {2} bounds {3} .. {4} tris {5}", pt.Name, pt.Parent, pt.Pivot, mn, mx, pt.Mesh != null ? pt.Mesh.Indices.Count / 3 : 0));
+                }
+                return 0;
+            }
             if (args.Length > 0 && args[0] == "--worldhash") { WorldHash(args.Length > 1 ? args[1] : "forest_valley"); return 0; }
             var a = GameArgs.Parse(args);
             GameArgs.Current = a;

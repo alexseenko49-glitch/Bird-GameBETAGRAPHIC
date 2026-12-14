@@ -75,6 +75,8 @@ namespace BirdGame.Content.Models
                 if (f.Group == FeatherGroup.Plume) return pl["rump"];
                 return BirdSpec.DefaultFeather(pl, f, u, sv);
             };
+            // 0.2 high-detail face
+            s.EyeLidColor = C(0xC9B8B0);
             return s;
         }
 
@@ -117,6 +119,8 @@ namespace BirdGame.Content.Models
                     default: return BirdSpec.DefaultFeather(pl, f, u, sv);
                 }
             };
+            // 0.2 high-detail face
+            s.EyeLidColor = C(0xF2ECE6); s.LowerBeakLen = 0.85f; s.BeakGape = 20f * F.Deg;
             return s;
         }
 
@@ -157,6 +161,8 @@ namespace BirdGame.Content.Models
                 return BirdSpec.DefaultFeather(pl, f, u, sv);
             };
             s.FeatherBands = g => g == FeatherGroup.Tail ? new[] { 0.84f, 0.88f } : null;
+            // 0.2 high-detail face
+            s.LowerBeakLen = 0.98f; s.BeakGape = 10f * F.Deg; s.BeakTipFrom = 0.9f;
             return s;
         }
 
@@ -180,6 +186,8 @@ namespace BirdGame.Content.Models
             s.SecondarySlots = new[] { "head", "tail" };
             s.NeckColor = (pl, t, up, side, pos) => F.Mix(pl["back"], pl["head"], F.Smooth(0.05f, 0.35f, t));
             s.HeadColor = (pl, n, up) => F.Mix(pl["head"], F.Mul(pl["head"], 0.92f), F.Smooth(0f, -0.8f, up));
+            // 0.2 high-detail face
+            s.Brow = 1f; s.EyeLidColor = C(0xE8C860); s.BeakTipFrom = 0.72f;
             return s;
         }
 
@@ -211,6 +219,8 @@ namespace BirdGame.Content.Models
                 var c = BirdSpec.DefaultFeather(pl, f, u, sv);
                 return F.Mix(c, f.Index % 2 == 0 ? pl["sheen"] : pl["sheen2"], 0.18f * F.Smooth(0.2f, 0.8f, u));
             };
+            // 0.2 high-detail face
+            s.BeakTipFrom = 1.1f;
             return s;
         }
 
@@ -236,6 +246,8 @@ namespace BirdGame.Content.Models
             s.SecondarySlots = new[] { "secondary", "primary", "tertial", "tail" };
             s.NeckColor = (pl, t, up, side, pos) => F.Mix(pl["back"], pl["neck"], F.Smooth(0.0f, 0.12f, t));
             s.HeadColor = (pl, n, up) => F.Mix(pl["head"], F.Mul(pl["head"], 0.85f), F.Smooth(0.2f, 0.9f, up));
+            // 0.2 high-detail face
+            s.BeakGape = 18f * F.Deg; s.LowerBeakLen = 0.97f;
             return s;
         }
 
@@ -382,6 +394,8 @@ namespace BirdGame.Content.Models
                 if (f.Group == FeatherGroup.GreaterCovert || f.Group == FeatherGroup.MedianCovert) c = F.Mix(c, pl["belly"], F.Smooth(0.75f, 0.95f, u) * 0.6f);
                 return c;
             };
+            // 0.2 high-detail face
+            s.EyeLidColor = C(0x1C1814); s.BeakGape = 18f * F.Deg;
             return s;
         }
 
@@ -549,6 +563,8 @@ namespace BirdGame.Content.Models
                 return c;
             };
             s.FeatherBands = null;
+            // 0.2 high-detail face
+            s.Brow = 0.9f; s.EyeLidColor = C(0xF0C030); s.BeakTipFrom = 0.7f;
             return s;
         }
 
@@ -589,6 +605,8 @@ namespace BirdGame.Content.Models
                 float density = f.Group == FeatherGroup.Primary || f.Group == FeatherGroup.Secondary ? 0.7f : f.Group == FeatherGroup.Tail ? 0.5f : 0.45f;
                 return F.Mix(c, pl["dark"], bar * density);
             };
+            // 0.2 high-detail face
+            s.EyeLidColor = C(0x1C1814);
             return s;
         }
 
@@ -635,6 +653,8 @@ namespace BirdGame.Content.Models
                 return F.Mix(pl["head"], pl["ear"], ear);
             };
             s.FeatherColor = (pl, f, u, sv) => sv < 0 ? pl["underwing"] : pl["back"];
+            // 0.2 high-detail face
+            s.Palette.Set("beak_stripe", 0xF59A3C); s.LowerBeakLen = 0.97f; s.BeakGape = 16f * F.Deg; s.BeakTipFrom = 0.92f;
             return s;
         }
 
@@ -676,6 +696,8 @@ namespace BirdGame.Content.Models
                 return F.Mix(F.Mix(pl["head"], pl["bib"], throat), pl["face"], face * 0.85f);
             };
             s.FeatherColor = (pl, f, u, sv) => f.Group == FeatherGroup.Tail ? pl["tail"] : BirdSpec.DefaultFeather(pl, f, u, sv);
+            // 0.2 high-detail face
+            s.BeakSerration = 1f; s.BeakTipFrom = 0.86f; s.Palette.Set("beak_ridge", 0xE2401E); s.LowerBeakLen = 0.97f; s.BeakGape = 14f * F.Deg;
             return s;
         }
 
@@ -711,6 +733,8 @@ namespace BirdGame.Content.Models
             };
             s.NeckColor = (pl, t, up, side, pos) => F.Mix(pl["belly"], pl["head"], F.Smooth(-0.2f, 0.3f, up));
             s.HeadColor = (pl, n, up) => F.Mix(pl["head"], pl["belly"], F.Smooth(-0.35f, -0.65f, n.Y) * 0.8f);
+            // 0.2 high-detail face
+            s.Brow = 0.9f; s.EyeLidColor = C(0xE8C860); s.BeakTipFrom = 0.7f;
             return s;
         }
 

@@ -51,9 +51,9 @@ namespace BirdGame.Content.Models
             // lod -1 = the High/Super detail tier (also used for lod 0 when HighDetail is set)
             bool ultra = lod < 0 || (lod == 0 && (HighDetail || SuperDetail));
             if (lod < 0) lod = 0;
-            BirdQuality q = lod >= 1 ? BirdQuality.Low : ultra ? (spec.Playable ? BirdQuality.Ultra : BirdQuality.Hi) : spec.Playable ? BirdQuality.Hi : BirdQuality.Mid;
-            // triangle budgets (accessories excluded): playable 6000 (Ultra 12000), NPC 2500 (Ultra 5000), LOD1 600
-            int budget = lod >= 1 ? 600 : spec.Playable ? (ultra ? 12000 : 6000) : (ultra ? 5000 : 2500);
+            BirdQuality q = lod >= 1 ? BirdQuality.Low : ultra ? (spec.Playable ? BirdQuality.Ultra : BirdQuality.HiFace) : spec.Playable ? BirdQuality.Hi : BirdQuality.Mid;
+            // triangle budgets (accessories excluded): playable 6000 (Ultra 16000), NPC 2500 (Ultra 8000), LOD1 600
+            int budget = lod >= 1 ? 600 : spec.Playable ? (ultra ? 16000 : 6000) : (ultra ? 8000 : 2500);
             var model = BirdBuilder.Build(spec, pal, q, lod);
             for (int i = 0; i < 4 && model.TriangleCount > budget; i++)
             {

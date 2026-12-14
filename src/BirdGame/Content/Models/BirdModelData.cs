@@ -118,5 +118,8 @@ namespace BirdGame.Content.Models
         public float Charge;
         /// <summary>Dodge direction: -1 = to the bird's left, +1 = right (DodgeHop / BarrelRoll).</summary>
         public float DodgeDir;
+        /// <summary>0..1 lower-mandible opening (calls, eating). Added to the opening driven by actions and BirdAnimator.Call().
+        /// Only the high-detail tier has a separate lower mandible; other tiers ignore it.</summary>
+        public float BeakOpen;
     }
 }

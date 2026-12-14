@@ -100,6 +100,9 @@ namespace BirdGame.Content
             BirdGame.Common.Log.Info("Model viewer: " + _birds.Count + " birds, " + total + " triangles total");
             _dist = args.GetFloat("dist", _single != null ? 2.4f : 5.6f);
             _focus = _single != null ? new Vector3(0, 0.45f, 0) : new Vector3(0, 0.3f, 0);
+            // face close-ups: dist is in head radii
+            if (_face && _birds.Count > 0 && _birds[0].Inst.Model.Anchors != null)
+                _dist = args.GetFloat("dist", 5f) * _birds[0].Inst.Model.Anchors.HeadRadius * _birds[0].Scale;
         }
 
         public override void Update(float dt)

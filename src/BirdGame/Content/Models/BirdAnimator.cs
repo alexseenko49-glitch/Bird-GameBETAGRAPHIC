@@ -20,6 +20,12 @@ namespace BirdGame.Content.Models
         public readonly Matrix4x4[] PartTransforms;
         /// <summary>Disables the idle look-around saccades (preview close-ups).</summary>
         public bool NoLookAround;
+        readonly int _beakLow;
+        float _callT, _callDur = 1f;
+
+        /// <summary>Opens the beak for a call/screech of the given length (seconds). Only visible on models with a separate
+        /// lower mandible (Ultra / high-detail tier); harmless otherwise.</summary>
+        public void Call(float duration = 0.35f) { _callDur = Math.Max(0.05f, duration); _callT = _callDur; }
         /// <summary>Mesh variant to draw per part (-1 = part.Mesh). Wings use fold-level variants.</summary>
         public readonly int[] PartVariant;
         public float Time { get; private set; }
@@ -42,7 +48,7 @@ namespace BirdGame.Content.Models
         const int BX = 0, BY = 1, BZ = 2, BP = 3, BR = 4, BYW = 5, NP = 6, NY = 7, HP = 8, HY = 9, HR = 10, HF = 11,
                   TP = 12, TYW = 13, TS = 14, WF = 15, WS = 16, WT = 17, WK = 18, WFO = 19,
                   FLX = 20, FLY = 21, FLZ = 22, FRX = 23, FRY = 24, FRZ = 25, TCL = 26, TCR = 27, TUCK = 28, POST = 29,
-                  TKY = 30, TKZL = 31, TKZR = 32, NCH = 33;
+                  TKY = 30, TKZL = 31, TKZR = 32, BEAK = 33, NCH = 34;
         const int ModeCount = 13;
 
         readonly float[] _w = new float[ModeCount];
@@ -90,6 +96,7 @@ namespace BirdGame.Content.Models
             PartTransforms = new Matrix4x4[model.Parts.Count];
             PartVariant = new int[model.Parts.Count];
             for (int i = 0; i < PartVariant.Length; i++) PartVariant[i] = -1;
+            _beakLow = model.IndexOf("beak_lower");
             _body = model.IndexOf("body"); _neck = model.IndexOf("neck"); _head = model.IndexOf("head"); _beak = model.IndexOf("beak"); _tail = model.IndexOf("tail");
             _wl = model.IndexOf("wing_l"); _wlt = model.IndexOf("wing_l_tip"); _wr = model.IndexOf("wing_r"); _wrt = model.IndexOf("wing_r_tip");
             _legL = model.IndexOf("leg_l"); _footL = model.IndexOf("foot_l"); _toesL = model.IndexOf("toes_l");
@@ -151,6 +158,11 @@ namespace BirdGame.Content.Models
             _pose[NY] += F.Clamp(p.HeadYaw, -maxYaw, maxYaw) * 0.35f;
             _pose[NP] += p.Alert * 0.2f;
             _pose[HP] -= p.Alert * 0.1f;
+
+            // beak: explicit opening + call envelope (actions add their own in UpdateAction)
+            if (_callT > 0) _callT -= dt;
+            float call = _callT > 0 ? F.Sin(F.Pi * (1f - _callT / _callDur)) : 0f;
+            _pose[BEAK] += F.Clamp01(p.BeakOpen) + call * 0.9f;
 
             UpdateAction(dt, p);
             Apply();
@@ -458,6 +470,24 @@ namespace BirdGame.Content.Models
             _actW = MathXDamp(_actW, target, sharp, dt);
             if (_actW < 0.003f) { _actW = 0; _shownAct = BirdAction.None; return; }
             ActionPose(_shownAct, _shownT, p, _actW);
+            float d2 = ActionDuration(_shownAct), ph2 = d2 > 0 ? F.Clamp01(_shownT / d2) : 0f;
+            _pose[BEAK] += _actW * ActionBeak(_shownAct, ph2, _shownT);
+        }
+
+        /// <summary>Lower-mandible opening (0..1) per combat action.</summary>
+        static float ActionBeak(BirdAction a, float ph, float t)
+        {
+            switch (a)
+            {
+                case BirdAction.Peck: return Bump(ph, 0.05f, 0.25f, 0.45f) * 0.7f;          // opens on the wind-up, snaps shut on the hit
+                case BirdAction.TalonStrike: return Bump(ph, 0.1f, 0.4f, 0.9f) * 0.85f;   // screech
+                case BirdAction.ChargeWindup: return 0.45f + 0.15f * F.Sin(t * 9f);
+                case BirdAction.Flinch: return Bump(ph, 0f, 0.3f, 1f) * 0.55f;
+                case BirdAction.Stunned: return 0.25f + 0.05f * F.Sin(t * 3f);
+                case BirdAction.KnockedOut: return 0.35f;
+                case BirdAction.Recover: return 0.3f * (1f - ph);
+                default: return 0f;
+            }
         }
 
         static float Bump(float x, float a, float b, float c) { return x < b ? F.Smooth(a, b, x) : 1f - F.Smooth(b, c, x); }
@@ -679,11 +709,18 @@ namespace BirdGame.Content.Models
             // legs (IK in model space)
             LegIK(_legL, _footL, _toesL, _model.LegL, new Vector3(o[FLX], o[FLY], o[FLZ]), o[TCL], o[TKZL], bodyT, bodyRot);
             LegIK(_legR, _footR, _toesR, _model.LegR, new Vector3(o[FRX], o[FRY], o[FRZ]), o[TCR], o[TKZR], bodyT, bodyRot);
+            // lower mandible: hinged at the mouth corner
+            if (_beakLow >= 0)
+            {
+                var bl = parts[_beakLow];
+                float open = F.Clamp01(o[BEAK]) * _spec.BeakGape;
+                PartTransforms[_beakLow] = Matrix4x4.CreateRotationX(open) * Matrix4x4.CreateTranslation(bl.Pivot) * PartTransforms[bl.Parent];
+            }
             // anything else (beak, accessories, extra parts): rigid child of its parent
             for (int i = 0; i < parts.Count; i++)
             {
                 if (i == _body || i == _neck || i == _head || i == _tail || i == _wl || i == _wr || i == _wlt || i == _wrt
-                    || i == _legL || i == _legR || i == _footL || i == _footR || i == _toesL || i == _toesR) continue;
+                    || i == _legL || i == _legR || i == _footL || i == _footR || i == _toesL || i == _toesR || i == _beakLow) continue;
                 var part = parts[i];
                 var local = Matrix4x4.CreateTranslation(part.Pivot);
                 PartTransforms[i] = part.Parent >= 0 ? local * PartTransforms[part.Parent] : local;

@@ -49,10 +49,12 @@ namespace BirdGame.Content.Models
         /// <summary>High/Super tier (BirdModels.HighDetail): ~2x the triangles of Hi.</summary>
         public static readonly BirdQuality Ultra = new BirdQuality
         {
-            BodyU = 22, BodyV = 24, HeadU = 22, HeadV = 30, NeckU = 7, NeckV = 16, BeakU = 22, BeakV = 26, EyeV = 24,
+            BodyU = 22, BodyV = 24, HeadU = 20, HeadV = 26, NeckU = 7, NeckV = 14, BeakU = 16, BeakV = 20, EyeV = 20,
             FeatherAlong = 5, CovertAlong = 3, FeatherCount = 1.2f, PanelU = 12, PanelV = 10, LegSides = 8, ToeSegs = 4, FoldLevels = 9,
             FaceDetail = true,
         };
+        /// <summary>NPC high-detail tier: Hi body/feathers plus the Ultra face pass.</summary>
+        public static readonly BirdQuality HiFace = new BirdQuality { HeadU = 16, HeadV = 22, NeckV = 12, BeakU = 12, BeakV = 16, EyeV = 16, FaceDetail = true };
         public static readonly BirdQuality Hi = new BirdQuality();
         public static readonly BirdQuality Mid = new BirdQuality
         {
@@ -172,7 +174,13 @@ namespace BirdGame.Content.Models
                 radii.Add(F.Lerp(s.NeckR0, s.NeckR1, F.Smooth(0, 1, t)));
             }
             Vector3 neckDir = Vector3.Normalize(ne - (nb + nc) * 0.5f);
-            path.Add(ne - nb + neckDir * s.NeckR1 * 0.7f); radii.Add(s.NeckR1 * 0.8f);
+            if (q.FaceDetail && s.FacialDisc > 0)
+            {
+                // owls: keep the neck cap behind the facial disc (it used to bulge in front of the face and hide the beak)
+                path[path.Count - 1] = path[path.Count - 1] - neckDir * s.NeckR1 * 0.35f; radii[radii.Count - 1] *= 0.8f;
+                path.Add(ne - nb - neckDir * s.NeckR1 * 0.1f); radii.Add(s.NeckR1 * 0.45f);
+            }
+            else { path.Add(ne - nb + neckDir * s.NeckR1 * 0.7f); radii.Add(s.NeckR1 * 0.8f); }
             MeshKit.Tube(neckMesh, path, radii, q.NeckV, (t, v) =>
             {
                 float a = v * F.TwoPi;
@@ -212,6 +220,12 @@ namespace BirdGame.Content.Models
             beakBase.Z = F.Lerp(head.Z0, head.Z1, s.BeakT);
             if (q.FaceDetail)
             {
+                if (s.FacialDisc > 0)
+                {
+                    // owls: the beak emerges from the middle of the facial disc instead of hiding behind it
+                    beakBase.Z = Math.Max(beakBase.Z, head.Z1 - s.BeakLen * 0.1f);
+                    beakBase.Y = Math.Min(beakBase.Y, hc.Y - s.HeadBot * 0.12f);
+                }
                 MeshData upper, lower; Vector3 gape;
                 BuildBeakHD(s, pal, q, out upper, out lower, out gape);
                 model.Parts.Add(new BirdPart { Name = "beak", Parent = headIdx, Pivot = beakBase, Mesh = upper });
