@@ -10,31 +10,34 @@ Python 3.10+ with `numpy`, `scipy`, `Pillow`, and `ffmpeg` with `libvorbis` on P
 ## Regenerate everything
 ```bash
 python3 tools/audio/gen_sfx.py              # UI, player SFX, abilities, bird calls   (~20 s)
-python3 tools/audio/gen_ambience.py         # 7 seamless 40 s stereo ambience loops   (~25 s)
-python3 tools/audio/music/render_music.py   # 5 music tracks, parallel                (~10-15 min on 4 cores)
+python3 tools/audio/gen_ambience.py         # 12 seamless 40 s stereo ambience loops  (~1 min)
+JOBS=1 python3 tools/audio/music/render_music.py   # 11 music tracks, ~1.5-3 min each       (~25 min)
 python3 tools/audio/check_ids.py            # every required id in docs/TEAM.md resolves to a file
 python3 tools/audio/analyze.py --all        # QA sheets -> screenshots/audio_{ui,sfx,birds,ambience,music}.png
 ```
 Partial runs: `gen_sfx.py --only birds/`, `gen_ambience.py rain stream`, `render_music.py shop`.
 
+**Memory:** one music render worker peaks at about 3–4 GB of RAM. `JOBS` sets how many tracks render in parallel
+(default 2). Use `JOBS=1` on machines with 8 GB or less: three parallel workers got OOM-killed on a 15 GB box.
+
 ## Files
 | Script | What it makes |
 |---|---|
 | `dsp.py` | Shared DSP: noise colours, RBJ biquads, time-varying filters, band-limited wavetable oscillators, synthetic-IR convolution reverb, tempo delay, compressor, look-ahead limiter, ITU-R BS.1770 loudness (LUFS), seamless loop crossfade, OGG export through ffmpeg. |
-| `birds.py` | Bird calls built from a syrinx model: harmonic FM/AM chirps (one or two voices), jitter, period-doubling roughness, breath noise, beak/vocal-tract formants and a forest reverb tail. Also wing beats (filtered noise with feather flutter) and hummingbird wing hum. |
+| `birds.py` | Bird calls built from a syrinx model: harmonic FM/AM chirps (one or two voices), jitter, period-doubling roughness, breath noise, beak/vocal-tract formants and a forest reverb tail. Also wing beats (filtered noise with feather flutter) and hummingbird wing hum. The 0.2 species are falcon, snowy_owl, penguin, toucan, hawk, hawk_screech, crow, snow_bunting and angry. |
 | `gen_sfx.py` | Registry of all UI, player SFX, ability and bird ids, with the number of variations and the peak level for each. |
-| `gen_ambience.py` | Ambience beds: wind (gust-modulated band-pass noise), leaves, insects, crickets, distant birds placed with distance filtering and a large outdoor reverb, water (lapping, Minnaert bubbles), rain. |
-| `music/synth.py` | Instruments: kick, snare, clap, 808-style metallic hats, shaker, crash, rim, conga, tom; supersaw, pad, Karplus–Strong pluck, FM e-piano, FM bell, sub+mid bass, reese bass, glide lead, bird-whistle lead, formant "vox" chops, arp synth, organ; risers, downlifters, impacts, reverse crashes. |
-| `music/engine.py` | Sequencer and mixer: swing, humanising, chord voicing with voice-leading, bass and arp pattern languages, sidechain ducking from the kick, filter and volume automation, per-role loudness auto-balance, reverb and delay buses, mastering (glue compressor, EQ, widening, -16 LUFS normalisation, limiter at -1.3 dBFS). |
-| `music/songs.py` | The five compositions (specs) and the arrangement template. See `docs/MUSIC.md`. |
+| `gen_ambience.py` | Ambience beds: wind (gust-modulated band-pass noise), leaves, insects, crickets, distant birds placed with distance filtering and a large outdoor reverb, water (lapping, Minnaert bubbles), rain. The 0.2 additions are tree creaks, snow slumps from branches, insect buzz and frog choruses, plus the snowy-forest, blizzard and deep-forest beds. |
+| `music/synth.py` | Instruments: kick, snare, clap, 808-style metallic hats, shaker, crash, rim, conga, tom; supersaw, pad, Karplus–Strong pluck, FM e-piano, FM bell, sub+mid bass, reese bass, glide lead, bird-whistle lead, formant "vox" chops, arp synth, organ; risers, downlifters, impacts, reverse crashes. 0.2 adds celesta, marimba, kalimba, flute, clarinet, strings, stab_strings, brass, choir, felt_piano, taiko, djembe, jingle and snap. |
+| `music/engine.py` | Sequencer and mixer: swing, humanising, chord voicing with voice-leading, bass and arp pattern languages, sidechain ducking from the kick, filter and volume automation, per-role loudness auto-balance, reverb and delay buses, drum bus with parallel compression, per-section energy curve, per-song reverb, seamless-loop rendering (`loop: True`), mastering (glue compressor, EQ, widening, -16 LUFS normalisation, limiter at -1.3 dBFS). |
+| `music/songs.py` | The eleven compositions (specs) and the arrangement template. See `docs/MUSIC.md`. |
 | `analyze.py` | Spectrogram and waveform QA sheets, plus loudness, peak, DC and low-end statistics. |
 | `check_ids.py` | Checks that every required id resolves to a file. |
 
 ## Conventions (match `BirdEngine.Audio`)
 * `id` → `assets/audio/<id>.ogg`. If that file is missing, the engine picks a random `<id>_01.ogg … _NN.ogg` and avoids playing the same file twice in a row.
-* Format: Ogg Vorbis, 44.1 kHz. Point sources (SFX, birds, UI) are mono. `sfx/wind_rush`, ambience and music are stereo. SFX are quality 5, ambience 4, music 5.
+* Format: Ogg Vorbis, 44.1 kHz. Point sources (SFX, birds, UI) are mono. `sfx/wind_rush`, ambience and music are stereo. SFX are quality 5. Ambience and the 0.2 music are quality 4; the 0.1 music is quality 5.
 * Levels: SFX are peak-normalised per sound, between -14 and -2 dBFS by role, and capped at -12 LUFS. Ambience is -18 LUFS. Music is -16 LUFS with peaks at or below -1 dBFS. No DC offset: the mean is removed and a DC-blocker applied.
-* Loops (`ambience/*`, `sfx/wind_rush`) are rendered longer than their loop length, and the tail is equal-power crossfaded into the head, so there is no seam.
+* Loops (`ambience/*`, `sfx/wind_rush`, `sfx/slide_loop`; `sfx/low_health` is written as an exact 1.6 s heartbeat cycle) are rendered longer than their loop length, and the tail is equal-power crossfaded into the head, so there is no seam.
 * Music files of 15 s or longer, and any file over 320 KB, are streamed from disk by the engine. Shorter files are decoded into memory once.
 
 ## Sound list
@@ -43,4 +46,19 @@ Partial runs: `gen_sfx.py --only birds/`, `gen_ambience.py rain stream`, `render
 * **Abilities**: echo_call, quick_dash, sky_dive, shadow_flight, power_sprint, air_brake, ready.
 * **Birds**: parrot ×4, hummingbird ×4, eagle ×4 (scream and piping), raven ×4, ostrich ×3, pigeon ×4, blue_jay ×4, woodpecker ×4, woodpecker_drum ×3, owl ×4, robin ×5, wild_goose ×4, magpie ×4, alarm ×3, flock_takeoff ×3.
 * **Ambience** (40 s seamless stereo loops): forest_day, forest_night, winter_wind, plains_day, lake_water, stream, rain.
-* **Music**: main_menu, forest_valley_1, forest_valley_2, forest_valley_3, shop. See `docs/MUSIC.md`.
+* **0.2 Combat** (variation counts in `gen_sfx.py`):
+  * attack_whoosh, attack_whoosh_heavy;
+  * hit_light, hit_heavy, hit_critical;
+  * charge_up, dodge, stun, knockout, respawn;
+  * low_health (loop), slide_loop (loop).
+* **0.2 Abilities**: ability_stoop_strike, ability_silent_swoop, ability_belly_slide, ability_beak_bash.
+* **0.2 Footsteps**: footstep_leaves, footstep_ice.
+* **0.2 UI**: player_join, player_leave, server_found, notify, map_select.
+* **0.2 Birds**: falcon, snowy_owl, penguin, toucan, hawk, hawk_screech, crow, snow_bunting, angry.
+* **0.2 Ambience**: snowy_forest_day, snowy_forest_night, blizzard, deep_forest_day, deep_forest_night.
+* **Music**:
+  * main_menu, forest_valley_1..3, shop;
+  * snowy_fall_1..2, endless_forest_1..2;
+  * combat (seamless loop), multiplayer.
+
+  See `docs/MUSIC.md`.

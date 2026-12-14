@@ -1,6 +1,7 @@
 # BIRD GAME — Music production plan and track sheets
 
-Owner: Sound agent. Files: `assets/audio/music/{main_menu,forest_valley_1,forest_valley_2,forest_valley_3,shop}.ogg`.
+Owner: Sound agent. Files: `assets/audio/music/{main_menu,forest_valley_1,forest_valley_2,forest_valley_3,shop}.ogg`
+(0.1) and `{snowy_fall_1,snowy_fall_2,endless_forest_1,endless_forest_2,combat,multiplayer}.ogg` (0.2 BETA FULL).
 Source: `tools/audio/music/` (`synth.py` instruments, `engine.py` sequencer/mixer/master, `songs.py` compositions,
 `render_music.py`). Run `python3 tools/audio/music/render_music.py` to regenerate. Filenames are stable, so the Lead can
 drop in higher-fidelity replacements later without code changes.
@@ -25,6 +26,14 @@ performance, and nobody has listened to them: the author could only check them n
 
   Expect a decent **chiptune-plus / demo-quality electronic** sound, not a polished release. The levels were
   balanced by loudness measurement, not by listening, so some parts may be too loud or too quiet to a human ear.
+* **0.2 update.** The six 0.2 tracks use a richer instrument set and mix chain (see "0.2 production upgrades"):
+  physically-flavoured mallets (celesta, marimba, kalimba), breathy flute and clarinet with glides, ensemble strings
+  and string stabs, brass, a stereo choir pad, felt piano, taiko/djembe/jingle/snap percussion, a drum bus with
+  parallel compression, per-map reverb, and real section dynamics. On spectrograms and loudness curves they are
+  clearly fuller and more dynamic than the 0.1 tracks. They are still synthesised, though: the woodwinds, strings,
+  brass and choir are additive and filtered-noise models, and to a trained ear they will read as "good synth
+  mock-up", not as recorded players. The 0.1 tracks were **not** re-rendered with the new chain, so the 0.1 maps
+  (menu, Forest Valley, shop) still sound a step simpler than Snowy Fall and Endless Forest.
 * **Recommendation.** Treat these as functional beta tracks. For release, have a musician re-produce the same
   compositions in a DAW, using the track sheets below as the brief, and keep the filenames.
 
@@ -65,8 +74,34 @@ performance, and nobody has listened to them: the author could only check them n
 5. **Mastering:** glue compressor (2:1), low/high shelf EQ, slight widening, -16 LUFS normalisation (BS.1770),
    look-ahead limiter at -1.3 dBFS, Vorbis q5 stereo at 44.1 kHz.
 
+### 0.2 production upgrades (`engine.py`, `synth.py`, `songs.py`)
+* **New instruments:** `celesta`, `marimba`, `kalimba` (modal partial models with strike noise), `flute` and `clarinet`
+  (band-limited harmonic models with breath noise, legato glide and delayed vibrato; the clarinet favours odd
+  harmonics), `strings` (detuned ensemble with slow attack), `stab_strings`, `brass` (filter opens with velocity),
+  `choir` (stereo formant "aah"), `felt_piano`; percussion `taiko`, `djembe`, `jingle` (sleigh-bell cluster), `snap`.
+* **Drum bus:** all drum stems are summed, parallel-compressed (30 % blend) and given a short room, so the kit sounds
+  like one kit instead of separate samples.
+* **Section dynamics:** a per-section energy curve (intro -5 dB, verse -2.5, build ramps -3.5 to 0, drops 0/+0.5,
+  breakdown -6, B-section -2, outro fades -3 to -9) is applied before mastering. Mastering compression is gentler
+  (1.6:1 from -12 dB) so these dynamics survive at -16 LUFS integrated.
+* **Per-map reverb:** each song chooses its hall: Snowy Fall gets a long, bright 4 s space (cold, open air),
+  Endless Forest a shorter, darker 2.6 s space (damped by foliage).
+* **Seamless loop rendering:** a spec with `loop: True` is arranged twice; the renderer returns the second cycle,
+  so reverb and delay tails from the end already ring into the start. Normalisation and limiting run on the whole
+  render before the cut, and a 2 ms split ramp removes any residual step at the wrap point.
+
 Engine side: music is streamed from disk on two crossfading decks. `PlayMusic("music/forest_valley")` (no suffix)
-automatically rotates `forest_valley_1..3` with crossfades. `PlayMusicPlaylist(...)` does the same for any list.
+automatically rotates `forest_valley_1..3` with crossfades; `PlayMusic("music/snowy_fall")` and
+`PlayMusic("music/endless_forest")` rotate `_1.._2` the same way. `PlayMusicPlaylist(...)` does the same for any list.
+
+**Combat music** is a separate layer on top of the map music:
+`audio.SetCombatMusic(true)` fades `music/combat` in (default 1.5 s) and fades the map music down to silence (or to
+`mapMusicLevel`, e.g. 0.25 to let it bleed through). The map track keeps playing underneath, so
+`SetCombatMusic(false)` crossfades straight back to where the map music has got to, not to its start. The combat
+file is a seamless 48-bar loop, so it can run for any length of fight. `audio.DuckMusic(0.5f, 0.25f)` dips the music
+bus (and half as much the environment bus) for heavy hits and knockouts, with a 15 ms attack and a 400 ms release.
+Combat SFX (`sfx/hit_*`, `sfx/attack_*`, `sfx/knockout`, `sfx/stun`, `sfx/dodge`, `sfx/charge_up`, `sfx/ability_*`)
+get a higher voice priority, so ambience and birds are stolen first when all 48 voices are busy.
 
 ## Track sheets
 
@@ -77,8 +112,14 @@ automatically rotates `forest_valley_1..3` with crossfades. `PlayMusicPlaylist(.
 | forest_valley_2 | Frozen Lake Shuffle | F# minor | 118 / 16 % (shuffle) | 92 | 3:10 |
 | forest_valley_3 | Open Plains Groove | E minor | 128 / straight | 104 | 3:17 |
 | shop | Shiny Things | C major | 122 / 12 % | 84 | 2:48 |
+| snowy_fall_1 | Crystal Pines | C# minor / E major | 112 / 8 % | 100 | @SF1@ |
+| snowy_fall_2 | Frostlight | B minor | 120 / 20 % | 92 | @SF2@ |
+| endless_forest_1 | Canopy of Ages | G mixolydian / E minor | 116 / 10 % | 100 | @EF1@ |
+| endless_forest_2 | Mosslight Run | D dorian | 122 / 6 % | 100 | @EF2@ |
+| combat | Talons Out (seamless loop) | D minor | 140 / straight | 48 | @CB@ |
+| multiplayer | Lobby Lights | F major (lydian colour) | 112 / 14 % | 76 | @MP@ |
 
-Total 16:01, 17 MB (Vorbis q5). Measured: every track -16.0 LUFS integrated, sample peaks -1.1 to -2.1 dBFS, no DC offset.
+0.1 tracks: total 16:01, 17 MB (Vorbis q5). Measured: every track -16.0 LUFS integrated, sample peaks -1.1 to -2.1 dBFS, no DC offset.
 
 ### main_menu — "Wings of Morning"
 * **Mood:** hopeful, airy, uplifting house. The bird-whistle lead is the game's identity sound.
@@ -133,3 +174,52 @@ Total 16:01, 17 MB (Vorbis q5). Measured: every track -16.0 LUFS integrated, sam
 
 All melodies, progressions and arrangements were written for this project. None quote existing songs. The chord
 progressions are common functional-harmony patterns, which are not protected material.
+
+## 0.2 track sheets
+
+The two maps get deliberately different identities, so a player can tell where they are from the music alone:
+
+* **Snowy Fall** is crisp, airy and glassy: celesta, plucked strings, flute, a choir pad and sleigh-bell jingles
+  over a light "snow" groove (soft kick, snaps instead of claps, jingles on the off-beats). It sits in high
+  registers with a long, bright reverb and very little low-mid energy.
+* **Endless Forest** is lush, organic and woody: marimba, kalimba, flute and clarinet over ensemble strings, with
+  an "organic" groove of congas, djembe and shaker around a rounder kick. It uses a shorter, darker reverb and
+  warmer bass.
+
+### snowy_fall_1 — "Crystal Pines"
+* intro(8) verse(16) build(8) drop(16) break(8) bsec(16) build(4) drop2(16) outro(8).
+* The verse is a celesta melody over plucked C#m7–A–E–B. The drop hook is a bright pluck doubled an octave down by
+  flute, with sustained strings and choir behind it.
+* The breakdown is choir alone with a celesta arp. In the B-section the choir carries the counter-line, over
+  F#m7–A–….
+
+### snowy_fall_2 — "Frostlight"
+* Swung (20 %) and gentler. A felt-piano comp and a plucked verse line sit over Bm9–Gmaj7–Em7–F#sus4.
+* The drop hook is a flute with a celesta shadow an octave up.
+* The breakdown is a strings pad. The second drop adds a celesta counter-melody.
+
+### endless_forest_1 — "Canopy of Ages"
+* The verse is marimba over kalimba chords on G–F–C–G (mixolydian, "old forest").
+* The drop moves to Em–C–G–D, with a flute hook doubled by kalimba, a string bed, and a clarinet counter-melody
+  in the B-section.
+* Congas are tuned up for a lighter, canopy-like feel.
+
+### endless_forest_2 — "Mosslight Run"
+* Faster, with a syncopated bass.
+* The verse is a clarinet line over Dm7–G7–Am7–G (dorian). The drop hook is flute plus marimba with string stabs
+  on Bb–C–Am–Dm.
+* Djembe drives the groove, and a strings counter-melody comes in for the second drop.
+
+### combat — "Talons Out"
+* A 48-bar seamless loop: verse(16) drop(16) bsec(16), with internal dynamics -1.5 / 0 / -0.8 dB.
+* Driving taiko-and-kick groove at 140 BPM, with 16th-note string ostinato stabs and a reese bass over
+  Dm–Bb–C–A (the major V adds tension).
+* The drop hook is a saw lead doubled by brass an octave down. The B-section moves to Gm–Dm–Bb….
+* Designed to sit over a faded map track.
+* **Known weakness:** the "verse" third is mostly ostinato with only a short brass pickup, so it is less melodic
+  than the other two thirds.
+
+### multiplayer — "Lobby Lights"
+* A relaxed lounge groove for the server browser. Felt piano and FM e-piano play on Fmaj7–Em7–Dm7–Cmaj7.
+* The hook is an FM bell with an "oo" vox shadow, over a kalimba arp and a choir counter-melody.
+* It is quieter in feel (drop -0.5 dB), so it doesn't tire listeners who leave the browser open for minutes.

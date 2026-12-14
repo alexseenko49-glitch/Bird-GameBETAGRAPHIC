@@ -186,13 +186,20 @@ namespace BirdGame.Content.Models
             return new Material
             {
                 Kind = MaterialKind.Lit,
-                Albedo = a.OptionalTexture("textures/birds/feather_detail.png", true, false),
-                Normal = a.OptionalTexture("textures/birds/feather_normal.png", true, false),
+                Albedo = Pick(a, "textures/birds/feather_detail_hi.png", "textures/birds/feather_detail.png"),
+                Normal = Pick(a, "textures/birds/feather_normal_hi.png", "textures/birds/feather_normal.png"),
                 Roughness = 0.7f,
                 NormalStrength = 0.45f,
                 Rim = 0.5f,
                 UVScale = 1f,
             };
+        }
+
+        /// <summary>With <see cref="BirdModels.HighDetail"/> the 0.2 hi-res feather textures are used when present.</summary>
+        static Texture2D Pick(BirdEngine.Assets.AssetManager a, string hi, string normal)
+        {
+            if (BirdModels.HighDetail && a.Exists(hi)) return a.OptionalTexture(hi, true, false);
+            return a.OptionalTexture(normal, true, false);
         }
 
         /// <summary>Same material, translucent (Raven "Shadow Flight").</summary>

@@ -41,7 +41,7 @@ namespace BirdGame.Content.Models
                   TP = 12, TYW = 13, TS = 14, WF = 15, WS = 16, WT = 17, WK = 18, WFO = 19,
                   FLX = 20, FLY = 21, FLZ = 22, FRX = 23, FRY = 24, FRZ = 25, TCL = 26, TCR = 27, TUCK = 28, POST = 29,
                   TKY = 30, TKZL = 31, TKZR = 32, NCH = 33;
-        const int ModeCount = 12;
+        const int ModeCount = 13;
 
         readonly float[] _w = new float[ModeCount];
         readonly float[] _pose = new float[NCH];
@@ -56,6 +56,30 @@ namespace BirdGame.Content.Models
         BirdLocomotion _mode = BirdLocomotion.Idle;
         uint _rng = 12345;
         bool _first = true;
+        // combat layer
+        BirdAction _act, _paramAct, _shownAct;
+        float _actT, _actW, _shownT;
+
+        /// <summary>Length in seconds of a one-shot action (0 for continuous ones).</summary>
+        public static float ActionDuration(BirdAction a)
+        {
+            switch (a)
+            {
+                case BirdAction.Peck: return 0.35f;
+                case BirdAction.TalonStrike: return 0.6f;
+                case BirdAction.Flinch: return 0.35f;
+                case BirdAction.DodgeHop: return 0.45f;
+                case BirdAction.BarrelRoll: return 0.6f;
+                case BirdAction.Recover: return 1.0f;
+                default: return 0f;
+            }
+        }
+
+        /// <summary>Currently playing action (None when idle).</summary>
+        public BirdAction CurrentAction { get { return _act; } }
+
+        /// <summary>Starts a one-shot action now (alternative to setting BirdAnimParams.Action).</summary>
+        public void Trigger(BirdAction a) { _act = a; _actT = 0; }
 
         public BirdAnimator(BirdModelData model)
         {
@@ -126,6 +150,7 @@ namespace BirdGame.Content.Models
             _pose[NP] += p.Alert * 0.2f;
             _pose[HP] -= p.Alert * 0.1f;
 
+            UpdateAction(dt, p);
             Apply();
         }
 
@@ -389,6 +414,9 @@ namespace BirdGame.Content.Models
                         o[TCL] = o[TCR] = 0.9f;
                         break;
                     }
+                case BirdLocomotion.Slide:
+                    SlidePose(o, 1f);
+                    break;
                 case BirdLocomotion.Swim:
                     {
                         float H0 = _model.Parts[_body].Pivot.Y;
@@ -401,6 +429,161 @@ namespace BirdGame.Content.Models
                         break;
                     }
             }
+        }
+
+        // ------------------------------------------------------------------ combat layer
+        void UpdateAction(float dt, BirdAnimParams p)
+        {
+            if (p.Action != _paramAct)
+            {
+                _paramAct = p.Action;
+                if (p.Action != BirdAction.None) { _act = p.Action; _actT = 0; }
+            }
+            if (p.Action != BirdAction.None && p.ActionTime > 0 && p.Action == _act) _actT = p.ActionTime;
+            else _actT += dt;
+            float dur = ActionDuration(_act);
+            if (_act != BirdAction.None)
+            {
+                if (dur > 0 && _actT >= dur) _act = BirdAction.None;
+                else if (dur <= 0 && p.Action != _act) _act = BirdAction.None; // continuous action released
+            }
+            if (_act != BirdAction.None) { _shownAct = _act; _shownT = _actT; }
+            float target = _act != BirdAction.None ? 1f : 0f;
+            float sharp = _shownAct == BirdAction.KnockedOut || _shownAct == BirdAction.Recover ? 6f : 16f;
+            _actW = MathXDamp(_actW, target, sharp, dt);
+            if (_actW < 0.003f) { _actW = 0; _shownAct = BirdAction.None; return; }
+            ActionPose(_shownAct, _shownT, p, _actW);
+        }
+
+        static float Bump(float x, float a, float b, float c) { return x < b ? F.Smooth(a, b, x) : 1f - F.Smooth(b, c, x); }
+
+        void ActionPose(BirdAction a, float t, BirdAnimParams p, float w)
+        {
+            var o = _pose;
+            var s = _spec;
+            float dur = ActionDuration(a);
+            float ph = dur > 0 ? F.Clamp01(t / dur) : 0f;
+            float dir = p.DodgeDir < 0 ? -1f : 1f;
+            bool air = DominantMode == BirdLocomotion.Fly || DominantMode == BirdLocomotion.Glide || DominantMode == BirdLocomotion.Hover || DominantMode == BirdLocomotion.Dive
+                || DominantMode == BirdLocomotion.TakeOff || DominantMode == BirdLocomotion.Land;
+            switch (a)
+            {
+                case BirdAction.Peck:
+                    {
+                        // wind-up (head back), fast strike forward/down, recover
+                        float back = Bump(ph, 0f, 0.22f, 0.35f), strike = Bump(ph, 0.25f, 0.42f, 0.85f);
+                        o[NP] += w * (0.35f * back - 1.05f * strike);
+                        o[HP] += w * (0.15f * back - 0.45f * strike);
+                        o[HF] += w * strike * s.HeadLen * 0.35f;
+                        o[BP] += w * (0.08f * back - 0.32f * strike);
+                        o[BZ] += w * strike * s.BodyLen * 0.12f;
+                        o[WFO] -= w * 0.25f * strike; o[WF] += w * 0.25f * strike;
+                        o[TP] += w * 0.3f * strike; o[TS] += w * 0.4f * strike;
+                        break;
+                    }
+                case BirdAction.TalonStrike:
+                    {
+                        // throw legs forward, wings back-swept braking, body pitches up at the strike, toes snap shut
+                        float reach = Bump(ph, 0.05f, 0.45f, 0.95f), snap = F.Smooth(0.38f, 0.48f, ph) * (1f - F.Smooth(0.75f, 1f, ph));
+                        o[TUCK] = F.Lerp(o[TUCK], 0f, w * reach);
+                        float fz = (s.Tibia + s.Tarsus) * 0.9f * reach, fy = -(s.Tibia + s.Tarsus) * 0.2f * reach;
+                        o[FLZ] += w * fz; o[FRZ] += w * fz; o[FLY] += w * fy; o[FRY] += w * fy;
+                        o[TCL] = F.Lerp(o[TCL], snap, w); o[TCR] = F.Lerp(o[TCR], snap, w);
+                        o[BP] += w * 0.55f * reach;
+                        o[WFO] = F.Lerp(o[WFO], 0.15f, w * reach); o[WF] = F.Lerp(o[WF], 0.55f, w * reach); o[WS] += w * -0.35f * reach;
+                        o[TS] += w * 0.9f * reach; o[TP] += w * -0.25f * reach;
+                        o[NP] += w * -0.35f * reach; o[HP] += w * -0.3f * reach;
+                        break;
+                    }
+                case BirdAction.ChargeWindup:
+                    {
+                        float c = F.Clamp01(p.Charge <= 0 ? Math.Min(1f, t / 1.2f) : p.Charge);
+                        float tremble = F.Sin(Time * 47f) * 0.025f * c;
+                        if (!air) o[BY] += w * -s.HipHeight * 0.28f * c;
+                        o[BP] += w * (-0.12f * c + tremble);
+                        o[NP] += w * 0.4f * c; o[HP] += w * -0.2f * c;
+                        o[WFO] = F.Lerp(o[WFO], air ? o[WFO] : 0.55f, w * c); o[WF] += w * 0.45f * c * (air ? 0.4f : 1f);
+                        o[TS] += w * c; o[TP] += w * 0.2f * c;
+                        o[BR] += w * tremble * 0.6f;
+                        break;
+                    }
+                case BirdAction.Flinch:
+                    {
+                        float k = Bump(ph, 0f, 0.15f, 1f);
+                        o[BP] += w * 0.3f * k; o[NP] += w * 0.45f * k; o[HP] += w * 0.3f * k; o[HR] += w * 0.25f * k * dir;
+                        o[BX] += w * -dir * s.BodyW * 0.4f * k; o[BR] += w * -dir * 0.2f * k;
+                        o[WFO] -= w * 0.35f * k; o[WF] += w * 0.3f * k; o[TS] += w * 0.7f * k;
+                        break;
+                    }
+                case BirdAction.Stunned:
+                    {
+                        float tt = Time;
+                        o[HY] += w * 0.45f * F.Sin(tt * 4.6f); o[HR] += w * 0.35f * F.Cos(tt * 4.6f);
+                        o[NP] += w * (0.15f * F.Sin(tt * 3.1f) - 0.2f); o[BR] += w * 0.14f * F.Sin(tt * 2.3f);
+                        o[BX] += w * F.Sin(tt * 2.3f) * s.BodyW * 0.25f;
+                        o[WFO] = F.Lerp(o[WFO], 0.72f, w); o[WF] += w * -0.3f;
+                        o[TP] += w * -0.15f;
+                        break;
+                    }
+                case BirdAction.KnockedOut:
+                case BirdAction.Recover:
+                    {
+                        // lying on its side, legs up, head limp; Recover = get up and shake
+                        float k = a == BirdAction.KnockedOut ? 1f : 1f - F.Smooth(0.05f, 0.65f, ph);
+                        float shake = a == BirdAction.Recover ? Bump(ph, 0.6f, 0.75f, 1f) : 0f;
+                        float H0 = _model.Parts[_body].Pivot.Y;
+                        o[BR] = F.Lerp(o[BR], 1.35f, w * k);
+                        o[POST] = F.Lerp(o[POST], 0.2f, w * k);
+                        o[BY] = F.Lerp(o[BY], -H0 + s.BodyW * 0.95f, w * k);
+                        o[BP] = F.Lerp(o[BP], -0.1f, w * k);
+                        o[TUCK] = F.Lerp(o[TUCK], 0.6f, w * k);
+                        o[TCL] = F.Lerp(o[TCL], 1f, w * k); o[TCR] = F.Lerp(o[TCR], 1f, w * k);
+                        o[NP] += w * k * -0.55f; o[HR] += w * k * 0.6f; o[HP] += w * k * -0.3f;
+                        o[WFO] = F.Lerp(o[WFO], 0.6f, w * k); o[WF] += w * k * -0.2f;
+                        o[TS] += w * k * 0.3f;
+                        if (shake > 0) { o[BR] += shake * 0.12f * F.Sin(Time * 40f); o[WF] += shake * 0.12f * F.Sin(Time * 40f); o[WFO] -= shake * 0.2f; o[TS] += shake * 0.5f; }
+                        break;
+                    }
+                case BirdAction.DodgeHop:
+                    {
+                        float hop = F.Sin(F.Clamp01((ph - 0.12f) / 0.75f) * F.Pi);
+                        float crouch = Bump(ph, 0f, 0.1f, 0.2f) + Bump(ph, 0.8f, 0.9f, 1f);
+                        o[BY] += w * (hop * Math.Max(s.HipHeight * 0.9f, s.StrideLength * 0.8f) - crouch * s.HipHeight * 0.2f);
+                        o[BR] += w * -dir * 0.35f * hop;
+                        o[TUCK] = F.Lerp(o[TUCK], 0.7f, w * hop);
+                        o[WFO] -= w * 0.55f * hop; o[WF] += w * 0.45f * hop;
+                        o[TS] += w * 0.6f * hop; o[NP] += w * 0.2f * hop;
+                        break;
+                    }
+                case BirdAction.BarrelRoll:
+                    {
+                        float r = F.Smooth(0.05f, 0.9f, ph);
+                        o[BR] += w * dir * F.TwoPi * r;
+                        o[WFO] = F.Lerp(o[WFO], 0.05f, w); o[WF] = F.Lerp(o[WF], 0.05f, w);
+                        o[TS] += w * 0.5f; o[NP] += w * -0.1f;
+                        break;
+                    }
+                case BirdAction.BellySlide:
+                    SlidePose(o, w);
+                    break;
+            }
+        }
+
+        /// <summary>Penguin-style belly slide: body flat on the belly, flippers out, feet trailing, head up.</summary>
+        void SlidePose(float[] o, float w)
+        {
+            var s = _spec;
+            float H0 = _model.Parts[_body].Pivot.Y;
+            float t = Time;
+            o[POST] = F.Lerp(o[POST], 0f, w);
+            o[BP] = F.Lerp(o[BP], 0.05f, w);
+            o[BY] = F.Lerp(o[BY], -H0 + s.BodyBot * 0.85f, w);
+            o[TUCK] = F.Lerp(o[TUCK], 1f, w);
+            o[TKZL] = F.Lerp(o[TKZL], -s.Tibia * 1.6f, w); o[TKZR] = F.Lerp(o[TKZR], -s.Tibia * 1.6f + F.Sin(t * 6f) * s.Tibia * 0.2f, w);
+            o[WFO] = F.Lerp(o[WFO], 0.45f, w); o[WF] = F.Lerp(o[WF], -0.15f + 0.08f * F.Sin(t * 5f), w);
+            o[NP] = F.Lerp(o[NP], 0.45f, w); o[HP] = F.Lerp(o[HP], -0.25f, w);
+            o[BR] += w * 0.04f * F.Sin(t * 3f);
+            o[TP] = F.Lerp(o[TP], 0.1f, w);
         }
 
         static void FootCycle(float ph, float S, float lift, out float z, out float y)

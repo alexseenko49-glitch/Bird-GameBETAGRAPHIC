@@ -44,6 +44,12 @@ namespace BirdGame.Content.Models
             return q;
         }
 
+        /// <summary>High/Super tier (BirdModels.HighDetail): ~2x the triangles of Hi.</summary>
+        public static readonly BirdQuality Ultra = new BirdQuality
+        {
+            BodyU = 22, BodyV = 24, HeadU = 14, HeadV = 18, NeckU = 7, NeckV = 12, BeakU = 8, BeakV = 12, EyeV = 12,
+            FeatherAlong = 5, CovertAlong = 3, FeatherCount = 1.2f, PanelU = 12, PanelV = 10, LegSides = 8, ToeSegs = 4, FoldLevels = 9,
+        };
         public static readonly BirdQuality Hi = new BirdQuality();
         public static readonly BirdQuality Mid = new BirdQuality
         {

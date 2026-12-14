@@ -33,9 +33,12 @@ namespace BirdEngine.UI
         /// <summary>UI scale relative to a 720p reference layout.</summary>
         public float Scale { get { return Math.Max(0.5f, Height / 720f); } }
 
+        /// <summary>Asset manager the UI was created with (icons for widgets such as the minimap).</summary>
+        public AssetManager Assets { get; private set; }
+
         public UIRenderer(GL gl, AssetManager assets)
         {
-            _gl = gl;
+            _gl = gl; Assets = assets;
             _shader = new ShaderProgram(gl, "ui", assets.Text("shaders/ui.vert"), assets.Text("shaders/ui.frag"));
             _white = Texture2D.Solid(gl, 255, 255, 255);
             Regular = new Font(gl, assets.FullPath("fonts/DejaVuSans.ttf"));

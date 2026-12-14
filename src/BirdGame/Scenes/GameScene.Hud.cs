@@ -74,8 +74,10 @@ namespace BirdGame.Scenes
             ui.Begin(Engine.Width, Engine.Height);
             _gui.Begin(dt);
             _gui.Interactive = _overlay != Overlay.None;
-            if (_hudVisible && _overlay != Overlay.Dead) DrawHud(ui, s, W, H);
+            if (_hudVisible && _overlay != Overlay.Dead && _overlay != Overlay.Disconnected) DrawHud(ui, s, W, H);
             if (_debug) DrawDebug(ui, s);
+            if (_bigMap && _overlay == Overlay.None) DrawBigMap(ui, s, W, H);
+            if (_showPlayerList && _overlay == Overlay.None) DrawPlayerList(ui, s, W, H);
             switch (_overlay)
             {
                 case Overlay.Inventory: DrawInventory(ui, s, W, H); break;
@@ -86,6 +88,7 @@ namespace BirdGame.Scenes
                     if (_settings.Draw(RectF.Centered(new Vector2(W / 2, H / 2), 1000 * s, 640 * s), dt)) _overlay = Overlay.Pause;
                     break;
                 case Overlay.Dead: DrawDeath(ui, s, W, H, dt); break;
+                case Overlay.Disconnected: DrawDisconnected(ui, s, W, H); break;
             }
             _gui.End();
             ui.End();
@@ -95,6 +98,10 @@ namespace BirdGame.Scenes
         void DrawHud(UIRenderer ui, float s, float W, float H)
         {
             var st = _player.Stats;
+            DrawCombatHud(ui, s, W, H);
+            // ---- minimap (top-left / top-right / off) ----
+            var mm = MinimapRect(s, W);
+            if (mm.W > 0) DrawMinimap(ui, s, mm, false);
             // ---- survival bars (bottom-left) ----
             var panel = new RectF(16 * s, H - 196 * s, 300 * s, 180 * s);
             ui.FillRoundedRect(panel, 10 * s, new Vector4(0.02f, 0.06f, 0.14f, 0.55f));
@@ -109,16 +116,20 @@ namespace BirdGame.Scenes
             string wl = st.IsFreezing ? T("hud.freezing") : st.IsCold ? T("hud.cold_short") : st.Warmth < 50 ? T("hud.cool") : T("hud.warm");
             StatRow(ui, s, panel.X + 10 * s, ref y, -2, st.Warmth / 100f, warmCol, T("stat.temperature"), wl + trend, st.IsCold);
 
-            // ---- ability (bottom-right) ----
+            // ---- ability + combat buttons (bottom-right) ----
             DrawAbility(ui, s, W, H);
+            DrawCombatButtons(ui, s, W, H, W - 112 * s - 10 * s);
 
             // ---- compass + region/clock (top) ----
             DrawCompass(ui, s, W);
             string info = T(RegionKey(_region)) + "  •  " + Localization.Format("hud.day", _clock.Day) + "  •  " + _clock.ClockText;
-            ui.DrawTextShadow(info, new Vector2(W - 16 * s, 12 * s), 16 * s, Vector4.One, TextAlign.Right, true, 1.5f * s);
+            if (Multiplayer) info = Localization.Format("net.players_short", PlayerCountNet) + "  •  " + info;
+            // the top-right info column moves below the minimap when the minimap is on the right
+            float ry = mm.W > 0 && mm.X > W / 2 ? mm.Bottom + 26 * s : 12 * s;
+            ui.DrawTextShadow(info, new Vector2(W - 16 * s, ry), 16 * s, Vector4.One, TextAlign.Right, true, 1.5f * s);
             if (_voiceActive)
             {
-                var mr = new RectF(W - 170 * s, 40 * s, 154 * s, 28 * s);
+                var mr = new RectF(W - 170 * s, ry + 28 * s, 154 * s, 28 * s);
                 ui.FillRoundedRect(mr, 14 * s, new Vector4(0.6f, 0.08f, 0.08f, 0.85f));
                 ui.FillRoundedRect(new RectF(mr.X + 8 * s, mr.Y + 8 * s, 12 * s, 12 * s), 6 * s, new Vector4(1, 0.3f, 0.3f, 0.6f + 0.4f * (float)Math.Sin(_time * 8)));
                 ui.DrawText(T("hud.voice_on"), new Vector2(mr.X + 28 * s, mr.Y + 5 * s), 14 * s, Vector4.One, TextAlign.Left, true);
@@ -126,13 +137,13 @@ namespace BirdGame.Scenes
                 ui.FillRoundedRect(lv, 5 * s, new Vector4(0, 0, 0, 0.5f));
                 ui.FillRoundedRect(new RectF(lv.X, lv.Y, Math.Max(lv.H, lv.W * MathX.Clamp01(_micLevel)), lv.H), 5 * s, _micLevel > 0.55f ? new Vector4(1f, 0.85f, 0.3f, 1) : new Vector4(0.4f, 1f, 0.5f, 1));
             }
-            if (_savedToast > 0) ui.DrawTextShadow(T("menu.saved"), new Vector2(W - 16 * s, 74 * s), 15 * s, new Vector4(0.7f, 1f, 0.7f, MathX.Clamp01(_savedToast)), TextAlign.Right, true, 1f);
+            if (_savedToast > 0) ui.DrawTextShadow(T("menu.saved"), new Vector2(W - 16 * s, ry + 62 * s), 15 * s, new Vector4(0.7f, 1f, 0.7f, MathX.Clamp01(_savedToast)), TextAlign.Right, true, 1f);
 
             // ---- region toast ----
             if (_regionToast > 0)
             {
                 float a = MathX.Clamp01(Math.Min(_regionToast, 4.5f - _regionToast) * 1.5f);
-                ui.DrawTextShadow(T("hud.forest_valley"), new Vector2(W / 2, 64 * s), 16 * s, new Vector4(0.85f, 0.92f, 1f, a), TextAlign.Center, true, 1.5f * s);
+                ui.DrawTextShadow(T(_mapInfo != null ? _mapInfo.NameKey : "hud.forest_valley").ToUpperInvariant(), new Vector2(W / 2, 64 * s), 16 * s, new Vector4(0.85f, 0.92f, 1f, a), TextAlign.Center, true, 1.5f * s);
                 ui.DrawTextShadow(T(RegionKey(_region)).ToUpperInvariant(), new Vector2(W / 2, 84 * s), 40 * s, new Vector4(1, 1, 1, a), TextAlign.Center, true, 3 * s);
             }
             _toasts.Draw(ui, W / 2, 140 * s, s);
@@ -169,7 +180,8 @@ namespace BirdGame.Scenes
                 string hint = T(_species.CanFly ? "hud.controls_hint" : "hud.controls_hint_ground");
                 string wrapped = ui.Wrap(hint, 14 * s, 330 * s);
                 var sz = ui.MeasureText(wrapped, 14 * s);
-                var hr = new RectF(16 * s, 16 * s, sz.X + 24 * s, sz.Y + 16 * s);
+                float hy = mm.W > 0 && mm.X < W / 2 ? mm.Bottom + 28 * s : 16 * s;
+                var hr = new RectF(16 * s, hy, sz.X + 24 * s, sz.Y + 16 * s);
                 ui.FillRoundedRect(hr, 8 * s, new Vector4(0.02f, 0.06f, 0.14f, 0.6f * a));
                 ui.DrawTextShadow(wrapped, new Vector2(hr.X + 12 * s, hr.Y + 8 * s), 14 * s, new Vector4(1, 1, 1, a), TextAlign.Left, false, 1f);
             }
@@ -290,8 +302,11 @@ namespace BirdGame.Scenes
                          "pos " + p.X.ToString("0.0") + ", " + p.Y.ToString("0.0") + ", " + p.Z.ToString("0.0") + "   state " + _player.State + "   speed " + (_player.Airborne ? _player.AirSpeed : _player.HorizontalSpeed).ToString("0.0") + "\n" +
                          "NPC drawn " + _npcDraw.Count + "/" + _npcs.Birds.Count + "  fleeing " + _npcs.FleeingCount + "  curious " + _npcs.CountInState(NpcState.Curious) + "\n" +
                          "time " + _clock.TimeOfDay.ToString("0.000") + "  warmth->" + _player.Stats.TargetWarmth.ToString("0") + "  " + Engine.GpuRenderer;
-            ui.FillRect(new RectF(8 * s, 86 * s, 560 * s, 82 * s), new Vector4(0, 0, 0, 0.5f));
-            ui.DrawText(txt, new Vector2(14 * s, 90 * s), 13 * s, new Vector4(0.8f, 1f, 0.8f, 1));
+            txt += "\nmap " + _mapId + "  hostile " + _npcs.AttackingCount + "  KOs " + _knockouts + (Multiplayer ? "  players " + PlayerCountNet + (_client != null ? "  rtt " + _client.RttMs + " ms" : "  host") : "");
+            var mm = MinimapRect(s, Engine.Width);
+            float dy = mm.W > 0 && mm.X < Engine.Width / 2 ? mm.Bottom + 8 * s : 86 * s;
+            ui.FillRect(new RectF(8 * s, dy, 560 * s, 100 * s), new Vector4(0, 0, 0, 0.5f));
+            ui.DrawText(txt, new Vector2(14 * s, dy + 4 * s), 13 * s, new Vector4(0.8f, 1f, 0.8f, 1));
         }
 
         // ---------------------------------------------------------------- Chat
@@ -326,7 +341,7 @@ namespace BirdGame.Scenes
             ui.FillRoundedRect(box, 8 * s, new Vector4(0.02f, 0.06f, 0.14f, 0.7f));
             ui.StrokeRoundedRect(box, 8 * s, Gui.PanelBorder);
             ui.DrawTextShadow(T("chat.title"), new Vector2(box.X + 10 * s, box.Y + 6 * s), 16 * s, Gui.Accent, TextAlign.Left, true, 1f);
-            ui.DrawTextShadow(T("chat.local_only"), new Vector2(box.X + 10 * s, box.Y + 28 * s), 12 * s, Gui.TextDim, TextAlign.Left, false, 1f);
+            ui.DrawTextShadow(T(Multiplayer ? "net.chat_online" : "chat.local_only"), new Vector2(box.X + 10 * s, box.Y + 28 * s), 12 * s, Gui.TextDim, TextAlign.Left, false, 1f);
             DrawChatLog(ui, s, H, true);
             var field = new RectF(12 * s, H - 262 * s, 548 * s, 38 * s);
             _gui.FocusedTextField = "chat";
@@ -334,7 +349,13 @@ namespace BirdGame.Scenes
             ui.DrawTextShadow(T("chat.hint"), new Vector2(field.X, field.Bottom + 4 * s), 12 * s, Gui.TextDim, TextAlign.Left, false, 1f);
             if (enter)
             {
-                if (!string.IsNullOrWhiteSpace(_chatText)) { _session.SendChat(_chatText, _time); Engine.Audio.PlayUI("ui/chat_message"); }
+                if (!string.IsNullOrWhiteSpace(_chatText))
+                {
+                    if (_server != null) _server.HostChat(_chatText);       // comes back through _server.NewChat
+                    else if (_client != null) _client.SendChat(_chatText);  // comes back from the host
+                    else _session.SendChat(_chatText, _time);
+                    Engine.Audio.PlayUI("ui/chat_message");
+                }
                 _chatText = "";
                 CloseOverlay();
             }

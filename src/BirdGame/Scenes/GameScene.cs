@@ -30,7 +30,7 @@ namespace BirdGame.Scenes
         public static GameScene NewGame(string bird) { return new GameScene(bird, null); }
         public static GameScene FromSave(SaveGame save) { return new GameScene(save.Bird, save); }
 
-        enum Overlay { None, Inventory, Chat, Pause, Settings, Dead }
+        enum Overlay { None, Inventory, Chat, Pause, Settings, Dead, Disconnected }
 
         public const float AutosaveInterval = 120f;
         public const int SaveSlot = 1;
@@ -43,7 +43,9 @@ namespace BirdGame.Scenes
         string _loadError;
 
         // world
-        ForestValley _valley;
+        GameWorld _valley;
+        string _mapId;
+        MapInfo _mapInfo;
         ValleyWorld _world;
         readonly Camera _cam = new Camera();
         readonly Lighting _light = new Lighting();
@@ -112,6 +114,10 @@ namespace BirdGame.Scenes
             _birdId = BirdSpecies.Exists(birdId) ? birdId.ToLowerInvariant() : "parrot";
             _save = save;
             _species = BirdSpecies.Get(_birdId);
+            var app = GameApp.Instance;
+            _mapId = save != null ? (MapCatalog.Exists(save.Map) ? save.Map : MapCatalog.DefaultMapId) : app.SelectedMap;
+            _net = save == null ? app.Net : null;
+            if (_net != null && _net.Host) _mapId = _net.Server.MapId;
         }
 
         GameArgs Args { get { return GameApp.Instance.Args; } }
@@ -128,7 +134,11 @@ namespace BirdGame.Scenes
         void Load()
         {
             var e = Engine;
-            _valley = new ForestValley(1337);
+            int seed = (MapCatalog.Get(_mapId) ?? MapCatalog.All[0]).DefaultSeed;
+            NetPrepare(ref _mapId, ref seed); // host: start the server; client: connect and get the host's map + seed
+            _mapInfo = MapCatalog.Get(_mapId) ?? MapCatalog.All[0];
+            _mapId = _mapInfo.Id;
+            _valley = MapCatalog.Create(_mapId, seed);
             _valley.LoadGraphics(e);
             _world = new ValleyWorld(_valley);
 
@@ -176,13 +186,22 @@ namespace BirdGame.Scenes
             else if (_save != null && _save.Flying) _player.StartFlying(0);
 
             _ach = new Achievements(Profile);
-            _session = new LocalSession(T(_species.NameKey));
-            _session.PostSystem(T("chat.local_only"), 0);
+            _session = new LocalSession(Multiplayer ? GameApp.Instance.PlayerName : T(_species.NameKey));
+            if (!Multiplayer) _session.PostSystem(T("chat.local_only"), 0);
 
-            float density = Engine.Settings.Graphics.EffectsQuality == 0 ? 0.75f : Engine.Settings.Graphics.EffectsQuality == 2 ? 1.25f : 1f;
-            _npcs = new NpcManager(new ValleyNpcWorld(_valley), 4242, density);
+            // NPCs: Local Mode density follows the effects quality; multiplayer always uses 1.0 so host and clients spawn the same birds
+            int fx = Engine.Settings.Graphics.EffectsQuality;
+            float density = Multiplayer ? 1f : fx == 0 ? 0.75f : fx >= 2 ? 1.2f : 1f;
+            int npcSeed = _mapId == MapCatalog.DefaultMapId && !Multiplayer ? 4242 : seed + 7;
+            _npcs = new NpcManager(new ValleyNpcWorld(_valley), npcSeed, density, _mapInfo.NpcSpecies);
             _npcAnims = new BirdAnimator[_npcs.Birds.Count];
-            foreach (var def in NpcSpeciesDef.All) _npcVisuals[def.Id] = new BirdVisual(e, def.Id, null);
+            foreach (var b in _npcs.Birds)
+                if (!_npcVisuals.ContainsKey(b.Def.Id))
+                {
+                    try { _npcVisuals[b.Def.Id] = new BirdVisual(e, b.Def.Id, null); }
+                    catch (Exception ex) { Log.Error("NPC model '" + b.Def.Id + "' failed, using robin", ex); _npcVisuals[b.Def.Id] = new BirdVisual(e, "robin", null); }
+                }
+            _lodCache = new BirdModelCache(e.GL);
             if (Args.Get("npcdemo") == "1") _npcs.GatherNear(_player.Position + _player.Forward * 4f, _valley.GetGroundHeight);
 
             _items = new ResourceField(_valley.ResourceSpawns);
@@ -206,12 +225,14 @@ namespace BirdGame.Scenes
             _regionToast = 5f;
             _aliveSinceNightfall = _clock.IsNight;
 
+            InitCombat();
+            NetAttach();
             ApplyAutomation();
             _tpc.Update(0.016f, Vector2.Zero, 0, _player.Position, _player.Yaw, _player.Airborne, 0, _valley.GetGroundHeight);
             _tpc.Snap();
             InitAudio();
             _loaded = true;
-            Log.Info("Gameplay loaded: bird=" + _birdId + " npcs=" + _npcs.Birds.Count + " items=" + _items.Points.Count);
+            Log.Info("Gameplay loaded: map=" + _mapId + " bird=" + _birdId + " npcs=" + _npcs.Birds.Count + " items=" + _items.Points.Count + (_net != null ? " net=" + _net.Describe() : ""));
         }
 
         // ================= automation (--set key=value, see docs/GAMEPLAY.md) =================
@@ -239,7 +260,8 @@ namespace BirdGame.Scenes
             if (a.Get("inventory") == "1") OpenOverlay(Overlay.Inventory);
             if (a.Get("chat") == "1")
             {
-                _session.SendChat(a.Get("chatmsg", "Hello Forest Valley!"), 1);
+                string msg = a.Get("chatmsg", "Hello Forest Valley!");
+                if (_server != null) _server.HostChat(msg); else if (_client != null) _client.SendChat(msg); else _session.SendChat(msg, 1);
                 _chatText = a.Get("chattext", "");
                 OpenOverlay(Overlay.Chat);
             }
@@ -257,6 +279,9 @@ namespace BirdGame.Scenes
             if (a.Has("ability")) _timed.Add(new KeyValuePair<float, Action>(a.GetFloat("ability", 1f), () => Engine.Input.InjectKeyTap(Engine.Input.KeyFor("Ability"))));
             if (a.Has("call")) _timed.Add(new KeyValuePair<float, Action>(a.GetFloat("call", 1f), () => Engine.Input.InjectKeyTap(Engine.Input.KeyFor("Call"))));
             if (a.Has("interact")) _timed.Add(new KeyValuePair<float, Action>(a.GetFloat("interact", 1f), () => Engine.Input.InjectKeyTap(Engine.Input.KeyFor("Interact"))));
+            if (a.Has("sendchat")) Timed(a.GetFloat("sendchatat", 2f), () => { string m = a.Get("sendchat"); if (_server != null) _server.HostChat(m); else if (_client != null) _client.SendChat(m); else _session.SendChat(m, _time); });
+            if (a.Get("playerlist") == "1") _showPlayerList = true;
+            if (a.Get("bigmap") == "1") _bigMap = true;
             if (a.Has("release")) _timed.Add(new KeyValuePair<float, Action>(a.GetFloat("release", 2f), () => { foreach (var k in (hold ?? "").Split(',')) { Key key; if (Enum.TryParse(k, true, out key)) Engine.Input.InjectKeyUp(key); } }));
         }
 
@@ -273,6 +298,7 @@ namespace BirdGame.Scenes
             var s = new SaveGame
             {
                 Bird = _birdId,
+                Map = _mapId,
                 Position = new[] { _player.Position.X, _player.Position.Y, _player.Position.Z },
                 Yaw = _player.Yaw,
                 Flying = _player.Airborne,
@@ -313,7 +339,7 @@ namespace BirdGame.Scenes
 
         void SaveNow(bool showToast)
         {
-            if (!_loaded || _player.Stats.IsDead) return;
+            if (!_loaded || _player.Stats.IsDead || Multiplayer || _net != null) return; // multiplayer never touches the Local Mode save
             try
             {
                 BuildSave().Save(SaveSlot);
@@ -330,12 +356,16 @@ namespace BirdGame.Scenes
                 SaveNow(false);
                 StopAudio();
                 if (Engine.Audio.Microphone.IsActive) Engine.Audio.Microphone.Stop();
+                ShutdownNet();
                 _valley.Dispose();
+                if (_minimapTex != null) _minimapTex.Dispose();
+                if (_lodCache != null) _lodCache.Dispose();
                 _playerVisual.Dispose();
                 foreach (var v in _npcVisuals.Values) v.Dispose();
                 if (!ItemMeshes.UsingModelAgentMeshes) foreach (var m in _itemMeshes) m.Dispose();
                 _ringMesh.Dispose();
             }
+            else ShutdownNet();
             Engine.Input.CursorLocked = false;
         }
 
@@ -385,7 +415,7 @@ namespace BirdGame.Scenes
                     try { Load(); }
                     catch (Exception ex) { _loadError = ex.Message; Log.Error("Gameplay load failed", ex); }
                 }
-                if (_loadError != null && Engine.Input.ActionPressed("Pause")) GameApp.Go("menu");
+                if (_loadError != null && Engine.Input.ActionPressed("Pause")) { ShutdownNet(); GameApp.Go(_net != null ? "servers" : "menu"); }
                 return;
             }
             _chatJustOpened = false;
@@ -403,6 +433,7 @@ namespace BirdGame.Scenes
                     else if (input.ActionPressed("Chat")) { OpenOverlay(Overlay.Chat); _chatText = ""; _chatJustOpened = true; }
                     else if (input.WasPressed(Key.F3)) _debug = !_debug;
                     else if (input.WasPressed(Key.F1)) _hudVisible = !_hudVisible;
+                    else if (input.ActionPressed("Minimap")) { _bigMap = !_bigMap; Engine.Audio.PlayUI(_bigMap ? "ui/open" : "ui/close"); }
                     break;
                 case Overlay.Inventory:
                     if (input.ActionPressed("Inventory") || input.ActionPressed("Pause")) CloseOverlay();
@@ -418,8 +449,11 @@ namespace BirdGame.Scenes
                     break;
             }
             SetCursorLock(_overlay == Overlay.None);
+            if (_overlay != Overlay.None) _bigMap = false;
+            _showPlayerList = (_overlay == Overlay.None && input.ActionDown("PlayerList")) || Args.Get("playerlist") == "1";
 
-            if (WorldPaused) { UpdateAudioPaused(); return; }
+            // the world keeps running while the pause menu is open in multiplayer (other players do not pause)
+            if (WorldPaused && !Multiplayer) { UpdateAudioPaused(); return; }
             _playTime += dt;
             _clock.Update(dt);
             _clock.ApplyTo(_light);
@@ -443,8 +477,10 @@ namespace BirdGame.Scenes
                 pin.AbilityPressed = input.ActionPressed("Ability");
             }
             _echoThisFrame = false; _calledThisFrame = false;
+            UpdateCombatInput(dt, control, input);
             _player.Update(dt, pin);
             HandlePlayerEvents();
+            UpdateCombatPost(dt);
             if (control) HandleInteraction(input);
             UpdateVoice(control && input.ActionDown("Voice"), control && input.ActionPressed("Voice"));
 
@@ -458,7 +494,8 @@ namespace BirdGame.Scenes
                 Snow = _player.Airborne ? snow * 0.6f : snow,
                 Altitude = Math.Max(0, p.Y - ground) + Math.Max(0, ground - 20f) * 0.5f,
                 Night = _clock.NightFactor,
-                Sheltered = region == Region.Forest && !_player.Airborne,
+                Sheltered = SurvivalStats.IsSheltered(region) && !_player.Airborne,
+                RegionOffset = SurvivalStats.RegionOffset(region),
                 Flying = _player.Airborne,
                 Exerting = _player.Flapping || _player.Boosting || _player.Sprinting,
                 InWater = _player.State == MoveState.Swim || _player.Wading,
@@ -477,11 +514,14 @@ namespace BirdGame.Scenes
             }
 
             // ---------- NPCs ----------
+            float visibility = 1f;
+            if ((_species.Ability == AbilityKind.ShadowFlight || _species.Ability == AbilityKind.SilentSwoop) && _player.Ability.IsActive) visibility = _player.Ability.Def.Power;
+            else if (_species.Passive == PassiveKind.SilentWings) visibility = 0.6f;
             var nctx = new NpcContext
             {
                 PlayerPos = p,
                 PlayerSpeed = _player.Airborne ? _player.AirSpeed : _player.HorizontalSpeed,
-                PlayerVisibility = (_species.Ability == AbilityKind.ShadowFlight && _player.Ability.IsActive) ? _player.Ability.Def.Power : 1f,
+                PlayerVisibility = visibility,
                 Mimicry = _species.Passive == PassiveKind.Mimicry,
                 Night = _clock.NightFactor,
                 PlayerCalled = _calledThisFrame,
@@ -489,12 +529,21 @@ namespace BirdGame.Scenes
                 EchoRadius = AbilityDef.Get(AbilityKind.EchoCall).Power,
                 MicLevel = _voiceActive ? _micLevel : 0f,
             };
-            _npcs.Update(dt, nctx);
+            if (_client == null)
+            {
+                nctx.Targets = BuildNpcTargets(visibility);
+                _npcs.Update(dt, nctx);
+                HandleNpcHits();
+                if (_npcs.AttackingCount > 0)
+                    foreach (var b in _npcs.Birds) if (b.State == NpcState.Attack && b.TargetId == LocalId && Vector3.DistanceSquared(b.Position, p) < 40f * 40f) { _sinceCombat = 0; break; }
+            }
+            else ClientNpcCalls(dt);
             foreach (var snd in _npcs.Sounds) Engine.Audio.PlayAt(snd.Id, snd.Position, AudioBus.Environment, snd.Volume, snd.Pitch, 4f, 90f);
             if (_npcs.AnswersThisFrame > 0) _ach.Add("npc_answers", _npcs.AnswersThisFrame);
+            NetUpdate(dt);
 
             // ---------- items ----------
-            _items.Update(dt);
+            if (_client == null) _items.Update(dt);
             if (_species.Ability == AbilityKind.EchoCall && _player.Ability.IsActive)
             {
                 _echoPulse -= dt;
@@ -529,6 +578,7 @@ namespace BirdGame.Scenes
             _cam.Near = 0.05f;
             _cam.Far = Engine.Settings.Graphics.ViewDistance;
             _tpc.ApplyTo(_cam);
+            ApplyCameraShake();
 
             // ---------- player animation ----------
             _playerAnim.Update(dt, PlayerAnimParams());
@@ -571,6 +621,8 @@ namespace BirdGame.Scenes
                 else if (hs <= _species.WalkSpeed * 1.15f) a.Mode = BirdLocomotion.Walk;
                 else a.Mode = BirdLocomotion.Run;
             }
+            ApplyCombatAnim(ref a, _combat.Stunned, _player.Stats.IsDead, _combat.Charge01, _attackAnim, _player.Sliding);
+            if (_player.RollProgress > 0) a.Bank += _player.RollProgress * MathX.TwoPi;
             return a;
         }
         float _peckTimer;
@@ -629,7 +681,7 @@ namespace BirdGame.Scenes
             if (_player.Ability.IsActive && _frame % 4 == 0)
             {
                 var k = _species.Ability;
-                if (k == AbilityKind.ShadowFlight) parts.Burst(ParticlePreset.ShadowSmoke, p + Vector3.UnitY * 0.2f, -_player.Velocity * 0.2f, 2, null);
+                if (k == AbilityKind.ShadowFlight || k == AbilityKind.SilentSwoop) parts.Burst(ParticlePreset.ShadowSmoke, p + Vector3.UnitY * 0.2f, -_player.Velocity * 0.2f, 2, null);
                 if (k == AbilityKind.PowerSprint && _player.HorizontalSpeed > 4f) parts.Burst(ParticlePreset.Dust, p, -_player.Velocity * 0.2f, 3, null);
                 if (k == AbilityKind.QuickDash) parts.Burst(ParticlePreset.SpeedLines, p, _player.Velocity, 2, null);
             }
@@ -656,6 +708,10 @@ namespace BirdGame.Scenes
                 case AbilityKind.ShadowFlight: parts.Burst(ParticlePreset.ShadowSmoke, p, Vector3.UnitY, 0, null); break;
                 case AbilityKind.PowerSprint: parts.Burst(ParticlePreset.Dust, _player.Position, -_player.Forward, 0, null); parts.Burst(ParticlePreset.SpeedLines, p, _player.Forward, 0, null); break;
                 case AbilityKind.AirBrake: parts.Burst(ParticlePreset.BrakeBurst, p, _player.Forward, 0, null); parts.Burst(ParticlePreset.Feathers, p, Vector3.UnitY, 3, null); break;
+                case AbilityKind.StoopStrike: parts.Burst(ParticlePreset.DiveTrail, p, -Vector3.UnitY, 0, null); parts.Burst(ParticlePreset.SpeedLines, p, _player.Forward, 0, null); break;
+                case AbilityKind.SilentSwoop: parts.Burst(ParticlePreset.ShadowSmoke, p, Vector3.UnitY, 0, null); AbilityStrike(); break;
+                case AbilityKind.BellySlide: parts.Burst(ParticlePreset.SnowPuff, _player.Position, -_player.Forward, 0, null); break;
+                case AbilityKind.BeakBash: AbilityStrike(); break;
             }
         }
 
@@ -672,7 +728,9 @@ namespace BirdGame.Scenes
         {
             string id;
             if (_species.FootstepOverride != null) id = _species.FootstepOverride;
-            else if (_onIce || snow > 0.45f) id = "sfx/footstep_snow";
+            else if (_onIce) id = "sfx/footstep_ice";
+            else if (snow > 0.45f) id = "sfx/footstep_snow";
+            else if (_region == Region.DeepForest || (_region == Region.Forest && ((int)(p.X * 0.25f + p.Z * 0.35f) & 3) == 0)) id = "sfx/footstep_leaves";
             else if (_valley.GetNormal(p.X, p.Z).Y < 0.86f) id = "sfx/footstep_dirt";
             else id = _region == Region.Plains && ((int)(p.X * 0.3f + p.Z * 0.2f) & 3) == 0 ? "sfx/footstep_dirt" : "sfx/footstep_grass";
             float vol = MathX.Clamp(0.25f + _player.BodyHeight * 0.25f, 0.25f, 0.8f);
@@ -728,11 +786,24 @@ namespace BirdGame.Scenes
             var pt = _items.Points[index];
             var def = ItemDef.Get(pt.Spawn.Kind);
             if (!_inv.CanAdd(def.Kind)) { Engine.Audio.PlayUI("ui/error"); ShowHintOnce("hud.inventory_full"); return; }
+            if (_client != null) { _client.RequestPickup(index); _peckTimer = 0.5f; return; } // the host decides; CollectItem runs on PickupGranted
+            if (_server != null) { if (!_server.HostPickup(index)) return; }
+            else _items.Take(index);
+            CollectItem(index);
+        }
+
+        /// <summary>Adds a picked-up item to the inventory (+ feedback). The item point is already taken.</summary>
+        void CollectItem(int index)
+        {
+            if (index < 0 || index >= _items.Points.Count) return;
+            var pt = _items.Points[index];
+            pt.Active = false;
+            var def = ItemDef.Get(pt.Spawn.Kind);
+            if (!_inv.CanAdd(def.Kind)) return;
             int count = 1;
             // Raven Cunning: sometimes finds one extra
             if (_species.Passive == PassiveKind.Cunning && Rand(0, 1) < 0.3f) { count = 2; _toasts.Add(T("hud.cunning_bonus"), null, 2f, new Vector4(0.7f, 0.9f, 0.7f, 1)); }
             _inv.Add(def.Kind, count);
-            _items.Take(index);
             _peckTimer = 0.5f;
             Sfx(def.Kind == ResourceKind.Water ? "sfx/drink" : def.Kind == ResourceKind.IceCrystals ? "sfx/ice_crack" : "sfx/pickup", 0.8f, Rand(0.95f, 1.05f));
             Engine.Renderer.Particles.Burst(ParticlePreset.Sparkle, pt.Spawn.Position + Vector3.UnitY * 0.2f, Vector3.UnitY, 0, null);
@@ -798,7 +869,15 @@ namespace BirdGame.Scenes
             _overlay = Overlay.Dead;
             _deathTime = 0;
             var c = _player.Stats.LastDamage;
-            _deathCause = T(c == DamageCause.Starvation ? "death.starvation" : c == DamageCause.Dehydration ? "death.dehydration" : c == DamageCause.Cold ? "death.cold" : "death.impact");
+            _deathCause = T(c == DamageCause.Starvation ? "death.starvation" : c == DamageCause.Dehydration ? "death.dehydration" : c == DamageCause.Cold ? "death.cold" : c == DamageCause.Attack ? "death.attack" : "death.impact");
+            if (c == DamageCause.Attack && _koBy != int.MinValue)
+            {
+                string by = null;
+                if (_koBy < 0) { int i = -1 - _koBy; if (i < _npcs.Birds.Count) by = T(_npcs.Birds[i].Def.NameKey); }
+                else { var rp = FindRemote(_koBy); if (rp != null) by = rp.Info.Name; }
+                if (by != null) _deathCause = Localization.Format("death.attack_by", by);
+            }
+            _koBy = int.MinValue;
             Sfx("sfx/death", 1f);
             Engine.Renderer.Particles.Burst(ParticlePreset.Feathers, _player.Position + Vector3.UnitY * 0.2f, Vector3.UnitY, 12, null);
             AddRun("deaths", 1);
@@ -810,6 +889,10 @@ namespace BirdGame.Scenes
             _player.Stats.ResetForRespawn();
             _player.Teleport(_nestPos + new Vector3(1.2f, 0, 1.2f), _player.Yaw);
             _player.Ability.ResetCooldown();
+            _combat.Reset();
+            _combat.GrantIFrames(3f);
+            Sfx("sfx/respawn", 0.9f);
+            Engine.Renderer.Particles.Burst(ParticlePreset.Sparkle, _player.Position + Vector3.UnitY * 0.3f, Vector3.UnitY, 0, null);
             _tpc.Snap();
             _overlay = Overlay.None;
             _aliveSinceNightfall = false;
@@ -825,6 +908,7 @@ namespace BirdGame.Scenes
             r.Begin(_cam, _light, _time);
             _valley.Render(r, _cam, _time);
             DrawPlayer(r);
+            DrawRemotePlayers(r);
             DrawNpcs(r, dt);
             DrawItems(r);
             r.End();
@@ -835,34 +919,77 @@ namespace BirdGame.Scenes
         {
             var p = _player.Position;
             var world = BirdVisual.World(p, _player.Yaw, _player.BodyPitch, _player.Bank);
-            bool ghost = _species.Ability == AbilityKind.ShadowFlight && _player.Ability.IsActive;
-            _playerVisual.Draw(r, world, _playerAnim, ghost);
+            bool ghost = (_species.Ability == AbilityKind.ShadowFlight || _species.Ability == AbilityKind.SilentSwoop) && _player.Ability.IsActive;
+            if (_player.Sliding) world = BirdVisual.World(p + Vector3.UnitY * 0.1f, _player.Yaw, -1.35f, _player.Bank);
+            bool blink = _combat.Invulnerable && !_combat.Dodging && _combat.IFrames > 0.3f && ((int)(_time * 12) & 1) == 0;
+            _playerVisual.Draw(r, world, _playerAnim, ghost || blink);
         }
 
+        BirdModelCache _lodCache;
+        int _npcLodDrawn;
+
+        /// <summary>Near NPCs: full models (capped by effects quality). Far NPCs: pre-baked LOD poses drawn instanced (BirdModelCache.DrawLod).</summary>
         void DrawNpcs(SceneRenderer r, float dt)
         {
-            float maxDist = Math.Min(140f, Engine.Settings.Graphics.ViewDistance * 0.4f);
-            int maxCount = Engine.Settings.Graphics.EffectsQuality == 0 ? 12 : Engine.Settings.Graphics.EffectsQuality == 1 ? 20 : 32;
+            var g = Engine.Settings.Graphics;
+            float maxDist = Math.Min(g.ShadowQuality >= 4 ? 260f : 200f, g.ViewDistance * 0.5f);
+            float fullDist = g.EffectsQuality >= 3 ? 60f : g.EffectsQuality == 2 ? 50f : 40f;
+            int maxFull = g.EffectsQuality == 0 ? 12 : g.EffectsQuality == 1 ? 20 : g.EffectsQuality == 2 ? 32 : 44;
             _npcDraw.Clear();
+            _npcLodDrawn = 0;
             var cp = _cam.Position;
             for (int i = 0; i < _npcs.Birds.Count; i++)
             {
                 var b = _npcs.Birds[i];
+                if (!NpcVisibleNet(i)) continue;
                 if (Vector3.DistanceSquared(b.Position, cp) < maxDist * maxDist && _cam.SphereVisible(b.Position, 2f)) _npcDraw.Add(i);
             }
-            if (_npcDraw.Count > maxCount)
+            _npcDraw.Sort((a, b) => Vector3.DistanceSquared(_npcs.Birds[a].Position, cp).CompareTo(Vector3.DistanceSquared(_npcs.Birds[b].Position, cp)));
+            for (int n = 0; n < _npcDraw.Count; n++)
             {
-                _npcDraw.Sort((a, b) => Vector3.DistanceSquared(_npcs.Birds[a].Position, cp).CompareTo(Vector3.DistanceSquared(_npcs.Birds[b].Position, cp)));
-                _npcDraw.RemoveRange(maxCount, _npcDraw.Count - maxCount);
-            }
-            foreach (int i in _npcDraw)
-            {
+                int i = _npcDraw[n];
                 var b = _npcs.Birds[i];
                 var vis = _npcVisuals[b.Def.Id];
                 if (_npcAnims[i] == null) _npcAnims[i] = new BirdAnimator(vis.Model);
-                _npcAnims[i].Update(dt, NpcAnim(b));
-                vis.Draw(r, BirdVisual.World(b.Position, b.Yaw, b.Pitch, b.Bank), _npcAnims[i]);
+                float d = Vector3.Distance(b.Position, cp);
+                bool full = n < maxFull && d < fullDist;
+                _npcAnims[i].Update(full ? dt : dt, NpcAnim(b));
+                float pitch = b.KnockedOut ? 0f : b.Pitch, bank = b.KnockedOut ? 1.45f : b.Bank;
+                var world = BirdVisual.World(b.Position + (b.KnockedOut ? Vector3.UnitY * 0.05f : Vector3.Zero), b.Yaw, pitch, bank);
+                if (full) vis.Draw(r, world, _npcAnims[i]);
+                else { _lodCache.DrawLod(r, vis.Material, world, _npcAnims[i], b.Def.Id); _npcLodDrawn++; }
             }
+            _lodCache.Flush(r);
+        }
+
+        /// <summary>Clients do not simulate NPCs; they still hear their ambient calls.</summary>
+        void ClientNpcCalls(float dt)
+        {
+            if (_npcNetVisible == null) return;
+            var p = _player.Position;
+            foreach (var b in _npcs.Birds)
+            {
+                if (!_npcNetVisible[b.Index] || b.KnockedOut) continue;
+                b.CallTimer -= dt;
+                if (b.CallTimer > 0) continue;
+                b.CallTimer = Rand(b.Def.CallMin, b.Def.CallMax) * (b.Def.Nocturnal == _clock.IsNight ? 1f : 3f);
+                if (Vector3.DistanceSquared(b.Position, p) < 90f * 90f)
+                    Engine.Audio.PlayAt(b.State == NpcState.Attack ? (b.Def.AngrySound ?? b.Def.Call) : b.Def.Call, b.Position, AudioBus.Environment, b.Def.CallVolume, Rand(0.92f, 1.08f), 4f, 90f);
+            }
+        }
+
+        /// <summary>
+        /// Combat poses on top of the locomotion animation. Uses the Model agent's combat animation fields when they exist
+        /// (see report); until then: peck for strikes, alert posture for charging, lying on the side when knocked out.
+        /// </summary>
+        static void ApplyCombatAnim(ref BirdAnimParams a, bool stunned, bool knockedOut, float charge, float attack, bool sliding)
+        {
+            if (knockedOut) { a.Mode = BirdLocomotion.Idle; a.Alert = 0; a.Speed = 0; return; }
+            if (sliding) { a.Mode = BirdLocomotion.Swim; a.Speed = Math.Max(a.Speed, 4f); return; }
+            if (attack > 0 && a.Mode != BirdLocomotion.Fly && a.Mode != BirdLocomotion.Glide && a.Mode != BirdLocomotion.Dive && a.Mode != BirdLocomotion.Hover) a.Mode = BirdLocomotion.Peck;
+            if (attack > 0 && (a.Mode == BirdLocomotion.Glide)) { a.Mode = BirdLocomotion.Fly; a.FlapRate = 1.8f; }
+            if (charge > 0) a.Alert = 1f;
+            if (stunned) { a.HeadYaw = (float)Math.Sin(Environment.TickCount * 0.012) * 0.6f; a.Alert = 0f; }
         }
 
         static BirdAnimParams NpcAnim(NpcBird b)
@@ -874,9 +1001,12 @@ namespace BirdGame.Scenes
             {
                 case NpcState.Flying:
                 case NpcState.Flee:
+                case NpcState.Attack:
                     a.Mode = b.Flapping ? BirdLocomotion.Fly : BirdLocomotion.Glide;
-                    a.FlapRate = b.State == NpcState.Flee ? 1.5f : 1f;
+                    a.FlapRate = b.State == NpcState.Flying ? 1f : 1.5f;
+                    if (b.State == NpcState.Attack) a.Alert = 1f;
                     break;
+                case NpcState.KnockedOut: a.Mode = BirdLocomotion.Idle; a.Alert = 0f; break;
                 case NpcState.Perched: a.Mode = b.Pecking ? BirdLocomotion.Peck : BirdLocomotion.Perched; break;
                 case NpcState.Curious:
                     a.Mode = b.Flapping ? BirdLocomotion.Fly : b.Pecking ? BirdLocomotion.Peck : hs > 0.1f ? BirdLocomotion.Walk : BirdLocomotion.Idle;
@@ -886,6 +1016,7 @@ namespace BirdGame.Scenes
                     a.Mode = b.Pecking ? BirdLocomotion.Peck : (hs > 0.1f || b.Hopping) ? BirdLocomotion.Walk : BirdLocomotion.Idle;
                     break;
             }
+            ApplyCombatAnim(ref a, b.StunTime > 0, b.KnockedOut, 0f, b.SinceStrike < 0.3f ? 0.3f - b.SinceStrike : 0f, false);
             return a;
         }
 

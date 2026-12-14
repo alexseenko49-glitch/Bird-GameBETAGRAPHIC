@@ -7,7 +7,7 @@ using BirdEngine.MathUtil;
 
 namespace BirdEngine.UI
 {
-    public enum ButtonStyle { Blue, Grey, Green, Red, Tab }
+    public enum ButtonStyle { Blue, Grey, Green, Red, Tab, Gold }
 
     public enum DialogResult { None, Ok, Cancel }
 
@@ -229,6 +229,7 @@ namespace BirdEngine.UI
                 case ButtonStyle.Green: top = MathX.ColorFromHex(0x6EDB6A); bottom = MathX.ColorFromHex(0x23902A); border = MathX.ColorFromHex(0x0E4A14); break;
                 case ButtonStyle.Red: top = MathX.ColorFromHex(0xF07A6A); bottom = MathX.ColorFromHex(0xB02A22); border = MathX.ColorFromHex(0x5A100C); break;
                 case ButtonStyle.Tab: top = MathX.ColorFromHex(0x3F7FC8); bottom = MathX.ColorFromHex(0x1B4C8C); border = MathX.ColorFromHex(0x0B2E5A); break;
+                case ButtonStyle.Gold: top = MathX.ColorFromHex(0xFFD36A); bottom = MathX.ColorFromHex(0xC9821C); border = MathX.ColorFromHex(0x5E3A06); break;
                 default: top = BlueTop; bottom = BlueBottom; border = BlueBorder; break;
             }
             if (style == ButtonStyle.Blue)

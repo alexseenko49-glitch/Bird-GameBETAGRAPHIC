@@ -82,7 +82,14 @@ namespace BirdGame.Content.Models
         public readonly List<string> Accessories = new List<string>();
     }
 
-    public enum BirdLocomotion { Idle, Walk, Run, TakeOff, Fly, Glide, Hover, Dive, Land, Peck, Swim, Perched }
+    public enum BirdLocomotion { Idle, Walk, Run, TakeOff, Fly, Glide, Hover, Dive, Land, Peck, Swim, Perched, /* 0.2: */ Slide }
+
+    /// <summary>
+    /// Combat / reaction actions layered over the locomotion pose (0.2). One-shots play once (Peck 0.35 s, TalonStrike 0.6 s,
+    /// Flinch 0.35 s, DodgeHop 0.45 s, BarrelRoll 0.6 s, Recover 1.0 s; see BirdAnimator.ActionDuration); continuous actions
+    /// (ChargeWindup, Stunned, KnockedOut, BellySlide) are held while BirdAnimParams.Action keeps them.
+    /// </summary>
+    public enum BirdAction { None, Peck, TalonStrike, ChargeWindup, Flinch, Stunned, KnockedOut, Recover, DodgeHop, BarrelRoll, BellySlide }
 
     /// <summary>Inputs for BirdAnimator, set by gameplay every frame.</summary>
     public struct BirdAnimParams
@@ -100,5 +107,16 @@ namespace BirdGame.Content.Models
         public float Alert;
         /// <summary>Head yaw in radians relative to body (looking around).</summary>
         public float HeadYaw;
+
+        // ---- 0.2 combat layer (all optional; default = no action)
+        /// <summary>Current combat/reaction action. A one-shot starts when this value changes (or use BirdAnimator.Trigger);
+        /// continuous actions last while set. Network sync: send Action + ActionTime.</summary>
+        public BirdAction Action;
+        /// <summary>Seconds since the action started (0 = let the animator time it itself). Lets remote birds play in sync.</summary>
+        public float ActionTime;
+        /// <summary>0..1 charge level for ChargeWindup (crouch depth, raised wings, tremble).</summary>
+        public float Charge;
+        /// <summary>Dodge direction: -1 = to the bird's left, +1 = right (DodgeHop / BarrelRoll).</summary>
+        public float DodgeDir;
     }
 }

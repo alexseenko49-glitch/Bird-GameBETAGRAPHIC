@@ -17,7 +17,8 @@ namespace BirdGame.UI
     /// </summary>
     public sealed class SettingsPanel
     {
-        public enum Tab { Graphics, Audio, Controls, Language }
+        public enum Tab { Graphics, Audio, Controls, Language, Interface }
+        static readonly Tab[] TabOrder = { Tab.Graphics, Tab.Interface, Tab.Audio, Tab.Controls, Tab.Language };
 
         readonly Engine _engine;
         readonly Gui _gui;
@@ -28,13 +29,16 @@ namespace BirdGame.UI
         bool _micMeter;
         List<KeyValuePair<int, string>> _devices;
         float _savedFlash;
+        float _tabAnim = 1f;
+        readonly string[] _tabNames = new string[5];
 
         static readonly int[][] Resolutions =
         {
             new[] { 800, 600 }, new[] { 1024, 768 }, new[] { 1280, 720 }, new[] { 1280, 1024 }, new[] { 1366, 768 },
             new[] { 1440, 900 }, new[] { 1600, 900 }, new[] { 1680, 1050 }, new[] { 1920, 1080 }, new[] { 2560, 1440 }, new[] { 3840, 2160 },
         };
-        static readonly string[] Actions = { "MoveForward", "MoveBack", "MoveLeft", "MoveRight", "Fly", "Descend", "Sprint", "Ability", "Interact", "Call", "Inventory", "Chat", "Voice", "Pause" };
+        static readonly string[] Actions = { "MoveForward", "MoveBack", "MoveLeft", "MoveRight", "Fly", "Descend", "Sprint", "Attack", "Dodge", "Ability", "Interact", "Call", "Inventory", "Minimap", "PlayerList", "Chat", "Voice", "Pause" };
+        int _captureFrames;
 
         public SettingsPanel(Engine engine, Gui gui) { _engine = engine; _gui = gui; }
 
@@ -71,25 +75,25 @@ namespace BirdGame.UI
 
             _gui.Panel(r, L("menu.settings"));
             // tabs
-            string[] tabNames = { L("set.graphics"), L("set.audio"), L("set.controls"), L("set.language") };
-            float tw = (r.W - 40 * s) / 4f;
-            for (int i = 0; i < 4; i++)
+            _tabNames[0] = L("set.graphics"); _tabNames[1] = L("set.interface"); _tabNames[2] = L("set.audio"); _tabNames[3] = L("set.controls"); _tabNames[4] = L("set.language");
+            int curIdx = Array.IndexOf(TabOrder, Current);
+            int ni = _gui.Tabs(new RectF(r.X + 20 * s, r.Y + 54 * s, r.W - 40 * s, 44 * s), curIdx, _tabNames, 17);
+            if (ni != curIdx && !CapturingKey && ni >= 0 && ni < TabOrder.Length)
             {
-                var tr = new RectF(r.X + 20 * s + i * tw, r.Y + 54 * s, tw - 8 * s, 42 * s);
-                if ((int)Current == i) ui.FillRoundedRect(tr.Inflate(3 * s), 9 * s, new Vector4(1f, 0.85f, 0.3f, 0.9f));
-                if (_gui.Button(tr, tabNames[i], (int)Current == i ? ButtonStyle.Blue : ButtonStyle.Tab, !CapturingKey, 18))
-                {
-                    if (Current == Tab.Audio && (Tab)i != Tab.Audio) StopMeter();
-                    Current = (Tab)i;
-                }
+                if (Current == Tab.Audio && TabOrder[ni] != Tab.Audio) StopMeter();
+                Current = TabOrder[ni];
+                _tabAnim = 0f;
             }
-            var content = new RectF(r.X + 30 * s, r.Y + 112 * s, r.W - 60 * s, r.H - 190 * s);
+            if (_tabAnim < 1f) _tabAnim = Math.Min(1f, _tabAnim + dt * 6f);
+            float slide = (1f - _tabAnim) * (1f - _tabAnim) * 24f * s;
+            var content = new RectF(r.X + 30 * s + slide, r.Y + 112 * s, r.W - 60 * s, r.H - 190 * s);
             switch (Current)
             {
                 case Tab.Graphics: DrawGraphics(content, s); break;
                 case Tab.Audio: DrawAudio(content, s); break;
                 case Tab.Controls: DrawControls(content, s); break;
                 case Tab.Language: DrawLanguage(content, s); break;
+                case Tab.Interface: DrawInterface(content, s); break;
             }
             if (Current != Tab.Audio) StopMeter();
 
@@ -145,7 +149,7 @@ namespace BirdGame.UI
             if (vs != g.VSync) { g.VSync = vs; try { _engine.Window.VSync = vs; } catch (Exception) { } }
             y += rowH;
 
-            string[] shadowOpts = { L("set.off"), L("set.low"), L("set.medium"), L("set.high") };
+            string[] shadowOpts = { L("set.off"), L("set.low"), L("set.medium"), L("set.high"), L("set.super") };
             int sh = _gui.Selector(new RectF(x0, y, colW, 36 * s), L("set.shadows"), g.ShadowQuality, shadowOpts);
             if (sh != g.ShadowQuality) { g.ShadowQuality = sh; changed = true; }
             string[] lmh = { L("set.low"), L("set.medium"), L("set.high") };
@@ -153,21 +157,32 @@ namespace BirdGame.UI
             if (tq != g.TextureQuality) { g.TextureQuality = tq; changed = true; _needsRestart = true; }
             y += rowH;
 
-            float vd = _gui.Slider(new RectF(x0, y, colW, 36 * s), L("set.view_distance"), g.ViewDistance, 150f, 1200f, ((int)g.ViewDistance) + " m");
+            float vd = _gui.Slider(new RectF(x0, y, colW, 36 * s), L("set.view_distance"), g.ViewDistance, 150f, 1600f, ((int)g.ViewDistance) + " m");
             if (Math.Abs(vd - g.ViewDistance) > 0.5f) { g.ViewDistance = (float)Math.Round(vd / 10f) * 10f; changed = true; }
-            string[] aaOpts = { L("set.off"), "FXAA", "MSAA 2x", "MSAA 4x" };
-            int aaIdx = g.AntiAliasing == 0 ? 0 : g.AntiAliasing == 1 ? 1 : g.AntiAliasing == 2 ? 2 : 3;
+            string[] aaOpts = { L("set.off"), "FXAA", "MSAA 2x", "MSAA 4x", "MSAA 8x" };
+            int aaIdx = g.AntiAliasing == 0 ? 0 : g.AntiAliasing == 1 ? 1 : g.AntiAliasing == 2 ? 2 : g.AntiAliasing == 4 ? 3 : 4;
             int na = _gui.Selector(new RectF(x1, y, colW, 36 * s), L("set.antialiasing"), aaIdx, aaOpts);
-            if (na != aaIdx) { int[] map = { 0, 1, 2, 4 }; bool msaaBefore = g.AntiAliasing >= 2; g.AntiAliasing = map[na]; changed = true; if (msaaBefore || g.AntiAliasing >= 2) _needsRestart = true; }
+            if (na != aaIdx) { int[] map = { 0, 1, 2, 4, 8 }; bool msaaBefore = g.AntiAliasing >= 2; g.AntiAliasing = map[na]; changed = true; if (msaaBefore || g.AntiAliasing >= 2) _needsRestart = true; }
             y += rowH;
 
-            int fx = _gui.Selector(new RectF(x0, y, colW, 36 * s), L("set.effects"), g.EffectsQuality, lmh);
+            string[] fxOpts = { L("set.low"), L("set.medium"), L("set.high"), L("set.super") };
+            int fx = _gui.Selector(new RectF(x0, y, colW, 36 * s), L("set.effects"), g.EffectsQuality, fxOpts);
             if (fx != g.EffectsQuality) { g.EffectsQuality = fx; changed = true; }
             float fov = _gui.Slider(new RectF(x1, y, colW, 36 * s), L("set.fov"), g.FieldOfView, 50f, 100f, ((int)g.FieldOfView) + "°");
             if (Math.Abs(fov - g.FieldOfView) > 0.4f) { g.FieldOfView = (float)Math.Round(fov); _engine.Renderer.ApplySettings(g); }
             y += rowH + 8 * s;
 
-            if (_windowDirty) _engine.UI.DrawTextShadow(L("set.window_apply_hint"), new Vector2(x0, y), 14 * s, Gui.TextDim, TextAlign.Left, false, 1f);
+            if (_windowDirty) { _engine.UI.DrawTextShadow(L("set.window_apply_hint"), new Vector2(x0, y), 14 * s, Gui.TextDim, TextAlign.Left, false, 1f); y += 22 * s; }
+            // preset description card
+            string descKey = "set.preset_desc." + g.Preset.ToString().ToLowerInvariant();
+            var card = new RectF(x0, y, c.W, 52 * s);
+            if (card.Bottom <= c.Bottom + 40 * s)
+            {
+                bool super = g.Preset == GraphicsPreset.Super;
+                _engine.UI.FillRoundedRect(card, 10 * s, super ? new Vector4(0.32f, 0.2f, 0.05f, 0.75f) : new Vector4(0.05f, 0.14f, 0.28f, 0.7f));
+                _engine.UI.StrokeRoundedRect(card, 10 * s, super ? new Vector4(1f, 0.78f, 0.3f, 0.7f) : new Vector4(0.45f, 0.7f, 1f, 0.45f));
+                UiKit.Paragraph(_engine.UI, L(descKey), new Vector2(card.X + 14 * s, card.Y + 8 * s), 14 * s, card.W - 28 * s, new Vector4(1, 1, 1, 0.92f));
+            }
             if (changed)
             {
                 g.Preset = GraphicsPreset.Custom;
@@ -197,6 +212,48 @@ namespace BirdGame.UI
                 }
             }
             catch (Exception ex) { Log.Warn("Could not change window mode: " + ex.Message); _needsRestart = true; }
+        }
+
+        // ---------------- Interface ----------------
+        void DrawInterface(RectF c, float s)
+        {
+            var it = S.Interface;
+            var ui = _engine.UI;
+            float colW = c.W * 0.56f, rowH = 44 * s, y = c.Y;
+            string[] pos = { L("set.minimap_right"), L("set.minimap_left"), L("set.off") }; // order = MinimapPosition enum
+            int np = _gui.Selector(new RectF(c.X, y, colW, 36 * s), L("set.minimap"), (int)it.MinimapPosition, pos);
+            if (np != (int)it.MinimapPosition) it.MinimapPosition = (MinimapPosition)np;
+            y += rowH;
+            float z = _gui.Slider(new RectF(c.X, y, colW, 36 * s), L("set.minimap_zoom"), it.MinimapZoom, 0.5f, 3f, it.MinimapZoom.ToString("0.0") + "x");
+            it.MinimapZoom = (float)Math.Round(z * 10f) / 10f;
+            y += rowH;
+            it.MinimapRotate = _gui.Toggle(new RectF(c.X, y, colW, 36 * s), L("set.minimap_rotate"), it.MinimapRotate);
+            y += rowH + 10 * s;
+            it.ShowDamageNumbers = _gui.Toggle(new RectF(c.X, y, colW, 36 * s), L("set.damage_numbers"), it.ShowDamageNumbers);
+            y += rowH;
+            float sh = _gui.Slider(new RectF(c.X, y, colW, 36 * s), L("set.camera_shake"), it.CameraShake, 0f, 1f, ((int)Math.Round(it.CameraShake * 100f)) + "%");
+            it.CameraShake = (float)Math.Round(sh * 20f) / 20f;
+            it.Clamp();
+
+            // live preview: a little screen with the minimap in its corner
+            float pw = c.W - colW - 40 * s, ph = pw * 9f / 16f;
+            var scr = new RectF(c.X + colW + 40 * s, c.Y + 4 * s, pw, ph);
+            ui.FillRoundedRect(scr.Inflate(6 * s), 12 * s, new Vector4(0.02f, 0.04f, 0.08f, 0.9f));
+            ui.FillRectGradient(scr, new Vector4(0.42f, 0.62f, 0.86f, 1f), new Vector4(0.2f, 0.38f, 0.2f, 1f));
+            ui.FillRect(new RectF(scr.X, scr.Y + ph * 0.62f, pw, ph * 0.38f), new Vector4(0.18f, 0.34f, 0.16f, 1f));
+            ui.StrokeRoundedRect(scr.Inflate(6 * s), 12 * s, new Vector4(0.5f, 0.75f, 1f, 0.5f));
+            if (it.MinimapPosition != MinimapPosition.Off)
+            {
+                float ms = ph * 0.3f * (0.85f + 0.15f * Math.Min(2f, it.MinimapZoom) / 2f);
+                float mx = it.MinimapPosition == MinimapPosition.Left ? scr.X + 8 * s : scr.Right - 8 * s - ms;
+                Vector2 mc = new Vector2(mx + ms * 0.5f, scr.Y + 8 * s + ms * 0.5f);
+                ui.FillCircle(mc, ms * 0.5f + 2 * s, new Vector4(0.3f, 0.55f, 0.95f, 1f));
+                ui.FillCircle(mc, ms * 0.5f - 1 * s, new Vector4(0.25f, 0.42f, 0.22f, 1f));
+                float ang = it.MinimapRotate ? 0f : 0.7f;
+                ui.DrawTextureRotated(null, mc, new Vector2(4 * s, ms * 0.45f), ang, new Vector4(1f, 0.92f, 0.35f, 1f));
+                ui.FillCircle(mc, 3 * s, new Vector4(1f, 0.92f, 0.35f, 1f));
+            }
+            ui.DrawTextShadow(L("set.preview"), new Vector2(scr.Center.X, scr.Bottom + 12 * s), 14 * s, Gui.TextDim, TextAlign.Center, false, 1f);
         }
 
         // ---------------- Audio ----------------
@@ -275,28 +332,42 @@ namespace BirdGame.UI
             }
             y += 32 * s;
             int perCol = (Actions.Length + 1) / 2;
+            float rowStep = Math.Min(33 * s, (c.Bottom + 60 * s - y) / perCol);
             for (int i = 0; i < Actions.Length; i++)
             {
                 string act = Actions[i];
                 float x = c.X + (i / perCol) * (half + 30 * s);
-                float yy = y + (i % perCol) * 33 * s;
+                float yy = y + (i % perCol) * rowStep;
                 ui.DrawTextShadow(L("action." + act), new Vector2(x, yy + 6 * s), 15 * s, Vector4.One, TextAlign.Left, false, 1f);
-                string key; ctl.KeyBindings.TryGetValue(act, out key);
+                string key = _engine.Input.BindingName(act);
                 bool cap = _capturing == act;
                 string label = cap ? L("set.press_key") : KeyName(key);
                 if (_gui.Button(new RectF(x + half - 170 * s, yy, 170 * s, 29 * s), label, cap ? ButtonStyle.Green : ButtonStyle.Blue, _capturing == null || cap, 14))
-                    _capturing = act;
+                { _capturing = act; _captureFrames = 0; }
             }
         }
 
         void HandleKeyCapture()
         {
             if (_capturing == null) return;
+            _captureFrames++;
             var k = _engine.Input.LastKeyPressed;
-            if (k == Key.Unknown) return;
-            if (k == Key.Escape && _capturing != "Pause") { _capturing = null; return; }
+            string name = null;
+            if (k != Key.Unknown)
+            {
+                if (k == Key.Escape && _capturing != "Pause") { _capturing = null; return; }
+                name = k.ToString();
+            }
+            else if (_captureFrames > 2)
+            {
+                // mouse buttons (skip the click that opened the capture)
+                if (_engine.Input.MousePressed(0)) name = "MouseLeft";
+                else if (_engine.Input.MousePressed(1)) name = "MouseRight";
+                else if (_engine.Input.MousePressed(2)) name = "MouseMiddle";
+                if (name == "MouseLeft" && _capturing == "Pause") name = null;
+            }
+            if (name == null) return;
             var binds = S.Controls.KeyBindings;
-            string name = k.ToString();
             // swap with an action that already uses this key
             string old; binds.TryGetValue(_capturing, out old);
             foreach (var a in Actions)
@@ -317,6 +388,9 @@ namespace BirdGame.UI
                 case "ShiftRight": return "R-Shift";
                 case "AltLeft": return "L-Alt";
                 case "Escape": return "Esc";
+                case "MouseLeft": return L("set.mouse_left");
+                case "MouseRight": return L("set.mouse_right");
+                case "MouseMiddle": return L("set.mouse_middle");
                 default: return key.StartsWith("Number") ? key.Substring(6) : key;
             }
         }

@@ -17,7 +17,10 @@ namespace BirdGame.Scenes
         MenuStage _stage;
         Gui _gui;
         int _index;
-        Texture2D[] _abilityIcons = new Texture2D[6];
+        Texture2D[] _abilityIcons = new Texture2D[BirdSpecies.PlayableIds.Length];
+
+        /// <summary>BACK goes to the map selection (Local Mode), the host settings (creating a server) or the server browser (joining).</summary>
+        static string BackScene { get { var n = GameApp.Instance.Net; return n == null ? "mapselect" : n.Host ? "host" : "servers"; } }
         bool _dragging;
 
         public override void Enter()
@@ -56,7 +59,7 @@ namespace BirdGame.Scenes
             if (input.WasPressed(Silk.NET.Input.Key.Left)) Select(_index - 1, true);
             if (input.WasPressed(Silk.NET.Input.Key.Right)) Select(_index + 1, true);
             if (input.WasPressed(Silk.NET.Input.Key.Enter)) Start();
-            if (input.ActionPressed("Pause")) { Engine.Audio.PlayUI("ui/back"); GameApp.Go("local"); }
+            if (input.ActionPressed("Pause")) { Engine.Audio.PlayUI("ui/back"); GameApp.Go(BackScene); }
             // drag the bird to rotate it
             float s = Engine.UI.Scale;
             var drag = new RectF(360 * s, 90 * s, 480 * s, 520 * s);
@@ -89,16 +92,25 @@ namespace BirdGame.Scenes
             // ---- bird list (left) ----
             var list = new RectF(24 * s, 84 * s, 300 * s, 520 * s);
             _gui.Panel(list);
+            // two columns (10 birds)
+            int rows = (BirdSpecies.PlayableIds.Length + 1) / 2;
+            float cellW = (list.W - 28 * s - 10 * s) / 2, cellH = (list.H - 28 * s) / rows - 10 * s;
             for (int i = 0; i < BirdSpecies.PlayableIds.Length; i++)
             {
                 var sp = BirdSpecies.Get(BirdSpecies.PlayableIds[i]);
-                var r = new RectF(list.X + 14 * s, list.Y + 14 * s + i * 82 * s, list.W - 28 * s, 72 * s);
+                int col = i % 2, row = i / 2;
+                var r = new RectF(list.X + 14 * s + col * (cellW + 10 * s), list.Y + 14 * s + row * (cellH + 10 * s), cellW, cellH);
                 bool sel = i == _index;
-                if (sel) ui.FillRoundedRect(r.Inflate(5 * s), 10 * s, new Vector4(1f, 0.85f, 0.3f, 0.85f));
-                if (_gui.Button(r, T(sp.NameKey), sel ? ButtonStyle.Blue : ButtonStyle.Tab, true, 21)) Select(i, true);
-                UiKit.Badge(ui, new Vector2(r.Right - 44 * s, r.Bottom - 13 * s), T("menu.free"), new Vector4(0.2f, 0.7f, 0.25f, 1), s, 11);
-                if (!sp.CanFly) UiKit.Badge(ui, new Vector2(r.X + 50 * s, r.Bottom - 13 * s), T("select.ground"), new Vector4(0.75f, 0.45f, 0.15f, 1), s, 11);
+                if (sel) ui.FillRoundedRect(r.Inflate(4 * s), 10 * s, new Vector4(1f, 0.85f, 0.3f, 0.85f));
+                if (_gui.Button(new RectF(r.X, r.Y, r.W, r.H - 16 * s), T(sp.NameKey), sel ? ButtonStyle.Blue : ButtonStyle.Tab, true, 16)) Select(i, true);
+                bool isNew = Array.IndexOf(BirdSpecies.NewIds, sp.Id) >= 0;
+                UiKit.Badge(ui, new Vector2(r.Right - 30 * s, r.Bottom - 10 * s), isNew ? T("select.new") : T("menu.free"), isNew ? new Vector4(0.85f, 0.3f, 0.6f, 1) : new Vector4(0.2f, 0.7f, 0.25f, 1), s, 10);
+                if (!sp.CanFly) UiKit.Badge(ui, new Vector2(r.X + 36 * s, r.Bottom - 10 * s), T("select.ground"), new Vector4(0.75f, 0.45f, 0.15f, 1), s, 10);
             }
+            var net = GameApp.Instance.Net;
+            if (net != null)
+                ui.DrawTextShadow(net.Host ? Localization.Format("net.hosting_short", net.Server.Name) : Localization.Format("net.joining", net.Address + ":" + net.Port),
+                    new Vector2(W / 2, 62 * s), 15 * s, new Vector4(0.7f, 0.9f, 1f, 1), TextAlign.Center, true, 1f);
 
             // ---- details (right) ----
             var species = BirdSpecies.Get(BirdSpecies.PlayableIds[_index]);
@@ -117,7 +129,8 @@ namespace BirdGame.Scenes
             if (!species.CanFly) ui.DrawTextShadow(T("menu.cannot_fly"), new Vector2(x + w * 0.69f, y + 1 * s), 14 * s, new Vector4(1f, 0.55f, 0.5f, 1), TextAlign.Center, true, 1f);
             y += 27 * s;
             UiKit.StatMeter(ui, new RectF(x, y, w, 22 * s), T("select.stat_stamina"), species.StaminaStat, new Vector4(0.55f, 0.9f, 0.35f, 1), s); y += 27 * s;
-            UiKit.StatMeter(ui, new RectF(x, y, w, 22 * s), T("select.stat_toughness"), species.ToughnessStat, new Vector4(0.95f, 0.35f, 0.35f, 1), s); y += 36 * s;
+            UiKit.StatMeter(ui, new RectF(x, y, w, 22 * s), T("select.stat_toughness"), species.ToughnessStat, new Vector4(0.95f, 0.35f, 0.35f, 1), s); y += 27 * s;
+            UiKit.StatMeter(ui, new RectF(x, y, w, 22 * s), T("select.stat_attack"), species.AttackStat, new Vector4(0.95f, 0.55f, 0.85f, 1), s); y += 34 * s;
 
             // passive
             ui.FillRoundedRect(new RectF(x - 6 * s, y - 4 * s, w + 12 * s, 1.5f * s), 1, new Vector4(1, 1, 1, 0.2f));
@@ -148,7 +161,7 @@ namespace BirdGame.Scenes
             ui.DrawTextShadow(T(species.NameKey), new Vector2(cx, H - 168 * s), 30 * s, Vector4.One, TextAlign.Center, true, 2 * s);
             ui.DrawTextShadow(T("select.drag_hint"), new Vector2(cx, H - 128 * s), 13 * s, Gui.TextDim, TextAlign.Center, false, 1f);
 
-            if (_gui.Button(new RectF(24 * s, H - 84 * s, 220 * s, 60 * s), T("menu.back"), ButtonStyle.Grey)) GameApp.Go("local");
+            if (_gui.Button(new RectF(24 * s, H - 84 * s, 220 * s, 60 * s), T("menu.back"), ButtonStyle.Grey)) GameApp.Go(BackScene);
             if (_gui.Button(new RectF(W - 324 * s, H - 90 * s, 300 * s, 70 * s), T("menu.start"), ButtonStyle.Green, true, 30)) Start();
             _gui.End();
             ui.End();

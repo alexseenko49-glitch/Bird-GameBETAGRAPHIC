@@ -17,7 +17,12 @@ namespace BirdGame.Scenes
         float _windVol;
         float _musicTimer = 8f;
         int _musicTrack;
-        static readonly string[] Ambiences = { "ambience/forest_day", "ambience/forest_night", "ambience/winter_wind", "ambience/plains_day", "ambience/lake_water" };
+        static readonly string[] Ambiences = { "ambience/forest_day", "ambience/forest_night", "ambience/winter_wind", "ambience/plains_day", "ambience/lake_water",
+            "ambience/snowy_forest_day", "ambience/snowy_forest_night", "ambience/blizzard", "ambience/deep_forest_day", "ambience/deep_forest_night" };
+        SoundHandle _lowHealth, _slideLoop;
+        bool _combatMusic;
+        /// <summary>Seconds since the local player was last in a fight (hit, attacked, or targeted by a hostile NPC).</summary>
+        float _sinceCombat = 99f;
 
         void InitAudio()
         {
@@ -29,6 +34,8 @@ namespace BirdGame.Scenes
         {
             foreach (var l in _loops.Values) if (l.Handle.IsValid) Engine.Audio.Stop(l.Handle, 0.8f);
             if (_wind.IsValid) Engine.Audio.Stop(_wind, 0.5f);
+            if (_lowHealth.IsValid) Engine.Audio.Stop(_lowHealth, 0.3f);
+            if (_slideLoop.IsValid) Engine.Audio.Stop(_slideLoop, 0.2f);
             Engine.Audio.StopMusic(1f);
         }
 
@@ -51,6 +58,9 @@ namespace BirdGame.Scenes
             {
                 case Region.Forest: _loops["ambience/forest_day"].Target = 1f - night; _loops["ambience/forest_night"].Target = night; break;
                 case Region.Winter: _loops["ambience/winter_wind"].Target = 0.9f; _loops["ambience/forest_night"].Target = night * 0.3f; break;
+                case Region.SnowyForest: _loops["ambience/snowy_forest_day"].Target = 1f - night; _loops["ambience/snowy_forest_night"].Target = night; break;
+                case Region.SnowyPlains: _loops["ambience/blizzard"].Target = 0.85f; _loops["ambience/snowy_forest_night"].Target = night * 0.4f; break;
+                case Region.DeepForest: _loops["ambience/deep_forest_day"].Target = 1f - night; _loops["ambience/deep_forest_night"].Target = night; break;
                 default: _loops["ambience/plains_day"].Target = 1f - night; _loops["ambience/forest_night"].Target = night * 0.8f; break;
             }
             _loops["ambience/winter_wind"].Target = Math.Max(_loops["ambience/winter_wind"].Target, highWind * 0.8f);
@@ -87,13 +97,33 @@ namespace BirdGame.Scenes
                 else { audio.SetVolume(_wind, _windVol); audio.SetPitch(_wind, 0.8f + Math.Min(speed, 45f) / 60f); }
             }
 
-            // music: tracks with quiet gaps in between
-            _musicTimer -= dt;
-            if (_musicTimer <= 0)
+            // low health heartbeat loop
+            bool low = !_player.Stats.IsDead && _player.Stats.Hp < _player.Stats.MaxHp * 0.25f;
+            if (low && !_lowHealth.IsValid) _lowHealth = audio.Play("sfx/low_health", AudioBus.Effects, 0.5f, 1f, 0f, true);
+            if (!low && _lowHealth.IsValid) { audio.Stop(_lowHealth, 0.6f); _lowHealth = default(SoundHandle); }
+            // penguin belly slide loop
+            bool sliding = _player.Sliding;
+            if (sliding && !_slideLoop.IsValid) _slideLoop = audio.Play("sfx/slide_loop", AudioBus.Effects, 0.6f, 1f, 0f, true);
+            if (!sliding && _slideLoop.IsValid) { audio.Stop(_slideLoop, 0.25f); _slideLoop = default(SoundHandle); }
+
+            // combat music crossfades in during fights, the map playlist resumes afterwards
+            _sinceCombat += dt;
+            bool fighting = _sinceCombat < 7f;
+            if (fighting && !_combatMusic) { _combatMusic = true; audio.PlayMusic("music/combat", 2f, true, 0.75f); }
+            else if (!fighting && _combatMusic) { _combatMusic = false; audio.StopMusic(4f); _musicTimer = 25f; }
+
+            // map music: tracks with quiet gaps in between
+            if (!_combatMusic)
             {
-                _musicTrack = _musicTrack % 3 + 1;
-                audio.PlayMusic("music/forest_valley_" + _musicTrack, 4f, false, 0.8f);
-                _musicTimer = 240f + (float)new Random().NextDouble() * 120f;
+                _musicTimer -= dt;
+                if (_musicTimer <= 0)
+                {
+                    string prefix = _mapInfo != null && _mapInfo.MusicPrefix != null ? _mapInfo.MusicPrefix : "music/forest_valley_";
+                    int tracks = prefix.Contains("forest_valley") ? 3 : 2;
+                    _musicTrack = _musicTrack % tracks + 1;
+                    audio.PlayMusic(prefix + _musicTrack, 4f, false, 0.8f);
+                    _musicTimer = 240f + (float)new Random().NextDouble() * 120f;
+                }
             }
         }
 
@@ -102,8 +132,9 @@ namespace BirdGame.Scenes
             var parts = Engine.Renderer.Particles;
             var c = _cam.Position;
             float night = _clock.NightFactor;
-            if (_region == Region.Winter) parts.SetAmbient(AmbientEffect.Snowfall, 0.8f, c);
-            else if (_region == Region.Forest) parts.SetAmbient(night > 0.6f ? AmbientEffect.Fireflies : AmbientEffect.FallingLeaves, night > 0.6f ? 0.7f : 0.5f, c);
+            if (_region == Region.Winter || _region == Region.SnowyForest) parts.SetAmbient(AmbientEffect.Snowfall, _region == Region.SnowyForest ? 0.6f : 0.8f, c);
+            else if (_region == Region.SnowyPlains) parts.SetAmbient(AmbientEffect.Snowfall, 1f, c);
+            else if (_region == Region.Forest || _region == Region.DeepForest) parts.SetAmbient(night > 0.6f ? AmbientEffect.Fireflies : AmbientEffect.FallingLeaves, night > 0.6f ? 0.7f : 0.5f, c);
             else parts.SetAmbient(night > 0.6f ? AmbientEffect.Fireflies : AmbientEffect.Pollen, 0.4f, c);
         }
     }

@@ -78,6 +78,14 @@ namespace BirdGame.Net
 
         public void PostSystem(string text, double time) { Add(new ChatMessage { Sender = null, Text = text, Time = time, System = true }); }
 
+        /// <summary>Adds a message that arrived over the network (multiplayer chat log).</summary>
+        public void Receive(ChatMessage m)
+        {
+            if (m == null || string.IsNullOrEmpty(m.Text)) return;
+            if (m.Text.Length > MaxLength) m.Text = m.Text.Substring(0, MaxLength);
+            Add(m);
+        }
+
         void Add(ChatMessage m)
         {
             _messages.Add(m);

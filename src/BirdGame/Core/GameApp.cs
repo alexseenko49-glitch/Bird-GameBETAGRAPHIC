@@ -2,7 +2,9 @@ using System;
 using BirdEngine.Core;
 using BirdGame.Common;
 using BirdGame.Gameplay;
+using BirdGame.Net;
 using BirdGame.Scenes;
+using BirdGame.World;
 
 namespace BirdGame.Core
 {
@@ -17,6 +19,10 @@ namespace BirdGame.Core
         public GameSettings Settings { get { return Engine.Settings; } }
         /// <summary>Bird chosen on the selection screen.</summary>
         public string SelectedBird = "parrot";
+        /// <summary>Map chosen on the map selection screen (MapCatalog id).</summary>
+        public string SelectedMap = "forest_valley";
+        /// <summary>Multiplayer plan for the next GameScene (null = Local Mode). Set by the host screen / server browser / --set mp=...</summary>
+        public NetLaunch Net;
         int _shotIndex;
         double _startTime;
         bool _firstScene = true;
@@ -26,6 +32,20 @@ namespace BirdGame.Core
             Instance = this; Engine = engine; Args = args;
             Profile = PlayerProfile.Load();
             SelectedBird = BirdSpecies.Exists(args.Bird) ? args.Bird.ToLowerInvariant() : (BirdSpecies.Exists(Profile.LastBird) ? Profile.LastBird : "parrot");
+            string map = args.Get("map");
+            if (map != null && MapCatalog.Exists(map)) SelectedMap = map;
+            Net = NetLaunch.FromArgs(args, engine.Settings.Multiplayer, SelectedMap);
+        }
+
+        /// <summary>Local player name for multiplayer (settings → profile-free fallback).</summary>
+        public string PlayerName
+        {
+            get
+            {
+                string n = Args.Get("mpname");
+                if (string.IsNullOrEmpty(n)) n = Settings.Multiplayer.PlayerName;
+                return NetProtocol.CleanName(n, NetProtocol.MaxNameLength, "Bird" + (Environment.TickCount % 900 + 100));
+            }
         }
 
         public void OnLoaded()
@@ -35,16 +55,20 @@ namespace BirdGame.Core
         }
 
         /// <summary>
-        /// Scene factory. Names: menu, local (LOCAL MODE), select (bird selection), game (new game with SelectedBird),
-        /// continue (load save slot 1), shop, settings.
+        /// Scene factory. Names: menu, local (LOCAL MODE), mapselect (map selection → bird selection), select (bird selection),
+        /// game (new game with SelectedBird / SelectedMap, or the multiplayer plan in Net), continue (load save slot 1), shop, settings,
+        /// servers (server browser), host (create-server settings; reached from MapSelectScene("host")).
         /// </summary>
         public Scene CreateScene(string name)
         {
             bool first = _firstScene; _firstScene = false;
             switch ((name ?? "").ToLowerInvariant())
             {
-                case "local": return new LocalModeScene();
+                case "local": Net = null; return new LocalModeScene();
                 case "select": return new BirdSelectScene();
+                case "mapselect": Net = null; return CreateMapSelect("select");
+                case "servers": Net = null; return new ServerBrowserScene();
+                case "host": return new HostSetupScene();
                 case "game":
                     {
                         // automation: --scene game --set continue=1 loads the save slot
@@ -74,6 +98,19 @@ namespace BirdGame.Core
         }
 
         public static bool MainMenuAvailable { get { return true; } }
+
+        /// <summary>Graphics agent's MapSelectScene(nextScene) (created by reflection so the build does not depend on it).
+        /// Falls back to the next scene with the current SelectedMap.</summary>
+        public Scene CreateMapSelect(string next)
+        {
+            try
+            {
+                var t = typeof(GameApp).Assembly.GetType("BirdGame.Scenes.MapSelectScene");
+                if (t != null) return (Scene)Activator.CreateInstance(t, next);
+            }
+            catch (Exception ex) { Log.Error("MapSelectScene failed to construct", ex); }
+            return next == "host" ? (Scene)new HostSetupScene() : new BirdSelectScene();
+        }
 
         /// <summary>Switch to a scene by name (see CreateScene). Usable from any scene, e.g. the main menu: GameApp.Go("local").</summary>
         public void GoTo(string name) { Engine.SetScene(CreateScene(name)); }

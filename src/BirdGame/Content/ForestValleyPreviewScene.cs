@@ -18,7 +18,7 @@ namespace BirdGame.Content
     /// </summary>
     public sealed class ForestValleyPreviewScene : Scene
     {
-        ForestValley _valley;
+        GameWorld _valley;
         float _far;
         readonly Camera _cam = new Camera();
         readonly Lighting _light = new Lighting();
@@ -33,12 +33,12 @@ namespace BirdGame.Content
         {
             var args = GameArgs.Current;
             var sw = Stopwatch.StartNew();
-            _valley = new ForestValley((int)args.GetFloat("seed", 1337));
+            _valley = MapCatalog.Create(args.Get("map", MapCatalog.DefaultMapId), (int)args.GetFloat("seed", -1));
             _genMs = sw.Elapsed.TotalMilliseconds;
             sw.Restart();
             _valley.LoadGraphics(Engine);
             _gpuMs = sw.Elapsed.TotalMilliseconds;
-            BirdGame.Common.Log.Info(string.Format("ForestValley: generate {0:0} ms, LoadGraphics {1:0} ms, {2} perches, {3} nests, {4} lakes, {5} resource spawns",
+            BirdGame.Common.Log.Info(string.Format(_valley.MapId + ": generate {0:0} ms, LoadGraphics {1:0} ms, {2} perches, {3} nests, {4} lakes, {5} resource spawns",
                 _genMs, _gpuMs, _valley.Perches.Count, _valley.Nests.Count, _valley.Lakes.Count, _valley.ResourceSpawns.Count));
             _light.TimeOfDay = args.GetFloat("time", 0.42f);
             string view = args.Get("view", "overview");
@@ -57,6 +57,9 @@ namespace BirdGame.Content
             if (view == "overview" || args.Has("fog")) { _light.FogDensity = args.GetFloat("fog", 0.0004f); _light.FogHeightDensity = _light.FogDensity * 0.5f; }
             if (args.Has("cam")) _pos = ParseV(args.Get("cam"), _pos);
             if (args.Has("look")) look = ParseV(args.Get("look"), look);
+            // camg/lookg = "x,h,z" with h above the terrain (map-independent views)
+            if (args.Has("camg")) { _pos = ParseV(args.Get("camg"), _pos); _pos.Y += _valley.GetHeight(_pos.X, _pos.Z); }
+            if (args.Has("lookg")) { look = ParseV(args.Get("lookg"), look); look.Y += _valley.GetHeight(look.X, look.Z); }
             Vector3 d = Vector3.Normalize(look - _pos);
             _yaw = F.Atan2(d.X, d.Z); _pitch = (float)Math.Asin(d.Y);
             _birdMat = BirdMaterials.Create(Engine);

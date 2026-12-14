@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using BirdEngine.Core;
 using BirdGame.Common;
@@ -16,10 +17,11 @@ namespace ModelPreview
         static void WorldHash(string map)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            var w = new BirdGame.World.ForestValley(1337);
+            var w = BirdGame.World.MapCatalog.Create(map);
             Console.WriteLine("ctor ms " + sw.ElapsedMilliseconds);
-            for (float z = -400; z <= 400; z += 7.3f)
-                for (float x = -600; x <= 600; x += 7.3f)
+            float hx = w.HalfSizeX, hz = w.HalfSizeZ;
+            for (float z = -hz; z <= hz; z += 7.3f)
+                for (float x = -hx; x <= hx; x += 7.3f)
                 {
                     H(w.GetHeight(x, z)); H((float)w.GetRegion(x, z)); H(w.GetSnowAmount(x, z)); H(w.GetNormal(x, z));
                     float wh; bool fr; H(w.GetWater(x, z, out wh, out fr) ? wh + (fr ? 1000 : 0) : -1);
@@ -31,10 +33,35 @@ namespace ModelPreview
             foreach (var r in w.Lakes) { H(r.Center); H(r.Radius); H(r.WaterHeight); H(r.Frozen ? 1 : 0); }
             H(w.PlayerSpawn);
             Console.WriteLine(string.Format("{0} hash {1:X16} spawns {2} perches {3} nests {4} lakes {5}", map, _h, w.ResourceSpawns.Count, w.Perches.Count, w.Nests.Count, w.Lakes.Count));
+            sw.Restart();
+            var mm = w.BuildMinimap(512);
+            Console.WriteLine("minimap ms " + sw.ElapsedMilliseconds);
+            // dump as PPM (row Size-1 = north at the top)
+            using (var f = System.IO.File.Create(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "minimap_" + map + ".ppm")))
+            {
+                var hdr = System.Text.Encoding.ASCII.GetBytes("P6 " + mm.Size + " " + mm.Size + " 255\n");
+                f.Write(hdr, 0, hdr.Length);
+                for (int r = mm.Size - 1; r >= 0; r--)
+                    for (int c = 0; c < mm.Size; c++) { int i = (r * mm.Size + c) * 4; f.WriteByte(mm.Rgba[i]); f.WriteByte(mm.Rgba[i + 1]); f.WriteByte(mm.Rgba[i + 2]); }
+            }
+            var counts = new System.Collections.Generic.Dictionary<BirdGame.World.Region, int>();
+            for (float z = -hz; z <= hz; z += 10f) for (float x = -hx; x <= hx; x += 10f) { var g = w.GetRegion(x, z); int n; counts.TryGetValue(g, out n); counts[g] = n + 1; }
+            foreach (var kv in counts) Console.WriteLine("  region " + kv.Key + " " + kv.Value);
+            Console.WriteLine("  spawn " + w.PlayerSpawn);
+        }
+
+        static void BirdTris()
+        {
+            foreach (var id in BirdGame.Content.Models.BirdModels.Playable.Concat(BirdGame.Content.Models.BirdModels.Npc))
+                Console.WriteLine(string.Format("{0,-13} lod0 {1,6} ultra {2,6} lod1 {3,5}", id,
+                    BirdGame.Content.Models.BirdModels.Build(id, null, 0).TriangleCount,
+                    BirdGame.Content.Models.BirdModels.Build(id, null, -1).TriangleCount,
+                    BirdGame.Content.Models.BirdModels.Build(id, null, 1).TriangleCount));
         }
 
         public static int Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "--birdtris") { BirdTris(); return 0; }
             if (args.Length > 0 && args[0] == "--worldhash") { WorldHash(args.Length > 1 ? args[1] : "forest_valley"); return 0; }
             var a = GameArgs.Parse(args);
             GameArgs.Current = a;

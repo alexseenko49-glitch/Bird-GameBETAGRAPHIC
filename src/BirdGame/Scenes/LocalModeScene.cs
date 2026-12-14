@@ -80,7 +80,7 @@ namespace BirdGame.Scenes
             // NEW GAME
             if (_gui.Button(new RectF(x, y, bw, 58 * s), T("menu.new_game")))
             {
-                if (_save != null) _confirmNew = true; else GameApp.Go("select");
+                if (_save != null) _confirmNew = true; else GameApp.Go("mapselect");
             }
             y += 74 * s;
             if (_asMainMenu)
@@ -106,7 +106,7 @@ namespace BirdGame.Scenes
                 var d = RectF.Centered(new Vector2(W / 2, H / 2), 520 * s, 220 * s);
                 _gui.Panel(d, T("menu.new_game"));
                 UiKit.Paragraph(ui, T("local.overwrite_warning"), new Vector2(d.X + 26 * s, d.Y + 62 * s), 17 * s, d.W - 52 * s, Vector4.One);
-                if (_gui.Button(new RectF(d.X + 26 * s, d.Bottom - 70 * s, 220 * s, 50 * s), T("menu.ok"), ButtonStyle.Green)) { _confirmNew = false; GameApp.Go("select"); }
+                if (_gui.Button(new RectF(d.X + 26 * s, d.Bottom - 70 * s, 220 * s, 50 * s), T("menu.ok"), ButtonStyle.Green)) { _confirmNew = false; GameApp.Go("mapselect"); }
                 if (_gui.Button(new RectF(d.Right - 246 * s, d.Bottom - 70 * s, 220 * s, 50 * s), T("menu.cancel"), ButtonStyle.Grey)) _confirmNew = false;
             }
             UiKit.Footer(ui, W, H, s);

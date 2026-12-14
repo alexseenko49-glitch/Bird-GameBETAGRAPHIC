@@ -361,9 +361,16 @@ class Song:
         mix = widen(mix, 1.1)
         if self.loop_bars:
             L = secs(self.loop_bars * 4 * self.spb)
-            mix = mix[L:2 * L]          # 2nd cycle: reverb/delay tails of the end already flow into the start
-            mix = normalize_lufs(mix, target_lufs, peak_db=-1.3)
-            return limiter(mix, -1.3)
+            # normalise/limit the whole render first so the limiter's gain is continuous across the cut,
+            # then take the 2nd cycle: reverb/delay tails of the end already flow into the start
+            mix = limiter(normalize_lufs(mix[:2 * L], target_lufs, peak_db=-1.3), -1.3)
+            mix = mix[L:2 * L].copy()
+            # remove any residual step at the wrap point (end -> start) with a 2 ms split ramp
+            step = mix[0] - (2 * mix[-1] - mix[-2])
+            r = np.linspace(0.0, 1.0, 88)[:, None]
+            mix[-88:] += step * 0.5 * r
+            mix[:88] -= step * 0.5 * r[::-1]
+            return mix
         mix = normalize_lufs(mix, target_lufs, peak_db=-1.3)
         mix = limiter(mix, -1.3)
         e = np.abs(mix).max(axis=1)

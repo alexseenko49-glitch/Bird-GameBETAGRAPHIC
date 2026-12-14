@@ -1,0 +1,193 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using BirdEngine.Core;
+using BirdEngine.UI;
+using BirdGame.Common;
+using BirdGame.Core;
+using BirdGame.Gameplay;
+using BirdGame.Net;
+using BirdGame.Rendering;
+using BirdGame.UI;
+using BirdGame.World;
+
+namespace BirdGame.Scenes
+{
+    /// <summary>
+    /// MULTIPLAYER: LAN server list (UDP discovery, refresh, ping), Direct connect (IP[:port]) and Create Server.
+    /// If no server is found the screen offers to create one. Joining → bird selection → gameplay (GameScene connects).
+    /// </summary>
+    public sealed class ServerBrowserScene : Scene
+    {
+        Gui _gui;
+        MenuStage _stage;
+        LanDiscovery _lan;
+        List<ServerInfo> _servers = new List<ServerInfo>();
+        int _selected = -1;
+        float _sinceRefresh, _autoRefresh;
+        string _name = "", _direct = "", _error;
+
+        static string T(string k) { return Localization.T(k); }
+
+        public override void Enter()
+        {
+            _gui = new Gui(Engine.UI, Engine.Input, Engine.Audio);
+            _stage = new MenuStage(Engine) { ScreenOffset = 0.95f };
+            var app = GameApp.Instance;
+            _stage.SetBird(app.SelectedBird, ShopService.AppearanceFor(app.Profile, app.SelectedBird));
+            var ms = Engine.Settings.Multiplayer;
+            _name = app.PlayerName;
+            _direct = app.Args.Get("direct", ms.LastDirectAddress ?? "");
+            Engine.Input.CursorLocked = false;
+            Engine.Audio.PlayMusic("music/multiplayer", 2f);
+            _lan = new LanDiscovery(app.Args.Has("discoveryport") ? (int)app.Args.GetFloat("discoveryport", NetProtocol.DiscoveryPort) : NetProtocol.DiscoveryPort);
+            Refresh();
+        }
+
+        public override void Exit()
+        {
+            if (_lan != null) _lan.Dispose();
+            if (_stage != null) _stage.Dispose();
+            SaveName();
+        }
+
+        void SaveName()
+        {
+            var ms = Engine.Settings.Multiplayer;
+            string clean = NetProtocol.CleanName(_name, NetProtocol.MaxNameLength, "");
+            if (clean.Length > 0 && clean != ms.PlayerName) { ms.PlayerName = clean; GameApp.Instance.SaveSettings(); }
+        }
+
+        void Refresh()
+        {
+            _lan.Refresh();
+            _sinceRefresh = 0; _autoRefresh = 6f; _error = null;
+            Engine.Audio.PlayUI("ui/click");
+        }
+
+        public override void OnTextInput(char c)
+        {
+            if (_gui.FocusedTextField == "name") _name = Gui.AppendChar(_name, c, NetProtocol.MaxNameLength);
+            else if (_gui.FocusedTextField == "direct") _direct = Gui.AppendChar(_direct, c, 64);
+        }
+
+        public override void Update(float dt)
+        {
+            _stage.Update(dt);
+            _sinceRefresh += dt;
+            _autoRefresh -= dt;
+            if (_autoRefresh <= 0) { _lan.Refresh(); _autoRefresh = 6f; _sinceRefresh = 0; }
+            var list = _lan.Servers;
+            if (list.Count > _servers.Count) Engine.Audio.PlayUI("ui/server_found");
+            // keep the selection on the same server across refreshes
+            string selKey = _selected >= 0 && _selected < _servers.Count ? _servers[_selected].Endpoint : null;
+            if (list.Count > 0 || _sinceRefresh > 1.5f) _servers = list;
+            _selected = selKey == null ? -1 : _servers.FindIndex(x => x.Endpoint == selKey);
+            if (Engine.Input.ActionPressed("Pause") && _gui.FocusedTextField == null) { Engine.Audio.PlayUI("ui/back"); GameApp.Go("menu"); }
+        }
+
+        void Join(string host, int port)
+        {
+            SaveName();
+            GameApp.Instance.Net = NetLaunch.Join(host, port);
+            GameApp.Go("select");
+        }
+
+        void CreateServer()
+        {
+            SaveName();
+            var app = GameApp.Instance;
+            app.Net = null;
+            Engine.SetScene(app.CreateMapSelect("host"));
+        }
+
+        public override void Render(float dt)
+        {
+            _stage.Render();
+            var ui = Engine.UI;
+            float s = ui.Scale, W = Engine.Width, H = Engine.Height;
+            ui.Begin(Engine.Width, Engine.Height);
+            _gui.Begin(dt);
+            UiKit.Title(ui, T("net.title"), W, s);
+
+            // ---- player name ----
+            var top = new RectF(40 * s, 84 * s, 760 * s, 64 * s);
+            ui.DrawTextShadow(T("net.your_name"), new Vector2(top.X, top.Y + 4 * s), 15 * s, Gui.TextDim, TextAlign.Left, true, 1f);
+            _gui.TextField(new RectF(top.X + 150 * s, top.Y, 300 * s, 36 * s), "name", ref _name, T("net.name_placeholder"));
+
+            // ---- server list ----
+            var panel = new RectF(40 * s, 136 * s, 760 * s, 400 * s);
+            _gui.Panel(panel, T("net.lan_servers"));
+            float y = panel.Y + 58 * s;
+            float rowH = 54 * s;
+            // header
+            ui.DrawText(T("net.col_server"), new Vector2(panel.X + 24 * s, y), 13 * s, Gui.TextDim, TextAlign.Left, true);
+            ui.DrawText(T("net.col_map"), new Vector2(panel.X + 330 * s, y), 13 * s, Gui.TextDim, TextAlign.Left, true);
+            ui.DrawText(T("net.col_players"), new Vector2(panel.X + 520 * s, y), 13 * s, Gui.TextDim, TextAlign.Center, true);
+            ui.DrawText(T("net.col_ping"), new Vector2(panel.Right - 40 * s, y), 13 * s, Gui.TextDim, TextAlign.Right, true);
+            y += 22 * s;
+            if (_servers.Count == 0)
+            {
+                bool searching = _sinceRefresh < 1.5f;
+                string msg = searching ? T("net.searching") + new string('.', 1 + (int)(_sinceRefresh * 3) % 3) : T("net.no_servers");
+                ui.DrawTextShadow(msg, new Vector2(panel.Center.X, y + 60 * s), 20 * s, Vector4.One, TextAlign.Center, true, 1.5f * s);
+                if (!searching)
+                {
+                    ui.DrawTextShadow(T("net.no_servers_hint"), new Vector2(panel.Center.X, y + 94 * s), 14 * s, Gui.TextDim, TextAlign.Center, false, 1f);
+                    if (_gui.Button(RectF.Centered(new Vector2(panel.Center.X, y + 170 * s), 360 * s, 60 * s), T("net.create_own"), ButtonStyle.Green, true, 20)) CreateServer();
+                }
+            }
+            ui.PushClip(new RectF(panel.X, y, panel.W, panel.Bottom - y - 8 * s));
+            for (int i = 0; i < _servers.Count; i++)
+            {
+                var sv = _servers[i];
+                var r = new RectF(panel.X + 14 * s, y + i * (rowH + 6 * s), panel.W - 28 * s, rowH);
+                bool sel = i == _selected;
+                if (_gui.Button(r, "", sel ? ButtonStyle.Blue : ButtonStyle.Tab)) { _selected = i; }
+                var map = MapCatalog.Get(sv.MapId);
+                var textCol = sv.Compatible ? Vector4.One : new Vector4(0.7f, 0.7f, 0.7f, 1);
+                ui.DrawTextShadow(sv.Name, new Vector2(r.X + 12 * s, r.Y + 6 * s), 18 * s, textCol, TextAlign.Left, true, 1f);
+                string sub = (sv.HostName != "" ? "★ " + sv.HostName + "  •  " : "") + sv.Endpoint + (sv.Pvp ? "  •  " + T("net.pvp_on") : "  •  " + T("net.pvp_off"));
+                if (!sv.Compatible) sub = T("net.incompatible") + "  •  " + sub;
+                ui.DrawText(sub, new Vector2(r.X + 12 * s, r.Y + 30 * s), 12 * s, Gui.TextDim, TextAlign.Left, false);
+                ui.DrawText(map != null ? T(map.NameKey) : sv.MapId, new Vector2(panel.X + 330 * s, r.Y + 16 * s), 15 * s, textCol, TextAlign.Left, false);
+                ui.DrawText(sv.Players + " / " + sv.MaxPlayers, new Vector2(panel.X + 520 * s, r.Y + 16 * s), 16 * s, sv.Full ? new Vector4(1f, 0.5f, 0.4f, 1) : textCol, TextAlign.Center, true);
+                var pc = sv.PingMs < 60 ? new Vector4(0.4f, 1f, 0.45f, 1) : sv.PingMs < 150 ? new Vector4(1f, 0.85f, 0.3f, 1) : new Vector4(1f, 0.4f, 0.35f, 1);
+                ui.DrawText(sv.PingMs + " ms", new Vector2(r.Right - 26 * s, r.Y + 16 * s), 15 * s, pc, TextAlign.Right, true);
+            }
+            ui.PopClip();
+
+            // ---- buttons under the list ----
+            float by = panel.Bottom + 14 * s;
+            if (_gui.Button(new RectF(panel.X, by, 180 * s, 54 * s), T("net.refresh"))) Refresh();
+            bool canJoin = _selected >= 0 && _selected < _servers.Count && _servers[_selected].Compatible && !_servers[_selected].Full;
+            if (_gui.Button(new RectF(panel.X + 196 * s, by, 220 * s, 54 * s), T("net.join"), ButtonStyle.Green, canJoin, 22))
+                Join(_servers[_selected].Address, _servers[_selected].Port);
+            if (_gui.Button(new RectF(panel.Right - 280 * s, by, 280 * s, 54 * s), T("net.create_server"), ButtonStyle.Blue, true, 19)) CreateServer();
+
+            // ---- direct connect ----
+            var dc = new RectF(40 * s, by + 70 * s, 760 * s, 48 * s);
+            ui.DrawTextShadow(T("net.direct"), new Vector2(dc.X, dc.Y + 10 * s), 15 * s, Vector4.One, TextAlign.Left, true, 1f);
+            bool enter = _gui.TextField(new RectF(dc.X + 170 * s, dc.Y, 360 * s, 38 * s), "direct", ref _direct, "192.168.1.20:" + NetProtocol.DefaultPort);
+            if (_gui.Button(new RectF(dc.X + 544 * s, dc.Y - 4 * s, 216 * s, 46 * s), T("net.connect"), ButtonStyle.Green, _direct.Trim().Length > 0) || (enter && _direct.Trim().Length > 0))
+            {
+                string host; int port;
+                if (GameClient.ParseAddress(_direct, out host, out port))
+                {
+                    Engine.Settings.Multiplayer.LastDirectAddress = _direct.Trim();
+                    GameApp.Instance.SaveSettings();
+                    Join(host, port);
+                }
+                else { _error = T("net.bad_address"); Engine.Audio.PlayUI("ui/error"); }
+            }
+            ui.DrawText(T("net.direct_hint"), new Vector2(dc.X, dc.Y + 44 * s), 12 * s, Gui.TextDim, TextAlign.Left, false);
+            if (_error != null) ui.DrawTextShadow(_error, new Vector2(dc.X + 544 * s, dc.Y + 46 * s), 13 * s, new Vector4(1f, 0.5f, 0.4f, 1), TextAlign.Left, true, 1f);
+            if (_lan.Error != null) ui.DrawText(T("net.lan_error") + " " + _lan.Error, new Vector2(panel.X + 14 * s, panel.Bottom - 22 * s), 12 * s, new Vector4(1f, 0.6f, 0.5f, 1), TextAlign.Left, false);
+
+            if (_gui.Button(new RectF(24 * s, H - 84 * s, 220 * s, 60 * s), T("menu.back"), ButtonStyle.Grey)) GameApp.Go("menu");
+            ui.DrawText(T("net.voice_local"), new Vector2(W - 24 * s, H - 30 * s), 12 * s, Gui.TextDim, TextAlign.Right, false);
+            _gui.End();
+            ui.End();
+        }
+    }
+}
