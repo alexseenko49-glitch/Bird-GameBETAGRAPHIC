@@ -61,6 +61,16 @@ Texture quality changes apply to textures loaded afterwards (AssetManager caps s
 
 (llvmpipe is CPU-only; real GPUs are 1-2 orders of magnitude faster. Ratios are what matter: Low is ~3x cheaper than Medium, ~10x cheaper than Ultra.)
 
+### Measured 0.2 (llvmpipe, 1280x720, menu with the real ForestValley, UI hidden)
+
+| Preset | ms/frame | draw calls (shadow) | triangles | note |
+|---|---|---|---|---|
+| Low | ~80 | 148 (0) | 183k | direct path |
+| Medium | ~325 | 338 (163) | 531k | HDR + FXAA, 1x1024 |
+| High | ~434 | 504 (278) | 1218k | HDR + FXAA, 2x2048 |
+| Ultra | ~1510 | 759 (481) | 2183k | MSAA 4x, 3x2048 |
+| Super | ~2015 | 1042 (718) | 2930k | MSAA 4x, SSAO + shafts, 4x3072 |
+
 ### Super preset notes (0.2 BETA FULL)
 - SSAO: 12-tap alchemy-style AO from the resolved depth (normals reconstructed from depth), half resolution, 4-tap blur,
   faded out beyond 60-140 m; multiplied into the HDR colour before tone mapping (`Lighting.AOStrength`).
