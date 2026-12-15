@@ -127,7 +127,8 @@ namespace BirdGame.Tests
             Assert.Equal(AbilityKind.VampireDrain, h.SecondAbility);
             Assert.True(h.HitRadius < h.Radius * 0.6f);
             var ph = BirdSpecies.Get("phoenix");
-            foreach (var id in BirdSpecies.PlayableIds) if (id != "phoenix") Assert.True(ph.MaxHp >= BirdSpecies.Get(id).MaxHp - 5f);
+            foreach (var id in BirdSpecies.PlayableIds) if (id != "phoenix" && id != "ostrich") Assert.True(ph.MaxHp >= BirdSpecies.Get(id).MaxHp, id);
+            foreach (var id in BirdSpecies.PlayableIds) if (id != "phoenix") Assert.True(ph.Combat.Damage >= BirdSpecies.Get(id).Combat.Damage, id);
         }
 
         [Fact]

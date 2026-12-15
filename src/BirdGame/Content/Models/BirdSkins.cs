@@ -354,7 +354,8 @@ namespace BirdGame.Content.Models
             try { var eng = BirdEngine.Core.Engine.Instance; hasTex = eng != null && eng.Assets != null && eng.Assets.Exists(tex); }
             catch (Exception) { hasTex = false; }
             model.SkinTexture = hasTex ? tex : null;
-            if (hasTex) Neutralize(model, TextureMix);
+            // New Year skins keep more of their palette (penguin/eagle identity) and take the candy pattern on top
+            if (hasTex) Neutralize(model, id.EndsWith("_newyear") ? 0.3f : TextureMix);
             var a = model.Anchors;
             int head = model.IndexOf("head"), neck = model.IndexOf("neck"), body = model.IndexOf("body");
             if (a == null || head < 0) return;

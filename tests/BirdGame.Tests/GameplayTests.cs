@@ -40,9 +40,11 @@ namespace BirdGame.Tests
     public class BirdStatsTests
     {
         [Fact]
-        public void AllTenBirdsExistAndAreFree()
+        public void AllSixteenBirdsExistWithTheirStrings()
         {
-            Assert.Equal(new[] { "parrot", "hummingbird", "eagle", "raven", "ostrich", "pigeon", "falcon", "snowy_owl", "penguin", "toucan" }, BirdSpecies.PlayableIds);
+            Assert.Equal(16, BirdSpecies.PlayableIds.Length);
+            foreach (var id in new[] { "parrot", "hummingbird", "eagle", "raven", "ostrich", "pigeon", "falcon", "snowy_owl", "penguin", "toucan", "crow", "flamingo", "bullfinch", "woodpecker", "kiwi", "phoenix" })
+                Assert.Contains(id, BirdSpecies.PlayableIds);
             foreach (var b in BirdSpecies.All)
             {
                 Assert.True(b.MaxHp > 0 && b.MaxStamina > 0 && b.WalkSpeed > 0 && b.SprintSpeed > b.WalkSpeed);
@@ -59,7 +61,7 @@ namespace BirdGame.Tests
             var o = BirdSpecies.Get("ostrich");
             Assert.False(o.CanFly);
             Assert.Equal(0f, o.FlightStat);
-            foreach (var b in BirdSpecies.All) if (b.Id != "ostrich") { Assert.Equal(b.Id != "penguin", b.CanFly); Assert.True(o.SprintSpeed > b.SprintSpeed); Assert.True(o.MaxHp > b.MaxHp); }
+            foreach (var b in BirdSpecies.All) if (b.Id != "ostrich") { Assert.Equal(b.Id != "penguin" && b.Id != "kiwi", b.CanFly); Assert.True(o.SprintSpeed > b.SprintSpeed); Assert.True(o.MaxHp > b.MaxHp); }
             var c = new PlayerController(o, new FlatWorld(), Vector3.Zero);
             c.Update(0.016f, new PlayerInput { FlyPressed = true, FlyHeld = true });
             Assert.False(c.Airborne);
@@ -267,8 +269,9 @@ namespace BirdGame.Tests
             int c = 0, a = 0;
             foreach (var it in ShopCatalog.Items)
             {
-                if (it.Category == ShopCategory.FeatherColor) c++; else a++;
                 Assert.True(Localization.HasKey(it.NameKey), it.NameKey);
+                if (it.Category == ShopCategory.Skin) { Assert.False(it.Buyable); Assert.True(BirdSpecies.Exists(it.Bird)); continue; } // 0.3: skins come from cases
+                if (it.Category == ShopCategory.FeatherColor) c++; else a++;
                 Assert.True(it.Price > 0);
             }
             Assert.Equal(8, c); Assert.Equal(8, a);

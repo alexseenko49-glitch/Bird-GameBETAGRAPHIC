@@ -204,9 +204,9 @@ namespace BirdGame.Tests
             Assert.True(penguin.SwimSpeed > penguin.WalkSpeed * 3f);
             Assert.True(penguin.ColdResistance >= 0.9f);
             var owl = BirdSpecies.Get("snowy_owl");
-            foreach (var b in BirdSpecies.All) if (b.CanFly && b.Id != "snowy_owl") Assert.True(owl.ColdResistance > b.ColdResistance, b.Id);
+            foreach (var b in BirdSpecies.All) if (b.CanFly && b.Id != "snowy_owl" && b.Id != "phoenix") Assert.True(owl.ColdResistance > b.ColdResistance, b.Id);
             var toucan = BirdSpecies.Get("toucan");
-            foreach (var b in BirdSpecies.All) if (b.CanFly && b.Id != "toucan" && b.Id != "eagle") Assert.True(toucan.Combat.Damage >= b.Combat.Damage, b.Id);
+            foreach (var b in BirdSpecies.All) if (b.CanFly && b.Id != "toucan" && b.Id != "eagle" && b.Id != "phoenix") Assert.True(toucan.Combat.Damage >= b.Combat.Damage, b.Id);
             foreach (var b in BirdSpecies.All) { Assert.InRange(b.AttackStat, 0.05f, 1f); Assert.True(Localization.HasKey(b.NameKey) && Localization.HasKey(b.DescriptionKey), b.Id); }
         }
 
@@ -218,7 +218,7 @@ namespace BirdGame.Tests
             Assert.True(AbilityDef.Get(AbilityKind.BellySlide).RequiresGround);
             foreach (var d in AbilityDef.All)
             {
-                Assert.Equal("sfx/ability_" + d.Id, d.Sound);
+                if (d.Kind != AbilityKind.VampireDrain && d.Kind != AbilityKind.FireNova) Assert.Equal("sfx/ability_" + d.Id, d.Sound); // 0.3 abilities reuse existing sounds
                 Assert.True(Localization.HasKey("ability." + d.Id + ".desc"), d.Id);
             }
         }
