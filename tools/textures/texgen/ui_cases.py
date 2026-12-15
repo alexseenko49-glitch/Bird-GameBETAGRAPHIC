@@ -32,9 +32,9 @@ LT = _norm((-0.45, -0.75, -0.5))     # direction TO the light: left, up, toward 
 
 
 def _shade(n):
-    """Half-Lambert shade (0.3..1) for a face normal (x right, y down, z away from viewer)."""
+    """Half-Lambert shade (0.24..0.84) for a face normal (x right, y down, z away from viewer)."""
     ndl = float(np.dot(_norm(n), LT))
-    return 0.3 + 0.7 * (0.5 + 0.5 * ndl)
+    return 0.24 + 0.6 * (0.5 + 0.5 * ndl)
 
 
 def _arr(im):
@@ -123,7 +123,7 @@ def _regions(regs):
 class Painter:
     def __init__(self, seed):
         self.cv = Canvas(CN)
-        self.noise = spectral_noise(CN, CN, seed, beta=1.6, fmin=4) * 0.035
+        self.noise = spectral_noise(CN, CN, seed, beta=1.8, fmin=4) * 0.022
         self.grain = band_noise(CN, CN, seed + 7, 60, 200, stretch=(0.25, 1.0)) * 0.025
         self.vgrad = 1.0 - 0.18 * smoothstep(300 * SC, 470 * SC, self.cv.Y)
 
@@ -282,11 +282,13 @@ def _ground(pt, c):
 
 def _backglow(pt, c, cfg, sigma=150.0, rays=False):
     cx, cy = c.p(c.W / 2, -10, c.D / 2)
-    g = _radial(CN, cx, cy, sigma * SC) * cfg['glow_a']
+    Y, X = np.mgrid[0:CN, 0:CN].astype(np.float32)
+    win = smoothstep(250 * SC, 175 * SC, np.sqrt((X - cx) ** 2 + (Y - cy) ** 2))     # fades out before the edges
+    g = _radial(CN, cx, cy, sigma * SC) * cfg['glow_a'] * win
     if rays:
         ra = rays_alpha(CN, seed=cfg['seed'], nrays=22, core=0.12)
         ra = np.roll(np.roll(ra, int(cy - CN / 2), 0), int(cx - CN / 2), 1)
-        pt.cv.over(_fill(pt.cv, hexcol('#fff0b0')), ra * 0.55)
+        pt.cv.over(_fill(pt.cv, hexcol('#fff0b0')), ra * 0.55 * win)
     pt.cv.over(_fill(pt.cv, hexcol(cfg['glow'])), np.clip(g, 0, 1))
 
 
@@ -390,7 +392,6 @@ def _bow(pt, x, y, s, col=('#3a2406', '#f0f0f0', '#ffffff'), edge='#e0b040'):
             d.polygon([(x, y), (x + side * 22 * s, y + 44 * s), (x + side * 10 * s, y + 46 * s), (x + side * 2 * s, y + 30 * s)], fill=255)
     lm = pt.mask(loops)
     pt.flat(_outline(lm, 2.2), edge)
-    pt.flat(_outline(lm, 0.6) * 0 + _arr(lm), '#000000', 0)
     t = 0.95 - 0.4 * smoothstep(y - 34 * s, y + 46 * s, cv.Y)
     cv.over(np.clip(metal(t, ('#8a8a96', '#e8e8f0', '#ffffff'), 0.6), 0, 4), _arr(lm))
     inner = pt.mask(lambda d: [d.polygon([(x + sd * 8 * s, y - 2 * s), (x + sd * 40 * s, y - 24 * s), (x + sd * 48 * s, y - 12 * s),
@@ -846,7 +847,7 @@ def skin_bee(path):
 def skin_rainbow(path):
     u, v = _UV()
     n = fbm(221, beta=2.6, fmin=1) * 0.12
-    h = (u * 1.0 + v * 2.0 + n) % 1.0
+    h = (u * 1.0 + v * 2.0 + n * 0.6) % 1.0
     k = np.array([0.0, 2 / 3, 1 / 3], np.float32)
     rgb = 0.5 + 0.5 * np.cos(2 * math.pi * (h[..., None] - k))
     rgb = 0.18 + 0.78 * rgb
