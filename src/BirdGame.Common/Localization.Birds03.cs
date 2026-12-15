@@ -7,6 +7,8 @@ namespace BirdGame.Common
         /// <summary>0.3: new birds, hummingbird buff, cases, skins, bird shop. key -> { en, ru, uk }.</summary>
         static Dictionary<string, string[]> Birds03Table() { return new Dictionary<string, string[]>
         {
+            { "settings.code", new[] { "Code", "Код", "Код" } },
+            { "settings.code_wrong", new[] { "Wrong code", "Неверный код", "Невірний код" } },
             // birds
             { "bird.crow", new[] { "Crow", "Ворона", "Ворона" } },
             { "bird.crow.desc", new[] { "Free. A clever all-rounder: finds extra food and dashes out of trouble.", "Бесплатно. Умная универсальная птица: находит больше еды и рывком уходит от опасности.", "Безкоштовно. Розумний універсальний птах: знаходить більше їжі й ривком тікає від небезпеки." } },

@@ -14,6 +14,26 @@ namespace BirdGame.Scenes
         MenuStage _stage;
         Gui _gui;
         SettingsPanel _panel;
+        string _code = "", _codeMsg; float _codeMsgTime;
+        // secret code (only its salted SHA-256 is stored here, not the digits)
+        const string CodeHash = "e3a7443a4fc8d5ba14c3db8eb5c3c845142d377606c7ace2dcd6d8dcbafa491d";
+        const int CodeReward = 10000;
+
+        public override void OnTextInput(char c)
+        {
+            if (_gui.FocusedTextField == "cheat" && char.IsDigit(c)) _code = Gui.AppendChar(_code, c, 8);
+        }
+
+        void TryCode()
+        {
+            string h;
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                h = System.BitConverter.ToString(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes("birdgame1:" + _code))).Replace("-", "").ToLowerInvariant();
+            var p = GameApp.Instance.Profile;
+            if (h == CodeHash) { p.Diamonds += CodeReward; GameApp.Instance.SaveProfile(); _codeMsg = "+" + CodeReward + " ◆"; Engine.Audio.PlayUI("ui/purchase"); }
+            else { _codeMsg = BirdGame.Common.Localization.T("settings.code_wrong"); Engine.Audio.PlayUI("ui/error"); }
+            _code = ""; _codeMsgTime = 3f;
+        }
 
         public SettingsScene(string returnTo) { _returnTo = returnTo ?? "menu"; }
 
@@ -48,6 +68,11 @@ namespace BirdGame.Scenes
             _gui.Begin(dt);
             UiKit.Dim(ui, W, H, 0.25f);
             if (_panel.Draw(RectF.Centered(new Vector2(W / 2, H / 2 + 10 * s), 1000 * s, 640 * s), dt)) GameApp.Go(_returnTo);
+            // secret code box (top-left)
+            ui.DrawTextShadow(BirdGame.Common.Localization.T("settings.code"), new Vector2(16 * s, 12 * s), 13 * s, new Vector4(0.8f, 0.9f, 1f, 0.8f), TextAlign.Left, false, 1f);
+            _gui.TextField(new RectF(16 * s, 30 * s, 110 * s, 30 * s), "cheat", ref _code, "");
+            if (_gui.Button(new RectF(132 * s, 30 * s, 60 * s, 30 * s), "OK", ButtonStyle.Green, _code.Length > 0, 13)) TryCode();
+            if (_codeMsgTime > 0) { _codeMsgTime -= dt; ui.DrawTextShadow(_codeMsg, new Vector2(200 * s, 36 * s), 16 * s, new Vector4(0.55f, 0.9f, 1f, 1), TextAlign.Left, true, 1f); }
             _gui.End();
             ui.End();
         }
