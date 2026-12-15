@@ -365,8 +365,8 @@ namespace BirdGame.Common
             { "ach.high_flyer.desc", new[] { "Fly 150 m above the ground.", "Поднимитесь на 150 м над землёй.", "Підніміться на 150 м над землею." } },
 
             // ---------------- Launcher ----------------
-            { "launcher.title", new[] { "BIRD GAME LAUNCHER", "BIRD GAME LAUNCHER", "BIRD GAME LAUNCHER" } },
-            { "launcher.welcome", new[] { "Welcome to BIRD GAME BETA GRAPHICS", "Добро пожаловать в BIRD GAME BETA GRAPHICS", "Ласкаво просимо до BIRD GAME BETA GRAPHICS" } },
+            { "launcher.title", new[] { "BIRD GAME 1 LAUNCHER", "BIRD GAME 1 LAUNCHER", "BIRD GAME 1 LAUNCHER" } },
+            { "launcher.welcome", new[] { "Welcome to BIRD GAME 1", "Добро пожаловать в BIRD GAME 1", "Ласкаво просимо до BIRD GAME 1" } },
             { "launcher.setup", new[] { "First-time setup", "Первоначальная настройка", "Початкове налаштування" } },
             { "launcher.step", new[] { "Step {0} of {1}", "Шаг {0} из {1}", "Крок {0} з {1}" } },
             { "launcher.choose_language", new[] { "Choose your language", "Выберите язык", "Оберіть мову" } },

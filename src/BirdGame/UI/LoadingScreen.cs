@@ -64,7 +64,7 @@ namespace BirdGame.UI
 
             // small logo top-left
             float ls = 30f * s;
-            ui.DrawTextOutlined("BIRD GAME", new Vector2(34f * s, 26f * s), ls, new Vector4(1, 1, 1, 1), new Vector4(0.78f, 0.88f, 1f, 1f),
+            ui.DrawTextOutlined(GameInfo.Title, new Vector2(34f * s, 26f * s), ls, new Vector4(1, 1, 1, 1), new Vector4(0.78f, 0.88f, 1f, 1f),
                 new Vector4(0.02f, 0.06f, 0.16f, 0.9f), 1.4f * s, TextAlign.Left, true, 2f * s, 2f * s);
             ui.DrawTextEx(GameInfo.Subtitle, new Vector2(36f * s, 26f * s + ls * 1.1f), 13f * s, new Vector4(1f, 0.88f, 0.5f, 1f), new Vector4(0.95f, 0.62f, 0.2f, 1f), TextAlign.Left, true, 4f * s);
 

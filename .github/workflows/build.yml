@@ -1,4 +1,4 @@
-name: Build BIRD GAME (Windows)
+name: Build BIRD GAME 1 (Windows)
 
 on:
   push:
@@ -56,20 +56,20 @@ jobs:
         id: smoke
         continue-on-error: true
         shell: pwsh
-        run: ./build/smoke_test.ps1 -Package "build/dist/BirdGame-0.2-beta-full-win-x64" -Out "ci-screenshots"
+        run: ./build/smoke_test.ps1 -Package "build/dist/BirdGame1-0.3-win-x64" -Out "ci-screenshots"
 
       - name: Upload BIRD GAME win-x64 package
         uses: actions/upload-artifact@v4
         with:
-          name: BirdGame-0.2-beta-full-win-x64
-          path: build/dist/BirdGame-0.2-beta-full-win-x64/
+          name: BirdGame1-0.3-win-x64
+          path: build/dist/BirdGame1-0.3-win-x64/
           if-no-files-found: error
 
       - name: Upload BIRD GAME win-x86 package (32-bit Windows 7)
         uses: actions/upload-artifact@v4
         with:
-          name: BirdGame-0.2-beta-full-win-x86
-          path: build/dist/BirdGame-0.2-beta-full-win-x86/
+          name: BirdGame1-0.3-win-x86
+          path: build/dist/BirdGame1-0.3-win-x86/
           if-no-files-found: error
 
       - name: Upload test results and screenshots

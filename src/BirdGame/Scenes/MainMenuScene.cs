@@ -258,10 +258,10 @@ namespace BirdGame.Scenes
             var bottom = new Vector4(0.72f, 0.87f, 1f, a);
             var outline = new Vector4(0.02f, 0.13f, 0.32f, 0.95f * a);
             // soft glow behind the lettering
-            ui.DrawTextEx("BIRD GAME", new Vector2(W * 0.5f, y + 4 * s), size, new Vector4(0.2f, 0.55f, 1f, 0.18f * a), new Vector4(0.2f, 0.55f, 1f, 0.05f * a), TextAlign.Center, true, 6 * s);
-            ui.DrawTextOutlined("BIRD GAME", new Vector2(W * 0.5f, y), size, top, bottom, outline, 3.2f * s, TextAlign.Center, true, 6 * s, 7 * s);
+            ui.DrawTextEx(GameInfo.Title, new Vector2(W * 0.5f, y + 4 * s), size, new Vector4(0.2f, 0.55f, 1f, 0.18f * a), new Vector4(0.2f, 0.55f, 1f, 0.05f * a), TextAlign.Center, true, 6 * s);
+            ui.DrawTextOutlined(GameInfo.Title, new Vector2(W * 0.5f, y), size, top, bottom, outline, 3.2f * s, TextAlign.Center, true, 6 * s, 7 * s);
             // glossy highlight on the upper part of the letters
-            ui.DrawTextEx("BIRD GAME", new Vector2(W * 0.5f, y), size, new Vector4(1f, 1f, 1f, 0.35f * a), new Vector4(1f, 1f, 1f, 0f), TextAlign.Center, true, 6 * s);
+            ui.DrawTextEx(GameInfo.Title, new Vector2(W * 0.5f, y), size, new Vector4(1f, 1f, 1f, 0.35f * a), new Vector4(1f, 1f, 1f, 0f), TextAlign.Center, true, 6 * s);
 
             float sub = 25 * s;
             float sy = y + ui.LineHeight(size, true) - 6 * s;
