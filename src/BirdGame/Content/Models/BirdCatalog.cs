@@ -350,6 +350,8 @@ namespace BirdGame.Content.Models
                     default: return BirdSpec.DefaultFeather(pl, f, u, sv);
                 }
             };
+            s.NeckColor = (pl, t, up, side, pos) => F.Mix(F.Mix(pl["white"], pl["back"], F.Smooth(-0.05f, 0.4f, up)), pl["head"], F.Smooth(0.85f, 1f, t) * F.Smooth(0.2f, 0.6f, up));
+            s.NeckColorHD = null;
             // 0.3 playable: stiff pointed prop tail, HD face, short fluff
             s.FeatherSoft = 0f; s.TailPlume = 0f; s.Fluff = 0.8f;
             s.EyeLidColor = C(0x2A2A2C); s.LowerBeakLen = 0.97f; s.BeakGape = 14f * F.Deg; s.BeakTipFrom = 0.8f;
@@ -839,7 +841,7 @@ namespace BirdGame.Content.Models
             s.TailCount = 2; s.TailLen = 0.012f; s.TailW = 0.01f; s.TailSpread = 20f * F.Deg; s.TailDroop = 30f * F.Deg; s.TailShape = 0f;
             s.HipHeight = 0.13f; s.HipX = 0.42f; s.HipY = -0.35f; s.HipZ = 0.02f; s.Tibia = 0.085f; s.Tarsus = 0.07f; s.LegR = 0.011f; s.ThighR = 0.036f;
             s.ToeLen = 0.05f; s.ClawLen = 0.013f; s.TalonThick = 1.25f; s.Toes = ToeLayout.Anisodactyl; s.FeatheredTarsus = 0f;
-            s.HairyFluff = true; s.Fluff = 2.2f; s.FluffLen = 2.0f;
+            s.HairyFluff = true; s.Fluff = 2.2f; s.FluffLen = 1.6f;
             var p = new BirdPalette();
             p.Set("back", 0x6A4E33).Set("belly", 0x7C5E40).Set("head", 0x5E4630).Set("face", 0x6A5038).Set("streak", 0x3C2A1A).Set("light", 0x9A7A54)
              .Set("covert", 0x6A4E33).Set("secondary", 0x5E4630).Set("primary", 0x5A422C).Set("tail", 0x5E4630).Set("beak", 0xD9CBAA).Set("beak_tip", 0xBFAF8C)
@@ -923,12 +925,12 @@ namespace BirdGame.Content.Models
             s.Beak = BeakStyle.Hooked; s.BeakLen *= 0.8f; s.BeakH *= 0.85f; s.BeakHook = 0.45f;
             s.CrestCount = 7; s.CrestLen = 0.13f; s.CrestAngle = 50f * F.Deg;
             s.Fingers = 0.75f; s.TipRound = 0.5f; s.FeatherSoft = 0.06f;
-            s.TailCount = 12; s.TailLen = 0.5f; s.TailW = 0.05f; s.TailSpread = 34f * F.Deg; s.TailShape = 0.45f; s.TailDroop = 16f * F.Deg; s.TailPlume = 0.12f;
+            s.TailCount = 12; s.TailLen = 0.42f; s.TailW = 0.05f; s.TailSpread = 34f * F.Deg; s.TailShape = 0.45f; s.TailDroop = 16f * F.Deg; s.TailPlume = 0.12f;
             s.FeatheredTarsus = 0.25f;
             s.Fluff = 1.2f; s.FluffLen = 1.15f; s.FluffTip = C(0xFFD040);
             var p = new BirdPalette();
-            p.Set("back", 0xE04A16).Set("rump", 0xF07A1A).Set("belly", 0xF39A1E).Set("breast", 0xF7B428).Set("head", 0xF6C232).Set("crown", 0xFF7A18).Set("face", 0xFAD45A)
-             .Set("throat", 0xF8C840).Set("nape", 0xF29424).Set("covert", 0xEA6A1C).Set("secondary", 0xD83A16).Set("primary", 0xC42612).Set("tertial", 0xE45A18)
+            p.Set("back", 0xC8261A).Set("rump", 0xE0501A).Set("belly", 0xE4581A).Set("breast", 0xF08A1E).Set("head", 0xF2A02A).Set("crown", 0xE8401A).Set("face", 0xF8C84A)
+             .Set("throat", 0xF4A82A).Set("nape", 0xE0601C).Set("covert", 0xEA6A1C).Set("secondary", 0xD83A16).Set("primary", 0xC42612).Set("tertial", 0xE45A18)
              .Set("tail", 0xE44A14).Set("tail_tip", 0xFFD448).Set("flame", 0xFFE070).Set("beak", 0xEAC052).Set("beak_tip", 0xC8902A).Set("cere", 0xF2C84A)
              .Set("legs", 0x8E3A18).Set("claw", 0x2A1A10).Set("thigh", 0xEC7E20).Set("underwing", 0xF6B02A).Set("undertail", 0xF2A022);
             s.Palette = p;

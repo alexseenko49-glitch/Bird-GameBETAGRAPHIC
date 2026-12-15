@@ -732,6 +732,7 @@ namespace BirdGame.Content.Models
                     float ang = amp * F.Sin(Time * part.SwayFreq * F.TwoPi + part.SwayPhase);
                     local = Matrix4x4.CreateFromAxisAngle(part.SwayAxis, ang) * local;
                 }
+                if (part.PostureLift != 0) local = Matrix4x4.CreateRotationX(part.PostureLift * F.Clamp01(_pose[POST])) * local;
                 PartTransforms[i] = part.Parent >= 0 ? local * PartTransforms[part.Parent] : local;
             }
             // LOD frame: 0 idle, 1 walk A, 2 walk B, 3 glide, 4..7 flap, 8 dive, 9 swim

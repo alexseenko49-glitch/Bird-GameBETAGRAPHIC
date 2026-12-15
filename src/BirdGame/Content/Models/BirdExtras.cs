@@ -122,6 +122,7 @@ namespace BirdGame.Content.Models
                             Glow = new Vector3(0.85f, 0.32f, 0.05f) * (0.8f + 0.2f * j), GlowFlicker = 0.7f,
                             SwayAmp = 0.13f + 0.05f * j, SwayFreq = 0.85f, SwayPhase = -j * 1.25f - i * 0.9f,
                             SwayAxis = Vector3.Normalize(Vector3.Cross(dir, up) + up * 0.35f * x),
+                            PostureLift = j == 0 ? s.Posture * 0.95f : 0f,
                         });
                         parent = idx;
                         pivot = dir * segLen;

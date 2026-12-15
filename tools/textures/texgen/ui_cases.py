@@ -12,11 +12,11 @@ import math
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from .core import (hexcol, linear_to_srgb, lerp, smoothstep, blur, spectral_noise, band_noise, worley, rng,
+from .core import (hexcol, lerp, smoothstep, blur, spectral_noise, band_noise, rng,
                    save_image, normalize01)
 from .ui_icons import Canvas, _fill, ellipsoid
 from .ui_phase2 import _save, _framed_icon
-from .ui_ranked import feather_poly, bird_sil
+from .ui_ranked import feather_poly
 
 CN = 1024          # chest canvas (2x of 512)
 SC = CN / 512.0    # px per design unit
@@ -297,7 +297,7 @@ def _seam_glow(pt, c, col, amount=1.0):
     ln = pt.mask(lambda d: d.line([c.p(0, 0, -1), c.p(W, 0, -1), c.p(W, 0, D)], fill=255, width=int(4 * SC)))
     g = blur(_arr(ln), 9 * SC, wrap=False)
     pt.flat(np.clip(g * 2.2 * amount, 0, 1), col)
-    pt.flat(_arr(ln), '#ffffff', 0.55 * amount)
+    pt.flat(_arr(ln), '#ffffff', 0.35 * amount)
 
 
 def _sparkles(pt, pts, col='#ffffff', glow_col=None):
@@ -451,11 +451,15 @@ def case_art(path, cid):
         pt.flat(_arr(fl), '#ffffff')
     _ground(pt, c)
     lock = theme not in ('newyear', 'halloween')
-    _chest_body(pt, c, cfg, straps=True, lock=lock)
+    _chest_body(pt, c, cfg, straps=True, lock=False)
+    seam = {'epic': ('#c070ff', 0.8), 'mythic': ('#ff2010', 1.0), 'legendary': ('#ffe080', 1.2),
+            'halloween': ('#ff8a10', 0.9)}.get(theme)
+    if seam:     # light leaking from under the lid (drawn below the lock)
+        _seam_glow(pt, c, *seam)
+    if lock:
+        _lock(pt, c, cfg)
 
     if theme == 'epic':
-        for th in (0.55, 1.2):
-            pass
         for x in (W * 0.17 + 12, W * 0.83 - 12):
             px, py = c.p(x, H / 2, -3)
             pt.gem(px, py, 7 * SC, '#40e0ff')
@@ -463,7 +467,6 @@ def case_art(path, cid):
         pt.gem(px, py, 11 * SC, '#ff40e0')
         lx, ly = c.p(W / 2, 0, -6)
         pt.gem(lx, ly - 30 * SC, 6 * SC, '#ff40e0')
-        _seam_glow(pt, c, '#c070ff', 0.8)
         _sparkles(pt, ((70, 150, 14), (450, 120, 18), (430, 300, 10), (96, 330, 9)), glow_col='#c070ff')
     elif theme == 'mythic':
         # horns on the lid ends (black steel)
@@ -488,7 +491,6 @@ def case_art(path, cid):
         pt.flat(lm, '#ffb070')
         lx, ly = c.p(W / 2, 0, -6)
         pt.gem(lx, ly + 10 * SC, 7 * SC, '#ff1a1a', setting=('#020204', '#2a2a32', '#a0a0b0'))
-        _seam_glow(pt, c, '#ff2010', 1.0)
         _sparkles(pt, ((80, 140, 12), (448, 128, 15), (440, 320, 9)), col='#ffd0c0', glow_col='#ff3020')
     elif theme == 'legendary':
         px, py = c.lid(W / 2, 0.95, 1)
@@ -498,7 +500,6 @@ def case_art(path, cid):
             pt.gem(qx, qy, 7 * SC, '#ff9a20', setting=cfg['trim'])
         lx, ly = c.p(W / 2, 0, -6)
         pt.gem(lx, ly - 30 * SC, 6 * SC, '#ff4040', setting=cfg['trim'])
-        _seam_glow(pt, c, '#ffe080', 1.2)
         _sparkles(pt, ((64, 120, 18), (456, 110, 22), (440, 300, 12), (80, 320, 11), (250, 36, 14), (360, 50, 9),
                        (150, 60, 9)), glow_col='#ffd040')
     elif theme == 'uncommon':
@@ -543,7 +544,6 @@ def case_art(path, cid):
     elif theme == 'halloween':
         lx, ly = c.p(W / 2, 6, -8)
         _pumpkin(pt, lx, ly, 26 * SC)
-        _seam_glow(pt, c, '#ff8a10', 0.9)
         # purple wisps rising from the seam
         _sparkles(pt, ((120, 150, 9), (400, 140, 11)), col='#ffd0ff', glow_col='#b050ff')
     elif theme == 'common':
@@ -687,10 +687,30 @@ def reward_skin(path):
 def reward_bird(path):
     cv = Canvas(1024)
     cv.over(_fill(cv, hexcol('#80d0ff')), _radial(1024, 512, 520, 300) * 0.5)
-    bm = cv.mask_draw(lambda d: bird_sil(d, 470, 600, 720, facing=1, phase=0.4))
+    def body(d):     # generic perched songbird facing right: body, head, beak, tail, legs
+        ca, sa = math.cos(-0.38), math.sin(-0.38)
+        d.polygon([(480 + 235 * math.cos(t) * ca - 160 * math.sin(t) * sa, 580 + 235 * math.cos(t) * sa + 160 * math.sin(t) * ca)
+                   for t in np.linspace(0, 2 * math.pi, 64)], fill=255)
+        d.ellipse([545, 265, 775, 495], fill=255)
+        d.polygon([(750, 345), (888, 392), (752, 432)], fill=255)
+        d.polygon([(330, 610), (92, 770), (112, 815), (196, 812), (372, 700)], fill=255)
+        for x0, x1 in ((452, 432), (536, 540)):
+            d.line([(x0, 700), (x1, 860)], fill=255, width=20)
+            d.line([(x1 - 46, 868), (x1 + 52, 868)], fill=255, width=18)
+    bm = cv.mask_draw(body)
+    wing = cv.mask_poly(feather_poly(640, 470, math.radians(158), 430, 210, curl=0.12))
+    wing *= bm
     cv.over(_fill(cv, hexcol('#061428')), smoothstep(0.03, 0.3, blur(bm, 12, wrap=False)))
-    cv.over(lerp(hexcol('#ffffff'), hexcol('#5ab4ff'), smoothstep(150, 820, cv.Y)), bm)
+    cv.over(lerp(hexcol('#ffffff'), hexcol('#5ab4ff'), smoothstep(250, 860, cv.Y)), bm)
     cv.over(_fill(cv, WHITE), bm * smoothstep(560, 250, cv.Y) * 0.25)
+    cv.over(_fill(cv, hexcol('#0a2a5a')), np.clip(blur(wing, 6, wrap=False) * 1.4 - wing, 0, 1) * 0.6)
+    cv.over(lerp(hexcol('#9ad4ff'), hexcol('#2a78d8'), smoothstep(380, 760, cv.Y)), wing)
+    cuts = cv.mask_draw(lambda d: [d.line([(640 - 120 * k, 470 + 30 * k), (640 - 120 * k - 230 + 40 * k, 470 + 30 * k + 120 - 10 * k)],
+                                          fill=255, width=9) for k in (0.6, 1.2, 1.8)])
+    cv.over(_fill(cv, hexcol('#0a2a5a')), cuts * wing * 0.55)
+    eye = cv.mask_draw(lambda d: d.ellipse([672, 344, 708, 380], fill=255))
+    cv.over(_fill(cv, hexcol('#061428')), eye)
+    cv.over(_fill(cv, WHITE), cv.mask_draw(lambda d: d.ellipse([682, 350, 694, 362], fill=255)))
     sm = cv.mask_draw(lambda d: [_sparkle(d, x, y, r, thin=0.14) for x, y, r in
                                  ((830, 230, 110), (180, 230, 60), (880, 560, 55), (700, 860, 44), (230, 820, 38))])
     cv.over(_fill(cv, hexcol('#ffd040')), np.clip(blur(sm, 16, wrap=False) * 2.2, 0, 1) * 0.8)
@@ -800,8 +820,11 @@ def _UV():
 
 
 def _save_skin(path, rgb, alpha=None):
+    """Light wrapped blur (pixel noise is pointless under the feather detail) and 64 colour levels per
+    channel, which keeps the 12 skins at about 4 MB in total."""
     a = np.ones(rgb.shape[:2], np.float32) if alpha is None else alpha
-    out = np.dstack([np.clip(rgb, 0, 1), np.clip(a, 0, 1)])
+    rgb = np.round(np.clip(blur(np.clip(rgb, 0, 1), 0.6), 0, 1) * 63.0) / 63.0
+    out = np.dstack([rgb, np.clip(a, 0, 1)])
     save_image(path, Image.fromarray((out * 255 + 0.5).astype(np.uint8), 'RGBA'))
 
 
@@ -1053,8 +1076,10 @@ def skin_ghost(path):
     yi = ((Y + wy * SN).astype(np.int32)) % SN
     n = normalize01(n[yi, xi])
     mist = normalize01(fbm(274, beta=1.8, fmin=2))
-    t = np.clip(n * 0.7 + mist * 0.3, 0, 1)
-    rgb = grad(t, ['#9aacc8', '#c8d6ea', '#eef4ff', '#ffffff'])
+    s2 = spectral_noise(SN, SN, 275, beta=2.0, fmin=3, stretch=(1.0, 0.2))[yi, xi]
+    streams = smoothstep(0.55, 0.95, 1 - np.abs(s2) / 1.6)        # thin flowing wisp lines
+    t = np.clip(n * 0.6 + mist * 0.2 + streams * 0.35, 0, 1)
+    rgb = grad(t, ['#8a9cbc', '#b8c8e2', '#e6eefc', '#ffffff'])
     rgb += hx('#80b0ff') * (smoothstep(0.7, 0.95, mist) * 0.12)[..., None]
     alpha = 0.6 + 0.35 * smoothstep(0.2, 0.9, t)
     _save_skin(path, rgb, alpha)
@@ -1069,9 +1094,9 @@ def _zombie(path, seed, base_cols, patch_cols, thread):
         + hx('#3a4a1a') * (smoothstep(0.7, 0.9, normalize01(fbm(seed + 2, beta=2.4, fmin=3))) * 0.35)[..., None]
     r = rng(seed + 3)
     patches = []
-    for i in range(7):
+    for i in range(6):
         cx, cy = r.uniform(0, SN), r.uniform(0, SN)
-        w, h = r.uniform(70, 130), r.uniform(60, 120)
+        w, h = r.uniform(110, 180), r.uniform(90, 160)
         pts = []
         for k in range(14):
             a = 2 * math.pi * k / 14 + r.uniform(-0.15, 0.15)
@@ -1081,7 +1106,7 @@ def _zombie(path, seed, base_cols, patch_cols, thread):
         patches.append((pts, i % len(patch_cols)))
     for pi, (pts, ci) in enumerate(patches):
         m = wdraw(lambda d, ox, oy, s: d.polygon([((x + ox) * s, (y + oy) * s) for x, y in pts], fill=255))
-        rag = band_noise(SN, SN, seed + 10 + pi, 30, 90) * 0.12
+        rag = band_noise(SN, SN, seed + 10 + pi, 20, 70) * 0.22
         m = smoothstep(0.35, 0.65, np.clip(blur(m, 1.5) + rag * (1 - m) * (m > 0.02), 0, 1))
         pc = grad(normalize01(band_noise(SN, SN, seed + 20 + pi, 6, 40)), patch_cols[ci])
         weave = (0.9 + 0.1 * np.cos(2 * math.pi * (u * 96 + v * 96)) * np.cos(2 * math.pi * (u * 96 - v * 96)))[..., None]

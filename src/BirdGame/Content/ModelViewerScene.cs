@@ -21,7 +21,7 @@ namespace BirdGame.Content
     public sealed class ModelViewerScene : Scene
     {
 
-        BirdAction _action = BirdAction.None; float _atime; bool _face;        sealed class Entry { public string Id; public BirdModelInstance Inst; public BirdAnimator Anim; public Vector3 Pos; public float Scale; public float Height; }
+        BirdAction _action = BirdAction.None; float _atime; bool _face;        sealed class Entry { public string Id, Label; public BirdModelInstance Inst; public BirdAnimator Anim; public Vector3 Pos; public float Scale; public float Height; }
 
         readonly List<Entry> _birds = new List<Entry>();
         readonly Camera _cam = new Camera();
@@ -77,24 +77,37 @@ namespace BirdGame.Content
             if (args.Has("primary")) app.PrimaryColor = F.Rgb(Convert.ToUInt32(args.Get("primary"), 16));
             if (args.Has("secondary")) app.SecondaryColor = F.Rgb(Convert.ToUInt32(args.Get("secondary"), 16));
             bool real = args.GetFloat("real", 0) > 0;
+            if (args.Has("skin")) app.Skin = args.Get("skin");
             var ids = new List<string>();
-            if (_single != null) ids.Add(_single); else { ids.AddRange(BirdModels.Playable); ids.AddRange(BirdModels.Npc); }
+            var skins = new List<string>();
+            string list = args.Get("ids"); // 0.3: --set ids=crow,kiwi,phoenix,eagle:skin_eagle_acid (species[:skin], comma separated)
+            if (list != null) { _single = null; foreach (var it in list.Split(',')) { var kv = it.Split(':'); ids.Add(kv[0]); skins.Add(kv.Length > 1 ? kv[1] : null); } }
+            else if (_single != null) ids.Add(_single);
+            else { foreach (var id in BirdModels.Playable) if (!ids.Contains(id)) ids.Add(id); foreach (var id in BirdModels.Npc) if (!ids.Contains(id)) ids.Add(id); }
+            int perRow = (int)args.GetFloat("cols", 6);
             int total = 0;
             for (int i = 0; i < ids.Count; i++)
             {
-                var model = BirdModels.Build(ids[i], app, _lod);
+                var ap = app;
+                if (i < skins.Count && skins[i] != null)
+                {
+                    ap = new BirdAppearance { PrimaryColor = app.PrimaryColor, SecondaryColor = app.SecondaryColor, Skin = skins[i] };
+                    ap.Accessories.AddRange(app.Accessories);
+                }
+                var model = BirdModels.Build(ids[i], ap, _lod);
                 total += model.TriangleCount;
-                BirdGame.Common.Log.Info(string.Format("Bird {0} lod{1}: {2} tris (rest), {3} parts, height {4:0.00} m, length {5:0.00} m, span {6:0.00} m",
-                    ids[i], _lod, model.TriangleCount, model.Parts.Count, model.Height, model.Length, model.Wingspan));
-                var e = new Entry { Id = ids[i], Inst = new BirdModelInstance(Engine.GL, model), Anim = new BirdAnimator(model) };
+                BirdGame.Common.Log.Info(string.Format("Bird {0}{7} lod{1}: {2} tris (rest), {3} parts, height {4:0.00} m, length {5:0.00} m, span {6:0.00} m, fluff tufts {8}",
+                    ids[i], _lod, model.TriangleCount, model.Parts.Count, model.Height, model.Length, model.Wingspan, model.SkinId != null ? " [" + model.SkinId + "]" : "", model.FluffTufts));
+                var sk = model.SkinId != null ? BirdSkins.Find(model.SkinId) : null;
+                var e = new Entry { Id = ids[i], Label = sk != null ? sk.Name : BirdModels.DisplayName(ids[i]), Inst = new BirdModelInstance(Engine.GL, model), Anim = new BirdAnimator(model) };
                 e.Anim.Desync(i * 31 + 7);
                 e.Anim.NoLookAround = args.GetFloat("face", 0) > 0;
                 float norm = real ? 1f : 0.75f / Math.Max(model.Length, model.Height);
                 if (_single != null) norm = real ? 1f : 1.2f / Math.Max(model.Length, model.Height);
                 e.Scale = norm;
                 e.Height = model.Height * norm;
-                int row = i / 6, col = i % 6;
-                e.Pos = _single != null ? Vector3.Zero : new Vector3((col - 2.5f) * 1.0f, 0, row * -1.25f + 0.55f);
+                int row = i / perRow, col = i % perRow;
+                e.Pos = _single != null ? Vector3.Zero : new Vector3((col - (perRow - 1) * 0.5f) * 1.0f, 0, row * -1.25f + 0.55f);
                 _birds.Add(e);
             }
             BirdGame.Common.Log.Info("Model viewer: " + _birds.Count + " birds, " + total + " triangles total");
@@ -164,7 +177,7 @@ namespace BirdGame.Content
                 var p = Vector4.Transform(new Vector4(e.Pos + new Vector3(0, -0.02f, 0.3f), 1), vp);
                 if (p.W <= 0) continue;
                 float x = (p.X / p.W * 0.5f + 0.5f) * Engine.Width, y = (1 - (p.Y / p.W * 0.5f + 0.5f)) * Engine.Height;
-                ui.DrawTextShadow(BirdModels.DisplayName(e.Id), new Vector2(x, y), 16 * s, Vector4.One, TextAlign.Center);
+                ui.DrawTextShadow(e.Label ?? BirdModels.DisplayName(e.Id), new Vector2(x, y), 16 * s, Vector4.One, TextAlign.Center);
             }
             ui.DrawTextShadow("MODEL VIEWER  -  mode: " + _mode + "   draw calls: " + r.DrawCalls + "   triangles: " + r.Triangles, new Vector2(12 * s, 10 * s), 16 * s, Vector4.One);
             ui.End();

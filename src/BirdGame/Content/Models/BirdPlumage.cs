@@ -34,7 +34,7 @@ namespace BirdGame.Content.Models
             if (body >= 0)
             {
                 float len = Math.Max(s.BodyLen * 0.075f, s.BodyW * 0.16f) * fl;
-                Vector3 flow = Vector3.Normalize(new Vector3(0, -0.28f, -1f));
+                Vector3 flow = Vector3.Normalize(new Vector3(0, hair ? -0.7f : -0.28f, -1f));
                 total += Scatter(model.Parts[body], (int)(260 * amount), len, seed + 1, hair,
                     (p, n) => flow,
                     (p, n) => hair || n.Y <= 0.55f ? 1f : 0.35f, s.FluffTip);
@@ -103,6 +103,7 @@ namespace BirdGame.Content.Models
             if (acc <= 0) return 0;
             if (hair) count = (int)(count * 1.7f);
             int made = 0;
+            if (part.FluffFrom < 0) part.FluffFrom = m.VertexCount;
             int tries = count * 3;
             for (int k = 0; k < tries && made < count; k++)
             {
@@ -141,10 +142,11 @@ namespace BirdGame.Content.Models
                 float jit = 0.9f + 0.18f * F.Hash(seed, k, 7);
                 Vector4 cBase = Shade(col, 0.8f * jit), cTip = Shade(col, 1.06f * jit);
                 if (tipColor.W > 0) cTip = F.Mix(cTip, tipColor, 0.55f + 0.45f * F.Hash(seed, k, 8));
-                if (hair) Strand(m, p, n, d, side, l * 1.5f, l * 0.16f, cBase, cTip, F.Hash(seed, k, 9));
+                if (hair) Strand(m, p, n, d, side, l * 1.3f, l * 0.2f, cBase, cTip, F.Hash(seed, k, 9));
                 else Tuft(m, p, n, d, side, l, l * 0.62f, cBase, cTip, F.Hash(seed, k, 9));
                 made++;
             }
+            part.FluffTo = m.VertexCount;
             return made;
         }
 
@@ -207,8 +209,8 @@ namespace BirdGame.Content.Models
         /// <summary>One thin hair strand (kiwi): a long narrow triangle lying close to the surface, drooping slightly.</summary>
         static void Strand(MeshData m, Vector3 p, Vector3 n, Vector3 d, Vector3 side, float len, float width, Vector4 cBase, Vector4 cTip, float rnd)
         {
-            float lift = len * (0.08f + 0.14f * rnd);
-            Vector3 b = p - n * len * 0.06f;
+            float lift = len * (0.025f + 0.06f * rnd);
+            Vector3 b = p - n * len * 0.04f;
             int i0 = m.AddVertex(b + side * width * 0.5f, n, new Vector2(0, 0.3f), cBase);
             int i1 = m.AddVertex(b - side * width * 0.5f, n, new Vector2(0, 0.7f), cBase);
             int i2 = m.AddVertex(p + d * len + n * lift, n, new Vector2(1, 0.5f), cTip);

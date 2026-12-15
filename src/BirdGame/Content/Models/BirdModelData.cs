@@ -28,6 +28,8 @@ namespace BirdGame.Content.Models
         // ---- 0.3 (plumage fluff, skins, phoenix)
         /// <summary>Triangles of the base surface (body/neck/head/leg loft) at the start of Mesh; fluff tufts are scattered on them.</summary>
         public int SurfaceTris;
+        /// <summary>Vertices of the base surface (first SurfaceVerts of Mesh), and the vertex range [FluffFrom, FluffTo) of the fluff tufts.</summary>
+        public int SurfaceVerts, FluffFrom = -1, FluffTo = -1;
         /// <summary>Additive emissive colour of this part (linear RGB; W unused). Zero = no glow. Drawn with a per-part material clone.</summary>
         public Vector3 Glow;
         /// <summary>0..1 flame flicker of the glow (pulse + noise) — phoenix.</summary>
@@ -35,6 +37,8 @@ namespace BirdGame.Content.Models
         /// <summary>Secondary-motion sway (radians) of a rigid extra part around SwayAxis (part-local), e.g. phoenix tail streamers.</summary>
         public float SwayAmp, SwayFreq, SwayPhase;
         public Vector3 SwayAxis = Vector3.UnitX;
+        /// <summary>Raise (radians about local X, scaled by the standing-posture weight) so long trailing parts clear the ground when standing.</summary>
+        public float PostureLift;
     }
 
     public sealed class BirdModelData

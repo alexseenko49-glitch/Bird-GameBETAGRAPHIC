@@ -251,6 +251,9 @@ namespace BirdGame.Content.Models
             return part == "body" || part == "neck" || part == "head" || part == "tail" || part.StartsWith("wing");
         }
 
+        /// <summary>UV scale of skin pattern textures (body ≈ 1.5 tiles along, one tile per ~3 feathers).</summary>
+        public static float SkinUVScale = 0.4f;
+
         static readonly Dictionary<string, Texture2D> SkinTex = new Dictionary<string, Texture2D>();
 
         /// <summary>
@@ -274,7 +277,7 @@ namespace BirdGame.Content.Models
             }
             if (tex == null && model.SkinGlow == Vector3.Zero && model.SkinOpacity >= 1f && model.SkinMetallic < 0f) return baseMat;
             var m = baseMat.Clone();
-            if (tex != null) m.Albedo = tex;
+            if (tex != null) { m.Albedo = tex; m.UVScale = baseMat.UVScale * SkinUVScale; }
             m.Emissive = baseMat.Emissive + model.SkinGlow;
             if (model.SkinOpacity < 1f) { m.Opacity = Math.Min(baseMat.Opacity, model.SkinOpacity); m.CastShadows = false; }
             if (model.SkinMetallic >= 0f) { m.Metallic = model.SkinMetallic; m.Roughness = Math.Min(m.Roughness, 0.38f); }

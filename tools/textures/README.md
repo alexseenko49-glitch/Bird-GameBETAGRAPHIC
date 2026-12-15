@@ -172,3 +172,18 @@ The art contains no text.
 | `ui/modes/ranked5v5.jpg`, `ui/modes/duel.jpg` | 640×360 JPEG q92 | Mode cards. The bottom 35 % is darkened for the title and Elo text. |
 | `ui/modes/{icon_ranked,icon_duel,elo,team_blue,team_red,crown}.png` | 64² RGBA | HUD icons in the same style as `ui/net`. |
 | `ui/modes/{round_win,round_empty}.png` | 32² RGBA | Round pips: a filled gold pip, and an empty dark ring with a light outline. |
+
+## Loot cases, skins and case abilities (`texgen/ui_cases.py`)
+
+`python3 tools/textures/generate_textures.py --only ui/cases --only birds/skins` (about 50 s), then
+`python3 tools/textures/preview_sheet.py --cases` to write `screenshots/cases_skins_sheet.png`. No text in any image.
+
+| File | Size | Notes |
+|---|---|---|
+| `ui/cases/case_{common,uncommon,epic,mythic,legendary,newyear,halloween}.png` | 512² RGBA | Loot chest in 3/4 view (box + barrel lid modelled in 3D, oblique projection, half-Lambert shaded faces) on a transparent background with a soft rarity glow that fades out before the edges, plus a ground shadow. Steel-blue, green + silver, purple + gold with gems, crimson + black steel with horns and glowing abstract sigils, gold with light rays, festive (white/gold ribbons, bow, snow, pine, baubles, snowflakes), halloween (black-purple + orange, pumpkin lock, bats). |
+| `ui/cases/rays.png` | 512² RGBA | Light-ray burst, **white RGB, alpha = pattern**. Tint and rotate it in the UI. |
+| `ui/cases/rarity_glow.png` | 256² RGBA | Soft radial glow, white, tintable. |
+| `ui/cases/reel_frame.png` | 256² RGBA | Roulette tile: white→grey rounded border (radius ≈ 26 px), faint white wash inside (alpha ≈ 0.16–0.28), **opaque white rarity band at y ≥ 198 px** inside the frame. Tint the whole tile with the rarity colour. |
+| `ui/cases/reward_{diamonds,skin,bird}.png` | 256² RGBA | Reward icons: a pile of cut diamonds, a paint palette with a feather brush, a generic songbird with sparkles. |
+| `birds/skins/<skinId>.png` | 512² RGBA | Seamless skin pattern / colour layer for bird plumage: `skin_hummingbird_{galaxy,bee,rainbow,santa}`, `skin_eagle_{acid,newyear,pumpkin}`, `skin_penguin_newyear`, `skin_woodpecker_robot`, `skin_pigeon_ghost`, `skin_{raven,crow}_zombie`. RGB is the full skin colour in sRGB (multiply with `feather_detail`); stripes and drips run across / along V the same way as the feather tips (+v = toward the tail). **Alpha is 255 everywhere except `skin_pigeon_ghost` (0.6–0.95, for a translucent look).** Stored with a light blur and 64 levels per channel to keep the set at about 4.4 MB. |
+| `ui/abilities/{vampire_drain,fire_nova}.png` | 128² RGBA | Same square glossy frame as the other abilities; red glow (hummingbird draining a heart) and orange glow (phoenix ring of fire). |
