@@ -110,6 +110,11 @@ namespace BirdGame.Content.Models
         public float FacialDisc; // owl
         // eyes
         public float EyeR = 0.005f, EyeT = 0.62f, EyeUp = 0.25f, EyeFront = 0f, EyePupil = 0.5f;
+        /// <summary>0.3.1 realistic eye placement: distance of the eye centre behind the beak base (feather line), in eye
+        /// radii (real birds: about one eye diameter or a bit more behind the bill). &lt;= 0 uses the legacy EyeT/EyeUp.</summary>
+        public float EyeGap = 3.4f;
+        /// <summary>Eye centre height above the beak base centre, in beak heights (gape line sits below the eye).</summary>
+        public float EyeLevel = 0.3f;
         // beak
         public BeakStyle Beak = BeakStyle.Pointed;
         public float BeakLen = 0.018f, BeakW = 0.004f, BeakH = 0.005f, BeakHook = 0.1f, BeakDroop = 8f * F.Deg, BeakT = 0.9f, BeakY = -0.1f;

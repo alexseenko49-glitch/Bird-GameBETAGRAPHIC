@@ -262,7 +262,7 @@ namespace BirdGame.Content.Models
             anchors.HeadRadius = Math.Max(s.HeadW, Math.Max(s.HeadTop, s.HeadLen * 0.45f));
             if (s.FacialDisc > 0 && !q.FaceDetail) AddFacialDisc(headMesh, s, pal, head, q); // HD: the disc is carved into the head (SculptHead)
             // eyes
-            Vector3 eyeL, eyeR; AddEyes(headMesh, s, pal, head, headSurf, q, out eyeL, out eyeR);
+            Vector3 eyeL, eyeR; AddEyes(headMesh, s, pal, head, headSurf, q, beakBase, out eyeL, out eyeR);
             anchors.EyeL = eyeL; anchors.EyeRt = eyeR; anchors.EyeRadius = s.EyeR;
             // crest / hackles
             if (s.CrestCount > 0) AddCrest(headMesh, s, pal, head, q, layer);
@@ -709,13 +709,29 @@ namespace BirdGame.Content.Models
 
         // ------------------------------------------------------------------ head details
 
-        static void AddEyes(MeshData m, BirdSpec s, BirdPalette pal, LoftShape head, SurfaceFn surfFn, BirdQuality q, out Vector3 eyeL, out Vector3 eyeR)
+        static void AddEyes(MeshData m, BirdSpec s, BirdPalette pal, LoftShape head, SurfaceFn surfFn, BirdQuality q, Vector3 beakBase, out Vector3 eyeL, out Vector3 eyeR)
         {
             // eye position on the head surface: angle around from top: 90deg = side; EyeUp raises it
-            float v = 0.25f - s.EyeUp * 0.25f;
+            float v = 0.25f - s.EyeUp * 0.25f, eu = s.EyeT;
             Vector3 surf = surfFn(s.EyeT, v);
+            if (s.EyeGap > 0 && s.FacialDisc <= 0)
+            {
+                // 0.3.1: like a real bird, the eye sits on the side of the head close behind the beak base, a little above
+                // the gape line: find the side-surface point nearest to that spot (works for every head/beak shape)
+                float zt = beakBase.Z - s.EyeGap * s.EyeR, yt = beakBase.Y + Math.Max(s.EyeLevel * s.BeakH, s.EyeR * 0.6f);
+                float bestD = float.MaxValue;
+                for (int i = 0; i <= 90; i++)
+                    for (int j = 0; j <= 40; j++)
+                    {
+                        float uu = 0.25f + 0.73f * i / 90f, vv = 0.03f + 0.44f * j / 40f;
+                        Vector3 p = surfFn(uu, vv);
+                        if (p.X <= 0) continue;
+                        float d = (p.Z - zt) * (p.Z - zt) + (p.Y - yt) * (p.Y - yt);
+                        if (d < bestD) { bestD = d; surf = p; eu = uu; v = vv; }
+                    }
+            }
             Vector3 surfIn = surf;
-            Vector3 c0 = new Vector3(0, head.Cy(s.EyeT), surf.Z);
+            Vector3 c0 = new Vector3(0, head.Cy(eu), surf.Z);
             Vector3 outward = Vector3.Normalize(new Vector3(surf.X - c0.X, (surf.Y - c0.Y) * 0.6f, 0));
             Vector3 axis = Vector3.Normalize(Vector3.Lerp(outward, Vector3.UnitZ, s.EyeFront));
             float r = s.EyeR;

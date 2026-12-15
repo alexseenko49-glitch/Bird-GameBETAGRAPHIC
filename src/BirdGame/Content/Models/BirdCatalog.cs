@@ -175,7 +175,7 @@ namespace BirdGame.Content.Models
             s.BodyLen = 0.46f; s.BodyW = 0.125f; s.BodyTop = 0.115f; s.BodyBot = 0.14f; s.GirthPos = 0.6f; s.Posture = 42f * F.Deg; s.CyFront = 0.02f;
             s.NeckBase = new Vector3(0, 0.05f, 0.17f); s.NeckEnd = new Vector3(0, 0.08f, 0.06f); s.NeckBend = new Vector3(0, 0.05f, 0.04f); s.NeckR0 = 0.085f; s.NeckR1 = 0.06f;
             s.HeadLen = 0.15f; s.HeadW = 0.052f; s.HeadTop = 0.056f; s.HeadBot = 0.05f; s.HeadCenter = new Vector3(0, 0.03f, 0.035f); s.HeadFrontTaper = 0.6f; s.HeadPitch = -0.15f;
-            s.EyeR = 0.0105f; s.EyeT = 0.66f; s.EyeUp = 0.22f; s.EyeFront = 0.18f; s.Iris = C(0xEFE08A); s.EyePupil = 0.3f;
+            s.EyeR = 0.0105f; s.EyeT = 0.66f; s.EyeUp = 0.22f; s.EyeFront = 0.18f; s.EyeGap = 4.4f; s.EyeLevel = 0.42f; s.Iris = C(0xEFE08A); s.EyePupil = 0.3f;
             s.Beak = BeakStyle.Hooked; s.BeakLen = 0.075f; s.BeakW = 0.03f; s.BeakH = 0.045f; s.BeakHook = 0.5f; s.BeakDroop = 6f * F.Deg; s.BeakT = 0.82f; s.BeakY = -0.05f;
             s.HalfSpan = 1.0f; s.ArmFrac = 0.47f; s.Chord = 0.42f; s.PrimaryLen = 0.5f; s.Fingers = 0.9f; s.TipRound = 0.55f; s.Secondaries = 14;
             s.TailCount = 12; s.TailLen = 0.32f; s.TailW = 0.06f; s.TailSpread = 28f * F.Deg; s.TailShape = 0.12f; s.TailDroop = 14f * F.Deg;
@@ -199,9 +199,11 @@ namespace BirdGame.Content.Models
             var s = new BirdSpec { Id = "raven", Name = "Raven", Playable = true, FlapHz = 3.6f, GlideTendency = 0.5f, Gait = GaitStyle.Walk, StrideLength = 0.09f };
             s.BodyLen = 0.31f; s.BodyW = 0.08f; s.BodyTop = 0.072f; s.BodyBot = 0.086f; s.GirthPos = 0.6f; s.Posture = 24f * F.Deg; s.CyFront = 0.012f;
             s.NeckBase = new Vector3(0, 0.03f, 0.115f); s.NeckEnd = new Vector3(0, 0.055f, 0.05f); s.NeckBend = new Vector3(0, 0.035f, 0.035f); s.NeckR0 = 0.05f; s.NeckR1 = 0.036f;
-            s.HeadLen = 0.095f; s.HeadW = 0.032f; s.HeadTop = 0.034f; s.HeadBot = 0.03f; s.HeadCenter = new Vector3(0, 0.015f, 0.02f); s.HeadFrontTaper = 0.7f;
-            s.EyeR = 0.0068f; s.EyeT = 0.62f; s.EyeUp = 0.3f; s.Iris = C(0x2A1F18);
-            s.Beak = BeakStyle.Pointed; s.BeakLen = 0.072f; s.BeakW = 0.019f; s.BeakH = 0.028f; s.BeakHook = 0.16f; s.BeakT = 0.9f; s.BeakY = 0f;
+            // 0.3.1 (photo reference): flatter, shorter head with a full face; the deep bill base continues the forehead line;
+            // eye close behind the nasal bristles, just above the gape line
+            s.HeadLen = 0.082f; s.HeadW = 0.031f; s.HeadTop = 0.03f; s.HeadBot = 0.029f; s.HeadCenter = new Vector3(0, 0.015f, 0.022f); s.HeadFrontTaper = 0.86f;
+            s.EyeR = 0.0068f; s.EyeT = 0.62f; s.EyeUp = 0.3f; s.Iris = C(0x2A1F18); s.EyeGap = 3.7f; s.EyeLevel = 0.32f;
+            s.Beak = BeakStyle.Pointed; s.BeakLen = 0.072f; s.BeakW = 0.02f; s.BeakH = 0.031f; s.BeakHook = 0.16f; s.BeakT = 0.9f; s.BeakY = 0.14f;
             s.HackleCount = 7; s.HackleLen = 0.05f;
             s.HalfSpan = 0.6f; s.ArmFrac = 0.44f; s.Chord = 0.23f; s.PrimaryLen = 0.33f; s.Fingers = 0.55f; s.TipRound = 0.45f;
             s.TailCount = 12; s.TailLen = 0.24f; s.TailW = 0.04f; s.TailSpread = 26f * F.Deg; s.TailShape = 0.35f; s.TailDroop = 9f * F.Deg;
@@ -262,7 +264,7 @@ namespace BirdGame.Content.Models
             s.Id = "blue_jay"; s.Name = "Blue Jay"; s.Playable = false; s.HeadBob = false; s.Gait = GaitStyle.Hop; s.FlapHz = 7.5f; s.GlideTendency = 0.2f;
             Scale(s, 0.62f);
             s.BodyW *= 0.95f; s.Posture = 24f * F.Deg;
-            s.HeadLen *= 1.05f; s.HeadW *= 1.05f; s.EyeR *= 1.15f; s.Iris = C(0x1A1410);
+            s.HeadLen *= 1.05f; s.HeadW *= 1.05f; s.EyeR *= 0.9f; s.Iris = C(0x1A1410);
             s.Beak = BeakStyle.Conical; s.BeakLen = 0.022f; s.BeakW = 0.0065f; s.BeakH = 0.0075f; s.BeakHook = 0.08f;
             s.CrestCount = 6; s.CrestLen = 0.026f; s.CrestAngle = 32f * F.Deg;
             s.HalfSpan = 0.19f; s.Chord = 0.07f; s.PrimaryLen = 0.1f; s.TipRound = 0.5f;
@@ -335,8 +337,10 @@ namespace BirdGame.Content.Models
                 float stripe = F.Smooth(0.12f, 0.0f, F.Abs(n.Y + 0.05f)) * F.Smooth(-0.6f, -0.2f, n.Z); // black eye/cheek stripe behind the eye
                 float mous = F.Smooth(0.1f, 0.0f, F.Abs(n.Y + 0.5f)) * F.Smooth(-0.3f, 0.3f, n.Z);
                 c = F.Mix(c, pl["head"], F.Clamp01(stripe + mous));
-                Vector4 crown = F.Mix(pl["head"], pl["crown"], F.Smooth(-0.1f, -0.6f, n.Z) * 0.5f + F.Smooth(0.1f, 0.5f, n.Z) * 0.0f + 0.5f);
-                return F.Mix(c, crown, cap);
+                // 0.3.1 (photo reference, great spotted male): black crown, white forehead, red patch only on the nape
+                c = F.Mix(c, pl["head"], cap * F.Smooth(0.75f, 0.5f, n.Z));
+                float nape = F.Smooth(-0.3f, -0.6f, n.Z) * F.Smooth(-0.1f, 0.2f, n.Y) * F.Smooth(1.0f, 0.65f, n.Y);
+                return F.Mix(c, pl["crown"], nape);
             };
             s.FeatherBands = g => g == FeatherGroup.Primary || g == FeatherGroup.Secondary ? new[] { 0.25f, 0.33f, 0.5f, 0.58f, 0.75f, 0.83f } : null;
             s.FeatherColor = (pl, f, u, sv) =>
@@ -415,7 +419,7 @@ namespace BirdGame.Content.Models
             Scale(s, 0.4f);
             s.BodyW *= 1.12f; s.BodyBot *= 1.15f; s.BodyTop *= 1.05f; s.Posture = 26f * F.Deg; s.GirthPos = 0.62f;
             s.NeckEnd *= 0.8f; s.HeadLen *= 1.12f; s.HeadW *= 1.15f; s.HeadTop *= 1.12f; s.HeadBot *= 1.1f;
-            s.EyeR *= 1.5f; s.Iris = C(0x18120E);
+            s.EyeR *= 1.12f; s.Iris = C(0x18120E); // 0.3.1: was 1.5 (cartoonish)
             s.Beak = BeakStyle.Pointed; s.BeakLen = 0.011f; s.BeakW = 0.0028f; s.BeakH = 0.0028f; s.BeakHook = 0.05f;
             s.HalfSpan = 0.112f; s.Chord = 0.038f; s.PrimaryLen = 0.058f; s.TipRound = 0.45f;
             s.TailLen = 0.058f; s.TailW = 0.01f; s.TailShape = 0f; s.TailSpread = 22f * F.Deg; s.TailDroop = 4f * F.Deg;
@@ -532,7 +536,7 @@ namespace BirdGame.Content.Models
             Scale(s, 0.48f);
             s.BodyW *= 1.05f; s.Posture = 38f * F.Deg;
             s.HeadLen *= 0.85f; s.HeadW *= 1.12f; s.HeadTop *= 1.08f; s.HeadPitch = 0f; s.HeadFrontTaper = 0.72f;
-            s.EyeR *= 1.45f; s.Iris = C(0x1E1410); s.EyePupil = 0.7f;
+            s.EyeR *= 1.45f; s.Iris = C(0x1E1410); s.EyePupil = 0.7f; s.EyeGap = 3.3f; s.EyeLevel = 0.38f; // 0.3.1: big eye close behind the cere
             s.Beak = BeakStyle.Hooked; s.BeakLen = 0.022f; s.BeakW = 0.012f; s.BeakH = 0.017f; s.BeakHook = 0.75f; s.BeakDroop = 18f * F.Deg;
             s.HalfSpan = 0.53f; s.ArmFrac = 0.38f; s.Chord = 0.14f; s.PrimaryLen = 0.3f; s.Fingers = 0f; s.TipRound = 0.12f; s.Secondaries = 12;
             s.TailLen = 0.15f; s.TailW = 0.026f; s.TailShape = 0.05f; s.TailSpread = 20f * F.Deg;
@@ -761,7 +765,7 @@ namespace BirdGame.Content.Models
             s.Id = "crow"; s.Name = "Crow"; s.Playable = true; /* 0.3: playable (NPC crows share the model) */ s.FlapHz = 4.2f; s.GlideTendency = 0.3f; s.Gait = GaitStyle.Walk; s.StrideLength = 0.07f;
             Scale(s, 0.78f);
             s.HackleCount = 0;
-            s.BeakLen *= 0.85f; s.BeakH *= 0.85f; s.BeakHook = 0.1f;
+            s.BeakLen *= 0.85f; s.BeakH *= 0.9f; s.BeakHook = 0.1f; s.EyeR *= 1.08f;
             s.TailShape = 0.04f; s.TailSpread = 20f * F.Deg;
             s.Palette.Set("sheen", 0x22304E).Set("sheen2", 0x2A2440);
             s.Iris = C(0x1E1610); s.EyeLidColor = C(0x15161C); s.LowerBeakLen = 0.95f; s.BeakGape = 22f * F.Deg;
@@ -804,7 +808,7 @@ namespace BirdGame.Content.Models
             s.HeadColor = (pl, n, up) =>
             {
                 // black cap over crown + forehead + around the beak base and chin; red cheeks; grey nape
-                float cap = F.Smooth(0.05f, 0.3f, n.Y + n.Z * 0.35f);
+                float cap = F.Smooth(-0.22f, 0.0f, n.Y + n.Z * 0.35f); // 0.3.1: the black cap reaches down to the eye (photo reference)
                 float chin = F.Smooth(0.25f, 0.6f, n.Z) * F.Smooth(0.0f, -0.35f, n.Y);
                 var c = F.Mix(pl["face"], pl["nape"], F.Smooth(-0.15f, -0.6f, n.Z) * F.Smooth(-0.3f, 0.1f, n.Y));
                 return F.Mix(c, pl["cap"], F.Clamp01(cap + chin));
