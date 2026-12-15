@@ -3,7 +3,7 @@
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
     <OutputType>WinExe</OutputType>
-    <AssemblyName>BIRD GAME 1 LAUNCHER</AssemblyName>
+    <AssemblyName>BIRD GAME LAUNCHER</AssemblyName>
     <RootNamespace>BirdGame.Launcher</RootNamespace>
     <ApplicationIcon Condition="Exists('..\..\assets\icons\birdgame.ico')">..\..\assets\icons\birdgame.ico</ApplicationIcon>
     <PlatformTarget>AnyCPU</PlatformTarget>

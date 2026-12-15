@@ -4,7 +4,7 @@ BIRD GAME packaging script (used by GitHub Actions and for local packaging).
 
 Assembles   build/dist/BirdGame-<version>-win-<arch>/   from already-compiled outputs:
   --game     folder with the compiled net48 game (BirdGame.exe + dlls) for that architecture
-  --launcher folder with the compiled launcher (BIRD GAME 1 LAUNCHER.exe)
+  --launcher folder with the compiled launcher (BIRD GAME LAUNCHER.exe)
 then copies assets/ and documentation, makes sure the right native glfw3.dll is present,
 writes files.manifest (sha256  size  path) for the launcher's Verify/Repair and zips everything.
 """
@@ -68,7 +68,7 @@ def main():
     if not os.path.exists(glfw):
         sys.exit("ERROR: glfw3.dll for %s not found" % a.arch)
 
-    for required in ["BirdGame.exe", "BIRD GAME 1 LAUNCHER.exe", "Silk.NET.OpenGL.dll", "NAudio.WinMM.dll", "BirdGame.Common.dll"]:
+    for required in ["BirdGame.exe", "BIRD GAME LAUNCHER.exe", "Silk.NET.OpenGL.dll", "NAudio.WinMM.dll", "BirdGame.Common.dll"]:
         if not os.path.exists(os.path.join(stage, required)):
             sys.exit("ERROR: missing %s in package" % required)
 
@@ -82,7 +82,7 @@ def main():
     with open(os.path.join(stage, "README_FIRST.txt"), "w", encoding="utf-8") as f:
         f.write("BIRD GAME 1 - Version 0.3 (%s)\r\n\r\n"
                 "1. Extract this whole folder anywhere (e.g. Desktop or C:\\Games).\r\n"
-                "2. Start \"BIRD GAME 1 LAUNCHER.exe\".\r\n"
+                "2. Start \"BIRD GAME LAUNCHER.exe\".\r\n"
                 "3. Follow the first-time setup, then press PLAY.\r\n\r\n"
                 "Requirements: Windows 7 SP1 / 8 / 8.1 / 10 / 11, .NET Framework 4.8, a GPU driver with OpenGL 3.3.\r\n"
                 "Settings, saves and logs: %%APPDATA%%\\BirdGame\r\n"

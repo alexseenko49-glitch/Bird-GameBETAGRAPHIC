@@ -87,7 +87,7 @@ foreach ($k in $checks.Keys) { Log ("  mp check: {0} = {1}" -f $k, $checks[$k]) 
 if (($checks.Values | Where-Object { -not $_ }).Count -eq 0) { Log "MULTIPLAYER SMOKE: PASS" } else { Log "MULTIPLAYER SMOKE: INCOMPLETE (see mp_host.log / mp_client.log)" }
 
 # 3. Launcher screenshots (no GPU needed)
-$launcher = Join-Path $test "BIRD GAME 1 LAUNCHER.exe"
+$launcher = Join-Path $test "BIRD GAME LAUNCHER.exe"
 foreach ($s in @(@("--screenshot-wizard", "0", "$Out\launcher_setup_language.png"),
                  @("--screenshot-wizard", "1", "$Out\launcher_setup_syscheck.png"),
                  @("--screenshot-wizard", "2", "$Out\launcher_setup_graphics.png"),
