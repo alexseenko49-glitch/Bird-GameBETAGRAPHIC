@@ -235,6 +235,8 @@ namespace BirdGame.Scenes
                 ui.DrawTextShadow(catNames[i], new Vector2(cr.Center.X, cr.Bottom - 30 * s), 15 * s, cur ? Vector4.One : new Vector4(0.85f, 0.9f, 1f, 0.9f), TextAlign.Center, true, 1f);
                 if (hov && Engine.Input.MouseReleased(0)) SetTab((Tab)i);
             }
+            // 0.3: cases, birds for diamonds and skins live on their own screen
+            if (_gui.Button(new RectF(sideR.X, sideR.Bottom + 12 * s, sideR.W, 62 * s), T("shop.cases_button"), ButtonStyle.Green, true, 15)) GameApp.Go("cases");
 
             // ---- content ----
             float cx = 236 * s, cw = W * 0.6f - cx - 6 * s;
@@ -302,6 +304,7 @@ namespace BirdGame.Scenes
             ShopItem best = null, any = null;
             foreach (var it in ShopCatalog.Items)
             {
+                if (!it.Buyable) continue; // skins come from cases
                 if (any == null || it.Price > any.Price) any = it;
                 if (!_shop.Profile.Owns(it.Id) && (best == null || it.Price > best.Price)) best = it;
             }

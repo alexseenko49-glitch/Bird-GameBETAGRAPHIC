@@ -74,6 +74,7 @@ namespace BirdGame.Scenes
         void Start()
         {
             var app = GameApp.Instance;
+            if (!BirdEconomy.Owns(app.Profile, app.SelectedBird)) { Engine.Audio.PlayUI("ui/error"); return; }
             app.Profile.LastBird = app.SelectedBird;
             app.SaveProfile();
             Engine.Audio.PlayUI("ui/open");
@@ -104,7 +105,14 @@ namespace BirdGame.Scenes
                 if (sel) ui.FillRoundedRect(r.Inflate(4 * s), 10 * s, new Vector4(1f, 0.85f, 0.3f, 0.85f));
                 if (_gui.Button(new RectF(r.X, r.Y, r.W, r.H - 16 * s), T(sp.NameKey), sel ? ButtonStyle.Blue : ButtonStyle.Tab, true, 16)) Select(i, true);
                 bool isNew = Array.IndexOf(BirdSpecies.NewIds, sp.Id) >= 0;
-                UiKit.Badge(ui, new Vector2(r.Right - 30 * s, r.Bottom - 10 * s), isNew ? T("select.new") : T("menu.free"), isNew ? new Vector4(0.85f, 0.3f, 0.6f, 1) : new Vector4(0.2f, 0.7f, 0.25f, 1), s, 10);
+                var prof = GameApp.Instance.Profile;
+                string badge; Vector4 bc;
+                if (BirdEconomy.IsFree(sp.Id)) { badge = T("menu.free"); bc = new Vector4(0.2f, 0.7f, 0.25f, 1); }
+                else if (BirdEconomy.Owns(prof, sp.Id)) { badge = T("select.owned"); bc = new Vector4(0.2f, 0.55f, 0.75f, 1); }
+                else if (BirdEconomy.IsCaseOnly(sp.Id)) { badge = T(BirdEconomy.IsRare(sp.Id) ? "select.rare" : "select.case_only"); bc = BirdEconomy.IsRare(sp.Id) ? new Vector4(0.85f, 0.55f, 0.1f, 1) : new Vector4(0.5f, 0.3f, 0.75f, 1); }
+                else { badge = "◆ " + BirdEconomy.PriceOf(sp.Id); bc = new Vector4(0.25f, 0.45f, 0.8f, 1); }
+                UiKit.Badge(ui, new Vector2(r.Right - 34 * s, r.Bottom - 10 * s), badge, bc, s, 10);
+                if (isNew) UiKit.Badge(ui, new Vector2(r.Right - 20 * s, r.Y + 4 * s), T("select.new"), new Vector4(0.85f, 0.3f, 0.6f, 1), s, 9);
                 if (!sp.CanFly) UiKit.Badge(ui, new Vector2(r.X + 36 * s, r.Bottom - 10 * s), T(sp.Id == "penguin" ? "select.swimmer" : "select.ground"), new Vector4(0.75f, 0.45f, 0.15f, 1), s, 10);
             }
             var net = GameApp.Instance.Net;
@@ -148,7 +156,12 @@ namespace BirdGame.Scenes
             ui.DrawTextShadow(T("menu.active") + ": " + T(species.AbilityKey), new Vector2(ax, y + 2 * s), 18 * s, new Vector4(0.55f, 0.85f, 1f, 1), TextAlign.Left, true, 1.5f * s);
             ui.DrawTextShadow(Localization.Format("select.cooldown", ability.Cooldown.ToString("0")), new Vector2(ax, y + 26 * s), 13 * s, Gui.TextDim, TextAlign.Left, false, 1f);
             y += 48 * s;
-            UiKit.Paragraph(ui, T(species.AbilityDescKey), new Vector2(ax, y), 14 * s, w - 66 * s, Vector4.One);
+            y += UiKit.Paragraph(ui, T(species.AbilityDescKey), new Vector2(ax, y), 14 * s, w - 66 * s, Vector4.One) + 6 * s;
+            if (species.SecondAbility.HasValue)
+            {
+                ui.DrawTextShadow("E: " + T(species.SecondAbilityKey), new Vector2(x, y), 16 * s, new Vector4(1f, 0.45f, 0.5f, 1), TextAlign.Left, true, 1.5f * s);
+                UiKit.Paragraph(ui, T(species.SecondAbilityKey + ".desc"), new Vector2(x, y + 22 * s), 13 * s, w, Vector4.One);
+            }
 
             // ---- arrows + buttons ----
             // keep the arrows between the species list (right edge 324*s) and the info panel (left edge W-444*s)
@@ -162,7 +175,17 @@ namespace BirdGame.Scenes
             ui.DrawTextShadow(T("select.drag_hint"), new Vector2(cx, H - 128 * s), 13 * s, Gui.TextDim, TextAlign.Center, false, 1f);
 
             if (_gui.Button(new RectF(24 * s, H - 84 * s, 220 * s, 60 * s), T("menu.back"), ButtonStyle.Grey)) GameApp.Go(BackScene);
-            if (_gui.Button(new RectF(W - 324 * s, H - 90 * s, 300 * s, 70 * s), T("menu.start"), ButtonStyle.Green, true, 30)) Start();
+            var pr = GameApp.Instance.Profile;
+            var sb = new RectF(W - 324 * s, H - 90 * s, 300 * s, 70 * s);
+            if (BirdEconomy.Owns(pr, species.Id)) { if (_gui.Button(sb, T("menu.start"), ButtonStyle.Green, true, 30)) Start(); }
+            else if (!BirdEconomy.IsCaseOnly(species.Id))
+            {
+                int price = BirdEconomy.PriceOf(species.Id);
+                if (_gui.Button(sb, Localization.Format("select.buy", price), ButtonStyle.Blue, pr.Diamonds >= price, 24) && BirdEconomy.Buy(pr, species.Id) == PurchaseResult.Purchased)
+                { Engine.Audio.PlayUI("ui/purchase"); GameApp.Instance.SaveProfile(); }
+            }
+            else if (_gui.Button(sb, T("select.open_cases"), ButtonStyle.Blue, true, 24)) GameApp.Go("cases");
+            ui.DrawTextShadow("◆ " + pr.Diamonds, new Vector2(W - 24 * s, H - 118 * s), 18 * s, new Vector4(0.55f, 0.9f, 1f, 1), TextAlign.Right, true, 1.5f * s);
             _gui.End();
             ui.End();
         }

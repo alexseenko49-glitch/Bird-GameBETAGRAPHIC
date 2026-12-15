@@ -33,7 +33,10 @@ namespace BirdGame.Core
         {
             Instance = this; Engine = engine; Args = args;
             Profile = PlayerProfile.Load();
-            SelectedBird = BirdSpecies.Exists(args.Bird) ? args.Bird.ToLowerInvariant() : (BirdSpecies.Exists(Profile.LastBird) ? Profile.LastBird : "parrot");
+            BirdEconomy.Migrate(Profile);
+            // --bird X (automation / screenshots) may pick any bird; otherwise only birds the player owns
+            SelectedBird = BirdSpecies.Exists(args.Bird) ? args.Bird.ToLowerInvariant()
+                : (BirdSpecies.Exists(Profile.LastBird) && BirdEconomy.Owns(Profile, Profile.LastBird) ? Profile.LastBird : "crow");
             string map = args.Get("map");
             if (map != null && MapCatalog.Exists(map)) SelectedMap = map;
             Net = NetLaunch.FromArgs(args, engine.Settings.Multiplayer, SelectedMap);
@@ -87,6 +90,7 @@ namespace BirdGame.Core
                         return save != null ? GameScene.FromSave(save) : (Scene)new LocalModeScene();
                     }
                 case "shop": return new ShopScene();
+                case "cases": return new CasesScene();
                 case "settings": return new SettingsScene("menu");
                 case "test": return new TestScene();
                 case "models": return new BirdGame.Content.ModelViewerScene();

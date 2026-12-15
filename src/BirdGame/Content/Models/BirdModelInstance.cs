@@ -34,11 +34,52 @@ namespace BirdGame.Content.Models
                 }
                 else _variants.Add(null);
             }
+            _custom = model.SkinTexture != null || model.SkinGlow != Vector3.Zero || model.SkinOpacity < 1f || model.SkinMetallic >= 0f;
+            foreach (var p in model.Parts) if (p.Glow != Vector3.Zero) _custom = true;
+        }
+
+        // 0.3: per-part materials for skins (pattern texture, opacity, metal, glow) and glowing parts (phoenix flames)
+        readonly bool _custom;
+        readonly Dictionary<Material, Material[]> _partMats = new Dictionary<Material, Material[]>();
+
+        /// <summary>Material of part i derived from the caller's base material (null = use the base unchanged).</summary>
+        Material PartMaterial(Material baseMat, int i, float time)
+        {
+            if (!_custom || baseMat == null) return null;
+            Material[] arr;
+            if (!_partMats.TryGetValue(baseMat, out arr))
+            {
+                if (_partMats.Count > 8) _partMats.Clear();
+                arr = new Material[Model.Parts.Count];
+                Material skinMat = BirdMaterials.ForSkin(baseMat, Model), skinNoTex = BirdMaterials.ForSkin(baseMat, Model, false);
+                for (int k = 0; k < arr.Length; k++)
+                {
+                    var part = Model.Parts[k];
+                    bool skinned = skinMat != baseMat && BirdMaterials.SkinTextured(part.Name);
+                    Material m = skinned ? skinMat : skinNoTex;
+                    if (part.Glow != Vector3.Zero) { m = m.Clone(); m.Emissive = m.Emissive + part.Glow; }
+                    arr[k] = m == baseMat ? null : m;
+                }
+                _partMats[baseMat] = arr;
+            }
+            var pm = arr[i];
+            if (pm != null)
+            {
+                var part = Model.Parts[i];
+                if (part.Glow != Vector3.Zero && part.GlowFlicker > 0)
+                {
+                    float f = part.GlowFlicker;
+                    float k = 1f + f * (0.22f * F.Sin(time * 7.3f + i * 1.7f) + 0.14f * F.Sin(time * 13.1f + i * 2.3f) + 0.09f * F.Sin(time * 23.7f + i));
+                    pm.Emissive = baseMat.Emissive + Model.SkinGlow + part.Glow * k;
+                }
+            }
+            return pm;
         }
 
         /// <summary>Draw the bird. world = placement of the model origin (feet) in the world.</summary>
         public void Draw(SceneRenderer r, Material mat, Matrix4x4 world, BirdAnimator anim)
         {
+            float time = anim != null ? anim.Time : 0f;
             for (int i = 0; i < _meshes.Count; i++)
             {
                 Mesh m = _meshes[i];
@@ -50,7 +91,7 @@ namespace BirdGame.Content.Models
                 }
                 if (m == null) continue;
                 Matrix4x4 pt = anim != null && i < anim.PartTransforms.Length ? anim.PartTransforms[i] : Matrix4x4.CreateTranslation(Model.Parts[i].Pivot);
-                r.Draw(m, mat, pt * world);
+                r.Draw(m, PartMaterial(mat, i, time) ?? mat, pt * world);
             }
         }
 
@@ -81,7 +122,8 @@ namespace BirdGame.Content.Models
             public Mesh[] Frames = new Mesh[LodFrameCount];
             public Matrix4x4[][] Inst = new Matrix4x4[LodFrameCount][];
             public int[] Count = new int[LodFrameCount];
-            public Material Mat;
+            public Material Mat, BaseMat;
+            public BirdModelData Model;
             public bool Queued;
         }
 
@@ -96,6 +138,7 @@ namespace BirdGame.Content.Models
                 if (a.PrimaryColor.HasValue) sb.Append("|p").Append(a.PrimaryColor.Value.ToString());
                 if (a.SecondaryColor.HasValue) sb.Append("|s").Append(a.SecondaryColor.Value.ToString());
                 foreach (var acc in a.Accessories) sb.Append('|').Append(acc);
+                if (!string.IsNullOrEmpty(a.Skin)) sb.Append("|k").Append(a.Skin);
             }
             return sb.ToString();
         }
@@ -126,7 +169,7 @@ namespace BirdGame.Content.Models
             if (arr == null) { arr = new Matrix4x4[16]; set.Inst[f] = arr; }
             if (set.Count[f] >= arr.Length) { Array.Resize(ref arr, arr.Length * 2); set.Inst[f] = arr; }
             arr[set.Count[f]++] = world;
-            set.Mat = mat;
+            if (set.BaseMat != mat) { set.BaseMat = mat; set.Mat = BirdMaterials.ForSkin(mat, set.Model); }
             if (!set.Queued) { set.Queued = true; _pending.Add(set); }
         }
 
@@ -143,7 +186,7 @@ namespace BirdGame.Content.Models
         LodSet BuildLod(string species, BirdAppearance appearance)
         {
             var model = BirdModels.Build(species, appearance, 1);
-            var set = new LodSet();
+            var set = new LodSet { Model = model };
             var anim = new BirdAnimator(model);
             for (int f = 0; f < LodFrameCount; f++)
             {
@@ -200,6 +243,42 @@ namespace BirdGame.Content.Models
         {
             if ((BirdModels.HighDetail || BirdModels.SuperDetail) && a.Exists(hi)) return a.OptionalTexture(hi, true, false);
             return a.OptionalTexture(normal, true, false);
+        }
+
+        /// <summary>Parts that take the skin pattern texture (plumage); legs, beak, eyes-only parts and extras keep the base albedo.</summary>
+        public static bool SkinTextured(string part)
+        {
+            return part == "body" || part == "neck" || part == "head" || part == "tail" || part.StartsWith("wing");
+        }
+
+        static readonly Dictionary<string, Texture2D> SkinTex = new Dictionary<string, Texture2D>();
+
+        /// <summary>
+        /// 0.3: the base bird material adjusted for the model's skin (whole-bird glow, opacity, metal; with withTexture the
+        /// optional pattern texture textures/birds/skins/&lt;skin&gt;.png replaces the feather-detail albedo — it is multiplied with
+        /// the skin's vertex colours like feather_detail). Returns baseMat itself when the model has no skin.
+        /// </summary>
+        public static Material ForSkin(Material baseMat, BirdModelData model, bool withTexture = true)
+        {
+            if (baseMat == null || model == null) return baseMat;
+            Texture2D tex = null;
+            if (withTexture && model.SkinTexture != null)
+            {
+                if (!SkinTex.TryGetValue(model.SkinTexture, out tex))
+                {
+                    var e = BirdEngine.Core.Engine.Instance;
+                    try { tex = e != null && e.Assets != null && e.Assets.Exists(model.SkinTexture) ? e.Assets.OptionalTexture(model.SkinTexture, true, false) : null; }
+                    catch (Exception) { tex = null; }
+                    SkinTex[model.SkinTexture] = tex;
+                }
+            }
+            if (tex == null && model.SkinGlow == Vector3.Zero && model.SkinOpacity >= 1f && model.SkinMetallic < 0f) return baseMat;
+            var m = baseMat.Clone();
+            if (tex != null) m.Albedo = tex;
+            m.Emissive = baseMat.Emissive + model.SkinGlow;
+            if (model.SkinOpacity < 1f) { m.Opacity = Math.Min(baseMat.Opacity, model.SkinOpacity); m.CastShadows = false; }
+            if (model.SkinMetallic >= 0f) { m.Metallic = model.SkinMetallic; m.Roughness = Math.Min(m.Roughness, 0.38f); }
+            return m;
         }
 
         /// <summary>Same material, translucent (Raven "Shadow Flight").</summary>

@@ -9,7 +9,8 @@ namespace BirdGame.Common
     /// </summary>
     public sealed class PlayerProfile
     {
-        public int SchemaVersion { get; set; } = 1;
+        /// <summary>3 = 0.3 bird economy (new profiles start there; older ones are migrated by BirdEconomy.Migrate).</summary>
+        public int SchemaVersion { get; set; } = 3;
         /// <summary>Starting balance so the beta shop can be tried out immediately.</summary>
         public int Diamonds { get; set; } = 150;
         public List<string> OwnedItems { get; set; } = new List<string>();
@@ -17,7 +18,7 @@ namespace BirdGame.Common
         public Dictionary<string, List<string>> Equipped { get; set; } = new Dictionary<string, List<string>>();
         public List<string> Achievements { get; set; } = new List<string>();
         public Dictionary<string, float> Stats { get; set; } = new Dictionary<string, float>();
-        public string LastBird { get; set; } = "parrot";
+        public string LastBird { get; set; } = "crow";
 
         // ---- 5x5 Ranked / Duel (0.2.1): one Elo for both modes, local and multiplayer ----
         /// <summary>Elo rating (0 = Novice). See BirdGame.Gameplay.RankTable for the ranks.</summary>

@@ -234,11 +234,17 @@ namespace BirdGame.Scenes
             if (heavy) _shake = Math.Max(_shake, 0.25f);
             _ach.Add("attacks", 1);
 
+            RouteAttack(a, pos, fwd);
+        }
+
+        /// <summary>Sends an attack to whoever resolves it: the local arena, the server (host / client) or the local NPCs.</summary>
+        void RouteAttack(AttackInfo a, Vector3 pos, Vector3 fwd, bool quiet = false)
+        {
             if (LocalNpcMatch)
             {
                 // Local 5x5 / Duel: resolve against the enemy NPC fighters (no friendly fire)
                 _hitBuf.Clear();
-                if (MatchFight) _arena.Attack(_meF, a, pos, fwd, _hitBuf);
+                if (MatchFight) _arena.Attack(_meF, a, pos, fwd, _hitBuf, quiet);
                 for (int i = 0; i < _hitBuf.Count; i++) { OnHit(_hitBuf[i]); KillFeed(_hitBuf[i]); }
                 return;
             }

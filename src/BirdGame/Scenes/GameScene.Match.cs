@@ -38,6 +38,7 @@ namespace BirdGame.Scenes
         int _seenSerial = -1, _seenRoundEnd = -1;
         bool _playedThisMatch, _matchFinished;
         Vector3? _arenaCenterPre;
+        int _diamondReward;
         float _bannerTime, _fightFlash;
         string _banner, _bannerSub;
         Vector4 _bannerColor = Vector4.One;
@@ -361,6 +362,8 @@ namespace BirdGame.Scenes
             else { if (won) p.RankedWins++; else p.RankedLosses++; }
             if (won) _ach.Add("matches_won", 1);
             if (won && _mode == MatchMode.Duel) _ach.Add("duels_won", 1);
+            _diamondReward = won ? BirdEconomy.RollWinDiamonds(_eloRng) : 0;
+            p.Diamonds += _diamondReward;
             _ach.Max("best_elo", p.BestElo);
             GameApp.Instance.SaveProfile();
             _matchWon = won;
@@ -689,6 +692,8 @@ namespace BirdGame.Scenes
                     rank.Index > before.Index ? new Vector4(1f, 0.85f, 0.3f, 0.6f + 0.4f * (float)Math.Sin(_time * 6)) : new Vector4(1f, 0.55f, 0.5f, 1), TextAlign.Left, true, 2 * s);
             int kos = LocalNpcMatch ? _meF.Knockouts : _knockouts;
             ui.DrawText(Localization.Format("match.your_kos", kos), new Vector2(panel.X + 36 * s, panel.Bottom - 40 * s), 15 * s, new Vector4(0.85f, 0.9f, 1f, a), TextAlign.Left, false);
+            if (_diamondReward > 0)
+                ui.DrawTextShadow(Localization.Format("match.diamonds_won", _diamondReward), new Vector2(panel.Right - 30 * s, panel.Bottom - 44 * s), 20 * s, new Vector4(0.55f, 0.9f, 1f, a), TextAlign.Right, true, 1.5f * s);
 
             if (_resultTime < 1f) return;
             float by = panel.Bottom + 30 * s;

@@ -136,6 +136,13 @@ namespace BirdGame.Net
         // =================== players ===================
         public int PlayerCount { get { lock (_connLock) { int n = _host != null ? 1 : 0; foreach (var c in _conns) if (c.Welcomed && c.Alive) n++; return n; } } }
 
+        /// <summary>Hit radius of a player's bird (0.35 m by default; the hummingbird is much smaller).</summary>
+        float HitRadiusOf(int id)
+        {
+            foreach (var p in PlayerInfos) if (p.Id == id) return Math.Max(0.12f, 0.35f * BirdSpecies.Get(p.Bird).HitboxScale);
+            return 0.35f;
+        }
+
         public IEnumerable<NetPlayerInfo> PlayerInfos
         {
             get
@@ -396,7 +403,7 @@ namespace BirdGame.Net
                         if (Match != null && !MatchCanHit(a.PlayerId, s.Id)) continue; // no friendly fire
                         _targets.Add(new CombatTarget
                         {
-                            Id = s.Id, IsPlayer = true, Position = s.Position + Vector3.UnitY * 0.2f, Radius = 0.35f,
+                            Id = s.Id, IsPlayer = true, Position = s.Position + Vector3.UnitY * 0.2f, Radius = HitRadiusOf(s.Id),
                             Invulnerable = s.Has(NetPlayerFlags.Dodging), Defense = 0.1f,
                         });
                     }

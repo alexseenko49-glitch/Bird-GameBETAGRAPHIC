@@ -12,7 +12,7 @@ All numbers come from the code. If you change one, update it here too:
 | `menu` | Graphics agent's `MainMenuScene` (reflection; falls back to `LocalModeScene(asMainMenu: true)`) |
 | `local` | LOCAL MODE: Continue (only if save slot 1 exists), New Game → `mapselect`, Back |
 | `mapselect` | Graphics agent's `MapSelectScene("select")`: sets `GameApp.SelectedMap`, then → `select` |
-| `select` | Bird selection (10 birds, all free; NEW badge on the 4 new ones) → START → `game` |
+| `select` | Bird selection (16 birds; locked birds show their price or "cases" and can be bought right there) → START → `game` |
 | `game` | New game with `SelectedBird` on `SelectedMap` (or the multiplayer plan in `GameApp.Net`) |
 | `continue` | Loads save slot 1 (the save stores the map id) |
 | `servers` | Server Browser (LAN list, direct connect, create server) — see `docs/MULTIPLAYER.md` |
@@ -207,6 +207,46 @@ Performance: birds farther than 110 m update every 0.25 s. NPCs are drawn only w
 The in-game toast reads: "Achievement unlocked: X / +N (reward added to your Shop balance)". The balance is never shown during gameplay. The starting balance is 150.
 
 Shop catalog: 8 feather colors (30–60) and 8 accessories (20–90). Only one color can be equipped per bird; accessories stack. Everything is cosmetic.
+
+## 0.3: new birds, the bird economy and cases
+
+Code: `Gameplay/Cases.cs` (BirdEconomy, CaseCatalog, CaseService), `Gameplay/VampireDrain.cs`, `Scenes/CasesScene.cs`
+(scene name `cases`, reached from the Shop: CASES & BIRDS), `Scenes/GameScene.Drain.cs`.
+
+**New birds:** Crow and Flamingo (free), Bullfinch, Woodpecker, Kiwi (cannot fly), Phoenix (cases only, the strongest bird:
+150 HP, fast, Fire Nova = ring of fire hitting every enemy within 4.5 m, passive Born of Fire = immune to cold, heals 1.5 HP/s).
+
+**Hummingbird buff:** its hitbox is 0.55× its size (harder to hit, also in multiplayer). Second ability on **E**,
+Vampire Drain: next to an enemy (≤ 3.2 m) it latches on and drains about 15 HP/s for 5 s (75 HP), healing itself by
+the same amount; cooldown 18 s. Without an enemy nearby, E keeps its normal job (pick up, drink). NPC hummingbirds in
+5x5/Duel use it too.
+
+**Getting birds** (owned birds are `bird_<id>` entries in `profile.json` → `OwnedItems`):
+
+| How | Birds |
+|---|---|
+| Free | Crow, Flamingo |
+| Shop (diamonds) | Parrot 150, Raven 180, Bullfinch 200, Ostrich 250, Kiwi 260, Woodpecker 280, Falcon 300, Snowy Owl 300 |
+| Cases only | Eagle, Pigeon, Penguin, Toucan, Hummingbird (rare), Phoenix (very rare) |
+
+Profiles from 0.2 keep the bird they played last. A won 5x5 Ranked or Duel match gives **5–50 diamonds**.
+
+**Cases** (prices in diamonds; a drop the player already owns is paid back: bird = half its price, Hummingbird 400,
+Phoenix 1500, skin 40, colour/accessory 20). "Random skin" = a feather colour or accessory not owned yet;
+"random bird" = any bird except free and rare ones. The Common and Uncommon tables as given add up to 101 % and
+110 %, so their chances are normalised (shown on the case screen):
+
+| Case | Price | Drops |
+|---|---|---|
+| Common | 100 | random skin 72 %, Eagle 4 %, Pigeon 23 %, skin "Galaxy Night" (Hummingbird) 1 %, 240 diamonds 0.7 %, Hummingbird 0.3 % |
+| Uncommon | 200 | random skin 43 %, skin "Acid" (Eagle) 34 %, Penguin 32.5 %, Hummingbird 0.5 % |
+| Epic | 400 | Penguin 50 %, Eagle 45 %, skin "Robot" (Woodpecker) 4 %, Hummingbird 0.945 %, Phoenix 0.055 % |
+| Mythic | 800 | random bird 85 %, skin "Who Respects Bees..." (Hummingbird) 10 %, Hummingbird 4.7 %, Phoenix 0.3 % |
+| Legendary | 1500 | random bird 75 %, Hummingbird 10 %, Hummingbird + skin "Rainbow Hummingbird" 5 %, 1000 diamonds 9 %, Phoenix 1 % |
+| New Year (25 Nov 2026 – 14 Jan 2027) | 500 | skin "Happy New Year 2027!" (Eagle or Penguin) 70 %, skin "Father Frost" (Hummingbird) 20 %, Hummingbird 8.5 %, Phoenix 1.5 % |
+| Halloween (24 Oct – 5 Nov 2027) | 500 | skin "Ghost Pigeon" 45 %, Hummingbird 20 %, Phoenix 5 %, skin "Zombie Crow" 27.5 %, skin "Pumpkin Eagle" 2.5 % |
+
+Skins are equipped on the SKINS tab (one per bird). Automation: `--scene cases --set tab=birds|skins --set case=ID --set open=T --set date=YYYY-MM-DD`.
 
 ## 5x5 Ranked and Duel
 

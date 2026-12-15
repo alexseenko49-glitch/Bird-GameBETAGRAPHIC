@@ -3,9 +3,9 @@ using System.Collections.Generic;
 
 namespace BirdGame.Gameplay
 {
-    public enum PassiveKind { Mimicry, LightweightWings, SharpSight, Cunning, PowerfulLegs, UrbanHabit, Aerodynamic, SilentWings, Waterproof, BigBeak }
+    public enum PassiveKind { Mimicry, LightweightWings, SharpSight, Cunning, PowerfulLegs, UrbanHabit, Aerodynamic, SilentWings, Waterproof, BigBeak, /* 0.3 */ Fireborn, WinterPlumage, WadingLegs }
 
-    public enum AbilityKind { EchoCall, QuickDash, SkyDive, ShadowFlight, PowerSprint, AirBrake, StoopStrike, SilentSwoop, BellySlide, BeakBash }
+    public enum AbilityKind { EchoCall, QuickDash, SkyDive, ShadowFlight, PowerSprint, AirBrake, StoopStrike, SilentSwoop, BellySlide, BeakBash, /* 0.3 */ VampireDrain, FireNova }
 
     /// <summary>
     /// Gameplay definition of a playable bird (movement, stamina, survival, sounds, abilities).
@@ -84,6 +84,12 @@ namespace BirdGame.Gameplay
         // ---- Abilities ----
         public PassiveKind Passive;
         public AbilityKind Ability;
+        /// <summary>Second ability on the Interact key (E). Hummingbird: Vampire Drain.</summary>
+        public AbilityKind? SecondAbility;
+        /// <summary>Scales the radius other birds have to hit (hummingbird: small hitbox).</summary>
+        public float HitboxScale = 1f;
+        public float HitRadius { get { return Radius * HitboxScale; } }
+        public string SecondAbilityKey { get { return SecondAbility.HasValue ? "ability." + Snake(SecondAbility.Value.ToString()) : null; } }
 
         public string NameKey { get { return "bird." + Id; } }
         public string PassiveKey { get { return "passive." + Snake(Passive.ToString()); } }
@@ -116,16 +122,16 @@ namespace BirdGame.Gameplay
         // ================= Registry =================
         static readonly Dictionary<string, BirdSpecies> _all = BuildAll();
         /// <summary>Order shown on the selection screen. All six are free.</summary>
-        public static readonly string[] PlayableIds = { "parrot", "hummingbird", "eagle", "raven", "ostrich", "pigeon", "falcon", "snowy_owl", "penguin", "toucan" };
-        /// <summary>Birds added in 0.2 (shown with a NEW badge).</summary>
-        public static readonly string[] NewIds = { "falcon", "snowy_owl", "penguin", "toucan" };
+        public static readonly string[] PlayableIds = { "crow", "flamingo", "parrot", "raven", "ostrich", "falcon", "snowy_owl", "bullfinch", "woodpecker", "kiwi", "eagle", "pigeon", "penguin", "toucan", "hummingbird", "phoenix" };
+        /// <summary>Birds added in 0.3 (shown with a NEW badge).</summary>
+        public static readonly string[] NewIds = { "crow", "flamingo", "bullfinch", "woodpecker", "kiwi", "phoenix" };
 
         public static IEnumerable<BirdSpecies> All { get { foreach (var id in PlayableIds) yield return _all[id]; } }
 
         public static BirdSpecies Get(string id)
         {
             BirdSpecies s;
-            return id != null && _all.TryGetValue(id.ToLowerInvariant(), out s) ? s : _all["parrot"];
+            return id != null && _all.TryGetValue(id.ToLowerInvariant(), out s) ? s : _all["crow"];
         }
 
         public static bool Exists(string id) { return id != null && _all.ContainsKey(id.ToLowerInvariant()); }
@@ -245,6 +251,77 @@ namespace BirdGame.Gameplay
                 Passive = PassiveKind.BigBeak, Ability = AbilityKind.BeakBash,
             };
 
+            // ---- 0.3 birds ----
+            // Free starter: clever all-rounder, finds extra food.
+            d["crow"] = new BirdSpecies
+            {
+                Id = "crow", WalkSpeed = 2.2f, SprintSpeed = 4.0f, JumpVelocity = 3.3f, Stride = 0.3f,
+                FlySpeed = 13f, MaxFlySpeed = 20f, ClimbRate = 5f, GlideSink = 1.5f, TurnRate = 115f,
+                MaxStamina = 105f, FlapCost = 6.5f, BoostCost = 13f, SprintCost = 8f, StaminaRegen = 12f, GlideRegen = 2.6f,
+                MaxHp = 100f, HungerRate = 3.0f, ThirstRate = 3.6f, ColdResistance = 0.35f,
+                Radius = 0.28f, CameraDistance = 3.0f, CameraHeight = 0.6f,
+                CallSound = "birds/crow", FlapSound = "sfx/wing_flap", FlapSoundRate = 3.0f,
+                Passive = PassiveKind.Cunning, Ability = AbilityKind.QuickDash,
+            };
+            // Free starter: long legs wade through water, loud call.
+            d["flamingo"] = new BirdSpecies
+            {
+                Id = "flamingo", WalkSpeed = 2.6f, SprintSpeed = 4.6f, JumpVelocity = 3.6f, Stride = 0.6f,
+                FlySpeed = 13.5f, MaxFlySpeed = 20f, ClimbRate = 4.5f, GlideSink = 1.4f, TurnRate = 95f,
+                MaxStamina = 110f, FlapCost = 6.5f, BoostCost = 13f, SprintCost = 7f, StaminaRegen = 12f, GlideRegen = 2.6f,
+                MaxHp = 105f, HungerRate = 3.4f, ThirstRate = 3.0f, ColdResistance = 0.1f, SwimSpeed = 3.5f,
+                Radius = 0.36f, CameraDistance = 3.6f, CameraHeight = 1.1f,
+                CallSound = "birds/wild_goose", FlapSound = "sfx/wing_flap", FlapSoundRate = 2.6f,
+                Passive = PassiveKind.WadingLegs, Ability = AbilityKind.EchoCall,
+            };
+            // Small, tough winter bird: cold barely matters, nimble in the air.
+            d["bullfinch"] = new BirdSpecies
+            {
+                Id = "bullfinch", WalkSpeed = 1.5f, SprintSpeed = 2.8f, JumpVelocity = 3.2f, Stride = 0.16f,
+                FlySpeed = 14f, MaxFlySpeed = 21f, ClimbRate = 6f, GlideSink = 2f, TurnRate = 170f, TakeOffVelocity = 5.5f,
+                MaxStamina = 100f, FlapCost = 4.5f, BoostCost = 10f, SprintCost = 6f, StaminaRegen = 13f, GlideRegen = 2.6f,
+                MaxHp = 85f, HungerRate = 3.6f, ThirstRate = 3.8f, ColdResistance = 0.8f,
+                Radius = 0.18f, CameraDistance = 2.2f, CameraHeight = 0.4f,
+                CallSound = "birds/snow_bunting", FlapSound = "sfx/wing_flap_small", FlapSoundRate = 1.6f,
+                Passive = PassiveKind.WinterPlumage, Ability = AbilityKind.AirBrake,
+            };
+            // Chisel beak: hardest pecks for its size.
+            d["woodpecker"] = new BirdSpecies
+            {
+                Id = "woodpecker", WalkSpeed = 1.6f, SprintSpeed = 3.0f, JumpVelocity = 3.3f, Stride = 0.18f,
+                FlySpeed = 13f, MaxFlySpeed = 20f, ClimbRate = 5.5f, GlideSink = 1.9f, TurnRate = 140f,
+                MaxStamina = 100f, FlapCost = 5.5f, BoostCost = 12f, SprintCost = 7f, StaminaRegen = 12f, GlideRegen = 2.4f,
+                MaxHp = 95f, HungerRate = 3.4f, ThirstRate = 3.8f, ColdResistance = 0.4f,
+                Radius = 0.22f, CameraDistance = 2.6f, CameraHeight = 0.5f,
+                CallSound = "birds/woodpecker", FlapSound = "sfx/wing_flap_small", FlapSoundRate = 1.8f,
+                Passive = PassiveKind.BigBeak, Ability = AbilityKind.BeakBash,
+            };
+            // Flightless night runner: fast legs, sturdy.
+            d["kiwi"] = new BirdSpecies
+            {
+                Id = "kiwi", CanFly = false, WalkSpeed = 2.4f, SprintSpeed = 6.5f, JumpVelocity = 3.4f, Stride = 0.3f,
+                FlySpeed = 0f, MaxFlySpeed = 0f, ClimbRate = 0f, GlideSink = 0f, TurnRate = 160f, SwimSpeed = 2.5f,
+                MaxStamina = 130f, FlapCost = 0f, BoostCost = 0f, SprintCost = 6f, StaminaRegen = 14f, GlideRegen = 0f, WalkRegenFactor = 0.8f,
+                MaxHp = 125f, HungerRate = 3.2f, ThirstRate = 3.4f, ColdResistance = 0.4f,
+                Radius = 0.26f, CameraDistance = 2.8f, CameraHeight = 0.6f,
+                CallSound = "birds/robin", FlapSound = "sfx/wing_flap_small", FootstepOverride = null,
+                Passive = PassiveKind.PowerfulLegs, Ability = AbilityKind.PowerSprint,
+            };
+            // Mythical firebird: very rare (cases only), strongest bird; immune to cold, slowly heals.
+            d["phoenix"] = new BirdSpecies
+            {
+                Id = "phoenix", WalkSpeed = 2.0f, SprintSpeed = 3.8f, JumpVelocity = 3.8f, Stride = 0.4f,
+                FlySpeed = 17f, MaxFlySpeed = 30f, ClimbRate = 7f, GlideSink = 1.0f, TurnRate = 130f, TakeOffVelocity = 6f,
+                MaxStamina = 150f, FlapCost = 5f, BoostCost = 10f, SprintCost = 7f, StaminaRegen = 15f, GlideRegen = 3.5f,
+                MaxHp = 150f, HungerRate = 3.0f, ThirstRate = 3.0f, ColdResistance = 1f,
+                Radius = 0.42f, CameraDistance = 3.9f, CameraHeight = 0.8f,
+                CallSound = "birds/falcon", FlapSound = "sfx/wing_flap", FlapSoundRate = 2.2f,
+                Passive = PassiveKind.Fireborn, Ability = AbilityKind.FireNova,
+            };
+            // Hummingbird buff (0.3): tiny hitbox and a second ability (E): latch on and drain health
+            d["hummingbird"].HitboxScale = 0.55f;
+            d["hummingbird"].SecondAbility = AbilityKind.VampireDrain;
+
             // ---- Combat profiles (damage, reach, cooldown, crit, knockback, defense) ----
             SetCombat(d["parrot"], 8f, 1.0f, 0.45f, 0.10f, 4f, 0.05f);
             SetCombat(d["hummingbird"], 4f, 0.7f, 0.25f, 0.25f, 2f, 0f); d["hummingbird"].Combat.DodgeCooldown = 0.7f;
@@ -256,6 +333,12 @@ namespace BirdGame.Gameplay
             SetCombat(d["snowy_owl"], 11f, 1.2f, 0.5f, 0.18f, 5f, 0.12f); d["snowy_owl"].Combat.CritMultiplier = 1.9f;
             SetCombat(d["penguin"], 9f, 1.0f, 0.5f, 0.08f, 5f, 0.25f);
             SetCombat(d["toucan"], 11.5f, 1.3f, 0.5f, 0.12f, 5.5f, 0.1f);
+            SetCombat(d["crow"], 9f, 1.05f, 0.45f, 0.14f, 4.5f, 0.1f);
+            SetCombat(d["flamingo"], 9.5f, 1.4f, 0.5f, 0.1f, 5f, 0.08f);
+            SetCombat(d["bullfinch"], 7f, 0.9f, 0.35f, 0.18f, 3.5f, 0.08f); d["bullfinch"].Combat.DodgeCooldown = 0.8f;
+            SetCombat(d["woodpecker"], 10.5f, 1.0f, 0.38f, 0.2f, 4.5f, 0.08f);
+            SetCombat(d["kiwi"], 10f, 1.0f, 0.5f, 0.1f, 6f, 0.2f);
+            SetCombat(d["phoenix"], 15f, 1.4f, 0.5f, 0.18f, 7f, 0.2f); d["phoenix"].Combat.DiveBonus = 1.5f;
             return d;
         }
 

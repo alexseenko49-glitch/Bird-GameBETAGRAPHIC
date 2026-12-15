@@ -31,6 +31,8 @@ namespace BirdGame.Gameplay
         /// <summary>Silent Swoop: the next attack is a critical hit. Stoop/slide hit timers.</summary>
         public bool SwoopCrit;
         public float StoopCheck, SlideHitTimer;
+        /// <summary>Hummingbird NPCs: Vampire Drain (second ability). Null for other birds.</summary>
+        public VampireDrain Drain;
         public byte AttackSeq;
 
         public bool Alive { get { return Body.Stats.Hp > 0f; } }
@@ -55,6 +57,8 @@ namespace BirdGame.Gameplay
         bool _attackRun;
         int _runAttacks;
         public bool AttackRun { get { return _attackRun; } }
+        /// <summary>Set by Think: the fighter id this hummingbird wants to latch onto (Vampire Drain); -1 = none.</summary>
+        public int WantsDrain = -1;
         bool _holding, _wasInRange;
         int _seenCharge = -1;
 
@@ -70,6 +74,7 @@ namespace BirdGame.Gameplay
         public void Think(float dt, Fighter me, IList<Fighter> all, Vector3 arenaCenter, float arenaRadius, out PlayerInput pin, out CombatInput cin)
         {
             var body = me.Body;
+            WantsDrain = -1;
             pin = new PlayerInput { CameraYaw = body.Yaw };
             cin = new CombatInput
             {
@@ -268,7 +273,9 @@ namespace BirdGame.Gameplay
                 case AbilityKind.AirBrake: use = air && flat < 3f && Math.Abs(to.Y) < 2.5f; break;
                 case AbilityKind.BellySlide: use = !air && flat > 2.5f && flat < 8f; if (use) body.Yaw = (float)Math.Atan2(to.X, to.Z); break;
                 case AbilityKind.BeakBash: use = !air && inRange; if (use) body.Yaw = (float)Math.Atan2(to.X, to.Z); break;
+                case AbilityKind.FireNova: use = dist < 4f; break;
             }
+            if (me.Drain != null && !me.Drain.Active && me.Drain.Ability.IsReady && flat < VampireDrain.Range * 0.8f && _rng.Chance(Lerp(0.3f, 0.9f))) WantsDrain = t.Id;
             if (use) pin.AbilityPressed = true;
         }
 
@@ -323,6 +330,7 @@ namespace BirdGame.Gameplay
         public Fighter Add(int id, int team, string name, BirdSpecies species, PlayerController body, PlayerCombat combat, ArenaBrain brain)
         {
             var f = new Fighter { Id = id, Team = team, Name = name, Species = species, Body = body, Combat = combat, Brain = brain };
+            if (brain != null && species.SecondAbility == AbilityKind.VampireDrain) f.Drain = new VampireDrain();
             Fighters.Add(f);
             return f;
         }
@@ -365,6 +373,7 @@ namespace BirdGame.Gameplay
                 f.Body.Teleport(f.SpawnPos, f.SpawnYaw);
                 f.Body.Ability.ResetCooldown();
                 f.SwoopCrit = false;
+                if (f.Drain != null) f.Drain.Reset();
                 f.Combat.Reset();
                 f.AttackAnim = 0; f.HurtFlash = 0;
             }
@@ -440,7 +449,9 @@ namespace BirdGame.Gameplay
                 AbilityUses.Add(f);
                 if (d.Kind == AbilityKind.BeakBash) { var a = AbilityAttack(f, d.Power, 0.5f, 9f, 1.5f); a.ArcCos = 0.15f; Attack(f, a, f.Center, b.Forward, Hits); }
                 else if (d.Kind == AbilityKind.SilentSwoop) f.SwoopCrit = true;
+                else if (d.Kind == AbilityKind.FireNova) { var a = AbilityAttack(f, d.Power, 0f, 10f, 0.8f); a.Range = 4.5f; a.ArcCos = -1f; Attack(f, a, f.Center, b.Forward, Hits); }
             }
+            if (f.Drain != null) UpdateDrain(dt, f);
             if (d.Kind == AbilityKind.StoopStrike && b.Ability.IsActive && b.Diving)
             {
                 f.StoopCheck -= dt;
@@ -467,6 +478,34 @@ namespace BirdGame.Gameplay
             }
         }
 
+        /// <summary>Hummingbird NPC: latch onto the chosen enemy, drain HP over 5 s (damage via <see cref="Attack"/>), heal by the same amount.</summary>
+        void UpdateDrain(float dt, Fighter f)
+        {
+            var dr = f.Drain;
+            if (f.Brain != null && f.Brain.WantsDrain >= 0 && !dr.Active)
+            {
+                var t0 = Get(f.Brain.WantsDrain);
+                if (t0 != null && t0.Alive && t0.Team != f.Team && Vector3.Distance(t0.Body.Position, f.Body.Position) < VampireDrain.Range && dr.TryStart(t0.Id, true))
+                    AbilityUses.Add(f);
+            }
+            bool was = dr.Active;
+            int ticks = dr.Update(dt);
+            if (!was) return;
+            var t = Get(dr.TargetId);
+            if (t == null || !t.Alive || f.Combat.Stunned) { dr.Stop(); return; }
+            var off = t.Body.Position - f.Body.Position; off.Y = 0;
+            float yaw = off.LengthSquared() > 1e-4f ? (float)Math.Atan2(off.X, off.Z) : f.Body.Yaw;
+            var dir = new Vector3((float)Math.Sin(yaw), 0, (float)Math.Cos(yaw));
+            float tr = t.Species.Radius;
+            f.Body.Teleport(t.Body.Position - dir * (tr + f.Species.Radius * 0.6f) + Vector3.UnitY * (tr * 0.9f + 0.1f), yaw);
+            for (int i = 0; i < ticks; i++)
+            {
+                var a = new AttackInfo { Kind = AttackKind.AbilityStrike, Damage = dr.DamagePerTick / 0.9f * f.DamageMul, Range = 0.6f, ArcCos = -1f, Airborne = true, CritMultiplier = 1f };
+                Attack(f, a, t.Center, dir, Hits, true);
+                f.Body.Stats.Hp = Math.Min(f.Body.Stats.MaxHp, f.Body.Stats.Hp + dr.DamagePerTick);
+            }
+        }
+
         static AttackInfo AbilityAttack(Fighter f, float dmgMul, float rangeAdd, float knockback, float stun)
         {
             var c = f.Species.Combat;
@@ -484,20 +523,23 @@ namespace BirdGame.Gameplay
             return false;
         }
 
-        public void Attack(Fighter attacker, AttackInfo a, Vector3 pos, Vector3 fwd, List<HitResult> output)
+        public void Attack(Fighter attacker, AttackInfo a, Vector3 pos, Vector3 fwd, List<HitResult> output, bool quiet = false)
         {
             if (attacker.SwoopCrit) { a.CritChance = 1f; attacker.SwoopCrit = false; }
-            attacker.AttackSeq++;
-            attacker.AttackAnim = a.Kind == AttackKind.Charged ? 0.55f : 0.35f;
-            attacker.Combat.ForceAttack(a.Kind);
-            Swings.Add(attacker);
+            if (!quiet)
+            {
+                attacker.AttackSeq++;
+                attacker.AttackAnim = a.Kind == AttackKind.Charged ? 0.55f : 0.35f;
+                attacker.Combat.ForceAttack(a.Kind);
+                Swings.Add(attacker);
+            }
             _targets.Clear();
             foreach (var f in Fighters)
             {
                 if (f == attacker || f.Team == attacker.Team || !f.Alive) continue;
                 _targets.Add(new CombatTarget
                 {
-                    Id = f.Id, IsPlayer = true, Position = f.Center, Radius = Math.Max(0.2f, f.Species.Radius),
+                    Id = f.Id, IsPlayer = true, Position = f.Center, Radius = Math.Max(0.1f, f.Species.HitRadius),
                     Defense = f.Species.Combat.Defense, Invulnerable = f.Combat.Invulnerable && f.Combat.Dodging,
                 });
             }

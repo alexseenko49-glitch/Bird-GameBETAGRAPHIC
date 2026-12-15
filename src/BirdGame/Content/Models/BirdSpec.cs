@@ -142,6 +142,18 @@ namespace BirdGame.Content.Models
         public float ToeLen = 0.028f, ClawLen = 0.006f, TalonThick = 1f, FeatheredTarsus = 0f;
         public ToeLayout Toes = ToeLayout.Anisodactyl;
 
+        // ---- 0.3 plumage fluff (BirdPlumage)
+        /// <summary>Amount of soft fluff tufts (0 = none, 1 = normal, 2+ = very fluffy).</summary>
+        public float Fluff = 1f;
+        /// <summary>Tuft length multiplier.</summary>
+        public float FluffLen = 1f;
+        /// <summary>Hair-like strands instead of feather tufts (kiwi).</summary>
+        public bool HairyFluff;
+        /// <summary>Optional tuft tip colour (W = 0: none) — e.g. phoenix flame tips.</summary>
+        public Vector4 FluffTip;
+        /// <summary>Optional second neck control point (offset from NeckBase): cubic S-curved neck (flamingo).</summary>
+        public Vector3? NeckBend2;
+
         public BirdPalette Palette = new BirdPalette();
         public string[] PrimarySlots = { "back" };
         public string[] SecondarySlots = { "covert" };

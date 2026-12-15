@@ -42,6 +42,10 @@ namespace BirdGame.Gameplay
             { AbilityKind.BellySlide, new AbilityDef { Kind = AbilityKind.BellySlide, Cooldown = 10f, Duration = 4f, Power = 11f, RequiresGround = true } },
             // Power = damage multiplier of the bash (cone, 1.5 s stun)
             { AbilityKind.BeakBash, new AbilityDef { Kind = AbilityKind.BeakBash, Cooldown = 9f, Duration = 0.4f, Power = 3f } },
+            // 0.3: hummingbird (second ability, E): latch onto an enemy and drain Power HP per second for Duration seconds
+            { AbilityKind.VampireDrain, new AbilityDef { Kind = AbilityKind.VampireDrain, Cooldown = 18f, Duration = 5f, Power = 15f } },
+            // 0.3: phoenix: a ring of fire around the bird (Power x base damage, 360 degrees, Range m)
+            { AbilityKind.FireNova, new AbilityDef { Kind = AbilityKind.FireNova, Cooldown = 14f, Duration = 0.6f, Power = 2.2f } },
         };
 
         static AbilityDef()
@@ -51,6 +55,8 @@ namespace BirdGame.Gameplay
                 d.Sound = "sfx/ability_" + d.Id;
                 d.Icon = "textures/ui/abilities/" + d.Id + ".png";
             }
+            _defs[AbilityKind.VampireDrain].Sound = "sfx/ability_quick_dash";
+            _defs[AbilityKind.FireNova].Sound = "sfx/ability_stoop_strike";
         }
 
         public static AbilityDef Get(AbilityKind k) { return _defs[k]; }

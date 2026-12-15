@@ -24,6 +24,17 @@ namespace BirdGame.Content.Models
         public MeshData[] MeshVariants;
         /// <summary>Optional pivot per variant (wing tips: wrist position per fold level).</summary>
         public Vector3[] PivotVariants;
+
+        // ---- 0.3 (plumage fluff, skins, phoenix)
+        /// <summary>Triangles of the base surface (body/neck/head/leg loft) at the start of Mesh; fluff tufts are scattered on them.</summary>
+        public int SurfaceTris;
+        /// <summary>Additive emissive colour of this part (linear RGB; W unused). Zero = no glow. Drawn with a per-part material clone.</summary>
+        public Vector3 Glow;
+        /// <summary>0..1 flame flicker of the glow (pulse + noise) — phoenix.</summary>
+        public float GlowFlicker;
+        /// <summary>Secondary-motion sway (radians) of a rigid extra part around SwayAxis (part-local), e.g. phoenix tail streamers.</summary>
+        public float SwayAmp, SwayFreq, SwayPhase;
+        public Vector3 SwayAxis = Vector3.UnitX;
     }
 
     public sealed class BirdModelData
@@ -54,6 +65,20 @@ namespace BirdGame.Content.Models
         public LegRig LegL, LegR;
         public BirdAnchors Anchors;
 
+        // ---- 0.3 skins / plumage
+        /// <summary>Applied skin id (null = none).</summary>
+        public string SkinId;
+        /// <summary>Optional pattern texture for the skin (asset path; may not exist — then palette only).</summary>
+        public string SkinTexture;
+        /// <summary>Whole-bird additive emissive (skins: acid, ghost, galaxy...).</summary>
+        public Vector3 SkinGlow;
+        /// <summary>Whole-bird opacity (&lt; 1 = ghost skin).</summary>
+        public float SkinOpacity = 1f;
+        /// <summary>&gt;= 0: metallic look (robot skin) — Metallic value; roughness is lowered.</summary>
+        public float SkinMetallic = -1f;
+        /// <summary>Number of plumage fluff tufts added (0 on Low / distant LOD).</summary>
+        public int FluffTufts;
+
         public int TriangleCount
         {
             get
@@ -80,6 +105,9 @@ namespace BirdGame.Content.Models
         public Vector4? SecondaryColor;
         /// <summary>Accessory ids: acc_top_hat, acc_crown, acc_scarf, acc_sunglasses, acc_bow_tie, acc_flower, acc_headphones, acc_party_hat.</summary>
         public readonly List<string> Accessories = new List<string>();
+        /// <summary>0.3: skin id (see BirdSkins.Ids, e.g. "skin_hummingbird_galaxy"); null = default look. Applied on top of the
+        /// species model; feather colours and accessories still apply.</summary>
+        public string Skin;
     }
 
     public enum BirdLocomotion { Idle, Walk, Run, TakeOff, Fly, Glide, Hover, Dive, Land, Peck, Swim, Perched, /* 0.2: */ Slide }

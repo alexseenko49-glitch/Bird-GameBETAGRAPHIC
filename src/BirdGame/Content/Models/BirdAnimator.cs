@@ -723,6 +723,15 @@ namespace BirdGame.Content.Models
                     || i == _legL || i == _legR || i == _footL || i == _footR || i == _toesL || i == _toesR || i == _beakLow) continue;
                 var part = parts[i];
                 var local = Matrix4x4.CreateTranslation(part.Pivot);
+                if (part.SwayAmp > 0)
+                {
+                    // 0.3 secondary motion (phoenix streamers): a travelling wave, stronger in flight
+                    bool air = DominantMode == BirdLocomotion.Fly || DominantMode == BirdLocomotion.Glide || DominantMode == BirdLocomotion.Hover
+                               || DominantMode == BirdLocomotion.Dive || DominantMode == BirdLocomotion.TakeOff;
+                    float amp = part.SwayAmp * (air ? 1.6f : 1f);
+                    float ang = amp * F.Sin(Time * part.SwayFreq * F.TwoPi + part.SwayPhase);
+                    local = Matrix4x4.CreateFromAxisAngle(part.SwayAxis, ang) * local;
+                }
                 PartTransforms[i] = part.Parent >= 0 ? local * PartTransforms[part.Parent] : local;
             }
             // LOD frame: 0 idle, 1 walk A, 2 walk B, 3 glide, 4..7 flap, 8 dive, 9 swim

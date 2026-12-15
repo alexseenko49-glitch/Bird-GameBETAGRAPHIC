@@ -523,6 +523,8 @@ namespace BirdGame.Scenes
             _player.Update(dt, pin);
             HandlePlayerEvents();
             UpdateCombatPost(dt);
+            UpdateDrain(dt);
+            UpdatePhoenix(dt);
             if (control && !InMatch) HandleInteraction(input);
             UpdateMatch(dt);
             UpdateVoice(control && input.ActionDown("Voice"), control && input.ActionPressed("Voice"));
@@ -758,6 +760,7 @@ namespace BirdGame.Scenes
                 case AbilityKind.SilentSwoop: parts.Burst(ParticlePreset.ShadowSmoke, p, Vector3.UnitY, 0, null); AbilityStrike(); break;
                 case AbilityKind.BellySlide: parts.Burst(ParticlePreset.SnowPuff, _player.Position, -_player.Forward, 0, null); break;
                 case AbilityKind.BeakBash: AbilityStrike(); break;
+                case AbilityKind.FireNova: FireNova(); break;
             }
         }
 
@@ -814,7 +817,8 @@ namespace BirdGame.Scenes
 
             if (input.ActionPressed("Interact"))
             {
-                if (_nearItem >= 0) PickUp(_nearItem);
+                if (TryStartDrain()) { } // hummingbird: E latches onto a nearby enemy (Vampire Drain)
+                else if (_nearItem >= 0) PickUp(_nearItem);
                 else if (_nearWater && _sipCooldown <= 0) Drink(false);
                 else if (_onIce && _sipCooldown <= 0) Drink(true);
             }

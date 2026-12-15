@@ -5,7 +5,7 @@ using BirdGame.Content.Geometry;
 
 namespace BirdGame.Content.Models
 {
-    /// <summary>Species parameter sets (real-world proportions in metres) for the 6 playable and 6 NPC birds.</summary>
+    /// <summary>Species parameter sets (real-world proportions in metres) for all playable and NPC birds.</summary>
     public static class BirdCatalog
     {
         static readonly Dictionary<string, Func<BirdSpec>> Factories = new Dictionary<string, Func<BirdSpec>>
@@ -15,6 +15,8 @@ namespace BirdGame.Content.Models
             // 0.2
             { "falcon", Falcon }, { "snowy_owl", SnowyOwl }, { "penguin", Penguin }, { "toucan", Toucan },
             { "hawk", Hawk }, { "crow", Crow }, { "snow_bunting", SnowBunting },
+            // 0.3
+            { "bullfinch", Bullfinch }, { "kiwi", Kiwi }, { "flamingo", Flamingo }, { "phoenix", Phoenix },
         };
 
         public static bool Exists(string id) { return id != null && Factories.ContainsKey(id); }
@@ -306,7 +308,7 @@ namespace BirdGame.Content.Models
         public static BirdSpec Woodpecker()
         {
             var s = Pigeon();
-            s.Id = "woodpecker"; s.Name = "Woodpecker"; s.Playable = false; s.HeadBob = false; s.Gait = GaitStyle.Hop; s.FlapHz = 9f; s.Undulating = 0.6f;
+            s.Id = "woodpecker"; s.Name = "Woodpecker"; s.Playable = true; /* 0.3: playable (NPCs share the model) */ s.HeadBob = false; s.Gait = GaitStyle.Hop; s.FlapHz = 9f; s.Undulating = 0.6f;
             Scale(s, 0.58f);
             s.Posture = 36f * F.Deg; s.BodyLen *= 1.05f;
             s.HeadLen *= 1.1f; s.EyeR *= 1.05f; s.Iris = C(0x3A2214);
@@ -348,6 +350,10 @@ namespace BirdGame.Content.Models
                     default: return BirdSpec.DefaultFeather(pl, f, u, sv);
                 }
             };
+            // 0.3 playable: stiff pointed prop tail, HD face, short fluff
+            s.FeatherSoft = 0f; s.TailPlume = 0f; s.Fluff = 0.8f;
+            s.EyeLidColor = C(0x2A2A2C); s.LowerBeakLen = 0.97f; s.BeakGape = 14f * F.Deg; s.BeakTipFrom = 0.8f;
+            s.Palette.Set("beak_tip", 0x26262A);
             return s;
         }
 
@@ -750,12 +756,211 @@ namespace BirdGame.Content.Models
         public static BirdSpec Crow()
         {
             var s = Raven();
-            s.Id = "crow"; s.Name = "Crow"; s.Playable = false; s.FlapHz = 4.2f; s.GlideTendency = 0.3f; s.Gait = GaitStyle.Walk; s.StrideLength = 0.07f;
+            s.Id = "crow"; s.Name = "Crow"; s.Playable = true; /* 0.3: playable (NPC crows share the model) */ s.FlapHz = 4.2f; s.GlideTendency = 0.3f; s.Gait = GaitStyle.Walk; s.StrideLength = 0.07f;
             Scale(s, 0.78f);
             s.HackleCount = 0;
             s.BeakLen *= 0.85f; s.BeakH *= 0.85f; s.BeakHook = 0.1f;
             s.TailShape = 0.04f; s.TailSpread = 20f * F.Deg;
             s.Palette.Set("sheen", 0x22304E).Set("sheen2", 0x2A2440);
+            s.Iris = C(0x1E1610); s.EyeLidColor = C(0x15161C); s.LowerBeakLen = 0.95f; s.BeakGape = 22f * F.Deg;
+            return s;
+        }
+
+        // ------------------------------------------------------------------ 0.3 PLAYABLE
+
+        /// <summary>Eurasian bullfinch (male): plump, bright red-orange breast, black cap/chin, wings and tail, grey back,
+        /// white rump and wing bar, stubby black conical beak. ~16 cm.</summary>
+        public static BirdSpec Bullfinch()
+        {
+            var s = Robin();
+            s.Id = "bullfinch"; s.Name = "Bullfinch"; s.Playable = true; s.Gait = GaitStyle.Hop; s.FlapHz = 11f; s.Undulating = 0.35f; s.GlideTendency = 0.1f; s.DisplayScale = 1.6f;
+            s.BodyW *= 1.12f; s.BodyBot *= 1.1f; s.BodyTop *= 1.05f; s.Posture = 22f * F.Deg; s.Breast = 0.35f;
+            s.NeckR0 *= 1.15f; s.NeckR1 *= 1.12f; s.NeckEnd *= 0.85f;
+            s.HeadW *= 1.08f; s.HeadTop *= 1.05f;
+            s.Beak = BeakStyle.Conical; s.BeakLen = 0.0088f; s.BeakW = 0.0068f; s.BeakH = 0.0072f; s.BeakHook = 0.12f; s.BeakDroop = 6f * F.Deg; s.BeakT = 0.93f;
+            s.TailLen = 0.062f; s.TailShape = -0.1f;
+            s.Iris = C(0x120C0A); s.EyeLidColor = C(0x141416); s.LowerBeakLen = 0.9f; s.BeakGape = 18f * F.Deg; s.BeakTipFrom = 0.9f;
+            s.Fluff = 1.5f; s.FluffLen = 1.1f;
+            var p = new BirdPalette();
+            p.Set("back", 0x8C9099).Set("rump", 0xF4F4F1).Set("head", 0x141416).Set("cap", 0x141416).Set("face", 0xE0532F).Set("breast", 0xE45A32).Set("belly", 0xE0603A)
+             .Set("undertail", 0xF2F2EE).Set("nape", 0x8C9099).Set("covert", 0x1A1A1C).Set("bar", 0xC9C9C6).Set("secondary", 0x161618).Set("primary", 0x121214)
+             .Set("tertial", 0x1A1A1C).Set("tail", 0x101012).Set("beak", 0x141416).Set("legs", 0x5E4A48).Set("claw", 0x1A1414).Set("underwing", 0xD8D6D2).Set("thigh", 0x6A6E76);
+            s.Palette = p;
+            s.PrimarySlots = new[] { "breast", "belly", "face" };
+            s.SecondarySlots = new[] { "back", "nape" };
+            s.BodyColor = (pl, t, up, side, pos) =>
+            {
+                var top = F.Mix(pl["rump"], pl["back"], F.Smooth(0.16f, 0.3f, t));
+                var bot = F.Mix(pl["undertail"], pl["breast"], F.Smooth(0.18f, 0.4f, t));
+                return F.Mix(bot, top, F.Smooth(-0.15f, 0.3f, up));
+            };
+            s.NeckColor = (pl, t, up, side, pos) =>
+            {
+                var c = F.Mix(pl["breast"], pl["nape"], F.Smooth(-0.1f, 0.35f, up));
+                return F.Mix(c, pl["cap"], F.Smooth(0.75f, 0.98f, t) * F.Smooth(0.3f, 0.7f, up));
+            };
+            s.HeadColor = (pl, n, up) =>
+            {
+                // black cap over crown + forehead + around the beak base and chin; red cheeks; grey nape
+                float cap = F.Smooth(0.05f, 0.3f, n.Y + n.Z * 0.35f);
+                float chin = F.Smooth(0.25f, 0.6f, n.Z) * F.Smooth(0.0f, -0.35f, n.Y);
+                var c = F.Mix(pl["face"], pl["nape"], F.Smooth(-0.15f, -0.6f, n.Z) * F.Smooth(-0.3f, 0.1f, n.Y));
+                return F.Mix(c, pl["cap"], F.Clamp01(cap + chin));
+            };
+            s.FeatherBands = g => g == FeatherGroup.GreaterCovert ? new[] { 0.55f, 0.6f } : null;
+            s.FeatherColor = (pl, f, u, sv) =>
+            {
+                switch (f.Group)
+                {
+                    case FeatherGroup.GreaterCovert: return u > 0.58f ? pl["bar"] : pl["covert"];
+                    case FeatherGroup.Plume: return pl["rump"];
+                    case FeatherGroup.Tail: return pl["tail"];
+                    default: return sv < 0 && f.Group != FeatherGroup.Primary ? pl["underwing"] : BirdSpec.DefaultFeather(pl, f, u, sv);
+                }
+            };
+            return s;
+        }
+
+        /// <summary>North Island brown kiwi: flightless, round pear-shaped body covered in hair-like brown feathers, no visible
+        /// wings or tail, long thin slightly curved beak with nostrils at the tip, strong thick legs, small eyes. ~45 cm.</summary>
+        public static BirdSpec Kiwi()
+        {
+            var s = Pigeon();
+            s.Id = "kiwi"; s.Name = "Kiwi"; s.Playable = true; s.CanFly = false; s.FlapHz = 6f; s.GlideTendency = 0f; s.Undulating = 0f;
+            s.Gait = GaitStyle.Run; s.HeadBob = false; s.StrideLength = 0.11f; s.DisplayScale = 1f;
+            s.BodyLen = 0.38f; s.BodyW = 0.125f; s.BodyTop = 0.115f; s.BodyBot = 0.125f; s.GirthPos = 0.4f; s.BodyEnds = 0.4f; s.BodySuper = 2.0f;
+            s.Posture = 9f * F.Deg; s.CyFront = -0.01f; s.CyRear = 0.01f; s.Breast = 0f;
+            s.NeckBase = new Vector3(0, 0.0f, 0.15f); s.NeckEnd = new Vector3(0, 0.035f, 0.065f); s.NeckBend = new Vector3(0, 0.025f, 0.03f); s.NeckR0 = 0.07f; s.NeckR1 = 0.038f;
+            s.HeadLen = 0.075f; s.HeadW = 0.032f; s.HeadTop = 0.032f; s.HeadBot = 0.029f; s.HeadCenter = new Vector3(0, 0.008f, 0.014f); s.HeadFrontTaper = 0.5f; s.HeadGirth = 0.42f; s.HeadPitch = -0.1f;
+            s.EyeR = 0.0042f; s.EyeT = 0.6f; s.EyeUp = 0.25f; s.Iris = C(0x0E0A08); s.EyePupil = 0.7f;
+            s.Beak = BeakStyle.Needle; s.BeakLen = 0.13f; s.BeakW = 0.0085f; s.BeakH = 0.0085f; s.BeakHook = 0.06f; s.BeakDroop = 9f * F.Deg; s.BeakT = 0.93f; s.BeakY = -0.1f;
+            s.HalfSpan = 0.035f; s.ArmFrac = 0.5f; s.Chord = 0.03f; s.PrimaryLen = 0.022f; s.Primaries = 3; s.Secondaries = 3; s.TipRound = 0.9f; s.WingDroop = 0.2f; s.Fingers = 0f;
+            s.ShoulderX = 0.5f; s.ShoulderY = 0.3f; s.ShoulderZ = 0.15f;
+            s.TailCount = 2; s.TailLen = 0.012f; s.TailW = 0.01f; s.TailSpread = 20f * F.Deg; s.TailDroop = 30f * F.Deg; s.TailShape = 0f;
+            s.HipHeight = 0.13f; s.HipX = 0.42f; s.HipY = -0.35f; s.HipZ = 0.02f; s.Tibia = 0.085f; s.Tarsus = 0.07f; s.LegR = 0.011f; s.ThighR = 0.036f;
+            s.ToeLen = 0.05f; s.ClawLen = 0.013f; s.TalonThick = 1.25f; s.Toes = ToeLayout.Anisodactyl; s.FeatheredTarsus = 0f;
+            s.HairyFluff = true; s.Fluff = 2.2f; s.FluffLen = 2.0f;
+            var p = new BirdPalette();
+            p.Set("back", 0x6A4E33).Set("belly", 0x7C5E40).Set("head", 0x5E4630).Set("face", 0x6A5038).Set("streak", 0x3C2A1A).Set("light", 0x9A7A54)
+             .Set("covert", 0x6A4E33).Set("secondary", 0x5E4630).Set("primary", 0x5A422C).Set("tail", 0x5E4630).Set("beak", 0xD9CBAA).Set("beak_tip", 0xBFAF8C)
+             .Set("legs", 0xB8AA98).Set("claw", 0x5A4E44).Set("thigh", 0x6A4E33).Set("underwing", 0x6A4E33).Set("undertail", 0x6A4E33).Set("nostril", 0x2A2018);
+            s.Palette = p;
+            s.FeatherBands = null;
+            s.PrimarySlots = new[] { "back", "belly", "head", "face", "covert", "thigh" };
+            s.SecondarySlots = new[] { "streak", "light" };
+            s.BodyColor = (pl, t, up, side, pos) =>
+            {
+                var c = F.Mix(pl["belly"], pl["back"], F.Smooth(-0.3f, 0.3f, up));
+                float h = F.Hash((int)(pos.X * 260), (int)(pos.Y * 90), (int)(pos.Z * 260));
+                c = F.Mix(c, pl["streak"], F.Smooth(0.55f, 0.9f, h) * 0.6f);
+                return F.Mix(c, pl["light"], F.Smooth(0.2f, 0.0f, h) * 0.5f);
+            };
+            s.NeckColor = (pl, t, up, side, pos) => F.Mix(pl["belly"], pl["head"], F.Smooth(-0.3f, 0.3f, up));
+            s.HeadColor = (pl, n, up) => F.Mix(pl["head"], pl["face"], F.Smooth(0.0f, 0.6f, n.Z));
+            s.FeatherColor = (pl, f, u, sv) => pl["back"];
+            s.EyeLidColor = C(0x3A2C20); s.LowerBeakLen = 0.98f; s.BeakGape = 8f * F.Deg; s.BeakTipFrom = 0.8f;
+            return s;
+        }
+
+        /// <summary>Greater flamingo: pink, very long thin legs with the backward-bending heel ("knee"), long S-curved neck,
+        /// bent pale-pink beak with a black tip, black flight feathers. ~1.3 m tall.</summary>
+        public static BirdSpec Flamingo()
+        {
+            var s = Pigeon();
+            s.Id = "flamingo"; s.Name = "Flamingo"; s.Playable = true; s.FlapHz = 3f; s.GlideTendency = 0.45f; s.Undulating = 0f;
+            s.Gait = GaitStyle.Walk; s.HeadBob = false; s.StrideLength = 0.32f; s.DisplayScale = 1f; s.Swims = false;
+            s.BodyLen = 0.44f; s.BodyW = 0.11f; s.BodyTop = 0.1f; s.BodyBot = 0.115f; s.GirthPos = 0.55f; s.BodyEnds = 0.5f; s.Posture = 6f * F.Deg; s.CyFront = 0.015f; s.Breast = 0.2f;
+            s.NeckBase = new Vector3(0, 0.035f, 0.19f);
+            s.NeckBend = new Vector3(0, 0.2f, 0.2f);
+            s.NeckBend2 = new Vector3(0, 0.52f, -0.13f);
+            s.NeckEnd = new Vector3(0, 0.6f, 0.05f);
+            s.NeckR0 = 0.042f; s.NeckR1 = 0.02f;
+            s.HeadLen = 0.07f; s.HeadW = 0.022f; s.HeadTop = 0.024f; s.HeadBot = 0.02f; s.HeadCenter = new Vector3(0, 0.006f, 0.014f); s.HeadFrontTaper = 0.75f;
+            s.EyeR = 0.0052f; s.EyeT = 0.55f; s.EyeUp = 0.3f; s.Iris = C(0xEED24A); s.EyePupil = 0.3f;
+            s.Beak = BeakStyle.Hooked; s.BeakLen = 0.105f; s.BeakW = 0.019f; s.BeakH = 0.026f; s.BeakHook = 0.42f; s.BeakDroop = 26f * F.Deg; s.BeakT = 0.93f; s.BeakY = -0.12f;
+            s.HalfSpan = 0.75f; s.ArmFrac = 0.45f; s.Chord = 0.24f; s.PrimaryLen = 0.3f; s.TipRound = 0.45f; s.Fingers = 0.2f; s.Secondaries = 13;
+            s.TailCount = 12; s.TailLen = 0.12f; s.TailW = 0.035f; s.TailSpread = 26f * F.Deg; s.TailShape = 0.1f; s.TailDroop = 12f * F.Deg;
+            s.HipHeight = 0.74f; s.HipX = 0.38f; s.HipY = -0.3f; s.HipZ = 0.0f; s.Tibia = 0.4f; s.Tarsus = 0.42f; s.LegR = 0.0085f; s.ThighR = 0.03f;
+            s.ToeLen = 0.07f; s.ClawLen = 0.008f; s.Toes = ToeLayout.Webbed; s.FeatheredTarsus = 0f;
+            s.Fluff = 1.1f;
+            var p = new BirdPalette();
+            p.Set("back", 0xF29AAE).Set("belly", 0xF5A8B8).Set("breast", 0xF7B0C0).Set("head", 0xF4A4B6).Set("neck", 0xF3A2B4).Set("face", 0xF8C2CE)
+             .Set("covert", 0xEE5E7E).Set("lesser", 0xF4889E).Set("secondary", 0x141214).Set("primary", 0x0E0C0E).Set("tertial", 0xF08AA2).Set("tail", 0xF09AAE)
+             .Set("beak", 0xF2D6D0).Set("beak_lower", 0xEACAC4).Set("beak_tip", 0x141214).Set("legs", 0xE97E96).Set("thigh", 0xE97E96).Set("claw", 0x5A3A40)
+             .Set("web", 0xE07490).Set("underwing", 0xEE5E7E).Set("undertail", 0xF2A6B6);
+            s.Palette = p;
+            s.FeatherBands = null;
+            s.PrimarySlots = new[] { "back", "belly", "breast", "head", "neck", "face", "tail", "tertial", "lesser" };
+            s.SecondarySlots = new[] { "covert", "underwing" };
+            s.NeckColor = (pl, t, up, side, pos) => F.Mix(pl["neck"], pl["head"], F.Smooth(0.6f, 1f, t));
+            s.HeadColor = (pl, n, up) => F.Mix(pl["head"], pl["face"], F.Smooth(0.1f, 0.6f, n.Z) * 0.6f);
+            s.FeatherColor = (pl, f, u, sv) =>
+            {
+                switch (f.Group)
+                {
+                    case FeatherGroup.Primary: case FeatherGroup.Secondary: return sv < 0 ? F.Mul(pl["primary"], 1.2f) : pl["primary"];
+                    case FeatherGroup.GreaterCovert: case FeatherGroup.MedianCovert: case FeatherGroup.PrimaryCovert:
+                        return F.Mix(pl["covert"], pl["lesser"], F.Smooth(0.6f, 0.0f, u) * 0.5f);
+                    case FeatherGroup.Tertial: return pl["tertial"];
+                    case FeatherGroup.Plume: return pl["back"];
+                    default: return BirdSpec.DefaultFeather(pl, f, u, sv);
+                }
+            };
+            s.EyeLidColor = C(0xF2B8C4); s.LowerBeakLen = 1.0f; s.BeakGape = 14f * F.Deg; s.BeakTipFrom = 0.55f;
+            return s;
+        }
+
+        /// <summary>Phoenix — mythical firebird (the rarest bird): gold/red/orange flame plumage, glowing crest, wing edges and
+        /// long flowing fiery tail streamers (BirdExtras adds the glowing flame tongues and streamers; the animator flickers them).</summary>
+        public static BirdSpec Phoenix()
+        {
+            var s = Eagle();
+            s.Id = "phoenix"; s.Name = "Phoenix"; s.Playable = true; s.FlapHz = 2.4f; s.GlideTendency = 0.75f; s.StrideLength = 0.14f;
+            Scale(s, 0.9f);
+            s.Posture = 34f * F.Deg; s.BodyW *= 0.92f; s.BodyTop *= 0.95f;
+            s.NeckEnd *= 1.25f; s.NeckR1 *= 0.9f;
+            s.HeadPitch = -0.08f; s.HeadLen *= 0.92f; s.EyeR *= 1.1f; s.Iris = C(0xFFD54A); s.EyePupil = 0.32f;
+            s.Beak = BeakStyle.Hooked; s.BeakLen *= 0.8f; s.BeakH *= 0.85f; s.BeakHook = 0.45f;
+            s.CrestCount = 7; s.CrestLen = 0.13f; s.CrestAngle = 50f * F.Deg;
+            s.Fingers = 0.75f; s.TipRound = 0.5f; s.FeatherSoft = 0.06f;
+            s.TailCount = 12; s.TailLen = 0.5f; s.TailW = 0.05f; s.TailSpread = 34f * F.Deg; s.TailShape = 0.45f; s.TailDroop = 16f * F.Deg; s.TailPlume = 0.12f;
+            s.FeatheredTarsus = 0.25f;
+            s.Fluff = 1.2f; s.FluffLen = 1.15f; s.FluffTip = C(0xFFD040);
+            var p = new BirdPalette();
+            p.Set("back", 0xE04A16).Set("rump", 0xF07A1A).Set("belly", 0xF39A1E).Set("breast", 0xF7B428).Set("head", 0xF6C232).Set("crown", 0xFF7A18).Set("face", 0xFAD45A)
+             .Set("throat", 0xF8C840).Set("nape", 0xF29424).Set("covert", 0xEA6A1C).Set("secondary", 0xD83A16).Set("primary", 0xC42612).Set("tertial", 0xE45A18)
+             .Set("tail", 0xE44A14).Set("tail_tip", 0xFFD448).Set("flame", 0xFFE070).Set("beak", 0xEAC052).Set("beak_tip", 0xC8902A).Set("cere", 0xF2C84A)
+             .Set("legs", 0x8E3A18).Set("claw", 0x2A1A10).Set("thigh", 0xEC7E20).Set("underwing", 0xF6B02A).Set("undertail", 0xF2A022);
+            s.Palette = p;
+            s.FeatherBands = null;
+            s.PrimarySlots = new[] { "back", "covert", "secondary", "primary", "tertial", "tail" };
+            s.SecondarySlots = new[] { "head", "belly", "breast", "throat", "nape" };
+            s.BodyColor = (pl, t, up, side, pos) =>
+            {
+                var c = BirdSpec.DefaultBody(pl, t, up, side, pos);
+                float h = F.Hash((int)(pos.X * 90), (int)(pos.Y * 40), (int)(pos.Z * 90));
+                return F.Mix(c, pl["flame"], F.Smooth(0.75f, 0.98f, h) * 0.45f);
+            };
+            s.NeckColor = (pl, t, up, side, pos) => F.Mix(F.Mix(pl["breast"], pl["back"], F.Smooth(-0.2f, 0.4f, up)), pl["head"], F.Smooth(0.2f, 0.8f, t));
+            s.HeadColor = (pl, n, up) => F.Mix(F.Mix(pl["face"], pl["head"], F.Smooth(-0.2f, 0.4f, up)), pl["crown"], F.Smooth(0.45f, 0.85f, n.Y) * 0.7f);
+            s.FeatherColor = (pl, f, u, sv) =>
+            {
+                Vector4 c;
+                switch (f.Group)
+                {
+                    case FeatherGroup.Primary: c = pl["primary"]; break;
+                    case FeatherGroup.Secondary: c = pl["secondary"]; break;
+                    case FeatherGroup.Tertial: c = pl["tertial"]; break;
+                    case FeatherGroup.Tail: c = F.Mix(pl["tail"], pl["back"], f.Frac * 0.4f); break;
+                    case FeatherGroup.Crest: return F.Mix(pl["crown"], pl["flame"], F.Smooth(0.3f, 1f, u));
+                    case FeatherGroup.Plume: c = pl["rump"]; break;
+                    default: c = pl["covert"]; break;
+                }
+                if (sv < 0 && f.Group != FeatherGroup.Tail) c = F.Mix(c, pl["underwing"], 0.5f);
+                // glowing golden edges / flame tips
+                return F.Mix(c, pl["flame"], F.Smooth(0.62f, 0.98f, u) * 0.85f + 0.15f * F.Abs(sv));
+            };
+            s.Brow = 0.5f; s.EyeLidColor = C(0xE89A2A); s.BeakTipFrom = 0.7f;
             return s;
         }
 

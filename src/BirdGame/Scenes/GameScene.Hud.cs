@@ -226,6 +226,7 @@ namespace BirdGame.Scenes
 
         void DrawAbility(UIRenderer ui, float s, float W, float H)
         {
+            DrawSecondAbility(ui, s, W, H);
             var ab = _player.Ability;
             var r = new RectF(W - 112 * s, H - 124 * s, 88 * s, 88 * s);
             bool ready = ab.IsReady;
@@ -250,6 +251,38 @@ namespace BirdGame.Scenes
                 ui.FillRoundedRect(bar, 4 * s, new Vector4(0, 0, 0, 0.5f));
                 ui.FillRoundedRect(new RectF(bar.X, bar.Y, bar.W * ab.ActiveRemaining / ab.Def.Duration, bar.H), 4 * s, new Vector4(1f, 0.85f, 0.3f, 1));
             }
+        }
+
+        Texture2D _secondIcon;
+
+        /// <summary>Hummingbird: the second ability (Vampire Drain, key E) above the main one.</summary>
+        void DrawSecondAbility(UIRenderer ui, float s, float W, float H)
+        {
+            if (!HasDrain) return;
+            if (_drain == null) _drain = new VampireDrain();
+            var ab = _drain.Ability;
+            if (_secondIcon == null) _secondIcon = Tex.Ui(Engine.Assets, ab.Def.Icon);
+            var r = new RectF(W - 100 * s, H - 230 * s, 64 * s, 64 * s);
+            bool ready = ab.IsReady;
+            if (_drain.Active) ui.FillRoundedRect(r.Inflate(5 * s), 14 * s, new Vector4(1f, 0.2f, 0.25f, 0.5f + 0.4f * (float)Math.Sin(_time * 10)));
+            ui.FillRoundedRect(r, 10 * s, new Vector4(0.45f, 0.08f, 0.15f, 0.95f), new Vector4(0.2f, 0.03f, 0.08f, 0.95f));
+            if (_secondIcon != null) ui.DrawTexture(_secondIcon, r.Inflate(-5 * s), ready ? Vector4.One : new Vector4(0.5f, 0.5f, 0.55f, 1));
+            if (!ready && !_drain.Active)
+            {
+                ui.FillRect(new RectF(r.X + 3 * s, r.Y + 3 * s, r.W - 6 * s, (r.H - 6 * s) * (1f - ab.CooldownFraction)), new Vector4(0, 0, 0, 0.55f));
+                ui.DrawTextShadow(Math.Ceiling(ab.CooldownRemaining).ToString(), new Vector2(r.Center.X, r.Center.Y - 12 * s), 22 * s, Vector4.One, TextAlign.Center, true, 2 * s);
+            }
+            if (_drain.Active)
+            {
+                var bar = new RectF(r.X, r.Y - 14 * s, r.W, 6 * s);
+                ui.FillRoundedRect(bar, 3 * s, new Vector4(0, 0, 0, 0.5f));
+                ui.FillRoundedRect(new RectF(bar.X, bar.Y, bar.W * ab.ActiveRemaining / ab.Def.Duration, bar.H), 3 * s, new Vector4(1f, 0.25f, 0.3f, 1));
+            }
+            ui.StrokeRoundedRect(r, 10 * s, ready ? new Vector4(1f, 0.45f, 0.5f, 1) : Gui.PanelBorder);
+            var key = new RectF(r.X - 9 * s, r.Y - 9 * s, 24 * s, 24 * s);
+            ui.FillRoundedRect(key, 5 * s, new Vector4(0.95f, 0.95f, 1f, 1), new Vector4(0.7f, 0.75f, 0.85f, 1));
+            ui.DrawText(SettingsPanel.KeyName(Engine.Settings.Controls.KeyBindings["Interact"]), new Vector2(key.Center.X, key.Y + 4 * s), 13 * s, new Vector4(0.05f, 0.1f, 0.2f, 1), TextAlign.Center, true);
+            ui.DrawTextShadow(T("ability.vampire_drain"), new Vector2(r.Center.X, r.Bottom + 4 * s), 12 * s, ready ? new Vector4(1f, 0.55f, 0.6f, 1) : Gui.TextDim, TextAlign.Center, true, 1f);
         }
 
         void DrawCompass(UIRenderer ui, float s, float W)

@@ -9,7 +9,9 @@
                                           texture region shown at the same on-screen scale (base crop
                                           upscaled 2x bicubic vs. native @hd pixels).
   screenshots/ranked_assets_sheet.png     rank emblems (256 + 48 px), mode cards and HUD icons (--ranked).
-Usage: python3 tools/textures/preview_sheet.py [--hd-only | --ranked]
+  screenshots/cases_skins_sheet.png       loot cases, case-opening UI, reward icons, skin patterns (2x2 tiled)
+                                          and the case-update ability icons (--cases).
+Usage: python3 tools/textures/preview_sheet.py [--hd-only | --ranked | --cases]
 """
 import glob
 import os
@@ -187,7 +189,74 @@ def ranked_sheet():
     sheet.save(os.path.join(OUT, 'ranked_assets_sheet.png'), optimize=True)
 
 
+def cases_sheet():
+    """screenshots/cases_skins_sheet.png: everything made by texgen/ui_cases.py."""
+    cd = os.path.join(TEX, 'ui', 'cases')
+    cases = ['case_common', 'case_uncommon', 'case_epic', 'case_mythic', 'case_legendary', 'case_newyear', 'case_halloween']
+    skins = ['skin_hummingbird_galaxy', 'skin_hummingbird_bee', 'skin_hummingbird_rainbow', 'skin_hummingbird_santa',
+             'skin_eagle_acid', 'skin_eagle_newyear', 'skin_penguin_newyear', 'skin_eagle_pumpkin',
+             'skin_woodpecker_robot', 'skin_pigeon_ghost', 'skin_raven_zombie', 'skin_crow_zombie']
+    cw = 290
+    W = 7 * cw + 20
+    sheet = Image.new('RGB', (W, 50 + 330 + 330 + 2 * 300 + 20), (16, 18, 24))
+    d = ImageDraw.Draw(sheet)
+    f = ImageFont.truetype(FONT, 13)
+    ft = ImageFont.truetype(FONT, 18)
+    d.text((10, 12), 'Cases / skins (procedural, tools/textures/texgen/ui_cases.py): cases at 280 px (512 src) + 64 px; '
+           'skins tiled 2x2', font=ft, fill=(230, 230, 230))
+    for i, cid in enumerate(cases):
+        x, y = 10 + i * cw, 50
+        im = Image.open(os.path.join(cd, cid + '.png')).convert('RGBA')
+        sheet.paste(im.resize((280, 280), Image.LANCZOS), (x, y), im.resize((280, 280), Image.LANCZOS))
+        sm = im.resize((64, 64), Image.LANCZOS)
+        sheet.paste(sm, (x, y + 262), sm)
+        d.text((x + 72, y + 290), cid, font=f, fill=(220, 220, 220))
+    y = 380
+    x = 10
+    for name in ('rays', 'rarity_glow', 'reel_frame', 'reward_diamonds', 'reward_skin', 'reward_bird'):
+        im = Image.open(os.path.join(cd, name + '.png')).convert('RGBA')
+        box = 256
+        t = im.resize((box, box), Image.LANCZOS)
+        if name in ('rays', 'rarity_glow', 'reel_frame'):     # tintable white art: show it tinted over a checker
+            bg = checker(box, box)
+            tint = Image.new('RGBA', (box, box), (255, 200, 80, 255) if name != 'reel_frame' else (180, 90, 255, 255))
+            tint.putalpha(t.getchannel('A'))
+            bg.alpha_composite(tint)
+            sheet.paste(bg.convert('RGB'), (x, y))
+        else:
+            sheet.paste(t, (x, y), t)
+        d.text((x, y + 262), f'{name} {im.width}px', font=f, fill=(220, 220, 220))
+        x += 290
+    for j, name in enumerate(('vampire_drain', 'fire_nova')):
+        im = Image.open(os.path.join(TEX, 'ui', 'abilities', name + '.png')).convert('RGBA')
+        xx = 10 + 6 * 290 + j * 140
+        sheet.paste(im, (xx, y), im)
+        sm = im.resize((48, 48), Image.LANCZOS)
+        sheet.paste(sm, (xx + 40, y + 140), sm)
+        d.text((xx, y + 200), name, font=f, fill=(220, 220, 220))
+    y0 = 710
+    for i, sid in enumerate(skins):
+        r, c = divmod(i, 7)
+        im = Image.open(os.path.join(TEX, 'birds', 'skins', sid + '.png')).convert('RGBA')
+        t = im.resize((128, 128), Image.LANCZOS)
+        tile = Image.new('RGBA', (256, 256))
+        for oy in (0, 128):
+            for ox in (0, 128):
+                tile.paste(t, (ox, oy))
+        bg = checker(256, 256)
+        bg.alpha_composite(tile)
+        x, y = 10 + c * cw, y0 + r * 300
+        sheet.paste(bg.convert('RGB'), (x, y))
+        d.text((x, y + 262), sid, font=f, fill=(220, 220, 220))
+    os.makedirs(OUT, exist_ok=True)
+    sheet.save(os.path.join(OUT, 'cases_skins_sheet.png'), optimize=True)
+
+
 if __name__ == '__main__':
+    if '--cases' in sys.argv:
+        cases_sheet()
+        print('wrote', os.path.join(OUT, 'cases_skins_sheet.png'))
+        sys.exit(0)
     if '--ranked' in sys.argv:
         ranked_sheet()
         print('wrote', os.path.join(OUT, 'ranked_assets_sheet.png'))

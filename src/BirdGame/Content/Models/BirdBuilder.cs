@@ -149,6 +149,7 @@ namespace BirdGame.Content.Models
                 return Shade(s.BodyColor(pal, u, F.Cos(phi), F.Sin(phi), p), 1f);
             }, new Vector2(4f, 6f));
             AddBodyAO(bodyMesh, body);
+            int bodySurfTris = bodyMesh.TriangleCount;
 
             // posture & pivots
             Matrix4x4 post = Matrix4x4.CreateRotationX(-s.Posture);
@@ -156,24 +157,29 @@ namespace BirdGame.Content.Models
             Vector3 hipRot = Vector3.Transform(hipLocal, post);
             Vector3 bodyPivot = new Vector3(0, s.HipHeight - hipRot.Y, -hipRot.Z);
             model.PosturePitch = s.Posture;
-            model.Parts.Add(new BirdPart { Name = "body", Parent = -1, Pivot = bodyPivot, Mesh = bodyMesh });
+            model.Parts.Add(new BirdPart { Name = "body", Parent = -1, Pivot = bodyPivot, Mesh = bodyMesh, SurfaceTris = bodySurfTris });
             model.Body = body;
 
             // ---------------- neck ----------------
             var neckMesh = new MeshData();
             Vector3 nb = s.NeckBase, ne = s.NeckBase + s.NeckEnd, nc = s.NeckBase + s.NeckBend;
             var path = new List<Vector3>(); var radii = new List<float>();
-            int nseg = Math.Max(2, q.NeckU);
+            int nseg = Math.Max(2, s.NeckBend2.HasValue ? Math.Max(q.NeckU, 6) : q.NeckU);
             Vector3 back = nb + Vector3.Normalize(nb - nc) * s.NeckR0 * 0.6f; // start inside the body
             path.Add(back - nb); radii.Add(s.NeckR0 * 0.95f);
             for (int i = 0; i <= nseg; i++)
             {
                 float t = (float)i / nseg;
                 Vector3 p = (1 - t) * (1 - t) * nb + 2 * (1 - t) * t * nc + t * t * ne;
+                if (s.NeckBend2.HasValue)
+                {
+                    Vector3 c2 = s.NeckBase + s.NeckBend2.Value;
+                    p = (1 - t) * (1 - t) * (1 - t) * nb + 3 * (1 - t) * (1 - t) * t * nc + 3 * (1 - t) * t * t * c2 + t * t * t * ne;
+                }
                 path.Add(p - nb);
                 radii.Add(F.Lerp(s.NeckR0, s.NeckR1, F.Smooth(0, 1, t)));
             }
-            Vector3 neckDir = Vector3.Normalize(ne - (nb + nc) * 0.5f);
+            Vector3 neckDir = s.NeckBend2.HasValue ? Vector3.Normalize(ne - (s.NeckBase + s.NeckBend2.Value)) : Vector3.Normalize(ne - (nb + nc) * 0.5f);
             if (q.FaceDetail && s.FacialDisc > 0)
             {
                 // owls: keep the neck cap behind the facial disc (it used to bulge in front of the face and hide the beak)
@@ -209,7 +215,7 @@ namespace BirdGame.Content.Models
                 return Shade(nf(pal, t, F.Sin(a), F.Cos(a), Vector3.Zero), 1f);
             }, false, false, new Vector3(0, 0.3f, -1f), 2f, 6f / Math.Max(0.05f, s.NeckEnd.Length() + 0.05f), 1.0f);
             int neckIdx = model.Parts.Count;
-            model.Parts.Add(new BirdPart { Name = "neck", Parent = 0, Pivot = nb, Mesh = neckMesh });
+            model.Parts.Add(new BirdPart { Name = "neck", Parent = 0, Pivot = nb, Mesh = neckMesh, SurfaceTris = neckMesh.TriangleCount });
 
             // ---------------- head ----------------
             var head = MakeHeadShape(s);
@@ -247,6 +253,7 @@ namespace BirdGame.Content.Models
                 }
                 return Shade(hcol, 1f);
             }, new Vector2(2f, 3f));
+            int headSurfTris = headMesh.TriangleCount;
             var anchors = new BirdAnchors();
             anchors.HeadCenter = hc;
             anchors.HeadTop = head.Eval(0.45f, 0f);
@@ -260,7 +267,7 @@ namespace BirdGame.Content.Models
             // crest / hackles
             if (s.CrestCount > 0) AddCrest(headMesh, s, pal, head, q, layer);
             if (s.HackleCount > 0) AddHackles(neckMesh, s, pal, q, layer, ne - nb);
-            model.Parts.Add(new BirdPart { Name = "head", Parent = neckIdx, Pivot = ne - nb, Mesh = headMesh });
+            model.Parts.Add(new BirdPart { Name = "head", Parent = neckIdx, Pivot = ne - nb, Mesh = headMesh, SurfaceTris = headSurfTris });
             int headIdx = model.Parts.Count - 1;
 
             // ---------------- beak ----------------
@@ -961,7 +968,7 @@ namespace BirdGame.Content.Models
                 BuildToes(toes, s, q, toeR, legC, claw, sx);
 
                 int li = model.Parts.Count;
-                model.Parts.Add(new BirdPart { Name = side == 0 ? "leg_l" : "leg_r", Parent = 0, Pivot = hl, Mesh = leg });
+                model.Parts.Add(new BirdPart { Name = side == 0 ? "leg_l" : "leg_r", Parent = 0, Pivot = hl, Mesh = leg, SurfaceTris = leg.TriangleCount });
                 model.Parts.Add(new BirdPart { Name = side == 0 ? "foot_l" : "foot_r", Parent = li, Pivot = heel - hip, Mesh = foot });
                 model.Parts.Add(new BirdPart { Name = side == 0 ? "toes_l" : "toes_r", Parent = li + 1, Pivot = ankle - heel, Mesh = toes });
                 var rig = new LegRig { HipLocal = hl, Tibia = s.Tibia, Tarsus = s.Tarsus, HipRest = hip, HeelRest = heel, AnkleRest = ankle, ToeLen = s.ToeLen };

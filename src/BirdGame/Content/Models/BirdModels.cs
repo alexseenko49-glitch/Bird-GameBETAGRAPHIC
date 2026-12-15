@@ -8,7 +8,8 @@ namespace BirdGame.Content.Models
 {
     /// <summary>
     /// CONTRACT (owned by the 3D Model agent). Builds procedural bird models.
-    /// Species ids — playable: parrot, hummingbird, eagle, raven, ostrich, pigeon.
+    /// Species ids — playable: parrot, hummingbird, eagle, raven, ostrich, pigeon (+0.2 falcon, snowy_owl, penguin, toucan;
+    ///              +0.3 crow, woodpecker, bullfinch, kiwi, flamingo, phoenix).
     ///              NPC: blue_jay, woodpecker, owl, robin, wild_goose, magpie.
     /// Geometry comes from the shared parametric builder (BirdBuilder) driven by per-species BirdSpec parameters (BirdCatalog).
     /// lod 0: playable species at "Hi" quality (&lt;= 6k triangles), NPC species at "Mid" (&lt;= 2.5k); lod 1: distant LOD (&lt;= 600).
@@ -16,7 +17,9 @@ namespace BirdGame.Content.Models
     /// </summary>
     public static class BirdModels
     {
-        public static readonly string[] Playable = { "parrot", "hummingbird", "eagle", "raven", "ostrich", "pigeon", "falcon", "snowy_owl", "penguin", "toucan" };
+        public static readonly string[] Playable = { "parrot", "hummingbird", "eagle", "raven", "ostrich", "pigeon", "falcon", "snowy_owl", "penguin", "toucan",
+                                                     /* 0.3 */ "crow", "woodpecker", "bullfinch", "kiwi", "flamingo", "phoenix" };
+        /// <summary>NPC species. crow and woodpecker are playable since 0.3 but NPCs keep using the same models.</summary>
         public static readonly string[] Npc = { "blue_jay", "woodpecker", "owl", "robin", "wild_goose", "magpie", "hawk", "crow", "snow_bunting" };
         public static readonly string[] AccessoryIds = { "acc_top_hat", "acc_crown", "acc_scarf", "acc_sunglasses", "acc_bow_tie", "acc_flower", "acc_headphones", "acc_party_hat" };
 
@@ -42,6 +45,8 @@ namespace BirdGame.Content.Models
         public static BirdModelData Build(string speciesId, BirdAppearance appearance, int lod)
         {
             var spec = BirdCatalog.Get(speciesId);
+            string skin = appearance != null ? appearance.Skin : null;
+            if (skin != null && BirdSkins.Exists(skin)) BirdSkins.ApplySpec(skin, spec); else skin = null;
             var pal = spec.Palette.Clone();
             if (appearance != null)
             {
@@ -61,10 +66,51 @@ namespace BirdGame.Content.Models
                 model = BirdBuilder.Build(spec, pal, q, lod);
             }
             if (speciesId != null && speciesId != spec.Id) model.SpeciesId = speciesId;
+            // 0.3: soft plumage fluff (merged into body/neck/head/leg meshes; scaled by the graphics preset), species extras, skin
+            float fluff = FluffDensity(spec.Playable, lod, ultra);
+            if (fluff > 0) BirdPlumage.AddFluff(model, fluff);
+            BirdExtras.Apply(model, lod >= 1);
+            if (skin != null) BirdSkins.ApplyModel(skin, model, lod >= 1);
             if (appearance != null)
                 foreach (var acc in appearance.Accessories)
                     BirdAccessories.Attach(model, acc, lod >= 1);
             return model;
+        }
+
+        /// <summary>Overrides the fluff density (null = derive from the graphics preset). Tests/tools only.</summary>
+        public static float? FluffOverride;
+
+        /// <summary>
+        /// Plumage fluff density for a model build: Low preset 0.2 (~85 tufts ≈ 170 tris), Medium 0.75, High 1.2, Ultra 1.6,
+        /// Super/Extreme 2.2 (Custom: by EffectsQuality); NPC species x0.6; distant LOD 0. Without an engine (tools/tests) 1.
+        /// </summary>
+        public static float FluffDensity(bool playable, int lod, bool ultra)
+        {
+            if (lod >= 1) return 0f;
+            float d;
+            if (FluffOverride.HasValue) d = FluffOverride.Value;
+            else
+            {
+                var e = BirdEngine.Core.Engine.Instance;
+                var g = e != null && e.Settings != null ? e.Settings.Graphics : null;
+                if (g == null) d = ultra ? 1.6f : 1f;
+                else
+                {
+                    switch (g.Preset)
+                    {
+                        case BirdGame.Common.GraphicsPreset.Low: d = 0.2f; break;
+                        case BirdGame.Common.GraphicsPreset.Medium: d = 0.75f; break;
+                        case BirdGame.Common.GraphicsPreset.High: d = 1.2f; break;
+                        case BirdGame.Common.GraphicsPreset.Ultra: d = 1.6f; break;
+                        case BirdGame.Common.GraphicsPreset.Super: case BirdGame.Common.GraphicsPreset.Extreme: d = 2.2f; break;
+                        default:
+                            int q = g.EffectsQuality;
+                            d = q <= 0 ? 0.2f : q == 1 ? 0.75f : q == 2 ? 1.2f : q == 3 ? 1.8f : 2.2f; break;
+                    }
+                }
+            }
+            if (!playable) d *= 0.6f;
+            return d;
         }
 
         /// <summary>Recommended render scale for gameplay (hummingbird 3x, robin 1.6x, others 1x).</summary>
