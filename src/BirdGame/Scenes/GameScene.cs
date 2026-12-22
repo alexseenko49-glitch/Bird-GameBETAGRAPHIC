@@ -231,6 +231,7 @@ namespace BirdGame.Scenes
                     catch (Exception ex) { Log.Error("NPC model '" + b.Def.Id + "' failed, using robin", ex); _npcVisuals[b.Def.Id] = new BirdVisual(e, "robin", null); }
                 }
             _lodCache = new BirdModelCache(e.GL);
+            _birdShadows = new BirdShadows(e);
             if (Args.Get("npcdemo") == "flock") _npcs.GatherFlock(_player.Position, yaw, _valley.GetGroundHeight);
             else if (Args.Get("npcdemo") == "1") _npcs.GatherNear(_player.Position + _player.Forward * 4f, _valley.GetGroundHeight);
 
@@ -397,6 +398,7 @@ namespace BirdGame.Scenes
                 _valley.Dispose();
                 Minimap.Invalidate();
                 if (_lodCache != null) _lodCache.Dispose();
+                if (_birdShadows != null) _birdShadows.Dispose();
                 _playerVisual.Dispose();
                 foreach (var v in _npcVisuals.Values) v.Dispose();
                 if (!ItemMeshes.UsingModelAgentMeshes) foreach (var m in _itemMeshes) m.Dispose();
@@ -968,6 +970,7 @@ namespace BirdGame.Scenes
                 DrawRemotePlayers(r); // fighters and players get the detail budget before the NPCs
                 DrawFighters(r);
                 DrawNpcs(r, dt);
+                _birdShadows.Flush(r);
             }
             DrawItems(r);
             r.End();
@@ -985,9 +988,16 @@ namespace BirdGame.Scenes
         }
 
         BirdModelCache _lodCache;
+        BirdShadows _birdShadows;
         int _npcLodDrawn;
         readonly BirdLodPolicy _birdLod = new BirdLodPolicy();
         BirdLevel[] _npcLevels;
+
+        /// <summary>Null = the bird casts its own shadow (near, or in a combat pose).</summary>
+        BirdShadows StandIn(BirdVisual vis, float distance, BirdLevel level, BirdAnimator anim)
+        {
+            return _birdLod.OwnShadow(vis.Size, distance, level, anim.CurrentAction) ? null : _birdShadows;
+        }
 
         /// <summary>Near NPCs: full models (BirdLodPolicy decides the level). Far NPCs: pre-baked LOD poses drawn instanced (BirdModelCache.DrawLod).</summary>
         void DrawNpcs(SceneRenderer r, float dt)
@@ -1016,7 +1026,7 @@ namespace BirdGame.Scenes
                 _npcAnims[i].Update(dt, NpcAnim(b));
                 float pitch = b.KnockedOut ? 0f : b.Pitch, bank = b.KnockedOut ? 0f : b.Bank; // KO pose comes from BirdAction.KnockedOut
                 var world = BirdVisual.World(b.Position, b.Yaw, pitch, bank);
-                if (level != BirdLevel.Far) vis.Draw(r, world, _npcAnims[i], false, level);
+                if (level != BirdLevel.Far) vis.Draw(r, world, _npcAnims[i], false, level, StandIn(vis, d, level, _npcAnims[i]));
                 else { _lodCache.DrawLod(r, vis.Material, world, _npcAnims[i], b.Def.Id); _npcLodDrawn++; }
             }
             _lodCache.Flush(r);

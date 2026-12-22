@@ -44,6 +44,9 @@ namespace BirdEngine.Graphics
         public float UVScale = 1f;
         public bool DoubleSided = false;
         public bool CastShadows = true;
+        /// <summary>Drawn in the sun shadow pass only (needs CastShadows): an invisible, cheap stand-in that casts the shadow of a detailed
+        /// object whose own material has CastShadows = false. Not visible to the camera, SSAO, refraction copy or soft particles.</summary>
+        public bool ShadowOnly = false;
         public Vector3 Emissive = Vector3.Zero;
         /// <summary>Terrain layers: [0] grass, [1] snow, [2] rock, [3] dirt/sand. Normal maps optional.</summary>
         public Texture2D[] Layers = new Texture2D[4];

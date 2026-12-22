@@ -10,11 +10,13 @@ no `layout(binding)`, no GL 4.x calls, ASCII-only shaders. Also runs on Mesa llv
 2. **Sun shadows** — cascaded shadow map in a `GL_TEXTURE_2D_ARRAY` depth texture (`sampler2DArrayShadow`).
    Cascades are bounding spheres of frustum slices (rotation-invariant) snapped to shadow texels (no shimmering).
    Casters are culled per cascade (instanced draws use their aggregate bounds); alpha-tested foliage casts cut-out
-   shadows; wind is applied in the shadow pass too; `Material.CastShadows = false` is respected; small foliage
+   shadows; wind is applied in the shadow pass too; `Material.CastShadows = false` is respected; `Material.ShadowOnly = true` draws in
+   this pass only (a cheap stand-in that casts for a detailed object); small foliage
    (grass) only casts into the first cascade. Normal-offset + slope-scaled bias. Skipped when the sun is below the horizon.
 3. **Opaque pass** — sorted by shader, then coarse distance (front-to-back), then material (fewer state changes, early-Z).
-   Lighting: Lambert + GGX specular (energy split by Fresnel), hemisphere ambient + sky specular, AO (`Material.AO`
-   or vertex-alpha AO with `Material.VertexAO`), derivative-based normal mapping (no tangent attribute),
+   Lighting: Lambert + GGX specular (energy split by Fresnel), hemisphere ambient + one bounce of sunlight in the colour of the local
+   ground + sky specular with specular occlusion, AO (`Material.AO` or vertex-alpha AO with `Material.VertexAO`; ambient only),
+   derivative-based normal mapping (no tangent attribute),
    foliage translucency + wrap lighting, rim light (`Material.Rim`), snow/ice glitter (`Material.Sparkle`, terrain snow
    layer automatically), terrain splat with height-based blend sharpening, per-layer normal maps, distance detail
    fade (second texture scale), macro variation and triplanar rock (High/Ultra).
@@ -27,7 +29,7 @@ no `layout(binding)`, no GL 4.x calls, ASCII-only shaders. Also runs on Mesa llv
    fallback). `Frozen = 1` gives ice (`ice_albedo/ice_normal`). Without the scene copy water is alpha-blended.
 6. **Particles** — one dynamic VBO, one draw call, premultiplied alpha (alpha + additive in one batch), procedural sprites.
 7. **Post** — HDR RGBA16F scene → bloom (13-tap downsample + tent upsample mip chain) → exposure + ACES →
-   gamma → grading (`Lighting.GradeGain/GradeLift/Saturation/Contrast`) → vignette → dither → FXAA (AA = 1).
+   gamma → grading (`Lighting.GradeGain/GradeLift/Saturation/Contrast`; contrast is an S-curve that keeps black and white) → vignette → dither → FXAA (AA = 1).
    MSAA 2x/4x renders into a multisampled FBO that is resolved by blit.
    Fog everywhere: distance fog + exponential height fog with sun-scattering tint, faded into the sky at the far plane.
 
@@ -83,7 +85,8 @@ cascades (+15 % shadow draws over a 520 m range) and the full-resolution SSAO/sh
 
 ### Super preset notes (0.2 BETA FULL)
 - SSAO: 12-tap alchemy-style AO from the resolved depth (normals reconstructed from depth), half resolution, 4-tap blur,
-  faded out beyond 60-140 m; multiplied into the HDR colour before tone mapping (`Lighting.AOStrength`).
+  faded out beyond 60-140 m; applied before tone mapping (`Lighting.AOStrength`), but **only to the ambient share** of a pixel: opaque
+  surfaces write 1 - ambient share into the scene alpha. Sunlight, fog, sky, water and birds are not darkened by it.
 - Light shafts: 28-step radial march toward the sun's screen position over the sky mask (depth = 1), same half-res pass
   (G channel), added in the composite with `Lighting.SunColor * Lighting.LightShafts`.
 - Water: 24-step screen-space reflection against the opaque scene copy; falls back to the sky reflection.
@@ -93,7 +96,7 @@ cascades (+15 % shadow draws over a 520 m range) and the full-resolution SSAO/sh
 ## Extreme preset (0.2.1) - above Super, performance is not a goal
 
 Settings: `ShadowQuality 5`, `TextureQuality 3`, `EffectsQuality 4`, `ViewDistance 2400`, `AntiAliasing 8` (clamped to `GL_MAX_SAMPLES`).
-Every feature below is gated on those new levels; Low..Super render exactly as before.
+Every feature below is gated on those new levels.
 
 | Area | Super | Extreme |
 |---|---|---|
@@ -105,13 +108,43 @@ Every feature below is gated on those new levels; Low..Super render exactly as b
 | Fog | distance + height fog | **aerial perspective**: wavelength-dependent extinction (distant terrain turns blue-grey) + Mie-like sun in-scattering |
 | Water | 24-step SSR to 260 m | **48-step SSR + 5-step binary refinement** to 520 m, **sun glints** (sparse micro-facets), frost glints on ice |
 | Sky | 3 cloud octaves, 2-step light march, cirrus | **5 octaves**, 3-step light march, powder term, **limb-darkened sun disc + corona + aureole**, deeper sunset band |
-| Birds | rim light | **Kajiya-Kay feather sheen** along the feather direction (U axis), **wet eye highlight** + env reflection, lacquered beak (parts detected by their near-constant UVs) |
+| Birds | `MaterialKind.Bird`, see "Bird material" | same shader, finer shadows |
 | Vegetation | `DetailDistance` 170 m, spawn x1.5, LOD x1.6 | `DetailDistance` 260 m, `DetailSpawnScale` 2.2, `LodDistanceScale` 2.6 |
 | Particles | 5000 / 130 % | **9000 / 180 %**, **soft particles** (depth fade against an opaque depth copy) |
 | Textures | full size, 8x aniso | `<path>/<name>@hd.png|jpg` loaded instead of `<name>.png` when present (Texture agent's hi-res set), max 8192, **16x anisotropic** |
 
 HD texture naming (agreed with the Texture agent): `assets/textures/<dir>/<name>@hd.<ext>` next to the normal file; the loader
 (`AssetManager.HdVariant`) tries the same extension, then `.png`, then `.jpg`. Only used at TextureQuality 3.
+
+## Bird material (`MaterialKind.Bird`)
+
+`new Material { Kind = MaterialKind.Bird, Roughness = 0.7f }`; shaders `bird.glsl` and `feather.glsl` (variant `BIRD` of `lit.frag`, and of the
+shadow caster). Vertex colour RGB = base colour, alpha = surface id, read **flat** per triangle (never share a vertex between two ids):
+
+| alpha | surface | UV | shading |
+|---|---|---|---|
+| 1.00 | under-plumage | feather units, u along the feather flow | disturbed overlapping rows, no regular grid |
+| 0.90 | feather card | u 0 base..1 tip, v k..k+1 across (whole number k = barb pattern) | outline, splits, shaft and barbs cut and shaded procedurally; wrapped diffuse, transmission |
+| 0.75 | bill, claws | u 0 base..1 tip, v around | growth lines, stains, smooth GGX |
+| 0.60 | bare skin | - (part space) | fine pebbling, soft light |
+| 0.50 | eye | u 0 centre, 0.5 pupil edge, 1 iris edge; v = angle / 2 pi | iris below a refracting wet cornea, lid shadow |
+| <= 0.40 | plain | any | ordinary lit surface with `Roughness` / `Metallic` |
+
+- `Albedo` is only for skin patterns (`PatternScale` = tiles per metre in part space, 0 = by UV). `Normal`, `AlphaCutoff`, `Rim`, `NormalStrength`
+  and `VertexAO` are ignored; always double-sided. `Emissive`, `Opacity` and `Metallic` work.
+- Edges: alpha-to-coverage with MSAA, otherwise a derivative-sharpened cutoff. Every pattern fades to its mean before it can alias;
+  `uDetail` 0 (Low) skips the barbs and rows.
+- Translucent birds lay down depth first, so layered cards do not add up. Card cut-outs are alpha-tested in the first shadow cascade only.
+- Shadows: `BirdGame.Rendering.BirdShadows` draws the instanced distant model with a `ShadowOnly` material for every bird that is small on screen;
+  the player's bird, large birds and birds in a combat action cast their own (`BirdLodPolicy.OwnShadow`).
+
+## Indirect light and tone curve
+
+- Bounce: `SceneRenderer` averages the splat weights of the terrain chunks around the camera (`Mesh.AverageColor`, CPU only) into a ground colour and
+  adds sun x ground colour to the ambient light, from below and from the side opposite the sun. `Lighting.BounceStrength` (0.9, 0 = off).
+- Tone curve: ACES fit with a shorter toe (0.065 instead of 0.03), because the original crushed shaded bark, ground and dark plumage to black.
+  The same function is in `common.glsl` and `composite.frag`; change both.
+- Grass and dirt keep only 15 % of the sun's specular lobe (blades are not a smooth plane); sunlit snow is compressed instead of clipped.
 
 ## Windows 7 / low-end fallback table
 
@@ -139,11 +172,11 @@ int   CullInstances(Matrix4x4[] src, int count, Matrix4x4[] dst, float itemRadiu
 float ViewDistance, DetailDensity, DetailDistance, FrameDelta, LastEndMs;
 int   QueuedCount, ShadowDrawCalls;   bool ShadowsEnabled, PostProcessingActive;   string StatsText();
 // Material (defaults keep the old look)
-float NormalStrength = 1, AO = 1, Rim = 0, Sparkle = 0, Translucency = 0.6f;  bool VertexAO = false;
+float NormalStrength = 1, AO = 1, Rim = 0, Sparkle = 0, Translucency = 0.6f, PatternScale = 0;  bool VertexAO = false, ShadowOnly = false;
 // Lighting
 void SetTimeOfDay(float t, float azimuthDegrees = 30);   // physically-inspired sun/sky/ambient/fog for a time of day
 float FogHeightDensity, FogHeightFalloff, FogBaseHeight, CloudCoverage, CloudOpacity, WindStrength,
-      Saturation, Contrast, BloomStrength, BloomThreshold, Vignette;
+      Saturation, Contrast, BloomStrength, BloomThreshold, Vignette, BounceStrength;
 Vector2 CloudSpeed, WindDirection;  Vector3 GradeGain, GradeLift;
 // Camera
 bool UseViewDistanceSetting = true;  Vector3 Right;

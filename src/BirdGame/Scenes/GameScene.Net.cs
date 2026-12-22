@@ -368,8 +368,9 @@ namespace BirdGame.Scenes
                 var s = rp.Sample(now);
                 if (!_cam.SphereVisible(s.Position, 2f)) continue;
                 float pitch = s.Pitch;
-                v.Level = _birdLod.Choose(v.Visual.Size, Vector3.Distance(s.Position, _cam.Position), v.Visual.Triangles, v.Visual.HasMid, -1, v.Level);
-                v.Visual.Draw(r, BirdVisual.World(s.Position, s.Yaw, pitch, s.Bank), v.Anim, s.Has(NetPlayerFlags.Ghost), v.Level);
+                float d = Vector3.Distance(s.Position, _cam.Position);
+                v.Level = _birdLod.Choose(v.Visual.Size, d, v.Visual.Triangles, v.Visual.HasMid, -1, v.Level);
+                v.Visual.Draw(r, BirdVisual.World(s.Position, s.Yaw, pitch, s.Bank), v.Anim, s.Has(NetPlayerFlags.Ghost), v.Level, StandIn(v.Visual, d, v.Level, v.Anim));
             }
         }
 

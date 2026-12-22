@@ -77,6 +77,17 @@ namespace BirdGame.Rendering
             return BirdLevel.Full;
         }
 
+        /// <summary>
+        /// True if the bird casts the shadow of its own model (about 15 draws per cascade); otherwise the instanced distant model casts it
+        /// (<see cref="BirdShadows"/>). The distant model has no combat poses, so a bird in action keeps its own.
+        /// </summary>
+        public bool OwnShadow(float size, float distance, BirdLevel level, BirdAction action)
+        {
+            if (action != BirdAction.None) return true;
+            // the size test only matters for species without an intermediate model: they are Full at any size
+            return level == BirdLevel.Full && PixelSize(size, distance) >= FullPixels * Hysteresis;
+        }
+
         public static float ModelSize(BirdModelData m) { return Math.Max(Math.Max(m.Height, m.Length), m.Wingspan * 0.5f); }
 
         /// <summary>Is the Full model heavy enough for an intermediate level to pay off?</summary>

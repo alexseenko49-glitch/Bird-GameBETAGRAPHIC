@@ -21,6 +21,10 @@ namespace BirdGame.Rendering
         public readonly Material Material;
         /// <summary>Same material with Opacity &lt; 1 (Raven Shadow Flight).</summary>
         public readonly Material GhostMaterial;
+        /// <summary>Same material without a shadow, for birds whose shadow comes from <see cref="BirdShadows"/>.</summary>
+        readonly Material _unshadowed;
+        /// <summary>What matters of the look for the shadow: accessories, not colours. Null = plain species.</summary>
+        internal readonly BirdAppearance ShadowLook;
 
         public BirdVisual(Engine engine, string species, BirdAppearance appearance)
         {
@@ -38,6 +42,13 @@ namespace BirdGame.Rendering
             GhostMaterial = Material.Clone();
             GhostMaterial.Opacity = 0.4f;
             GhostMaterial.CastShadows = false;
+            _unshadowed = Material.Clone();
+            _unshadowed.CastShadows = false;
+            if (appearance != null && appearance.Accessories.Count > 0)
+            {
+                ShadowLook = new BirdAppearance();
+                ShadowLook.Accessories.AddRange(appearance.Accessories);
+            }
         }
 
         public static Material CreateMaterial(AssetManager a)
@@ -47,9 +58,12 @@ namespace BirdGame.Rendering
 
         public bool HasMid { get { return _mid != null; } }
 
-        public void Draw(SceneRenderer r, Matrix4x4 world, BirdAnimator anim, bool ghost = false, BirdLevel level = BirdLevel.Full)
+        /// <param name="shadows">Null = the drawn model casts its own shadow; otherwise the distant model does, through this batch.</param>
+        public void Draw(SceneRenderer r, Matrix4x4 world, BirdAnimator anim, bool ghost = false, BirdLevel level = BirdLevel.Full, BirdShadows shadows = null)
         {
-            (level == BirdLevel.Full || _mid == null ? Instance : _mid).Draw(r, ghost ? GhostMaterial : Material, world, anim);
+            bool standIn = shadows != null && !ghost && r.ShadowsEnabled;
+            (level == BirdLevel.Full || _mid == null ? Instance : _mid).Draw(r, ghost ? GhostMaterial : standIn ? _unshadowed : Material, world, anim);
+            if (standIn && Model.SkinOpacity >= 1f) shadows.Add(r, this, world, anim); // translucent skins cast none
         }
 
         /// <summary>World matrix for a bird standing at pos facing yaw, with body pitch/bank (radians).</summary>
@@ -59,6 +73,25 @@ namespace BirdGame.Rendering
         }
 
         public void Dispose() { Instance.Dispose(); if (_mid != null) _mid.Dispose(); }
+    }
+
+    /// <summary>
+    /// Shadows of birds that are too small on screen to need their own: the distant model in the closest baked pose, drawn into the
+    /// shadow maps only, one instanced draw per species, pose and cascade.
+    /// </summary>
+    public sealed class BirdShadows : IDisposable
+    {
+        readonly BirdModelCache _cache; // separate from the visible distant birds: one batch has one material
+        readonly Material _material = new Material { Kind = MaterialKind.Bird, ShadowOnly = true };
+
+        public BirdShadows(Engine engine) { _cache = new BirdModelCache(engine.GL); }
+
+        internal void Add(SceneRenderer r, BirdVisual v, Matrix4x4 world, BirdAnimator anim) { _cache.DrawLod(r, _material, world, anim, v.Species, v.ShadowLook); }
+
+        /// <summary>Once per frame, after all birds and before renderer.End().</summary>
+        public void Flush(SceneRenderer r) { _cache.Flush(r); }
+
+        public void Dispose() { _cache.Dispose(); }
     }
 
     /// <summary>Texture loading conventions in one place.</summary>

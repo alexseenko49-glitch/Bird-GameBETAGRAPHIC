@@ -453,9 +453,10 @@ namespace BirdGame.Scenes
                     var vis = _fighterVis[f.Species.Id];
                     BirdLevel level;
                     if (!_fighterLevels.TryGetValue(f.Id, out level)) level = BirdLevel.Mid;
-                    level = _birdLod.Choose(vis.Size, Vector3.Distance(f.Body.Position, _cam.Position), vis.Triangles, vis.HasMid, -1, level);
+                    float d = Vector3.Distance(f.Body.Position, _cam.Position);
+                    level = _birdLod.Choose(vis.Size, d, vis.Triangles, vis.HasMid, -1, level);
                     _fighterLevels[f.Id] = level;
-                    vis.Draw(r, BirdVisual.World(f.Body.Position, f.Body.Yaw, f.Alive ? f.Body.BodyPitch : 0f, f.Alive ? f.Body.Bank : 0f), an, false, level);
+                    vis.Draw(r, BirdVisual.World(f.Body.Position, f.Body.Yaw, f.Alive ? f.Body.BodyPitch : 0f, f.Alive ? f.Body.Bank : 0f), an, false, level, StandIn(vis, d, level, an));
                 }
                 return;
             }

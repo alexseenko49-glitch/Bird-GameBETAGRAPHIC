@@ -346,7 +346,7 @@ namespace BirdEngine.Graphics
             float d2 = Vector3.DistanceSquared(c, Camera.Position);
             float maxD = Camera.Far + r;
             if (d2 > maxD * maxD) return;
-            bool visible = Camera.SphereVisible(c, r + 0.25f);
+            bool visible = !mat.ShadowOnly && Camera.SphereVisible(c, r + 0.25f);
             bool transparent = mat.Kind == MaterialKind.Water || mat.Opacity < 0.999f;
             if (!visible)
             {
