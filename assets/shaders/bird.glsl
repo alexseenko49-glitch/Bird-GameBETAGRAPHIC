@@ -40,11 +40,17 @@ vec3 safeDir(vec3 v, vec3 N, vec3 fallback)
 
 // Reflectance limits. A white feather in full sun is about 5 stops above a black one in shade; with the cap below it stays on
 // the part of the tone curve where relief is still visible, and black keeps enough light to show form.
+// 1 = neutral or cool black (below about 1 % reflectance). Dark warm browns are not black, however dark.
+float blackness(vec3 c)
+{
+    return (1.0 - smoothstep(0.007, 0.018, luma(c))) * (1.0 - smoothstep(0.10, 0.30, (c.r - c.b) / max(c.r, 1e-4)));
+}
+
 vec3 limitAlbedo(vec3 c, float top)
 {
     float l = luma(c);
     float k = l > top * 0.6 ? (top * 0.6 + (l - top * 0.6) * (top * 0.4) / max(1.0 - top * 0.6, 1e-3)) / l : 1.0;
-    return c * k + vec3(0.010, 0.0095, 0.010);
+    return c * k + mix(vec3(0.010, 0.0095, 0.010), vec3(0.0015, 0.0016, 0.0019), blackness(c));
 }
 
 struct BirdSurf
@@ -269,6 +275,7 @@ void main()
     b.rough = uRoughness; b.wrap = 0.0; b.occ = uAO; b.thin = 0.0; b.sheen = 0.0; b.scatter = vec3(1.0);
     float f0 = 0.04;
     bool plumage = false;
+    float black = 0.0;      // 1 = black plumage
 
     vec3 Ns = dot(Ng, uSunDir) < 0.0 ? -Ng : Ng;
     // Light through a card can only be told apart from light through the whole bird when the shadow map resolves the body.
@@ -285,6 +292,7 @@ void main()
         if (id > 0.82 && uvOk)
         {
             plumage = true;
+            black = blackness(b.base);
             b.base = limitAlbedo(b.base, 0.47);
             b.rough = max(uRoughness, uMetallic > 0.0 ? 0.3 : 0.55);
             b.wrap = 0.28; b.sheen = 1.0;
@@ -380,6 +388,13 @@ void main()
             float TH = dot(b.T, H);
             float fibre = pow(max(1.0 - TH * TH, 0.0), 14.0) * lam;
             lobe = lobe * mix(0.35, 1.0, uMetallic) + fibre * (0.018 + 0.03 * pow(1.0 - VoH, 4.0));
+            if (black > 0.0 && uMetallic <= 0.0)
+            {
+                // On black feathers the broad sheen would be the whole colour (grey). They are glossier: a narrow, cool highlight.
+                float gloss = ggxLobe(b.N, V, L, filteredRoughness(0.36, b.N)) * (0.04 + 0.96 * pow(1.0 - VoH, 5.0));
+                vec3 tight = vec3(0.80, 0.92, 1.14) * (gloss * 0.15 + pow(max(1.0 - TH * TH, 0.0), 60.0) * lam * 0.012);
+                lobe = mix(lobe, tight, black);
+            }
         }
         if (irid > 0.0) direct += film * irid * (pow(max(dot(b.N, H), 0.0), 9.0) * 0.85 + 0.05) * smoothstep(0.0, 0.35, lam);
         direct += lobe;
@@ -392,12 +407,14 @@ void main()
         vec3 R = reflect(-V, b.N);
         vec3 env = mix(surroundings(R), hemi, rough);
         color += dielectric * hemi * b.occ * mix(vec3(1.0), b.scatter, b.wrap * 0.4);
-        color += env * Fr * (plumage && uMetallic <= 0.0 ? 0.45 : 1.0 - rough * 0.6) * specOcc;
+        vec3 sheen = env * Fr * (plumage && uMetallic <= 0.0 ? 0.45 : 1.0 - rough * 0.6) * specOcc;
+        if (black > 0.0 && uMetallic <= 0.0) sheen = mix(sheen, env * vec3(0.85, 0.95, 1.1) * (0.004 + 0.10 * pow(1.0 - NoV, 4.0)) * specOcc, black);
+        color += sheen;
         if (irid > 0.0) color += film * irid * luma(env) * (0.2 + 0.8 * NoV) * 0.42 * specOcc;
         if (plumage)
         {
             // loose down catches light along the outline: a faint fuzz in the plumage's own colour, not a white rim
-            color += (b.base * 0.55 + 0.015) * hemi * pow(1.0 - NoV, 4.0) * 0.5 * b.occ;
+            color += (b.base * 0.55 + mix(0.015, 0.003, black)) * hemi * pow(1.0 - NoV, 4.0) * 0.5 * b.occ;
         }
         // compress instead of clipping (by luminance, so hue is kept): feathers and horn keep their relief in full sun
         float l = luma(color);
