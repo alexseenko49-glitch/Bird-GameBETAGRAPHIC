@@ -96,7 +96,7 @@ namespace BirdGame.World
         {
             float patch = _nB.Fbm(x / 14f, z / 14f, 2), outer = S(0f, 120f, Math.Max(Math.Abs(x) - HalfX, Math.Abs(z) - HalfZ)), rock = S(0.80f, 0.62f, n.Y + 0.05f * patch) * (1f - 0.35f * outer), wood = Wood(x, z), shore = Math.Max(S(0.55f, 0.1f, h - Lake0) * S(10f, 5f, ShoreD(x, z)), S(1.5f, 0f, StreamDist(x, z)));
             float leaves = C01(wood * (1.05f + 0.6f * patch) + 0.12f + 0.25f * patch), moss = S(0.0f, 0.5f, _nG.Fbm(x / 30f, z / 30f, 2) + 0.3f * patch) * 0.6f, dry = 0.6f * (1 - wood) * S(-0.3f, 0.4f, _nG.Fbm(x / 60f + 4f, z / 60f, 2));
-            float far = Beyond(x, z) * S(-0.35f, -0.1f, _nTree.Fbm(x / 160f, z / 160f, 2)) * (1 - rock), rest = 1 - rock - far; float g = rest * shore; rest -= g; float d = rest * dry * (1 - leaves); rest -= d; float a = rest * leaves; rest -= a; float tr = TrailAt(x, z, 1.7f) * (1 - rock - far); w = new Vector4(a, rest, rock, far) * (1 - tr); return new Vector2(d * (1 - tr) + 0.45f * tr, g * (1 - tr) + 0.55f * tr);
+            float far = Beyond(x, z) * S(-0.35f, -0.1f, _nTree.Fbm(x / 160f, z / 160f, 2)) * (1 - rock), rest = 1 - rock - far; float g = rest * shore; rest -= g; float d = rest * dry * (1 - leaves); rest -= d; float a = rest * leaves; rest -= a; float tr = TrailAt(x, z, 1.7f) * (1 - rock - far); w = new Vector4(a, rest, rock, far) * (1 - tr); return new Vector2(d * (1 - tr) + 0.80f * tr, g * (1 - tr) + 0.20f * tr);
         }
 
         protected override void Populate()
@@ -131,9 +131,7 @@ namespace BirdGame.World
             Thicket(kit, cover, "bush_a", "bramble_a", "sapling_a", Russet, 1f, open, Wood);
             cover.Add(new CoverLayer { Prefabs = kit.Set("leaf_drift_a"), Spacing = 1.2f, Distance = 26f, ScaleMin = .7f, ScaleMax = 1.5f, KeepClear = false, Density = (x, z) => open(x, z) * C01(.85f * Foot(x, z, 1.5f) + .5f * S(.2f, .6f, patch(x, z, 5.5f)) * Wood(x, z)) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "litter_autumn_a", "litter_autumn_b" }, new[] { "litter_a" }), Spacing = 0.95f, Distance = 24f, KeepClear = false, Density = (x, z) => open(x, z) * (0.15f + 0.85f * S(.15f, .6f, Wood(x, z))) });
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_golden_short_a" }), Spacing = 1.0f, Distance = 48f, Density = (x, z) => open(x, z) * C01(1.0f - 1.0f * Wood(x, z) + .4f * patch(x, z, 7f)) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_golden_tall_a" }), Spacing = 1.5f, Distance = 60f, Density = (x, z) => open(x, z) * C01(.6f - 1.1f * Wood(x, z) + .8f * patch(x, z, 12f)) });
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_green_short_a" }), Spacing = 1.3f, Distance = 40f, Density = (x, z) => open(x, z) * C01(.45f - .4f * Wood(x, z) + .5f * patch(x, z, 9f)) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "fern_a", "fern_b" }), Spacing = 1.9f, Distance = 48f, ScaleMin = .6f, ScaleMax = 1.2f, Align = .4f, Density = (x, z) => open(x, z) * .7f * S(.0f, .4f, patch(x, z, 14f)) * S(.2f, .6f, Wood(x, z)) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "branch_a" }), Spacing = 2.8f, Distance = 32f, KeepClear = false, Density = (x, z) => open(x, z) * .4f * Wood(x, z) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "stone_a" }), Spacing = 2.0f, Distance = 38f, KeepClear = false, Thin = false, ScaleMin = .35f, ScaleMax = 1.3f, Density = (x, z) => { float d = ShoreD(x, z); return d < -8f ? 0f : .08f + .55f * S(9f, 3f, d); } });

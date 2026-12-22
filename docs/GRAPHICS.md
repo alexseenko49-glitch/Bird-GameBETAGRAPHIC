@@ -18,6 +18,8 @@ no `layout(binding)`, no GL 4.x calls, ASCII-only shaders. Also runs on Mesa llv
    that comes through the canopy instead: forest interiors are interiors. All 24 directions are rendered at once after a jump.
 4. **Opaque pass**: GGX + Lambert, ambient = sky x visibility + canopy light + one bounce from the ground (colour = mean of the terrain layers
    nearby). On Super / Extreme it also writes motion vectors (camera, wind, moving parts) and albedo.
+   Plants and twigs between the camera and the followed bird dissolve (`SceneRenderer.FocusPosition/FocusRadius`, `Mesh.FadeCore`, `clearView` in
+   `lit.frag`); trunks over 25 cm, logs and stone stay, shadows are unaffected.
 5. Sky; **clouds** (`CloudDome.cs`, Medium and up by day): cumulus and cirrus ray-marched into one hemispherical picture (768-1536 px), one of 48 strips per
    frame, averaged with the previous picture and moved with the wind in between; also seen in water. Then a colour + depth copy, **water / heat haze / translucent** (back to front), particles.
 6. Super / Extreme: **screen-space light** (`ssgi.frag`, half size: occlusion 0-2 m and one bounce of what is visible), **sun-lit air** (`air.frag`,

@@ -122,7 +122,7 @@ namespace BirdGame.World
             float rest = 1 - rock; float p = rest * pebble * (1 - wet * 0.6f); rest -= p; float ws = rest * wet; rest -= ws; float s0 = rest * sand; rest -= s0; dry = C01(dry);
             float ex = rock * Math.Max(0.75f * foot, 0f), be = (rock - ex) * bedd;
             float rk = rock - ex - be, big = rk * S(-0.32f, 0.32f, _nA.Fbm(x / 23f + 3f, z / 23f + h * 0.035f, 2)), thin = rest * dry * 0.30f;
-            float path = (rest - thin) * TrailAt(x, z, 1.7f) * S(12f, 24f, d), wood = (rest - thin - path) * Beyond(x, z) * S(-0.1f, 0.1f, _nTree.Fbm(x / 210f, z / 210f, 2)) * S(210f, 330f, d);
+            float path = 0.55f * (rest - thin) * TrailAt(x, z, 1.7f) * S(12f, 24f, d), wood = (rest - thin - path) * Beyond(x, z) * S(-0.1f, 0.1f, _nTree.Fbm(x / 210f, z / 210f, 2)) * S(210f, 330f, d);
             w = new Vector4(rest - thin - path - wood, s0 + thin + path + 0.4f * p, rk - big + 0.6f * p + be, ws + ex); return new Vector2(big, wood);
         }
 
@@ -134,8 +134,8 @@ namespace BirdGame.World
             Jitter(8.5f, 22, -HalfX, HalfX, -HalfZ, HalfZ, (x, z, h) => { float y = GetHeight(x, z); if (y > 0.6f || y < -2.6f || Cliffy(x) < 0.5f || U(h, 2) > 0.5f || Occupied(x, z, 3f)) return; MarkOcc(x, z, 3f); Add(PT.Boulder, x, z, h, 0.45f, 1.6f, 0.2f); });
             Scatter(PT.Boulder, 18f, 2, 3.5f, 0.4f, 1.6f, 0.25f, 0.4f, (x, z) => { float h = GetHeight(x, z); return (0.55f * S(9f, 3f, h) * Cliffy(x) + 0.03f) * pad(x, z); });
             Scatter(PT.Rock, 9f, 3, 1.2f, 0.5f, 1.4f, 0.12f, 0.45f, (x, z) => 0.45f * S(8f, 2.5f, GetHeight(x, z)) * Cliffy(x) + 0.03f);
-            Scatter(PT.Pine, 13f, 4, 2.4f, 0.7f, 1.15f, 0.12f, 0.8f, (x, z) => S(0.05f, 0.45f, _nTree.Fbm(x / 95f, z / 95f, 3)) * S(150f, 290f, z - CoastZ(x)) * 0.8f * pad(x, z));
-            Scatter(PT.Bush, 9f, 5, 0f, 0.6f, 1.2f, 0.06f, 0.82f, (x, z) => inland(x, z) * C01(0.10f + 0.5f * _nTree.Fbm(x / 50f + 9f, z / 50f, 2)) * (0.3f + 0.7f * pad(x, z)));
+            Scatter(PT.Pine, 13f, 4, 2.4f, 0.7f, 1.15f, 0.12f, 0.8f, (x, z) => S(-0.04f, 0.34f, _nTree.Fbm(x / 95f, z / 95f, 3)) * S(150f, 290f, z - CoastZ(x)) * 0.8f * pad(x, z));
+            Scatter(PT.Bush, 9f, 5, 0f, 0.6f, 1.2f, 0.06f, 0.82f, (x, z) => inland(x, z) * C01(0.20f + 0.6f * _nTree.Fbm(x / 50f + 9f, z / 50f, 2)) * (0.3f + 0.7f * pad(x, z)));
             Scatter(PT.Berry, 20f, 6, 1f, 0.8f, 1.1f, 0.05f, 0.86f, (x, z) => 0.20f * inland(x, z));
             Scatter(PT.Log, 34f, 7, 2.5f, 0.6f, 1.1f, 0.10f, 0.9f, (x, z) => 0.7f * S(6f, 3f, GetHeight(x, z)));                                                                         // driftwood on the beach
             foreach (var l in _lakes) { int n = (int)(l.R * 3f); for (int k = 0; k < n; k++) { uint h = Hash(k, (int)l.Cx, 555 + Seed); float a = (k + U(h, 0) * 0.8f) / n * 6.2831853f, rr = l.RadiusAt(a) * (0.92f + 0.2f * U(h, 1)), x = l.Cx + (float)Math.Cos(a) * rr, z = l.Cz + (float)Math.Sin(a) * rr; if (_nG.Sample(a * 2.3f, 0.5f) > -0.2f) Add(PT.Reeds, x, z, h, 0.7f, 1.2f, 0.05f); } }
@@ -153,9 +153,7 @@ namespace BirdGame.World
             Turf(kit, cover, false, new Vector4(1.10f, 1.0f, 0.85f, 1), 1.9f, .66f, (x, z) => sward(x, z) * C01(1f + .3f * patch(x, z, 7f)));
             Turf(kit, cover, true, Vector4.One, 1.9f, 1.0f, (x, z) => sward(x, z) * C01(.35f + .8f * patch(x, z, 12f) + .5f * S(45f, 10f, z - CoastZ(x)) * Cliffy(x)));
             Func<float, float, float> dune = (x, z) => { float d = z - CoastZ(x); return (1 - Cliffy(x)) * S(46f, 70f, d) * S(240f, 190f, d); };
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_green_short_a" }), Spacing = 0.95f, Distance = 48f, ScaleMin = .8f, ScaleMax = 1.3f, Density = (x, z) => sward(x, z) * C01(.95f + .3f * patch(x, z, 7f)) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_green_tall_a" }), Spacing = 1.35f, Distance = 60f, Density = (x, z) => sward(x, z) * C01(.35f + .9f * patch(x, z, 13f)) });
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_golden_short_a" }), Spacing = 1.2f, Distance = 45f, Density = (x, z) => sward(x, z) * C01(.25f + .7f * patch(x, z, 10f)) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "dune_grass_a" }), Spacing = 1.7f, Distance = 75f, ScaleMin = .8f, ScaleMax = 1.4f, Density = (x, z) => dune(x, z) * C01(.30f + 1.2f * patch(x, z, 12f)) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "dandelion_a", "periwinkle_a" }), Spacing = 1.8f, Distance = 28f, Density = (x, z) => sward(x, z) * .5f * S(.05f, .4f, patch(x, z, 15f)) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "stone_a" }), Spacing = 1.5f, Distance = 38f, KeepClear = false, Thin = false, ScaleMin = .3f, ScaleMax = 1.2f, Density = (x, z) => { float h = GetHeight(x, z); return h < -1f ? 0f : 0.04f + 0.6f * S(5f, 2f, h) * Cliffy(x); } });

@@ -117,7 +117,7 @@ Code: `Gameplay/Combat.cs` (pure logic, unit-tested), `Scenes/GameScene.Combat.c
 | Others (blue jay, woodpecker, robin, snow bunting) | 15–25 | Passive: flee when hit. |
 
 NPC density is ×1.45 of 0.1 (about 90–160 birds per map, × effects quality). The detail level of each bird is chosen by `Rendering/BirdLod.cs` (see `docs/BIRD_PERF.md`).
-Maps limit species via `MapInfo.NpcSpecies` (e.g. snow buntings only on Snowy Fall).
+Which species live on a map, and how many, is set in `Gameplay/MapRules.cs`.
 
 ### Maps and regions (0.5)
 
@@ -136,6 +136,24 @@ Maps limit species via `MapInfo.NpcSpecies` (e.g. snow buntings only on Snowy Fa
 | Tropics | +12 / +8 (sheltered) | ×1.15 |
 | Autumn | −6 / −10 (sheltered) | ×1 |
 | Savanna | +10 / −6 | ×1.3 |
+
+### Lava (Ashen Peak)
+
+`GameWorld.GetHazard(x, z, out y)` is true on lava (crater lake and flows).
+
+* A bird that touches it burns: 25 HP/s while in contact and for 0.6 s after, a small upward knock, flames, smoke, a hiss and a HUD warning. Cause of death: `DamageCause.Burn`.
+* The phoenix (`BirdSpecies.FireProof`) and birds with spawn protection do not burn.
+* In multiplayer each client calculates its own burns, like hunger and cold, and reports its HP. In matches the bots burn too (`ArenaMatch`).
+* NPC birds never land, walk, forage or perch on lava, and fly above it. Match bots walk around it and jump off when they touch it. Items, nests, spawns and arenas are never placed on it (unit tests).
+
+### Salt water
+
+The sea of Gull Coast and Coral Crown (`GameWorld.IsSaltWater`) can be swum in, but not drunk: the prompt sends the player to a lake or stream.
+
+### Spawn protection and climbing
+
+* 3 s of protection after spawning, shown as a shield timer above the status bars. The bird itself is drawn normally.
+* Walking up slopes steeper than about 31° costs speed (the speed counts along the slope). There is no hard limit, so birds that cannot fly are never trapped.
 
 ### Match arena (0.5)
 
@@ -281,7 +299,7 @@ so rounds last long enough to be fun). A round ends when one team is fully knock
 **3 rounds** wins the match. Each round has a 4 s countdown (nobody can move or attack), then up to 150 s of fighting.
 At the time limit, the team with more HP in % wins the round; an exact tie replays the round and nobody scores. Between
 rounds the result shows for 4 s. A knocked-out player watches a living teammate until the next round. The fight
-takes place in a round arena (radius 46 m, ceiling 24 m; Duel: 34 m and 18 m) on a flat, dry spot near the map spawn.
+takes place in a round arena (radius 80 m, ceiling 40 m; Duel: 58 m and 30 m) on a flat, dry spot near the map spawn.
 Leaving the arena pushes you back. There is no friendly fire. Survival stats (hunger, thirst, cold), items,
 the inventory and saving are off in a match.
 
@@ -415,7 +433,7 @@ All keys except F1/F3 can be rebound in Settings › Controls.
 | `tab=accessories\|challenges` | Shop scene tab |
 | `item=ID` | Shop: preselect an item |
 | `confirm=1` | Shop: open the purchase dialog |
-| `map=forest_valley\|snowy_fall\|endless_forest` | Map for a new game |
+| `map=ID` | Map for a new game: `forest_valley`, `snowy_fall`, `endless_forest`, `amber_canyon`, `gull_coast`, `ashen_peak`, `lavender_hills`, `coral_crown`, `ruby_autumn`, `sunfire_savanna` |
 | `attack=T` / `attackcharge=T` / `dodge=T` | Tap attack / charged attack / dodge at T seconds |
 | `attackrepeat=N` | Attack every N seconds (combat screenshots) |
 | `hostile=1` | Make nearby NPCs attack the player |

@@ -68,6 +68,8 @@ uniform vec3 uSmokeWind;
 uniform vec3 uSmokeTint;
 #endif
 out vec4 vClipPrev;
+out float vFade;             // 0..1: this part may dissolve in front of the camera
+uniform float uFadeCore;     // local radius around the upright axis that stays (tree trunk); 0 = everything may go, < 0 = nothing
 #ifdef BIRD
 out vec3 vLocal;            // part space, for patterns without UVs
 flat out float vSurface;    // surface id; flat, so it never blends into another id across a triangle
@@ -102,6 +104,8 @@ void main()
     world.xyz += (vec3(uView[0][0], uView[1][0], uView[2][0]) * aUV.x + vec3(uView[0][1], uView[1][1], uView[2][1]) * aUV.y) * rad;
 #endif
     vWorldPos = world.xyz;
+    // what lies on the ground hides nothing and stays, or the player would see holes in the undergrowth
+    vFade = uFadeCore < 0.0 ? 0.0 : (0.25 + 0.75 * smoothstep(0.06, 0.20, local.y)) * (uFadeCore > 0.0 ? smoothstep(uFadeCore, uFadeCore * 1.4, length(local.xz)) : 1.0);
     vClip = vClipPrev = vec4(0.0, 0.0, 0.0, 1.0);
     if (uTemporal == 1)
     {

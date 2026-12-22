@@ -166,7 +166,7 @@ namespace BirdGame.World
         {
             if (_rowMat != null) return; base.LoadGraphics(engine); Func<string, bool, Texture2D> tex = (n, srgb) => engine.Assets.OptionalTexture("nature/models/ground/lavender_" + n + ".jpg", true, false);
             _rowMat = new Material { Kind = MaterialKind.Lit, Albedo = tex("albedo", true), Normal = tex("normal", false), Orm = tex("orm", false), Roughness = 0.9f, CastShadows = false };
-            const float size = 96f; for (float z = -HalfZ - 60; z < HalfZ + 60; z += size) for (float x = -HalfX - 60; x < HalfX + 60; x += size) { var d = Rows(x, z, size); if (d.VertexCount > 0) _rows.Add(new Mesh(engine.GL, d)); }
+            const float size = 192f; for (float z = -HalfZ - 60; z < HalfZ + 60; z += size) for (float x = -HalfX - 60; x < HalfX + 60; x += size) { var d = Rows(x, z, size); if (d.VertexCount > 0) _rows.Add(new Mesh(engine.GL, d)); }
         }
         public override void Dispose() { foreach (var m in _rows) m.Dispose(); _rows.Clear(); base.Dispose(); }
 
@@ -185,10 +185,8 @@ namespace BirdGame.World
             Turf(kit, cover, false, Vector4.One, 1f, .68f, (x, z) => grass(x, z) * (stub(x, z) ? .12f : C01(1f + .4f * patch(x, z, 7f))));
             Turf(kit, cover, true, Vector4.One, 1f, .95f, (x, z) => grass(x, z) * (stub(x, z) ? .95f : C01(.3f + .8f * patch(x, z, 12f))));
             Thicket(kit, cover, "bush_a", "bramble_a", "sapling_a", Vector4.One, .8f, grass, (x, z) => .75f * Wild(x, z) + .3f * S(5f, 2f, Edge(x, z)));
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_green_short_a" }), Spacing = 1.0f, Distance = 48f, Density = (x, z) => grass(x, z) * (stub(x, z) ? .25f : C01(.85f + .4f * patch(x, z, 8f))) });
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_golden_short_a" }), Spacing = 1.0f, Distance = 48f, Density = (x, z) => grass(x, z) * (stub(x, z) ? .85f : C01(.2f + .5f * patch(x, z, 11f))) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_golden_tall_a" }), Spacing = 1.5f, Distance = 60f, Density = (x, z) => grass(x, z) * (stub(x, z) ? .75f : C01(.15f + .7f * patch(x, z, 13f))) });
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "dandelion_a", "celandine_a", "periwinkle_a" }), Spacing = 1.8f, Distance = 28f, Density = (x, z) => grass(x, z) * .6f * S(.0f, .4f, patch(x, z, 15f)) });
+            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "dandelion_a" }), Spacing = 1.8f, Distance = 28f, Density = (x, z) => grass(x, z) * .6f * S(.0f, .4f, patch(x, z, 15f)) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "stone_a" }), Spacing = 2.3f, Distance = 34f, KeepClear = false, Thin = false, ScaleMin = .2f, ScaleMax = .8f, Density = (x, z) => LaneD(x, z) < 4.5f ? .45f : .05f });
         }
 

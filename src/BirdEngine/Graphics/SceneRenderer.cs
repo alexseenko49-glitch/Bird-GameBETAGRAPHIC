@@ -236,8 +236,13 @@ namespace BirdEngine.Graphics
 
         public void Resize(int w, int h) { Width = w; Height = h; }
 
+        /// <summary>The bird a third-person camera follows: plants between it and the camera dissolve. Set after Begin, every frame; 0 = off.</summary>
+        public Vector3 FocusPosition;
+        public float FocusRadius;
+
         public void Begin(Camera camera, Lighting lighting, float time)
         {
+            FocusRadius = 0f;
             Camera = camera; Lighting = lighting ?? new Lighting();
             float dt = time - Time;
             if (_firstFrame || dt < 0f || dt > 0.25f) dt = _firstFrame ? 1f / 60f : (dt < 0f ? 0f : 0.1f);
@@ -859,6 +864,7 @@ namespace BirdEngine.Graphics
             s.Set("uFogColor", ToLinear(L.FogColor));
             s.Set("uFogParams", AirParams());
             s.Set("uFarDistance", Camera.DrawFar); s.Set("uFadeDistance", Camera.Far); s.Set("uBackdrop", 1);
+            s.Set("uFocus", new Vector4(FocusPosition, FocusRadius));
             s.Set("uTime", Time);
             s.Set("uExposure", L.Exposure * (1f + 1.6f * _night));
             s.Set("uDirectOut", _postThisFrame && _post.Hdr ? 0 : 1);
@@ -958,6 +964,7 @@ namespace BirdEngine.Graphics
             }
             if (m.Kind == MaterialKind.Water) s.Set("uWaterLevel", cmd.Center.Y);
             s.Set("uBackdrop", cmd.Backdrop ? 1 : 0);
+            s.Set("uFadeCore", m.Kind == MaterialKind.Foliage ? 0f : m.Kind == MaterialKind.Lit ? cmd.Mesh.FadeCore : -1f);
             if (cmd.Instances != null)
             {
                 cmd.Mesh.DrawInstanced(cmd.Instances, cmd.InstanceCount);

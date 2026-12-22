@@ -77,6 +77,25 @@ void fadeOut(float dist)
     if (f > 0.0 && f > fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * float(uTemporal) * mod(uFrameIndex, 32.0), vec2(0.06711056, 0.00583715))))) discard;
 }
 
+in float vFade;
+uniform vec4 uFocus;            // the bird the camera follows and its radius (0 = no such camera)
+
+// Plants and twigs dissolve right in front of the camera and in a cone from the camera to the bird. Shadows stay.
+void clearView(vec3 P, float dist)
+{
+    if (uFocus.w <= 0.0 || vFade <= 0.0) return;
+    float gone = 1.0 - smoothstep(1.10, 1.45, dist);
+    vec3 axis = uFocus.xyz - uCameraPos;
+    float len = max(length(axis), 1e-3), t = dot(P - uCameraPos, axis) / len, end = len - uFocus.w * 1.2;
+    if (t > 0.0 && t < end)
+    {
+        float r = length(P - uCameraPos - axis * (t / len)) / mix(0.35, uFocus.w * 1.15, t / len);
+        gone = max(gone, (1.0 - smoothstep(0.75, 1.45, r)) * (1.0 - smoothstep(end - uFocus.w * 0.6, end, t)));
+    }
+    gone = max(gone * clamp((vFade - 0.25) / 0.75, 0.0, 1.0), (1.0 - smoothstep(0.60, 0.80, dist)) * min(vFade * 4.0, 1.0));     // touching the lens: all of it
+    if (gone > 0.0 && gone >= fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * float(uTemporal) * mod(uFrameIndex, 32.0), vec2(0.06711056, 0.00583715)))) * 0.98 + 0.01) discard;
+}
+
 // Alpha-test threshold: spread over frames when the temporal pass averages them, which gives leaves and feathers soft edges.
 float cutNoise()
 {
@@ -522,6 +541,7 @@ void main()
     vec3 V = toCam / max(dist, 1e-4);
 #ifndef TERRAIN
     fadeOut(dist);
+    clearView(P, dist);
 #endif
     vec3 Ng = normalize(vNormal);
     if (!gl_FrontFacing) Ng = -Ng;

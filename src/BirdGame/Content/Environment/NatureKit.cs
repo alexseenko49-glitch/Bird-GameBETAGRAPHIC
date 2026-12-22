@@ -168,12 +168,15 @@ namespace BirdGame.Content.Environment
                 SphereCollision = m.Sphere, LodDistances = m.LodDistances, Lods = new PropLod[m.Lods.Length]
             };
             p.Perches.AddRange(m.Perches); p.NestSpots.AddRange(m.Nests);
+            // wood that may dissolve in front of the camera: twigs and thin stems; trunks over 25 cm, logs, cacti and all stone stay
+            float core = Array.IndexOf(m.Tags, "tree") >= 0 && m.CollisionRadius > 0.125f ? m.CollisionRadius * 1.6f + 0.1f
+                : m.CollisionRadius <= 0.125f && Array.Exists(m.Tags, t => t == "tree" || t == "bush" || t == "plant" || t == "branch" || t == "roots" || t == "flower" || t == "fern") ? 0f : -1f;
             for (int l = 0; l < m.Lods.Length; l++)
             {
                 var lod = new PropLod();
                 foreach (var part in m.Lods[l])
                 {
-                    var mesh = new Mesh(_e.GL, part.Data);
+                    var mesh = new Mesh(_e.GL, part.Data) { FadeCore = core };
                     _meshes.Add(mesh);
                     lod.Parts.Add(new PropPart { Mesh = mesh, Material = MaterialOf(m.Materials[part.Material]) });
                     lod.Triangles += part.Data.TriangleCount;

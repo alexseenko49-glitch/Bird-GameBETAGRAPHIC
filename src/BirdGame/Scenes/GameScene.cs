@@ -980,6 +980,7 @@ namespace BirdGame.Scenes
             PerfBeginRender();
             var r = Engine.Renderer;
             r.Begin(_cam, _light, _time);
+            r.FocusPosition = _tpc.Target - new Vector3(0, _tpc.Height * 0.45f, 0); r.FocusRadius = Math.Max(0.3f, _tpc.Height * 0.75f);
             _valley.Render(r, _cam, _time);
             if (!PerfHideBirds)
             {

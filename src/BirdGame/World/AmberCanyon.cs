@@ -123,10 +123,9 @@ namespace BirdGame.World
             KitSets[(int)PT.Bush] = Any(kit, new[] { "dry_shrub_a", "dry_shrub_b", "barrel_a" }); KitSets[(int)PT.Berry] = Any(kit, new[] { "prickly_pear_a", "prickly_pear_b" });
             Func<float, float, float> open = (x, z) => Wet(x, z, 0.5f) ? 0f : S(0.80f, 0.92f, GetNormal(x, z).Y); Func<float, float, float, float> patch = (x, z, s) => _nB.Sample(x / s + s, z / s);
             // dry tufts follow the banks of the river bed
-            Turf(kit, cover, true, new Vector4(1.05f, 0.98f, 0.82f, 1), 1f, .80f, (x, z) => { float d = RiverD(x, z); return open(x, z) * S(30f, 12f, d) * S(5f, 9f, d) * C01(.55f + 1.1f * patch(x, z, 6f)); });
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_golden_short_a" }), Spacing = 1.5f, Distance = 45f, Density = (x, z) => open(x, z) * C01(0.18f + 0.8f * patch(x, z, 11f)) });
+            Turf(kit, cover, true, new Vector4(1.05f, 0.98f, 0.82f, 1), 1f, .80f, (x, z) => { float d = RiverD(x, z); return open(x, z) * S(5f, 9f, d) * C01((.55f + 1.1f * patch(x, z, 6f)) * S(30f, 12f, d) + S(.25f, .5f, patch(x, z, 5f))); });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_golden_tall_a" }), Spacing = 2.6f, Distance = 60f, ScaleMin = .6f, ScaleMax = 1.0f, Density = (x, z) => open(x, z) * C01(0.10f + 0.7f * patch(x, z, 17f)) });
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "dry_shrub_a", "dry_shrub_b" }), Spacing = 3.2f, Distance = 60f, ScaleMin = .25f, ScaleMax = .6f, Density = (x, z) => open(x, z) * C01(0.25f + 0.8f * patch(x, z, 23f)) });
+            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "dry_shrub_a" }), Spacing = 3.2f, Distance = 60f, ScaleMin = .25f, ScaleMax = .6f, Density = (x, z) => open(x, z) * C01(0.25f + 0.8f * patch(x, z, 23f)) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "desert_rock_a" }), Spacing = 2.6f, Distance = 45f, KeepClear = false, Thin = false, ScaleMin = .08f, ScaleMax = .3f, Density = (x, z) => 0.10f + 0.6f * S(0.97f, 0.88f, GetNormal(x, z).Y) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "stone_a" }), Spacing = 1.9f, Distance = 40f, KeepClear = false, Thin = false, ScaleMin = .3f, ScaleMax = 1.3f, Density = (x, z) => 0.30f + 0.5f * S(9f, 5f, RiverD(x, z)) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "branch_a" }), Spacing = 6f, Distance = 30f, KeepClear = false, Density = (x, z) => open(x, z) * 0.12f });

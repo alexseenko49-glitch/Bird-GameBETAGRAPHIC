@@ -26,10 +26,17 @@ Windows 7 SP1 / 8.1), a GPU with **OpenGL 3.3** drivers.
 
 ## What is in the game
 
-- **Three maps** with a map selection screen:
+- **Ten maps** with a map selection screen:
   - **Forest Valley**, the 0.1 map, unchanged: forest in the west, winter in the centre, plains in the east.
   - **Snowy Fall**: about 90 % snow-laden forest and 10 % windswept snowy plain, with frozen lakes and streams.
   - **Endless Forest**: deep forest with ancient giant trees, mossy groves, ferns, streams and hidden meadows.
+  - **Amber Canyon**: red rock walls, natural arches and cacti. Hot days, cold nights, little water.
+  - **Gull Coast**: cliffs, a lighthouse and sea stacks full of seabirds. The sea is salty: drink from lakes and streams.
+  - **Ashen Peak**: a volcano with a crater lake and flows of lava above a green forest. Lava burns every bird except the phoenix.
+  - **Lavender Hills**: fields in flower, dry stone walls, cypress lanes and a windmill.
+  - **Coral Crown**: a tropical atoll with palms, a lagoon and waterfalls.
+  - **Ruby Autumn**: red and golden woods around a misty lake.
+  - **Sunfire Savanna**: high grass, acacias and rocky hills.
 - **Ten playable birds, all free.** Each has a passive and a Q ability:
   - From 0.1: Parrot, Hummingbird, Eagle, Raven, Ostrich, Pigeon.
   - New in 0.2: **Peregrine Falcon** (Stoop Strike), **Snowy Owl** (Silent Swoop), **Penguin** (Belly Slide; swims, cannot fly)

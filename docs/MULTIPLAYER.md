@@ -58,7 +58,7 @@ It uses only `System.Net.Sockets`; no extra packages.
 | Combat | **server** | Clients send `Attack` (kind, damage, range, position, forward). The server sanitizes it (damage ≤ 120, range ≤ 4 m, knockback ≤ 30, stun ≤ 2 s, crit ×≤ 3, position within 8 m of the last known state), resolves the hits against NPCs and players (players only with PvP on, and dodge/spawn i-frames respected), and broadcasts `Hit`. |
 | Chat | server relays | ≤ 120 characters, control characters stripped, sender name set by the server. |
 | Time of day | host | Sent in Welcome. |
-| Survival (hunger, thirst, warmth) | each client | Not authoritative; HP is reported in the state for name tags and the player list. |
+| Survival (hunger, thirst, warmth, lava burns) | each client | Not authoritative; HP is reported in the state for name tags and the player list. |
 
 The host's own actions go straight into the server object (no socket). Clients never run the NPC or item simulation; Esc opens the pause menu, but the world keeps running.
 
@@ -80,15 +80,24 @@ players to 10 (5x5) or 2 (Duel). The server list shows a mode tag on each match 
 * Elo: each game applies its own Elo change (+30…80 / −10…86) when the match ends. Elo is shown in the player list
   (with team and rank) and sent in `Hello` so everyone sees everyone's rank.
 
-## Wire protocol (version 5)
+## Same world on every PC
+
+Host and clients generate the map from its id; only the item list is sent. So every build (.NET Framework x64 and x86, .NET 8) must generate the same world:
+
+* The 32-bit runtime calculates with x87 precision, so the last bits of a float can differ. Scatter positions are therefore calculated in double and rounded to 1/256 m (`ProceduralWorld.Site`), and choices between equal candidates need a clear winner. Do not compare two nearly equal floats to decide where something goes, and do not cast `length / 1.6f` to an int without a small epsilon.
+* Heights may differ by less than 1 mm between x86 and x64. This is harmless.
+* `BirdGame.exe --world-hash FILE` writes one line of hashes per map (spawn, heights, biome, instances, colliders, perches, nests, resources) and the data as `FILE.bin`. `BirdGame.exe --world-compare A B REPORT` compares two such files: `IDENTICAL`, `COMPATIBLE` (5 cm tolerance; nests and items must all match) or `DIFFERENT` (exit code 1).
+* `build/smoke_test.ps1` runs this with the packaged x64 and x86 exe; look for `WORLD DETERMINISM: PASS` or `FAIL` in `smoke_log.txt`.
+
+## Wire protocol (version 7)
 
 * **TCP 47777.** Each frame is an `int32` little-endian length (of type + payload), then a 1-byte `MsgType`, then the payload. Frames are at most 512 KB.
 * The first client frame is `Hello`: magic `0x504D4742` ("BGMP"), protocol version, name, bird, cosmetics. The server answers in one of two ways:
-  * `Welcome`: your id, server name, map id, world seed, PvP, max players, time of day, the player list, the item bits, the server ID and the match mode (0 free roam, 1 5x5 Ranked, 2 Duel).
+  * `Welcome`: your id, server name, map id, world seed, PvP, max players, time of day, the player list, the item bits, the server ID, the match mode (0 free roam, 1 5x5 Ranked, 2 Duel) and the item list (kind, region, position), so an item index means the same thing everywhere.
   * `Reject`: one of `version`, `full` or `protocol`. Duplicate names get a "#2" suffix.
 * Message types: Hello, Welcome, Reject, PlayerJoined, PlayerLeft, PlayerState, PlayerSnapshot, NpcSnapshot, Chat, Attack, Hit, PickupRequest, PickupGranted, ItemState, Shutdown, Ping/Pong (RTT shown in the player list), Goodbye, Respawn, MatchState (mode, phase, round, score, round/match winner, round serial, phase time, round-end reason, arena centre/radius/ceiling, roster). Player info carries Elo.
 * **UDP 47778 discovery.** The client broadcasts `BGDISCOVER` + version to 255.255.255.255 and to loopback. Hosts answer `BGSERVER` with: name, map, players, max, PvP, version, TCP port, host name, the server ID and the match mode.
-  Version 5 (more NPC species; version 4 added match modes and Elo) cannot talk to older versions; older servers are listed as incompatible.
+  Version 7 (item list in `Welcome`, lava; version 6 added the new maps and larger arenas) cannot talk to older versions; older servers are listed as incompatible.
 * Threading: one blocking reader thread per socket. Messages queue into a `ConcurrentQueue` and are applied on the main thread in `GameServer.Tick` / `GameClient.Poll`, so the game state is never touched from another thread.
 
 ## Automation flags (`--set key=value`)

@@ -96,8 +96,6 @@ namespace BirdGame.World
             Turf(kit, cover, true, new Vector4(1.10f, 1.0f, 0.80f, 1), 1.2f, .62f, (x, z) => g(x, z) * C01(.95f + .4f * patch(x, z, 8f)));
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_golden_tall_a" }), Spacing = 1.05f, Distance = 80f, ScaleMin = .9f, ScaleMax = 1.7f, Density = (x, z) => g(x, z) * C01(.80f + .8f * patch(x, z, 17f) + .4f * patch(x, z, 6f)) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_golden_tall_a" }), Spacing = 2.7f, Distance = 190f, ScaleMin = 1.7f, ScaleMax = 2.8f, Density = (x, z) => g(x, z) * C01(.45f + 1.0f * patch(x, z, 29f)) });
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_golden_short_a" }), Spacing = 0.95f, Distance = 50f, Density = (x, z) => g(x, z) * C01(.8f + .3f * patch(x, z, 9f)) });
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_green_short_a" }), Spacing = 1.2f, Distance = 40f, Density = (x, z) => Wet(x, z, 0.3f) ? 0 : .7f * WaterNear(x, z) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "stone_a" }), Spacing = 2.4f, Distance = 34f, KeepClear = false, Thin = false, ScaleMin = .2f, ScaleMax = 1f, Density = (x, z) => .08f + .3f * S(13f, 8f, RiverD(x, z)) + .3f * Rocky(x, z) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "branch_a" }), Spacing = 5f, Distance = 30f, KeepClear = false, Density = (x, z) => .2f * g(x, z) });
         }

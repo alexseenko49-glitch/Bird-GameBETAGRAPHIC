@@ -226,16 +226,14 @@ namespace BirdGame.World
         protected override void SetupKit(NatureKit kit, List<CoverLayer> cover)
         {
             KitSets[(int)PT.SnowRock] = Any(kit, new[] { "basalt_columns_a", "basalt_columns_b" }); KitSets[(int)PT.Boulder] = Any(kit, new[] { "lava_boulder_a", "lava_boulder_b" }); KitSets[(int)PT.Rock] = Any(kit, new[] { "lava_boulder_b" });
-            KitSets[(int)PT.Dead] = Any(kit, new[] { "burnt_a", "burnt_c" }); KitSets[(int)PT.Pine] = Any(kit, new[] { "spruce_a", "pine_b" }); KitSets[(int)PT.Birch] = Any(kit, new[] { "birch_a", "birch_c" });
-            KitSets[(int)PT.Bush] = Any(kit, new[] { "bush_a", "bush_b" }); KitSets[(int)PT.Berry] = Any(kit, new[] { "berry_a" }); KitSets[(int)PT.Log] = Any(kit, new[] { "log_a" });
+            KitSets[(int)PT.Dead] = Any(kit, new[] { "burnt_a", "burnt_c" }); KitSets[(int)PT.Pine] = Any(kit, new[] { "spruce_a" }); KitSets[(int)PT.Birch] = Any(kit, new[] { "birch_a" });
+            KitSets[(int)PT.Bush] = Any(kit, new[] { "bush_a" }); KitSets[(int)PT.Berry] = Any(kit, new[] { "berry_a" }); KitSets[(int)PT.Log] = Any(kit, new[] { "log_a" });
             Func<float, float, float> open = (x, z) => Wet(x, z, 0.5f) || !Calm(x, z) || GetNormal(x, z).Y < 0.78f ? 0f : 1f; Func<float, float, float, float> patch = (x, z, s) => _nB.Sample(x / s + s, z / s);
             SlopeTrees = new[] { "spruce_a" }; TreeLine = 190f;
             Turf(kit, cover, false, Vector4.One, 1f, .68f, (x, z) => open(x, z) * S(.25f, .7f, Green(x, z)));
             Thicket(kit, cover, "bush_a", "bramble_a", null, Vector4.One, .9f, open, (x, z) => .75f * Green(x, z));
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_green_short_a" }), Spacing = 1.0f, Distance = 48f, Density = (x, z) => open(x, z) * Green(x, z) * C01(.9f + .5f * patch(x, z, 7f)) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_green_tall_a" }), Spacing = 1.6f, Distance = 60f, Density = (x, z) => open(x, z) * Green(x, z) * C01(.35f + .8f * patch(x, z, 12f)) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "fern_a", "fern_b" }), Spacing = 2.2f, Distance = 48f, ScaleMin = .6f, Density = (x, z) => open(x, z) * .5f * Green(x, z) });
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_golden_short_a" }), Spacing = 2.4f, Distance = 40f, ScaleMin = .6f, Density = (x, z) => open(x, z) * (1 - Green(x, z)) * .5f * S(.1f, .5f, patch(x, z, 16f)) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "lava_boulder_b" }), Spacing = 1.7f, Distance = 34f, KeepClear = false, Thin = false, ScaleMin = .05f, ScaleMax = .22f, Density = (x, z) => .45f * (1 - Green(x, z)) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "branch_a" }), Spacing = 3.4f, Distance = 32f, KeepClear = false, Density = (x, z) => open(x, z) * .3f });
         }

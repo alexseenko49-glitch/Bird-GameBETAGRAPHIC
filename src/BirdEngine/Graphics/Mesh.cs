@@ -19,6 +19,9 @@ namespace BirdEngine.Graphics
         long _lastInstanceFrame = -1;
         /// <summary>Frame counter advanced by SceneRenderer.Begin (invalidates instance upload caches).</summary>
         public static long FrameStamp;
+        /// <summary>Lit meshes in front of the followed bird (SceneRenderer.FocusRadius): -1 = always drawn, 0 = may dissolve, r = all but the
+        /// upright core of this radius around the origin (a tree keeps its trunk and loses its twigs). Foliage always may.</summary>
+        public float FadeCore = -1f;
         public int IndexCount { get; private set; }
         public int VertexCount { get; private set; }
         /// <summary>Mean vertex colour (terrain: mean splat weights).</summary>
