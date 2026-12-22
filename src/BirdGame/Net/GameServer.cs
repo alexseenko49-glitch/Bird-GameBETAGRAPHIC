@@ -109,6 +109,7 @@ namespace BirdGame.Net
                 Config.MaxPlayers = MatchState.TeamSize(Config.Mode) * 2;
                 Config.Pvp = true;
                 Match = new MatchState(Config.Mode);
+                ArenaRadius = ArenaRules.Radius(Config.Mode); ArenaCeiling = ArenaRules.Ceiling(Config.Mode);
             }
             Config.Id = NetProtocol.NormalizeServerId(Config.Id) ?? NetProtocol.NewServerId();
             _listener = new TcpListener(IPAddress.Any, Config.Port);

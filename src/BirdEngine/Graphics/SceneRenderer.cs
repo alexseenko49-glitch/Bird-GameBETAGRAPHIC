@@ -47,11 +47,9 @@ namespace BirdEngine.Graphics
 
         // program ids (draw order of the opaque pass)
         const int PLitInst = 0, PLit = 1, PUnlitInst = 2, PUnlit = 3, PTerrainInst = 4, PTerrain = 5, PWaterInst = 6, PWater = 7, PBirdInst = 8, PBird = 9, ProgCount = 10;
-        const int UnitAlbedo = 0, UnitNormal = 1, UnitLayer0 = 2, UnitLayerN0 = 6, UnitShadow = 10, UnitSceneColor = 11, UnitSceneDepth = 12, UnitClouds = 13, UnitWaterNormal = 14, UnitShadowRaw = 15;
+        const int UnitAlbedo = 0, UnitNormal = 1, UnitOrm = 2, UnitTrans = 3, UnitTerrainA = 6, UnitTerrainB = 7, UnitShadow = 10, UnitSceneColor = 11, UnitSceneDepth = 12, UnitClouds = 13, UnitWaterNormal = 14, UnitShadowRaw = 15;
         uint _rawShadowSampler;
         bool _softDepthThisFrame;
-        static readonly string[] LayerNames = { "uLayer0", "uLayer1", "uLayer2", "uLayer3" };
-        static readonly string[] LayerNormalNames = { "uLayerN0", "uLayerN1", "uLayerN2", "uLayerN3" };
 
         readonly GL _gl;
         readonly AssetManager _assets;
@@ -161,7 +159,7 @@ namespace BirdEngine.Graphics
             var s = ShaderLibrary.Create(_gl, _assets, name, v, f, defines);
             s.Use();
             s.Set("uAlbedo", UnitAlbedo); s.Set("uNormalMap", UnitNormal);
-            for (int i = 0; i < 4; i++) { s.Set(LayerNames[i], UnitLayer0 + i); s.Set(LayerNormalNames[i], UnitLayerN0 + i); }
+            s.Set("uOrm", UnitOrm); s.Set("uTransMap", UnitTrans); s.Set("uTerrainA", UnitTerrainA); s.Set("uTerrainB", UnitTerrainB);
             s.Set("uShadowMap", UnitShadow); s.Set("uSceneColor", UnitSceneColor); s.Set("uSceneDepth", UnitSceneDepth);
             s.Set("uClouds", UnitClouds); s.Set("uWaterNormal", UnitWaterNormal); s.Set("uShadowRaw", UnitShadowRaw);
             _progs[id] = new Prog { S = s, Id = id, LocModel = s.Loc("uModel") };
@@ -230,7 +228,7 @@ namespace BirdEngine.Graphics
             camera.Far = Math.Max(camera.Far, 50f);
             camera.UpdateFrustum();
             _opaque.Clear(); _transparent.Clear();
-            _groundSum = Vector3.Zero; _groundWeight = 0f;
+            _groundSum = Vector3.Zero; _groundWeight = 0f; _waterBodies = 0;
             DrawCalls = 0; Triangles = 0; ShadowDrawCalls = 0;
             _shadowsThisFrame = _shadow.Valid && Lighting.SunDirection.Y > 0.02f && Lighting.SunIntensity > 0.05f;
             _cloudOffset += Lighting.CloudSpeed * dt;
@@ -245,20 +243,47 @@ namespace BirdEngine.Graphics
             return (float)Math.Sqrt(Math.Max(a, Math.Max(b, c)));
         }
 
+        readonly float[] _layerUV = new float[TerrainTextures.MaxLayers], _layerRelief = new float[TerrainTextures.MaxLayers];
+        readonly Vector4[] _waterBody = new Vector4[4];
+        readonly float[] _waterDist = new float[4];
+        int _waterBodies;
+        ShaderProgram _packShader;
+        readonly List<TerrainTextures> _packed = new List<TerrainTextures>();
+
+        void PackTerrain(Material m)
+        {
+            if (_packShader == null) _packShader = ShaderLibrary.Create(_gl, _assets, "terrain_pack", "shaders/post.vert", "shaders/terrain_pack.frag");
+            int size = Settings.TextureQuality <= 0 ? 512 : Settings.TextureQuality >= 3 && Environment.Is64BitProcess ? 2048 : 1024;
+            m.Packed = new TerrainTextures(_gl, _packShader, _emptyVao, m, _assets.White, _assets.FlatNormal, size);
+            _packed.Add(m.Packed);
+            _gl.Viewport(0, 0, (uint)Math.Max(1, Width), (uint)Math.Max(1, Height));
+        }
+
+        /// <summary>Remembers the four water surfaces nearest to the camera (terrain gets wet shores there).</summary>
+        void AddWaterBody(Vector3 c, float r)
+        {
+            float d = Math.Max(0f, Vector3.Distance(c, Camera.Position) - r);
+            int slot = _waterBodies < 4 ? _waterBodies++ : -1;
+            if (slot < 0) { int far = 0; for (int i = 1; i < 4; i++) if (_waterDist[i] > _waterDist[far]) far = i; if (_waterDist[far] > d) slot = far; }
+            if (slot < 0) return;
+            _waterDist[slot] = d; _waterBody[slot] = new Vector4(c.X, c.Z, r, c.Y);
+        }
+
         // Local ground colour for the light bounce: average splat weights of the terrain chunks around the camera (no GPU work).
-        static readonly Vector3 AlbGrass = new Vector3(0.11f, 0.13f, 0.045f), AlbSnow = new Vector3(0.70f, 0.75f, 0.82f), AlbRock = new Vector3(0.22f, 0.21f, 0.19f), AlbDirt = new Vector3(0.17f, 0.12f, 0.075f);
-        Vector3 _groundSum, _groundAlbedo = AlbGrass, _bounce;
+        Vector3 _groundSum, _groundAlbedo = new Vector3(0.11f, 0.13f, 0.045f), _bounce;
         float _groundWeight;
 
-        void AddGround(Mesh mesh, Vector3 center, float radius)
+        void AddGround(Mesh mesh, Material mat, Vector3 center, float radius)
         {
             float dx = center.X - Camera.Position.X, dz = center.Z - Camera.Position.Z;
             float d = (float)Math.Sqrt(dx * dx + dz * dz) / Math.Max(radius, 1f);
             float w = 1f / (0.02f + d * d * d * d);
             Vector4 c = mesh.AverageColor;
-            float sum = c.X + c.Y + c.Z + c.W;
+            Vector2 e = mat.Packed.Layers > 4 ? mesh.AverageUV : Vector2.Zero;
+            var alb = mat.Packed.MeanAlbedo;
+            float sum = c.X + c.Y + c.Z + c.W + e.X + e.Y;
             if (sum < 1e-3f) return;
-            _groundSum += (AlbGrass * c.X + AlbSnow * c.Y + AlbRock * c.Z + AlbDirt * c.W) * (w / sum);
+            _groundSum += (alb[0] * c.X + alb[1] * c.Y + alb[2] * c.Z + alb[3] * c.W + alb[4] * e.X + alb[5] * e.Y) * (w / sum);
             _groundWeight += w;
         }
 
@@ -342,7 +367,12 @@ namespace BirdEngine.Graphics
 
         void Queue(Mesh mesh, Material mat, Matrix4x4 world, Matrix4x4[] inst, int count, Vector3 c, float r, float itemRadius)
         {
-            if (mat.Kind == MaterialKind.Terrain && inst == null) AddGround(mesh, c, r);
+            if (mat.Kind == MaterialKind.Terrain)
+            {
+                if (mat.Packed == null) PackTerrain(mat);
+                if (inst == null) AddGround(mesh, mat, c, r);
+            }
+            else if (mat.Kind == MaterialKind.Water && inst == null && mat.Frozen < 0.5f) AddWaterBody(c, r);
             float d2 = Vector3.DistanceSquared(c, Camera.Position);
             float maxD = Camera.Far + r;
             if (d2 > maxD * maxD) return;
@@ -739,16 +769,29 @@ namespace BirdEngine.Graphics
             {
                 (m.Albedo ?? _assets.White).Bind(UnitAlbedo);
                 if (hasNormal) m.Normal.Bind(UnitNormal);
+                if (m.Kind == MaterialKind.Lit || m.Kind == MaterialKind.Foliage)
+                {
+                    bool orm = m.Orm != null && Settings.EffectsQuality > 0, trans = m.Transmission != null && m.Kind == MaterialKind.Foliage;
+                    s.Set("uHasOrm", orm ? 1 : 0); s.Set("uHasTrans", trans ? 1 : 0); s.Set("uParallax", m.Parallax);
+                    if (orm) m.Orm.Bind(UnitOrm);
+                    if (trans) m.Transmission.Bind(UnitTrans);
+                }
             }
             if (m.Kind == MaterialKind.Terrain)
             {
-                for (int i = 0; i < 4; i++)
+                m.Packed.Bind(UnitTerrainA, UnitTerrainB);
+                s.Set("uLayerCount", m.Packed.Layers);
+                s.Set("uSnowLayer", m.SnowLayer);
+                for (int i = 0; i < TerrainTextures.MaxLayers; i++)
                 {
-                    (m.Layers[i] ?? _assets.White).Bind(UnitLayer0 + i);
-                    (m.LayerNormals[i] ?? _assets.FlatNormal).Bind(UnitLayerN0 + i);
+                    _layerUV[i] = m.LayerUVScale != null && i < m.LayerUVScale.Length ? m.LayerUVScale[i] : 0.1f;
+                    _layerRelief[i] = m.LayerRelief != null ? (i < m.LayerRelief.Length ? m.LayerRelief[i] : 0f)
+                        : m.LayerOrms != null && i < m.LayerOrms.Length && m.LayerOrms[i] != null ? 0.04f : 0f;
                 }
-                var sc = m.LayerUVScale;
-                s.Set("uLayerScale", new Vector4(sc.Length > 0 ? sc[0] : 0.08f, sc.Length > 1 ? sc[1] : 0.06f, sc.Length > 2 ? sc[2] : 0.05f, sc.Length > 3 ? sc[3] : 0.08f));
+                s.Set("uLayerUV", _layerUV, TerrainTextures.MaxLayers);
+                s.Set("uLayerRelief", _layerRelief, TerrainTextures.MaxLayers);
+                s.Set("uWaterCount", _waterBodies);
+                s.Set("uWaterBody", _waterBody, 4);
             }
             int wantCull = (m.DoubleSided || m.Kind == MaterialKind.Foliage || m.Kind == MaterialKind.Water || m.Kind == MaterialKind.Bird) ? 0 : 1;
             if (wantCull != _cullState)
@@ -771,6 +814,8 @@ namespace BirdEngine.Graphics
             foreach (var p in _progs) if (p != null) p.S.Dispose();
             foreach (var p in _shadowProgs) if (p != null) p.S.Dispose();
             if (_sky != null) _sky.Dispose();
+            if (_packShader != null) _packShader.Dispose();
+            foreach (var p in _packed) p.Dispose();
             if (_particleShader != null) _particleShader.Dispose();
             if (_shadow != null) _shadow.Dispose();
             if (_post != null) _post.Dispose();

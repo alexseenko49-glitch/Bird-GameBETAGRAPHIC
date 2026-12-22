@@ -8,6 +8,9 @@ namespace BirdGame.Tests
 {
     public class RankedTests
     {
+        readonly Xunit.Abstractions.ITestOutputHelper _out;
+        public RankedTests(Xunit.Abstractions.ITestOutputHelper o) { _out = o; }
+
         [Theory]
         [InlineData(0, "novice_1")]
         [InlineData(99, "novice_1")]
@@ -194,6 +197,54 @@ namespace BirdGame.Tests
             Assert.True(hits > 10, "hits " + hits);
             Assert.True(kos >= 3, "knockouts " + kos);
             foreach (var h in m.Hits) Assert.NotEqual(m.Get(h.AttackerId).Team, m.Get(h.TargetId).Team);
+        }
+
+        /// <summary>Round length, use of space and idle time of bot matches in the arena.</summary>
+        [Theory]
+        [InlineData(MatchMode.Ranked5v5)]
+        [InlineData(MatchMode.Duel)]
+        public void BotsUseTheArenaAndRoundsDoNotDrag(MatchMode mode)
+        {
+            const float dt = 1f / 30f;
+            int rounds = 0, timeouts = 0; long alive = 0, idle = 0, outer = 0; float fight = 0, first = 0, high = 0; int longestIdle = 0;
+            for (int seed = 0; seed < 8; seed++)
+            {
+                var m = BotMatch(mode, 0.3f + 0.08f * seed, 0.3f + 0.08f * seed, 300 + seed);
+                var still = new Dictionary<int, int>();
+                float t = 0, roundT = 0; bool contact = false;
+                while (m.State.Phase != MatchPhase.MatchEnd && t < 60f * 25f)
+                {
+                    m.Update(dt); t += dt;
+                    if (m.State.Phase == MatchPhase.Fight)
+                    {
+                        fight += dt; roundT += dt;
+                        if (!contact && m.Hits.Count > 0) { contact = true; first += roundT; }
+                        foreach (var f in m.Fighters)
+                        {
+                            if (!f.Alive) continue;
+                            alive++;
+                            var d = f.Body.Position - m.Center; high = Math.Max(high, d.Y); d.Y = 0;
+                            if (d.Length() > m.Radius * 0.4f) outer++;
+                            float near = float.MaxValue;
+                            foreach (var e in m.Fighters) if (e.Team != f.Team && e.Alive) near = Math.Min(near, Vector3.Distance(e.Body.Position, f.Body.Position));
+                            int n; still.TryGetValue(f.Id, out n);
+                            n = f.Body.Velocity.Length() < 0.2f && near > 5f && !f.Combat.Stunned ? n + 1 : 0;
+                            still[f.Id] = n; if (n > 0) idle++;
+                            longestIdle = Math.Max(longestIdle, n);
+                        }
+                    }
+                    if (m.State.RoundEnded) { rounds++; if (m.State.RoundEndReason == "time") timeouts++; roundT = 0; contact = false; }
+                }
+                Assert.Equal(MatchPhase.MatchEnd, m.State.Phase);
+            }
+            _out.WriteLine(mode + ": rounds " + rounds + ", mean " + (fight / rounds) + " s, first hit after " + (first / rounds) + " s, timeouts " + timeouts
+                + ", outer " + (100.0 * outer / alive) + " %, idle " + (100.0 * idle / alive) + " %, longest idle " + longestIdle * dt + " s, highest " + high);
+            Assert.InRange(first / rounds, 1f, 9f);
+            Assert.InRange(fight / rounds, 8f, MatchState.RoundTimeLimit * 0.6f);
+            Assert.True(timeouts <= rounds / 10, "timeouts " + timeouts + " of " + rounds);
+            Assert.True(idle < alive * 0.02, "idle share");
+            Assert.True(longestIdle * dt < 4f, "longest idle " + longestIdle * dt);
+            Assert.True(outer > alive * 0.08, "outer share " + (double)outer / alive);
         }
 
         [Fact]

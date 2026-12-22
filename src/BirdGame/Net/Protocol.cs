@@ -15,8 +15,8 @@ namespace BirdGame.Net
     /// </summary>
     public static class NetProtocol
     {
-        /// <summary>3 = 0.2 with server IDs; 4 = 0.2.1 with game modes (5x5 Ranked / Duel), teams, rounds and Elo in the player info.</summary>
-        public const int Version = 5;
+        /// <summary>3 = 0.2 with server IDs; 4 = 0.2.1 with game modes (5x5 Ranked / Duel), teams, rounds and Elo in the player info; 5 = 0.4 species; 6 = new regions and maps, per-map bird lists, larger arenas.</summary>
+        public const int Version = 6;
         public const uint Magic = 0x504D4742; // "BGMP"
         public const int DefaultPort = 47777;
         public const int DiscoveryPort = 47778;

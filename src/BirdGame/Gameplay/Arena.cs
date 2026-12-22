@@ -41,6 +41,18 @@ namespace BirdGame.Gameplay
         public Vector3 Center { get { return Body.Position + Vector3.UnitY * (Body.BodyHeight * 0.5f); } }
     }
 
+    /// <summary>Dimensions of the match arena. The only place for these numbers (scene, server and bots read them from here).</summary>
+    public static class ArenaRules
+    {
+        public static float Radius(MatchMode m) { return m == MatchMode.Duel ? 58f : 80f; }
+        /// <summary>Highest allowed height above the arena centre.</summary>
+        public static float Ceiling(MatchMode m) { return m == MatchMode.Duel ? 30f : 40f; }
+        /// <summary>Distance of a team's start line from the centre: grows less than the radius, so the first contact stays quick.</summary>
+        public static float SpawnSide(MatchMode m) { return m == MatchMode.Duel ? 13f : 19f; }
+        /// <summary>Tall grass is removed inside this radius (birds were hidden in it); the rim stays natural.</summary>
+        public static float ClearRadius(MatchMode m) { return Radius(m) * 0.7f; }
+    }
+
     /// <summary>
     /// NPC fighter AI. It produces the same inputs a player would (movement relative to a virtual camera, fly / descend / sprint,
     /// LMB tap or hold, RMB dodge). <see cref="Skill"/> (0.1..1, from the player's Elo) sets reaction time, aim, how often it
@@ -61,6 +73,8 @@ namespace BirdGame.Gameplay
         public int WantsDrain = -1;
         bool _holding, _wasInRange;
         int _seenCharge = -1;
+        // long ways are flown, and not in a straight line: every bot has its own side and cruising height
+        float _transit, _flank, _flankTimer, _cruise = 6f;
 
         public ArenaBrain(float skill, int seed) { Skill = MathX.Clamp(skill, 0.05f, 1f); _rng = new Rng(seed); _strafePhase = _rng.Range(0f, 6.28f); }
 
@@ -112,7 +126,10 @@ namespace BirdGame.Gameplay
             _aimTimer -= dt;
             if (_aimTimer <= 0f) { _aimTimer = _rng.Range(0.3f, 0.8f); _aimError = _rng.Range(-1f, 1f) * Lerp(0.45f, 0.03f); }
             float yawTo = (float)Math.Atan2(to.X, to.Z) + (flat > reach ? _aimError * 0.4f : _aimError);
-            pin.CameraYaw = yawTo;
+            _flankTimer -= dt;
+            if (_flankTimer <= 0f) { _flankTimer = _rng.Range(4f, 8f); _flank = _rng.Range(-0.75f, 0.75f); _cruise = _rng.Range(5f, 13f); }
+            // approach from the side; the detour fades out near the target
+            pin.CameraYaw = yawTo + _flank * MathX.Clamp01((flat - 10f) / 22f);
 
             // stay inside the arena
             Vector3 fromC = body.Position - arenaCenter; fromC.Y = 0;
@@ -143,13 +160,16 @@ namespace BirdGame.Gameplay
                     if (_airPlan <= 0f)
                     {
                         _airPlan = _rng.Range(Lerp(9f, 5f), Lerp(15f, 9f));
-                        if (body.Stats.Stamina > 55f && flat > 4f && flat < 30f && _rng.Chance(Lerp(0.45f, 0.85f)))
+                        if (body.Stats.Stamina > 55f && flat > 4f && flat < 45f && _rng.Chance(Lerp(0.45f, 0.85f)))
                         {
                             pin.FlyPressed = true; pin.FlyHeld = true;
                             _attackRun = true; _runTime = 0f; _runAlt = _rng.Range(6f, 11f); _runAttacks = me.Combat.Attacks;
                         }
                     }
                 }
+                // a long way to go: fly there
+                _transit = flat > 24f && me.Species.CanFly && body.Stats.Stamina > 45f && !_attackRun ? _transit + dt : 0f;
+                if (_transit > Lerp(1.2f, 0.3f)) { pin.FlyPressed = true; pin.FlyHeld = true; _transit = 0f; }
                 if (flat > reach * 0.85f)
                 {
                     pin.Move = new Vector2(0, 1);
@@ -186,12 +206,13 @@ namespace BirdGame.Gameplay
                         pin.DescendHeld = above > 0.8f;
                         pin.SprintHeld = flat > 6f && body.Stats.Stamina > 20f;
                     }
-                    if (_runTime > 9f || body.Stats.Stamina < 8f || (me.Combat.Attacks != _runAttacks && !climbing)) _attackRun = false; // struck: back to normal fighting
+                    if (_runTime > 11f || body.Stats.Stamina < 8f || (me.Combat.Attacks != _runAttacks && !climbing)) _attackRun = false; // struck: back to normal fighting
                 }
                 else
                 {
                 pin.Move = new Vector2(0, flat > 3f ? 1f : 0.2f);
                 float dy = t.Body.Position.Y + 0.3f - body.Position.Y;
+                if (flat > 20f && body.Stats.Stamina > 20f) dy += _cruise; // cruise above the battlefield, come down near the target
                 if (dy > 0.6f && body.Stats.Stamina > 8f) pin.FlyHeld = true;
                 else if (dy < -1.5f) pin.DescendHeld = true;
                 if (!t.Body.Airborne && flat < 7f) pin.DescendHeld = true; // land next to a grounded target
@@ -303,9 +324,9 @@ namespace BirdGame.Gameplay
         public readonly MatchState State;
         public readonly List<Fighter> Fighters = new List<Fighter>();
         public Vector3 Center;
-        public float Radius = 46f;
+        public float Radius;
         /// <summary>Highest allowed height above the arena centre.</summary>
-        public float Ceiling = 24f;
+        public float Ceiling;
         /// <summary>Fighters have this many times their species' HP in a match (longer, more tactical rounds). Same value in multiplayer.</summary>
         public const float HpScale = 2f;
         /// <summary>Hits made by NPC fighters this frame (targets: other bots or the player).</summary>
@@ -324,7 +345,7 @@ namespace BirdGame.Gameplay
             Center = center;
             _ground = ground;
             _rng = new Rng(seed);
-            if (mode == MatchMode.Duel) { Radius = 34f; Ceiling = 18f; }
+            Radius = ArenaRules.Radius(mode); Ceiling = ArenaRules.Ceiling(mode);
         }
 
         public Fighter Add(int id, int team, string name, BirdSpecies species, PlayerController body, PlayerCombat combat, ArenaBrain brain)
@@ -340,8 +361,8 @@ namespace BirdGame.Gameplay
         /// <summary>Start position of the index-th fighter (of count) of a team: the teams face each other across the arena centre.</summary>
         public static Vector3 SpawnFor(Vector3 center, MatchMode mode, int team, int index, int count, Func<float, float, float> ground, out float yaw)
         {
-            float side = mode == MatchMode.Duel ? 9f : 13f;
-            float lane = (index - (count - 1) * 0.5f) * 2.6f;
+            float side = ArenaRules.SpawnSide(mode);
+            float lane = (index - (count - 1) * 0.5f) * 4f;
             float x = center.X + (team == 0 ? -side : side), z = center.Z + lane;
             yaw = team == 0 ? (float)Math.PI * 0.5f : -(float)Math.PI * 0.5f; // team 0 faces +X, team 1 faces -X
             return new Vector3(x, ground != null ? ground(x, z) : center.Y, z);

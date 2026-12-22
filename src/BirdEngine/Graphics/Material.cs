@@ -32,8 +32,12 @@ namespace BirdEngine.Graphics
         public MaterialKind Kind = MaterialKind.Lit;
         public Texture2D Albedo;
         public Texture2D Normal;
-        /// <summary>Optional roughness map (R channel).</summary>
-        public Texture2D RoughnessMap;
+        /// <summary>Lit / Foliage: R = ambient occlusion, G = roughness, B = height (assets/nature/*_orm). Replaces <see cref="Roughness"/>.</summary>
+        public Texture2D Orm;
+        /// <summary>Foliage: light transmitted by the leaf (assets/nature/foliage/*_trans, sRGB). Without it the albedo is used. Scaled by <see cref="Translucency"/>.</summary>
+        public Texture2D Transmission;
+        /// <summary>Lit with an Orm height: relief depth in UV units (0.02-0.05 for bark and rock), Super / Extreme near the camera only. 0 = off.</summary>
+        public float Parallax = 0f;
         /// <summary>Multiplied with albedo texture and vertex color.</summary>
         public Vector4 Tint = Vector4.One;
         public float Roughness = 0.8f;
@@ -49,10 +53,21 @@ namespace BirdEngine.Graphics
         /// object whose own material has CastShadows = false. Not visible to the camera, SSAO, refraction copy or soft particles.</summary>
         public bool ShadowOnly = false;
         public Vector3 Emissive = Vector3.Zero;
-        /// <summary>Terrain layers: [0] grass, [1] snow, [2] rock, [3] dirt/sand. Normal maps optional.</summary>
+        /// <summary>
+        /// Terrain layers, 4 to 6 (assign longer arrays). Weights: vertex colour RGBA = layers 0..3; with 5 or 6 layers the vertex UV = layers 4, 5
+        /// (terrain does not use UVs otherwise). Normals and Orms optional; Orm.B (height) decides who is on top where layers meet.
+        /// Set everything before the first draw: the layers are packed into texture arrays then.
+        /// </summary>
         public Texture2D[] Layers = new Texture2D[4];
         public Texture2D[] LayerNormals = new Texture2D[4];
+        public Texture2D[] LayerOrms = new Texture2D[4];
+        /// <summary>Texture repeats per metre, one per layer (a scan of 2 x 2 m: 0.5).</summary>
         public float[] LayerUVScale = { 0.08f, 0.06f, 0.05f, 0.08f };
+        /// <summary>Relief height in metres per layer (Super / Extreme near the camera; pebbles 0.03, litter 0.05, rock 0.10). Null = 0.04 with an Orm, else 0.</summary>
+        public float[] LayerRelief;
+        /// <summary>Which layer is snow (glitters, compressed in full sun); -1 = none.</summary>
+        public int SnowLayer = 1;
+        internal TerrainTextures Packed;
         /// <summary>Water: 0 = liquid, 1 = frozen ice.</summary>
         public float Frozen = 0f;
         /// <summary>Extra per-draw transparency (0..1) — e.g. Raven's Shadow Flight.</summary>
@@ -81,7 +96,7 @@ namespace BirdEngine.Graphics
         internal int GetRenderId() { if (RenderId == 0) RenderId = System.Threading.Interlocked.Increment(ref _nextRenderId); return RenderId; }
 
         /// <summary>Shallow copy (textures shared). The copy gets its own render id.</summary>
-        public Material Clone() { var m = (Material)MemberwiseClone(); m.RenderId = 0; m.Layers = (Texture2D[])Layers.Clone(); m.LayerNormals = (Texture2D[])LayerNormals.Clone(); m.LayerUVScale = (float[])LayerUVScale.Clone(); return m; }
+        public Material Clone() { var m = (Material)MemberwiseClone(); m.RenderId = 0; m.Layers = (Texture2D[])Layers.Clone(); m.LayerNormals = (Texture2D[])LayerNormals.Clone(); m.LayerUVScale = (float[])LayerUVScale.Clone(); m.LayerOrms = (Texture2D[])LayerOrms.Clone(); m.Packed = null; return m; }
     }
 
     /// <summary>Global light/atmosphere state for a frame.</summary>

@@ -1,0 +1,74 @@
+[
+ {
+  "file": "steel_worn",
+  "asset": "Metal062C",
+  "url": "https://ambientcg.com/view?id=Metal062C",
+  "author": "Lennart Demes (ambientCG)",
+  "license": "CC0-1.0",
+  "processing": "1K JPG; occlusion/roughness/metalness packed into _orm"
+ },
+ {
+  "file": "paint_worn",
+  "asset": "PaintedMetal004",
+  "url": "https://ambientcg.com/view?id=PaintedMetal004",
+  "author": "Lennart Demes (ambientCG)",
+  "license": "CC0-1.0",
+  "processing": "1K JPG; occlusion/roughness/metalness packed into _orm; paint colour neutralised, damage mask in B"
+ },
+ {
+  "file": "iron_black",
+  "asset": "Metal046B",
+  "url": "https://ambientcg.com/view?id=Metal046B",
+  "author": "Lennart Demes (ambientCG)",
+  "license": "CC0-1.0",
+  "processing": "1K JPG; occlusion/roughness/metalness packed into _orm"
+ },
+ {
+  "file": "gold_aged",
+  "asset": "Metal048C",
+  "url": "https://ambientcg.com/view?id=Metal048C",
+  "author": "Lennart Demes (ambientCG)",
+  "license": "CC0-1.0",
+  "processing": "1K JPG; occlusion/roughness/metalness packed into _orm"
+ },
+ {
+  "file": "leather_aged",
+  "asset": "Leather033A",
+  "url": "https://ambientcg.com/view?id=Leather033A",
+  "author": "Lennart Demes (ambientCG)",
+  "license": "CC0-1.0",
+  "processing": "1K JPG; occlusion/roughness/metalness packed into _orm"
+ },
+ {
+  "file": "wood_dark",
+  "asset": "Wood051",
+  "url": "https://ambientcg.com/view?id=Wood051",
+  "author": "Lennart Demes (ambientCG)",
+  "license": "CC0-1.0",
+  "processing": "1K JPG; occlusion/roughness/metalness packed into _orm"
+ },
+ {
+  "file": "wood_light",
+  "asset": "Wood092",
+  "url": "https://ambientcg.com/view?id=Wood092",
+  "author": "Lennart Demes (ambientCG)",
+  "license": "CC0-1.0",
+  "processing": "1K JPG; occlusion/roughness/metalness packed into _orm"
+ },
+ {
+  "file": "fabric_weave",
+  "asset": "Fabric061",
+  "url": "https://ambientcg.com/view?id=Fabric061",
+  "author": "Lennart Demes (ambientCG)",
+  "license": "CC0-1.0",
+  "processing": "1K JPG; occlusion/roughness/metalness packed into _orm"
+ },
+ {
+  "file": "fabric_velvet",
+  "asset": "Fabric030",
+  "url": "https://ambientcg.com/view?id=Fabric030",
+  "author": "Lennart Demes (ambientCG)",
+  "license": "CC0-1.0",
+  "processing": "1K JPG; occlusion/roughness/metalness packed into _orm"
+ }
+]

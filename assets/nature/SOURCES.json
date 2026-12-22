@@ -1,0 +1,551 @@
+{
+ "license_note": "All sets are CC0-1.0 (public domain). Processed by tools/textures/fetch_nature.py.",
+ "sets": {
+  "birch": {
+   "kind": "bark",
+   "source": "ambientCG",
+   "asset": "Bark009",
+   "url": "https://ambientcg.com/view?id=Bark009",
+   "authors": [
+    "ambientCG (Lennart Demes)"
+   ],
+   "license": "CC0-1.0",
+   "files": [
+    "bark/birch_albedo.jpg",
+    "bark/birch_normal.jpg",
+    "bark/birch_orm.jpg"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.45
+  },
+  "birch_leaves": {
+   "kind": "foliage",
+   "source": "ambientCG",
+   "asset": "LeafSet014",
+   "url": "https://ambientcg.com/view?id=LeafSet014",
+   "authors": [
+    "ambientCG (Lennart Demes)"
+   ],
+   "license": "CC0-1.0",
+   "also": [
+    {
+     "source": "ambientCG",
+     "asset": "Bark009",
+     "url": "https://ambientcg.com/view?id=Bark009",
+     "license": "CC0-1.0",
+     "use": "twig bark colour"
+    }
+   ],
+   "files": [
+    "foliage/birch_leaves_albedo.png",
+    "foliage/birch_leaves_normal.png",
+    "foliage/birch_leaves_trans.png"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.085,
+   "layout": "2x2 atlas of whole twigs (cells 512 px), stem base at the bottom centre of each cell, built from 6 single scanned leaves"
+  },
+  "dirt_path": {
+   "kind": "ground",
+   "source": "Poly Haven",
+   "asset": "forest_ground_04",
+   "title": "Forest Ground 04",
+   "url": "https://polyhaven.com/a/forest_ground_04",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    3.15,
+    3.15
+   ],
+   "files": [
+    "ground/dirt_path_albedo.jpg",
+    "ground/dirt_path_normal.jpg",
+    "ground/dirt_path_orm.jpg"
+   ],
+   "resolution": 2048,
+   "albedo_mean_linear": 0.12
+  },
+  "dry_grass": {
+   "kind": "ground",
+   "source": "Poly Haven",
+   "asset": "withered_grass",
+   "title": "Withered Grass",
+   "url": "https://polyhaven.com/a/withered_grass",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    2.0,
+    2.0
+   ],
+   "files": [
+    "ground/dry_grass_albedo.jpg",
+    "ground/dry_grass_normal.jpg",
+    "ground/dry_grass_orm.jpg"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.18
+  },
+  "fern": {
+   "kind": "foliage",
+   "source": "Poly Haven",
+   "asset": "fern_02",
+   "title": "Fern 02",
+   "url": "https://polyhaven.com/a/fern_02",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    1.97,
+    1.72
+   ],
+   "files": [
+    "foliage/fern_albedo.png",
+    "foliage/fern_normal.png",
+    "foliage/fern_trans.png"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.07,
+   "layout": "source UV layout of the Poly Haven model 'fern_02' (use with its glTF or cut cards from it)"
+  },
+  "forest_floor": {
+   "kind": "ground",
+   "source": "Poly Haven",
+   "asset": "forest_leaves_04",
+   "title": "Forest Leaves 04",
+   "url": "https://polyhaven.com/a/forest_leaves_04",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    1.5,
+    1.5
+   ],
+   "files": [
+    "ground/forest_floor_albedo.jpg",
+    "ground/forest_floor_normal.jpg",
+    "ground/forest_floor_orm.jpg"
+   ],
+   "resolution": 2048,
+   "albedo_mean_linear": 0.085
+  },
+  "granite_cliff": {
+   "kind": "rock",
+   "source": "Poly Haven",
+   "asset": "rock_face",
+   "title": "Rock Face",
+   "url": "https://polyhaven.com/a/rock_face",
+   "authors": [
+    "Dario Barresi",
+    "Greg Zaal"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    2.38,
+    2.38
+   ],
+   "files": [
+    "rock/granite_cliff_albedo.jpg",
+    "rock/granite_cliff_normal.jpg",
+    "rock/granite_cliff_orm.jpg"
+   ],
+   "resolution": 2048,
+   "albedo_mean_linear": 0.25
+  },
+  "grass_green": {
+   "kind": "foliage",
+   "source": "Poly Haven",
+   "asset": "grass_medium_01",
+   "title": "Grass Medium 01",
+   "url": "https://polyhaven.com/a/grass_medium_01",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    7.27,
+    1.26
+   ],
+   "files": [
+    "foliage/grass_green_albedo.png",
+    "foliage/grass_green_normal.png",
+    "foliage/grass_green_trans.png"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.08,
+   "layout": "source UV layout of the Poly Haven model 'grass_medium_01' (use with its glTF or cut cards from it)"
+  },
+  "gravel": {
+   "kind": "ground",
+   "source": "Poly Haven",
+   "asset": "gravel_ground_01",
+   "title": "Gravel Ground 01",
+   "url": "https://polyhaven.com/a/gravel_ground_01",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    3.0,
+    3.0
+   ],
+   "files": [
+    "ground/gravel_albedo.jpg",
+    "ground/gravel_normal.jpg",
+    "ground/gravel_orm.jpg"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.2
+  },
+  "maple": {
+   "kind": "bark",
+   "source": "Poly Haven",
+   "asset": "trident_maple_bark",
+   "title": "Trident Maple Bark",
+   "url": "https://polyhaven.com/a/trident_maple_bark",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    1.8,
+    1.8
+   ],
+   "files": [
+    "bark/maple_albedo.jpg",
+    "bark/maple_normal.jpg",
+    "bark/maple_orm.jpg"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.15
+  },
+  "maple_green": {
+   "kind": "foliage",
+   "source": "ambientCG",
+   "asset": "LeafSet025",
+   "url": "https://ambientcg.com/view?id=LeafSet025",
+   "authors": [
+    "ambientCG (Lennart Demes)"
+   ],
+   "license": "CC0-1.0",
+   "also": [
+    {
+     "source": "ambientCG",
+     "asset": "Bark004",
+     "url": "https://ambientcg.com/view?id=Bark004",
+     "license": "CC0-1.0",
+     "use": "twig bark colour"
+    }
+   ],
+   "files": [
+    "foliage/maple_green_albedo.png",
+    "foliage/maple_green_normal.png",
+    "foliage/maple_green_trans.png"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.085,
+   "layout": "2x2 atlas of whole twigs (cells 512 px), stem base at the bottom centre of each cell, built from 9 single scanned leaves"
+  },
+  "mossy_ground": {
+   "kind": "ground",
+   "source": "Poly Haven",
+   "asset": "forest_leaves_02",
+   "title": "Forest Leaves 02",
+   "url": "https://polyhaven.com/a/forest_leaves_02",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    3.0,
+    3.0
+   ],
+   "files": [
+    "ground/mossy_ground_albedo.jpg",
+    "ground/mossy_ground_normal.jpg",
+    "ground/mossy_ground_orm.jpg"
+   ],
+   "resolution": 2048,
+   "albedo_mean_linear": 0.075
+  },
+  "mossy_rock": {
+   "kind": "rock",
+   "source": "Poly Haven",
+   "asset": "mossy_rock",
+   "title": "Mossy Rock",
+   "url": "https://polyhaven.com/a/mossy_rock",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    3.0,
+    3.0
+   ],
+   "files": [
+    "rock/mossy_rock_albedo.jpg",
+    "rock/mossy_rock_normal.jpg",
+    "rock/mossy_rock_orm.jpg"
+   ],
+   "resolution": 2048,
+   "albedo_mean_linear": 0.12
+  },
+  "mud": {
+   "kind": "ground",
+   "source": "Poly Haven",
+   "asset": "mud_forest",
+   "title": "Mud Forest",
+   "url": "https://polyhaven.com/a/mud_forest",
+   "authors": [
+    "eye-candy.xyz"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    2.35,
+    2.35
+   ],
+   "files": [
+    "ground/mud_albedo.jpg",
+    "ground/mud_normal.jpg",
+    "ground/mud_orm.jpg"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.07
+  },
+  "oak": {
+   "kind": "bark",
+   "source": "Poly Haven",
+   "asset": "jolcham_oak_bark_01",
+   "title": "Jolcham Oak Bark 01",
+   "url": "https://polyhaven.com/a/jolcham_oak_bark_01",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    1.0,
+    2.0
+   ],
+   "files": [
+    "bark/oak_albedo.jpg",
+    "bark/oak_normal.jpg",
+    "bark/oak_orm.jpg"
+   ],
+   "resolution": 2048,
+   "albedo_mean_linear": 0.12
+  },
+  "oak_leaves": {
+   "kind": "foliage",
+   "source": "ambientCG",
+   "asset": "LeafSet016",
+   "url": "https://ambientcg.com/view?id=LeafSet016",
+   "authors": [
+    "ambientCG (Lennart Demes)"
+   ],
+   "license": "CC0-1.0",
+   "also": [
+    {
+     "source": "ambientCG",
+     "asset": "Bark012",
+     "url": "https://ambientcg.com/view?id=Bark012",
+     "license": "CC0-1.0",
+     "use": "twig bark colour"
+    }
+   ],
+   "files": [
+    "foliage/oak_leaves_albedo.png",
+    "foliage/oak_leaves_normal.png",
+    "foliage/oak_leaves_trans.png"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.075,
+   "layout": "2x2 atlas of whole twigs (cells 512 px), stem base at the bottom centre of each cell, built from 6 single scanned leaves"
+  },
+  "pine": {
+   "kind": "bark",
+   "source": "Poly Haven",
+   "asset": "pine_bark",
+   "title": "Pine Bark",
+   "url": "https://polyhaven.com/a/pine_bark",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    2.0,
+    2.0
+   ],
+   "files": [
+    "bark/pine_albedo.jpg",
+    "bark/pine_normal.jpg",
+    "bark/pine_orm.jpg"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.11
+  },
+  "pine_needles": {
+   "kind": "foliage",
+   "source": "Poly Haven",
+   "asset": "pine_tree_01",
+   "title": "Pine Tree 01",
+   "url": "https://polyhaven.com/a/pine_tree_01",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    26.72,
+    1.3
+   ],
+   "files": [
+    "foliage/pine_needles_albedo.png",
+    "foliage/pine_needles_normal.png",
+    "foliage/pine_needles_trans.png"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.065,
+   "layout": "source UV layout of the Poly Haven model 'pine_tree_01' (use with its glTF or cut cards from it)"
+  },
+  "short_grass": {
+   "kind": "ground",
+   "source": "Poly Haven",
+   "asset": "leafy_grass",
+   "title": "Leafy Grass",
+   "url": "https://polyhaven.com/a/leafy_grass",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    2.0,
+    2.0
+   ],
+   "files": [
+    "ground/short_grass_albedo.jpg",
+    "ground/short_grass_normal.jpg",
+    "ground/short_grass_orm.jpg"
+   ],
+   "resolution": 2048,
+   "albedo_mean_linear": 0.08
+  },
+  "spruce": {
+   "kind": "bark",
+   "source": "Poly Haven",
+   "asset": "fir_tree_01",
+   "title": "Fir Tree 01",
+   "url": "https://polyhaven.com/a/fir_tree_01",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    26.73,
+    6.54
+   ],
+   "files": [
+    "bark/spruce_albedo.jpg",
+    "bark/spruce_normal.jpg",
+    "bark/spruce_orm.jpg"
+   ],
+   "resolution": 2048,
+   "albedo_mean_linear": 0.1
+  },
+  "spruce_needles": {
+   "kind": "foliage",
+   "source": "Poly Haven",
+   "asset": "fir_tree_01",
+   "title": "Fir Tree 01",
+   "url": "https://polyhaven.com/a/fir_tree_01",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    26.73,
+    6.54
+   ],
+   "files": [
+    "foliage/spruce_needles_albedo.png",
+    "foliage/spruce_needles_normal.png",
+    "foliage/spruce_needles_trans.png"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.06,
+   "layout": "source UV layout of the Poly Haven model 'fir_tree_01' (use with its glTF or cut cards from it)"
+  },
+  "wild_flowers": {
+   "kind": "foliage",
+   "source": "Poly Haven",
+   "asset": "celandine_01+dandelion_01+flower_gazania+flower_ursinia",
+   "license": "CC0-1.0",
+   "parts": [
+    {
+     "source": "Poly Haven",
+     "asset": "celandine_01",
+     "url": "https://polyhaven.com/a/celandine_01",
+     "authors": [
+      "Rico Cilliers",
+      "Rob Tuytel"
+     ],
+     "license": "CC0-1.0"
+    },
+    {
+     "source": "Poly Haven",
+     "asset": "dandelion_01",
+     "url": "https://polyhaven.com/a/dandelion_01",
+     "authors": [
+      "Rico Cilliers",
+      "Rob Tuytel"
+     ],
+     "license": "CC0-1.0"
+    },
+    {
+     "source": "Poly Haven",
+     "asset": "flower_gazania",
+     "url": "https://polyhaven.com/a/flower_gazania",
+     "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+     ],
+     "license": "CC0-1.0"
+    },
+    {
+     "source": "Poly Haven",
+     "asset": "flower_ursinia",
+     "url": "https://polyhaven.com/a/flower_ursinia",
+     "authors": [
+      "Jenelle van Heerden",
+      "Rico Cilliers"
+     ],
+     "license": "CC0-1.0"
+    }
+   ],
+   "url": "https://polyhaven.com/a/celandine_01",
+   "authors": [
+    "James Ray Cock",
+    "Jenelle van Heerden",
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "files": [
+    "foliage/wild_flowers_albedo.png",
+    "foliage/wild_flowers_normal.png",
+    "foliage/wild_flowers_trans.png"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.12,
+   "layout": "2x2 atlas: each cell is the full texture atlas of one Poly Haven flower model, in order celandine_01, dandelion_01, flower_gazania, flower_ursinia"
+  }
+ }
+}

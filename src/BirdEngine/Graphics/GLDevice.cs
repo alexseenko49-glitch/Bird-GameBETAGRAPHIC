@@ -10,6 +10,8 @@ namespace BirdEngine.Graphics
         public static GL Gl { get; private set; }
         public static float MaxAnisotropy { get; private set; }
         public static bool HasAnisotropic { get; private set; }
+        /// <summary>BC1/BC3 textures (driver compresses on upload). Everything works without them, with 4-8x the texture memory.</summary>
+        public static bool HasS3tc { get; private set; }
         public static int MaxTextureSize { get; private set; } = 2048;
         public static int MaxSamples { get; private set; }
         public static int MaxTextureUnits { get; private set; } = 16;
@@ -22,6 +24,7 @@ namespace BirdEngine.Graphics
         {
             Gl = gl;
             HasAnisotropic = gl.IsExtensionPresent("GL_EXT_texture_filter_anisotropic") || gl.IsExtensionPresent("GL_ARB_texture_filter_anisotropic");
+            HasS3tc = gl.IsExtensionPresent("GL_EXT_texture_compression_s3tc");
             if (HasAnisotropic)
             {
                 float v;

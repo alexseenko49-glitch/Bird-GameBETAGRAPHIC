@@ -66,6 +66,8 @@ namespace BirdGame.Gameplay
         public float CallVolume = 0.8f;
         public bool Nocturnal;
         public bool PrefersHigh;
+        /// <summary>0..1: share of the birds that live within ~20 m of open water.</summary>
+        public float Shore;
         /// <summary>0..1 weight: how much time is spent foraging on the ground.</summary>
         public float GroundTime = 0.4f;
         public int GroupSize = 1;
@@ -96,33 +98,33 @@ namespace BirdGame.Gameplay
 
         public static readonly NpcSpeciesDef[] All =
         {
-            new NpcSpeciesDef { Id = "blue_jay", Count = 6, Regions = R("Forest", "DeepForest"), FlySpeed = 12f, WalkSpeed = 1.3f, Skittish = 0.55f, Curiosity = 0.15f, NoticeRadius = 18f, Call = "birds/blue_jay", CallMin = 6f, CallMax = 14f, CallVolume = 1f, GroundTime = 0.35f, Alarmist = true, MaxHp = 25f },
-            new NpcSpeciesDef { Id = "woodpecker", Count = 4, Regions = R("Forest", "DeepForest", "SnowyForest"), FlySpeed = 10f, Skittish = 0.5f, NoticeRadius = 14f, Call = "birds/woodpecker", CallMin = 15f, CallMax = 30f, GroundTime = 0.05f, PrefersHigh = true, Drums = true, MaxHp = 25f },
-            new NpcSpeciesDef { Id = "owl", Count = 3, Regions = R("Forest", "Winter", "DeepForest", "SnowyForest"), FlySpeed = 10f, Skittish = 0.35f, NoticeRadius = 12f, Call = "birds/owl", CallMin = 10f, CallMax = 25f, GroundTime = 0.15f, PrefersHigh = true, Nocturnal = true, MaxHp = 45f, Aggression = NpcAggression.Defensive, AttackDamage = 7f, Radius = 0.3f },
-            new NpcSpeciesDef { Id = "robin", Count = 7, Regions = R("Forest", "Plains", "DeepForest"), FlySpeed = 11f, WalkSpeed = 1.1f, Skittish = 0.7f, Curiosity = 0.1f, NoticeRadius = 12f, Call = "birds/robin", CallMin = 8f, CallMax = 20f, GroundTime = 0.7f, MaxHp = 18f, Radius = 0.18f },
-            new NpcSpeciesDef { Id = "wild_goose", Count = 5, Regions = R("Plains", "SnowyPlains"), FlySpeed = 13f, WalkSpeed = 1.0f, Skittish = 0.45f, NoticeRadius = 20f, Call = "birds/wild_goose", CallMin = 8f, CallMax = 18f, CallVolume = 1f, GroundTime = 0.9f, GroupSize = 4, MaxHp = 50f, Aggression = NpcAggression.Territorial, AttackDamage = 6f, AttackCooldown = 1.4f, AggroRadius = 9f, Defense = 0.1f, Radius = 0.4f },
-            new NpcSpeciesDef { Id = "magpie", Count = 6, Regions = R("Forest", "Winter", "Plains", "DeepForest", "SnowyForest"), FlySpeed = 12f, WalkSpeed = 1.4f, Skittish = 0.3f, Curiosity = 0.6f, NoticeRadius = 22f, Call = "birds/magpie", CallMin = 10f, CallMax = 22f, GroundTime = 0.5f, MaxHp = 35f, Aggression = NpcAggression.Defensive, AttackDamage = 6f, Radius = 0.28f },
+            new NpcSpeciesDef { Id = "blue_jay", Count = 6, Regions = R("Forest", "DeepForest", "Autumn"), FlySpeed = 12f, WalkSpeed = 1.3f, Skittish = 0.55f, Curiosity = 0.15f, NoticeRadius = 18f, Call = "birds/blue_jay", CallMin = 6f, CallMax = 14f, CallVolume = 1f, GroundTime = 0.35f, Alarmist = true, MaxHp = 25f },
+            new NpcSpeciesDef { Id = "woodpecker", Count = 4, Regions = R("Forest", "DeepForest", "SnowyForest", "Autumn", "Volcanic"), FlySpeed = 10f, Skittish = 0.5f, NoticeRadius = 14f, Call = "birds/woodpecker", CallMin = 15f, CallMax = 30f, GroundTime = 0.05f, PrefersHigh = true, Drums = true, MaxHp = 25f },
+            new NpcSpeciesDef { Id = "owl", Count = 3, Regions = R("Forest", "Winter", "DeepForest", "SnowyForest", "Autumn"), FlySpeed = 10f, Skittish = 0.35f, NoticeRadius = 12f, Call = "birds/owl", CallMin = 10f, CallMax = 25f, GroundTime = 0.15f, PrefersHigh = true, Nocturnal = true, MaxHp = 45f, Aggression = NpcAggression.Defensive, AttackDamage = 7f, Radius = 0.3f },
+            new NpcSpeciesDef { Id = "robin", Count = 7, Regions = R("Forest", "Plains", "DeepForest", "Autumn", "Lavender", "Volcanic"), FlySpeed = 11f, WalkSpeed = 1.1f, Skittish = 0.7f, Curiosity = 0.1f, NoticeRadius = 12f, Call = "birds/robin", CallMin = 8f, CallMax = 20f, GroundTime = 0.7f, MaxHp = 18f, Radius = 0.18f },
+            new NpcSpeciesDef { Id = "wild_goose", Count = 5, Regions = R("Plains", "SnowyPlains", "Coast", "Autumn"), Shore = 0.6f, FlySpeed = 13f, WalkSpeed = 1.0f, Skittish = 0.45f, NoticeRadius = 20f, Call = "birds/wild_goose", CallMin = 8f, CallMax = 18f, CallVolume = 1f, GroundTime = 0.9f, GroupSize = 4, MaxHp = 50f, Aggression = NpcAggression.Territorial, AttackDamage = 6f, AttackCooldown = 1.4f, AggroRadius = 9f, Defense = 0.1f, Radius = 0.4f },
+            new NpcSpeciesDef { Id = "magpie", Count = 6, Regions = R("Forest", "Winter", "Plains", "DeepForest", "SnowyForest", "Canyon", "Coast", "Volcanic", "Lavender", "Tropics", "Autumn", "Savanna"), FlySpeed = 12f, WalkSpeed = 1.4f, Skittish = 0.3f, Curiosity = 0.6f, NoticeRadius = 22f, Call = "birds/magpie", CallMin = 10f, CallMax = 22f, GroundTime = 0.5f, MaxHp = 35f, Aggression = NpcAggression.Defensive, AttackDamage = 6f, Radius = 0.28f },
             // ---- 0.2 Beta ----
-            new NpcSpeciesDef { Id = "hawk", Count = 4, Regions = R("Forest", "Plains", "DeepForest", "SnowyPlains"), FlySpeed = 15f, WalkSpeed = 1.2f, Skittish = 0.1f, NoticeRadius = 30f, Call = "birds/hawk", CallMin = 12f, CallMax = 26f, CallVolume = 1f, GroundTime = 0.1f, PrefersHigh = true, MaxHp = 65f, Aggression = NpcAggression.Hostile, AttackDamage = 9f, AttackCooldown = 2.2f, AggroRadius = 28f, Defense = 0.15f, Radius = 0.42f, AngrySound = "birds/hawk_screech" },
-            new NpcSpeciesDef { Id = "crow", Count = 9, Regions = R("Forest", "Plains", "Winter", "DeepForest", "SnowyForest"), FlySpeed = 12.5f, WalkSpeed = 1.4f, Skittish = 0.3f, Curiosity = 0.4f, NoticeRadius = 20f, Call = "birds/crow", CallMin = 7f, CallMax = 16f, CallVolume = 0.9f, GroundTime = 0.55f, GroupSize = 5, MaxHp = 30f, Aggression = NpcAggression.GroupHostile, AttackDamage = 4.5f, AttackCooldown = 1.8f, AggroRadius = 20f, Radius = 0.3f },
+            new NpcSpeciesDef { Id = "hawk", Count = 4, Regions = R("Forest", "Plains", "DeepForest", "SnowyPlains", "Canyon", "Volcanic", "Lavender", "Autumn", "Savanna"), FlySpeed = 15f, WalkSpeed = 1.2f, Skittish = 0.1f, NoticeRadius = 30f, Call = "birds/hawk", CallMin = 12f, CallMax = 26f, CallVolume = 1f, GroundTime = 0.1f, PrefersHigh = true, MaxHp = 65f, Aggression = NpcAggression.Hostile, AttackDamage = 9f, AttackCooldown = 2.2f, AggroRadius = 28f, Defense = 0.15f, Radius = 0.42f, AngrySound = "birds/hawk_screech" },
+            new NpcSpeciesDef { Id = "crow", Count = 9, Regions = R("Forest", "Plains", "Winter", "DeepForest", "SnowyForest", "Canyon", "Coast", "Volcanic", "Savanna"), FlySpeed = 12.5f, WalkSpeed = 1.4f, Skittish = 0.3f, Curiosity = 0.4f, NoticeRadius = 20f, Call = "birds/crow", CallMin = 7f, CallMax = 16f, CallVolume = 0.9f, GroundTime = 0.55f, GroupSize = 5, MaxHp = 30f, Aggression = NpcAggression.GroupHostile, AttackDamage = 4.5f, AttackCooldown = 1.8f, AggroRadius = 20f, Radius = 0.3f },
             new NpcSpeciesDef { Id = "snow_bunting", Count = 9, Regions = R("Winter", "SnowyForest", "SnowyPlains"), FlySpeed = 11f, WalkSpeed = 1.2f, Skittish = 0.65f, Curiosity = 0.15f, NoticeRadius = 13f, Call = "birds/snow_bunting", CallMin = 6f, CallMax = 15f, GroundTime = 0.75f, GroupSize = 4, MaxHp = 15f, Radius = 0.16f },
             // ---- 0.4: realistic species (calls reuse the closest existing recording set) ----
-            new NpcSpeciesDef { Id = "golden_eagle", Count = 2, Regions = R("Plains", "Winter", "SnowyPlains"), FlySpeed = 17f, WalkSpeed = 1.2f, Skittish = 0.1f, NoticeRadius = 32f, Call = "birds/eagle", CallMin = 16f, CallMax = 34f, CallVolume = 1f, GroundTime = 0.1f, PrefersHigh = true, MaxHp = 95f, Aggression = NpcAggression.Territorial, AttackDamage = 11f, AttackCooldown = 2.3f, AggroRadius = 14f, Defense = 0.2f, Radius = 0.5f, AngrySound = "birds/hawk_screech" },
-            new NpcSpeciesDef { Id = "great_horned_owl", Count = 2, Regions = R("Forest", "DeepForest", "SnowyForest"), FlySpeed = 11f, Skittish = 0.2f, NoticeRadius = 14f, Call = "birds/owl", CallMin = 12f, CallMax = 28f, GroundTime = 0.1f, PrefersHigh = true, Nocturnal = true, MaxHp = 60f, Aggression = NpcAggression.Defensive, AttackDamage = 9f, Radius = 0.38f },
-            new NpcSpeciesDef { Id = "barn_owl", Count = 2, Regions = R("Plains", "Forest"), FlySpeed = 9f, Skittish = 0.45f, NoticeRadius = 14f, Call = "birds/hawk_screech", CallMin = 20f, CallMax = 45f, CallVolume = 0.35f, GroundTime = 0.15f, PrefersHigh = true, Nocturnal = true, MaxHp = 35f, Radius = 0.28f },
-            new NpcSpeciesDef { Id = "jay", Count = 4, Regions = R("Forest", "DeepForest"), FlySpeed = 11f, WalkSpeed = 1.3f, Skittish = 0.6f, Curiosity = 0.1f, NoticeRadius = 20f, Call = "birds/blue_jay", CallMin = 10f, CallMax = 22f, GroundTime = 0.35f, Alarmist = true, MaxHp = 28f, Radius = 0.24f },
-            new NpcSpeciesDef { Id = "blackbird", Count = 4, Regions = R("Forest", "Plains", "DeepForest"), FlySpeed = 11f, WalkSpeed = 1.3f, Skittish = 0.65f, NoticeRadius = 14f, Call = "birds/robin", CallMin = 10f, CallMax = 24f, GroundTime = 0.75f, MaxHp = 22f, Radius = 0.2f },
-            new NpcSpeciesDef { Id = "cardinal", Count = 4, Regions = R("Forest", "SnowyForest", "Winter"), FlySpeed = 10.5f, WalkSpeed = 1.1f, Skittish = 0.55f, Curiosity = 0.15f, NoticeRadius = 13f, Call = "birds/robin", CallMin = 9f, CallMax = 22f, GroundTime = 0.5f, GroupSize = 2, MaxHp = 20f, Radius = 0.18f },
-            new NpcSpeciesDef { Id = "goldfinch", Count = 5, Regions = R("Plains", "Forest"), FlySpeed = 11f, WalkSpeed = 1.0f, Skittish = 0.7f, NoticeRadius = 13f, Call = "birds/snow_bunting", CallMin = 7f, CallMax = 16f, GroundTime = 0.6f, GroupSize = 4, MaxHp = 14f, Radius = 0.15f },
-            new NpcSpeciesDef { Id = "blue_tit", Count = 5, Regions = R("Forest", "DeepForest", "SnowyForest"), FlySpeed = 10f, WalkSpeed = 0.9f, Skittish = 0.5f, Curiosity = 0.35f, NoticeRadius = 11f, Call = "birds/snow_bunting", CallMin = 6f, CallMax = 14f, GroundTime = 0.25f, PrefersHigh = true, GroupSize = 3, MaxHp = 12f, Radius = 0.14f },
-            new NpcSpeciesDef { Id = "kingfisher", Count = 2, Regions = R("Forest", "Plains"), FlySpeed = 14f, Skittish = 0.75f, NoticeRadius = 18f, Call = "birds/snow_bunting", CallMin = 12f, CallMax = 28f, GroundTime = 0.05f, PrefersHigh = true, MaxHp = 16f, Radius = 0.16f },
-            new NpcSpeciesDef { Id = "grey_heron", Count = 2, Regions = R("Plains", "Forest"), FlySpeed = 10f, WalkSpeed = 0.8f, Skittish = 0.5f, NoticeRadius = 24f, Call = "birds/raven", CallMin = 14f, CallMax = 32f, CallVolume = 0.7f, GroundTime = 0.85f, GroupSize = 1, MaxHp = 50f, Radius = 0.42f, Aggression = NpcAggression.Defensive, AttackDamage = 8f },
-            new NpcSpeciesDef { Id = "mute_swan", Count = 2, Regions = R("Plains", "SnowyPlains"), FlySpeed = 14f, WalkSpeed = 0.7f, Skittish = 0.15f, NoticeRadius = 18f, Call = "birds/wild_goose", CallMin = 14f, CallMax = 32f, CallVolume = 0.7f, GroundTime = 0.95f, GroupSize = 2, MaxHp = 90f, Radius = 0.55f, Aggression = NpcAggression.Territorial, AttackDamage = 9f, AttackCooldown = 1.7f, AggroRadius = 8f, Defense = 0.15f },
-            new NpcSpeciesDef { Id = "puffin", Count = 4, Regions = R("Winter", "SnowyPlains"), FlySpeed = 15f, WalkSpeed = 0.8f, Skittish = 0.35f, NoticeRadius = 13f, Call = "birds/penguin", CallMin = 14f, CallMax = 32f, CallVolume = 0.35f, GroundTime = 0.8f, GroupSize = 4, MaxHp = 24f, Radius = 0.2f, Curiosity = 0.3f },
-            new NpcSpeciesDef { Id = "peafowl", Count = 2, Regions = R("Plains", "Forest", "DeepForest"), FlySpeed = 8f, WalkSpeed = 1.2f, Skittish = 0.3f, NoticeRadius = 18f, Call = "birds/parrot", CallMin = 14f, CallMax = 32f, CallVolume = 0.8f, GroundTime = 0.95f, GroupSize = 2, MaxHp = 60f, Radius = 0.42f, Aggression = NpcAggression.Defensive, AttackDamage = 7f },
-            new NpcSpeciesDef { Id = "mallard", Count = 4, Regions = R("Plains", "Forest"), FlySpeed = 15f, WalkSpeed = 0.7f, Skittish = 0.55f, NoticeRadius = 16f, Call = "birds/wild_goose", CallMin = 14f, CallMax = 32f, CallVolume = 0.45f, GroundTime = 0.9f, GroupSize = 2, MaxHp = 32f, Radius = 0.28f },
-            new NpcSpeciesDef { Id = "cormorant", Count = 2, Regions = R("Plains", "Winter"), FlySpeed = 13f, WalkSpeed = 0.6f, Skittish = 0.5f, NoticeRadius = 18f, Call = "birds/raven", CallMin = 14f, CallMax = 32f, CallVolume = 0.5f, GroundTime = 0.6f, GroupSize = 1, MaxHp = 42f, Radius = 0.36f },
-            new NpcSpeciesDef { Id = "pheasant", Count = 3, Regions = R("Plains", "Forest"), FlySpeed = 12f, WalkSpeed = 1.6f, Skittish = 0.75f, NoticeRadius = 16f, Call = "birds/raven", CallMin = 14f, CallMax = 32f, CallVolume = 0.5f, GroundTime = 0.98f, GroupSize = 1, MaxHp = 36f, Radius = 0.3f },
+            new NpcSpeciesDef { Id = "golden_eagle", Count = 2, Regions = R("Plains", "Winter", "SnowyPlains", "Canyon", "Coast", "Volcanic", "Savanna"), FlySpeed = 17f, WalkSpeed = 1.2f, Skittish = 0.1f, NoticeRadius = 32f, Call = "birds/eagle", CallMin = 16f, CallMax = 34f, CallVolume = 1f, GroundTime = 0.1f, PrefersHigh = true, MaxHp = 95f, Aggression = NpcAggression.Territorial, AttackDamage = 11f, AttackCooldown = 2.3f, AggroRadius = 14f, Defense = 0.2f, Radius = 0.5f, AngrySound = "birds/hawk_screech" },
+            new NpcSpeciesDef { Id = "great_horned_owl", Count = 2, Regions = R("Forest", "DeepForest", "SnowyForest", "Canyon", "Volcanic"), FlySpeed = 11f, Skittish = 0.2f, NoticeRadius = 14f, Call = "birds/owl", CallMin = 12f, CallMax = 28f, GroundTime = 0.1f, PrefersHigh = true, Nocturnal = true, MaxHp = 60f, Aggression = NpcAggression.Defensive, AttackDamage = 9f, Radius = 0.38f },
+            new NpcSpeciesDef { Id = "barn_owl", Count = 2, Regions = R("Plains", "Forest", "Canyon", "Lavender", "Savanna"), FlySpeed = 9f, Skittish = 0.45f, NoticeRadius = 14f, Call = "birds/hawk_screech", CallMin = 20f, CallMax = 45f, CallVolume = 0.35f, GroundTime = 0.15f, PrefersHigh = true, Nocturnal = true, MaxHp = 35f, Radius = 0.28f },
+            new NpcSpeciesDef { Id = "jay", Count = 4, Regions = R("Forest", "DeepForest", "Autumn", "Lavender"), FlySpeed = 11f, WalkSpeed = 1.3f, Skittish = 0.6f, Curiosity = 0.1f, NoticeRadius = 20f, Call = "birds/blue_jay", CallMin = 10f, CallMax = 22f, GroundTime = 0.35f, Alarmist = true, MaxHp = 28f, Radius = 0.24f },
+            new NpcSpeciesDef { Id = "blackbird", Count = 4, Regions = R("Forest", "Plains", "DeepForest", "Autumn", "Lavender", "Tropics", "Volcanic"), FlySpeed = 11f, WalkSpeed = 1.3f, Skittish = 0.65f, NoticeRadius = 14f, Call = "birds/robin", CallMin = 10f, CallMax = 24f, GroundTime = 0.75f, MaxHp = 22f, Radius = 0.2f },
+            new NpcSpeciesDef { Id = "cardinal", Count = 4, Regions = R("Forest", "SnowyForest", "Winter", "Canyon", "Tropics", "Autumn"), FlySpeed = 10.5f, WalkSpeed = 1.1f, Skittish = 0.55f, Curiosity = 0.15f, NoticeRadius = 13f, Call = "birds/robin", CallMin = 9f, CallMax = 22f, GroundTime = 0.5f, GroupSize = 2, MaxHp = 20f, Radius = 0.18f },
+            new NpcSpeciesDef { Id = "goldfinch", Count = 5, Regions = R("Plains", "Forest", "Canyon", "Coast", "Lavender", "Tropics", "Savanna"), FlySpeed = 11f, WalkSpeed = 1.0f, Skittish = 0.7f, NoticeRadius = 13f, Call = "birds/snow_bunting", CallMin = 7f, CallMax = 16f, GroundTime = 0.6f, GroupSize = 4, MaxHp = 14f, Radius = 0.15f },
+            new NpcSpeciesDef { Id = "blue_tit", Count = 5, Regions = R("Forest", "DeepForest", "SnowyForest", "Autumn", "Lavender", "Volcanic"), FlySpeed = 10f, WalkSpeed = 0.9f, Skittish = 0.5f, Curiosity = 0.35f, NoticeRadius = 11f, Call = "birds/snow_bunting", CallMin = 6f, CallMax = 14f, GroundTime = 0.25f, PrefersHigh = true, GroupSize = 3, MaxHp = 12f, Radius = 0.14f },
+            new NpcSpeciesDef { Id = "kingfisher", Count = 2, Regions = R("Forest", "Plains", "Coast", "Tropics", "Autumn"), Shore = 0.9f, FlySpeed = 14f, Skittish = 0.75f, NoticeRadius = 18f, Call = "birds/snow_bunting", CallMin = 12f, CallMax = 28f, GroundTime = 0.05f, PrefersHigh = true, MaxHp = 16f, Radius = 0.16f },
+            new NpcSpeciesDef { Id = "grey_heron", Count = 2, Regions = R("Plains", "Forest", "Coast", "Tropics", "Autumn", "Savanna"), Shore = 0.85f, FlySpeed = 10f, WalkSpeed = 0.8f, Skittish = 0.5f, NoticeRadius = 24f, Call = "birds/raven", CallMin = 14f, CallMax = 32f, CallVolume = 0.7f, GroundTime = 0.85f, GroupSize = 1, MaxHp = 50f, Radius = 0.42f, Aggression = NpcAggression.Defensive, AttackDamage = 8f },
+            new NpcSpeciesDef { Id = "mute_swan", Count = 2, Regions = R("Plains", "SnowyPlains", "Coast", "Autumn"), Shore = 0.9f, FlySpeed = 14f, WalkSpeed = 0.7f, Skittish = 0.15f, NoticeRadius = 18f, Call = "birds/wild_goose", CallMin = 14f, CallMax = 32f, CallVolume = 0.7f, GroundTime = 0.95f, GroupSize = 2, MaxHp = 90f, Radius = 0.55f, Aggression = NpcAggression.Territorial, AttackDamage = 9f, AttackCooldown = 1.7f, AggroRadius = 8f, Defense = 0.15f },
+            new NpcSpeciesDef { Id = "puffin", Count = 4, Regions = R("Winter", "SnowyPlains", "Coast"), Shore = 0.9f, FlySpeed = 15f, WalkSpeed = 0.8f, Skittish = 0.35f, NoticeRadius = 13f, Call = "birds/penguin", CallMin = 14f, CallMax = 32f, CallVolume = 0.35f, GroundTime = 0.8f, GroupSize = 4, MaxHp = 24f, Radius = 0.2f, Curiosity = 0.3f },
+            new NpcSpeciesDef { Id = "peafowl", Count = 2, Regions = R("Plains", "Forest", "DeepForest", "Lavender", "Tropics", "Savanna"), FlySpeed = 8f, WalkSpeed = 1.2f, Skittish = 0.3f, NoticeRadius = 18f, Call = "birds/parrot", CallMin = 14f, CallMax = 32f, CallVolume = 0.8f, GroundTime = 0.95f, GroupSize = 2, MaxHp = 60f, Radius = 0.42f, Aggression = NpcAggression.Defensive, AttackDamage = 7f },
+            new NpcSpeciesDef { Id = "mallard", Count = 4, Regions = R("Plains", "Forest", "Coast", "Lavender", "Tropics", "Autumn", "Savanna"), Shore = 0.85f, FlySpeed = 15f, WalkSpeed = 0.7f, Skittish = 0.55f, NoticeRadius = 16f, Call = "birds/wild_goose", CallMin = 14f, CallMax = 32f, CallVolume = 0.45f, GroundTime = 0.9f, GroupSize = 2, MaxHp = 32f, Radius = 0.28f },
+            new NpcSpeciesDef { Id = "cormorant", Count = 2, Regions = R("Plains", "Winter", "Coast", "Tropics"), Shore = 0.95f, FlySpeed = 13f, WalkSpeed = 0.6f, Skittish = 0.5f, NoticeRadius = 18f, Call = "birds/raven", CallMin = 14f, CallMax = 32f, CallVolume = 0.5f, GroundTime = 0.6f, GroupSize = 1, MaxHp = 42f, Radius = 0.36f },
+            new NpcSpeciesDef { Id = "pheasant", Count = 3, Regions = R("Plains", "Forest", "Canyon", "Lavender", "Autumn", "Savanna"), FlySpeed = 12f, WalkSpeed = 1.6f, Skittish = 0.75f, NoticeRadius = 16f, Call = "birds/raven", CallMin = 14f, CallMax = 32f, CallVolume = 0.5f, GroundTime = 0.98f, GroupSize = 1, MaxHp = 36f, Radius = 0.3f },
         };
 
         public static NpcSpeciesDef Get(string id) { foreach (var d in All) if (d.Id == id) return d; return All[0]; }
@@ -235,10 +237,10 @@ namespace BirdGame.Gameplay
         float _micCooldown;
         NpcContext _ctx;
 
-        readonly string[] _species;
+        readonly IDictionary<string, int> _species;
 
-        /// <param name="species">NPC species of the map (MapInfo.NpcSpecies); null = all species that fit the map's regions.</param>
-        public NpcManager(INpcWorld world, int seed, float density = 1f, string[] species = null)
+        /// <param name="species">Species of the map and their number (MapRules.Birds); null = all species with their default count.</param>
+        public NpcManager(INpcWorld world, int seed, float density = 1f, IDictionary<string, int> species = null)
         {
             _world = world;
             _rng = new Rng(seed);
@@ -253,8 +255,9 @@ namespace BirdGame.Gameplay
             foreach (var def in NpcSpeciesDef.All)
             {
                 if (def.Regions.Length == 0) continue;
-                if (_species != null && Array.IndexOf(_species, def.Id) < 0) continue;
-                int count = Math.Max(def.GroupSize, (int)Math.Round(def.Count * density * BaseDensity));
+                int n = def.Count;
+                if (_species != null && !_species.TryGetValue(def.Id, out n)) continue;
+                int count = Math.Max(def.GroupSize, (int)Math.Round(n * density * BaseDensity));
                 for (int i = 0; i < count; i += def.GroupSize)
                 {
                     Vector3 anchor = PickSpot(def);
@@ -281,25 +284,30 @@ namespace BirdGame.Gameplay
 
         Vector3 PickSpot(NpcSpeciesDef def)
         {
-            // geese prefer lake shores
-            if (def.Id == "wild_goose" && _world.Lakes.Count > 0 && _rng.Chance(0.6f))
-            {
-                var lakes = new List<Lake>();
-                foreach (var l in _world.Lakes) if (!l.Frozen) lakes.Add(l);
-                if (lakes.Count > 0)
-                {
-                    var l = lakes[_rng.Range(0, lakes.Count)];
-                    float a = _rng.Range(0f, MathX.TwoPi);
-                    var p = l.Center + new Vector3((float)Math.Cos(a), 0, (float)Math.Sin(a)) * (l.Radius + _rng.Range(3f, 10f));
-                    if (!_world.IsWater(p.X, p.Z)) return Ground(p);
-                }
-            }
-            for (int tries = 0; tries < 60; tries++)
+            bool shore = def.Shore > 0f && _rng.Chance(def.Shore);
+            // the place that meets the most wishes; the last resort is any dry spot
+            Vector3 best = Vector3.Zero; int bestScore = -1;
+            for (int tries = 0; tries < (shore ? 240 : 80); tries++)
             {
                 var p = new Vector3(_rng.Range(-_world.HalfSizeX * 0.9f, _world.HalfSizeX * 0.9f), 0, _rng.Range(-_world.HalfSizeZ * 0.9f, _world.HalfSizeZ * 0.9f));
-                if (Array.IndexOf(def.Regions, _world.RegionAt(p.X, p.Z)) >= 0 && !_world.IsWater(p.X, p.Z)) return Ground(p);
+                if (_world.IsWater(p.X, p.Z)) continue;
+                bool home = Array.IndexOf(def.Regions, _world.RegionAt(p.X, p.Z)) >= 0;
+                int score = (home ? 2 : 0) + (shore && home && NearWater(p) ? 1 : 0);
+                if (score > bestScore) { bestScore = score; best = p; }
+                if (score == (shore ? 3 : 2)) break;
             }
-            return Ground(Vector3.Zero);
+            return Ground(best);
+        }
+
+        bool NearWater(Vector3 p)
+        {
+            for (int ring = 1; ring <= 2; ring++)
+                for (int k = 0; k < 8; k++)
+                {
+                    float a = k * MathX.TwoPi / 8f, r = ring * 10f;
+                    if (_world.IsWater(p.X + (float)Math.Cos(a) * r, p.Z + (float)Math.Sin(a) * r)) return true;
+                }
+            return false;
         }
 
         Vector3 Ground(Vector3 p) { p.Y = _world.GroundHeight(p.X, p.Z); return p; }

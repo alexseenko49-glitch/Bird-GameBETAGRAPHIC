@@ -82,6 +82,9 @@ namespace BirdEngine.Graphics
             fixed (Matrix4x4* p = ms) _gl.UniformMatrix4(l, (uint)count, false, (float*)p);
         }
 
+        public void Set(string n, float[] v, int count) { int l = Loc(n); if (l >= 0) fixed (float* p = v) _gl.Uniform1(l, (uint)count, p); }
+        public void Set(string n, Vector4[] v, int count) { int l = Loc(n); if (l >= 0) fixed (Vector4* p = v) _gl.Uniform4(l, (uint)count, (float*)p); }
+
         public void Dispose() { if (Handle != 0) { _gl.DeleteProgram(Handle); Handle = 0; } }
     }
 }

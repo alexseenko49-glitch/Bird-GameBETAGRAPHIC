@@ -87,35 +87,10 @@ namespace BirdGame.Scenes
         static readonly Vector4[] TeamColors = { new Vector4(0.24f, 0.55f, 1f, 1f), new Vector4(1f, 0.28f, 0.28f, 1f) };
 
         // ================= setup =================
-        /// <summary>A dry, fairly flat area near the map's spawn (same result on every PC: host and clients agree).</summary>
+        /// <summary>A dry, fairly flat area for the arena. In multiplayer the host's choice counts.</summary>
         Vector3 FindArenaCenter()
         {
-            var sp = _valley.PlayerSpawn;
-            float[] rings = { 0f, 25f, 50f, 80f, 120f, 170f };
-            Vector3 best = sp; float bestScore = float.MaxValue;
-            foreach (float ring in rings)
-            {
-                int dirs = ring == 0 ? 1 : 12;
-                for (int d = 0; d < dirs; d++)
-                {
-                    float a = d * (float)Math.PI * 2f / dirs;
-                    float cx = sp.X + (float)Math.Cos(a) * ring, cz = sp.Z + (float)Math.Sin(a) * ring;
-                    float min = float.MaxValue, max = float.MinValue; int wet = 0;
-                    for (int i = -3; i <= 3; i++)
-                        for (int j = -3; j <= 3; j++)
-                        {
-                            float x = cx + i * 7f, z = cz + j * 7f;
-                            float wh; bool frozen;
-                            if (_valley.GetWater(x, z, out wh, out frozen) && !frozen) wet++;
-                            float h = _valley.GetGroundHeight(x, z);
-                            min = Math.Min(min, h); max = Math.Max(max, h);
-                        }
-                    float score = (max - min) + wet * 6f + ring * 0.04f;
-                    if (score < bestScore) { bestScore = score; best = new Vector3(cx, _valley.GetGroundHeight(cx, cz), cz); }
-                }
-                if (bestScore < 4f) break;
-            }
-            return best;
+            return ArenaSite.Find(new ValleyNpcWorld(_valley), _valley.PlayerSpawn, ArenaRules.Radius(_mode));
         }
 
         void InitMatch()
@@ -441,6 +416,7 @@ namespace BirdGame.Scenes
         void DrawFighters(SceneRenderer r)
         {
             if (!InMatch) return;
+            DrawArenaBorder(r);
             if (LocalNpcMatch)
             {
                 foreach (var f in _arena.Fighters)
@@ -483,6 +459,7 @@ namespace BirdGame.Scenes
 
         void DisposeMatch()
         {
+            DisposeArenaBorder();
             foreach (var v in _fighterVis.Values) v.Dispose();
             _fighterVis.Clear();
         }

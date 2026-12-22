@@ -17,7 +17,7 @@ namespace BirdGame.Net
         public MatchState Match { get; private set; }
         /// <summary>Arena (set by the host scene before the match starts).</summary>
         public Vector3 ArenaCenter;
-        public float ArenaRadius = 46f, ArenaCeiling = 24f;
+        public float ArenaRadius, ArenaCeiling;
         public Func<float, float, float> Ground;
         /// <summary>Seconds a finished match stays on the result screen before the lobby opens again.</summary>
         public const float MatchEndHold = 12f;

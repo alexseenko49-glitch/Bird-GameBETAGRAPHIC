@@ -252,7 +252,7 @@ namespace BirdGame.Tests
         [Fact]
         public void MapSpeciesFilterAndNewNpcs()
         {
-            var m = new NpcManager(new FlatWorld(), 6, 1f, new[] { "snow_bunting", "crow", "hawk" });
+            var m = new NpcManager(new FlatWorld(), 6, 1f, new Dictionary<string, int> { { "snow_bunting", 10 }, { "crow", 10 }, { "hawk", 10 } });
             Assert.All(m.Birds, b => Assert.Contains(b.Def.Id, new[] { "snow_bunting", "crow", "hawk" }));
             Assert.Contains(m.Birds, b => b.Def.Id == "snow_bunting");
             Assert.Equal(NpcAggression.GroupHostile, NpcSpeciesDef.Get("crow").Aggression);

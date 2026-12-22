@@ -146,7 +146,7 @@ namespace BirdGame.Scenes
                 // the arena floor is found before the graphics are built so its tall grass can be left out (birds were hidden in it)
                 _arenaCenterPre = FindArenaCenter();
                 var pw = _valley as ProceduralWorld;
-                if (pw != null) pw.ClearZones.Add(new Vector3(_arenaCenterPre.Value.X, (_mode == MatchMode.Duel ? 34f : 46f) * 0.85f, _arenaCenterPre.Value.Z));
+                if (pw != null) pw.ClearZones.Add(new Vector3(_arenaCenterPre.Value.X, ArenaRules.ClearRadius(_mode), _arenaCenterPre.Value.Z));
             }
             BirdGame.Rendering.MapGrading.Apply(Engine.Renderer, _mapId); // Extreme per-map grade (new game, continue, multiplayer)
             _valley.LoadGraphics(e);
@@ -207,7 +207,7 @@ namespace BirdGame.Scenes
             }
 
             if (_save != null) RestoreSave(_save);
-            else _clock.TimeOfDay = 0.3f;
+            else _clock.TimeOfDay = MapRules.Get(_mapId).StartTime;
             if (Args.Has("time")) _clock.TimeOfDay = Args.GetFloat("time", 0.3f) % 1f;
             _clock.Speed = Args.GetFloat("timescale", 1f);
             if (Args.Get("fly") != null && Args.Get("fly") != "0") _player.StartFlying(Math.Max(3f, Args.GetFloat("fly", 1) > 1 ? Args.GetFloat("fly", 20) : 20f));
@@ -222,7 +222,7 @@ namespace BirdGame.Scenes
             float density = Multiplayer ? 1f : fx == 0 ? 0.75f : fx >= 2 ? 1.2f : 1f;
             if (InMatch) density *= 0.5f; // a match: fewer ambient birds (they ignore the fight)
             int npcSeed = _mapId == MapCatalog.DefaultMapId && !Multiplayer ? 4242 : seed + 7;
-            _npcs = new NpcManager(new ValleyNpcWorld(_valley), npcSeed, density, _mapInfo.NpcSpecies);
+            _npcs = new NpcManager(new ValleyNpcWorld(_valley), npcSeed, density, MapRules.Get(_mapId).Birds);
             _npcAnims = new BirdAnimator[_npcs.Birds.Count];
             foreach (var b in _npcs.Birds)
                 if (!_npcVisuals.ContainsKey(b.Def.Id))
@@ -543,7 +543,8 @@ namespace BirdGame.Scenes
                 Altitude = Math.Max(0, p.Y - ground) + Math.Max(0, ground - 20f) * 0.5f,
                 Night = _clock.NightFactor,
                 Sheltered = SurvivalStats.IsSheltered(region) && !_player.Airborne,
-                RegionOffset = SurvivalStats.RegionOffset(region),
+                RegionOffset = SurvivalStats.RegionOffset(region, _clock.NightFactor),
+                Dryness = RegionRules.Get(region).Thirst - 1f,
                 Flying = _player.Airborne,
                 Exerting = _player.Flapping || _player.Boosting || _player.Sprinting,
                 InWater = _player.State == MoveState.Swim || _player.Wading,
@@ -782,9 +783,12 @@ namespace BirdGame.Scenes
             if (_species.FootstepOverride != null) id = _species.FootstepOverride;
             else if (_onIce) id = "sfx/footstep_ice";
             else if (snow > 0.45f) id = "sfx/footstep_snow";
-            else if (_region == Region.DeepForest || (_region == Region.Forest && ((int)(p.X * 0.25f + p.Z * 0.35f) & 3) == 0)) id = "sfx/footstep_leaves";
             else if (_valley.GetNormal(p.X, p.Z).Y < 0.86f) id = "sfx/footstep_dirt";
-            else id = _region == Region.Plains && ((int)(p.X * 0.3f + p.Z * 0.2f) & 3) == 0 ? "sfx/footstep_dirt" : "sfx/footstep_grass";
+            else
+            {
+                var rr = RegionRules.Get(_region);
+                id = rr.FootstepAlt != null && ((int)(p.X * 0.25f + p.Z * 0.35f) & 3) == 0 ? rr.FootstepAlt : rr.Footstep;
+            }
             float vol = MathX.Clamp(0.25f + _player.BodyHeight * 0.25f, 0.25f, 0.8f);
             Sfx(id, vol, Rand(0.9f, 1.1f));
             if (_onIce && Rand(0, 1) < 0.12f) Sfx("sfx/ice_crack", 0.35f, Rand(0.9f, 1.2f));

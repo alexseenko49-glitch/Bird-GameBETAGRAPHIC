@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using BirdEngine.Audio;
+using BirdGame.Gameplay;
 using BirdEngine.Graphics;
 using BirdEngine.MathUtil;
 using BirdGame.World;
@@ -40,6 +41,8 @@ namespace BirdGame.Scenes
             Engine.Audio.StopMusic(1f);
         }
 
+        void Raise(string loop, float volume) { var l = _loops[loop]; l.Target = Math.Max(l.Target, volume); }
+
         void UpdateAudioPaused()
         {
             if (_wind.IsValid) { Engine.Audio.Stop(_wind, 0.3f); _wind = default(SoundHandle); _windVol = 0; }
@@ -55,15 +58,10 @@ namespace BirdGame.Scenes
             float alt = p.Y - _valley.GetHeight(p.X, p.Z);
             float highWind = MathX.Clamp01((alt - 40f) / 80f);
             foreach (var l in _loops.Values) l.Target = 0;
-            switch (_region)
-            {
-                case Region.Forest: _loops["ambience/forest_day"].Target = 1f - night; _loops["ambience/forest_night"].Target = night; break;
-                case Region.Winter: _loops["ambience/winter_wind"].Target = 0.9f; _loops["ambience/forest_night"].Target = night * 0.3f; break;
-                case Region.SnowyForest: _loops["ambience/snowy_forest_day"].Target = 1f - night; _loops["ambience/snowy_forest_night"].Target = night; break;
-                case Region.SnowyPlains: _loops["ambience/blizzard"].Target = 0.85f; _loops["ambience/snowy_forest_night"].Target = night * 0.4f; break;
-                case Region.DeepForest: _loops["ambience/deep_forest_day"].Target = 1f - night; _loops["ambience/deep_forest_night"].Target = night; break;
-                default: _loops["ambience/plains_day"].Target = 1f - night; _loops["ambience/forest_night"].Target = night * 0.8f; break;
-            }
+            var rr = RegionRules.Get(_region);
+            Raise(rr.DayLoop, rr.DayVolume * (1f - night));
+            Raise(rr.NightLoop, rr.NightVolume * night);
+            Raise("ambience/winter_wind", rr.Wind);
             _loops["ambience/winter_wind"].Target = Math.Max(_loops["ambience/winter_wind"].Target, highWind * 0.8f);
             // lake proximity
             float lake = 0;
@@ -73,7 +71,7 @@ namespace BirdGame.Scenes
                 float d = Vector2.Distance(new Vector2(p.X, p.Z), new Vector2(lk.Center.X, lk.Center.Z)) - lk.Radius;
                 lake = Math.Max(lake, 1f - MathX.Clamp01(d / 35f));
             }
-            _loops["ambience/lake_water"].Target = lake * 0.8f;
+            Raise("ambience/lake_water", lake * 0.8f);
 
             foreach (var kv in _loops)
             {
@@ -119,10 +117,9 @@ namespace BirdGame.Scenes
                 _musicTimer -= dt;
                 if (_musicTimer <= 0)
                 {
-                    string prefix = _mapInfo != null && _mapInfo.MusicPrefix != null ? _mapInfo.MusicPrefix : "music/forest_valley_";
-                    int tracks = prefix.Contains("forest_valley") ? 3 : 2;
-                    _musicTrack = _musicTrack % tracks + 1;
-                    audio.PlayMusic(prefix + _musicTrack, 4f, false, 0.8f);
+                    var tracks = MapRules.Get(_mapId).Music;
+                    _musicTrack = (_musicTrack + 1) % tracks.Length;
+                    audio.PlayMusic(tracks[_musicTrack], 4f, false, 0.8f);
                     _musicTimer = 240f + (float)new Random().NextDouble() * 120f;
                 }
             }
@@ -135,7 +132,8 @@ namespace BirdGame.Scenes
             float night = _clock.NightFactor;
             if (_region == Region.Winter || _region == Region.SnowyForest) parts.SetAmbient(AmbientEffect.Snowfall, _region == Region.SnowyForest ? 0.6f : 0.8f, c);
             else if (_region == Region.SnowyPlains) parts.SetAmbient(AmbientEffect.Snowfall, 1f, c);
-            else if (_region == Region.Forest || _region == Region.DeepForest) parts.SetAmbient(night > 0.6f ? AmbientEffect.Fireflies : AmbientEffect.FallingLeaves, night > 0.6f ? 0.7f : 0.5f, c);
+            else if (_region == Region.Forest || _region == Region.DeepForest || _region == Region.Autumn) parts.SetAmbient(night > 0.6f ? AmbientEffect.Fireflies : AmbientEffect.FallingLeaves, night > 0.6f ? 0.7f : 0.5f, c);
+            else if (_region == Region.Canyon || _region == Region.Volcanic || _region == Region.Coast) parts.SetAmbient(AmbientEffect.None, 0f, c);
             else parts.SetAmbient(night > 0.6f ? AmbientEffect.Fireflies : AmbientEffect.Pollen, 0.4f, c);
         }
     }

@@ -18,6 +18,8 @@ namespace BirdGame.Gameplay
         public bool InWater;    // wading or swimming (cold!)
         /// <summary>Per-region temperature offset (see SurvivalStats.RegionOffset): snowy forests block the wind, open snowfields do not.</summary>
         public float RegionOffset;
+        /// <summary>Extra thirst from hot, dry air: 0 = none, 0.4 = +40 %.</summary>
+        public float Dryness;
     }
 
     public enum DamageCause { None, Starvation, Dehydration, Cold, Impact, Attack }
@@ -86,21 +88,16 @@ namespace BirdGame.Gameplay
         }
 
         /// <summary>Temperature offset per map region (added to the snow/night/altitude formula).</summary>
-        public static float RegionOffset(BirdGame.World.Region r)
+        public static float RegionOffset(BirdGame.World.Region r, float night = 0f)
         {
-            switch (r)
-            {
-                case BirdGame.World.Region.SnowyForest: return 14f;  // snowy, but the trees block the wind: chilly by day, cold at night
-                case BirdGame.World.Region.SnowyPlains: return 4f;   // open, windy snowfields: cold, find warmth (berries/acorns) or shelter
-                case BirdGame.World.Region.DeepForest: return -3f;   // shady old forest, a little cooler than the valley forest
-                default: return 0f;
-            }
+            var t = RegionRules.Get(r);
+            return t.WarmthDay + (t.WarmthNight - t.WarmthDay) * Clamp01(night);
         }
 
         /// <summary>Regions with tree cover (sheltered bonus).</summary>
         public static bool IsSheltered(BirdGame.World.Region r)
         {
-            return r == BirdGame.World.Region.Forest || r == BirdGame.World.Region.DeepForest || r == BirdGame.World.Region.SnowyForest;
+            return RegionRules.Get(r).Sheltered;
         }
 
         public void Update(float dt, SurvivalContext c)
@@ -110,7 +107,7 @@ namespace BirdGame.Gameplay
             float activity = 1f + (c.Flying ? 0.5f : 0f) + (c.Exerting ? 0.5f : 0f);
             float coldFactor = IsCold ? 1.3f : 1f; // burning energy to keep warm
             Hunger = Math.Max(0f, Hunger - _species.HungerRate / 60f * activity * coldFactor * dt);
-            Thirst = Math.Max(0f, Thirst - _species.ThirstRate / 60f * activity * dt);
+            Thirst = Math.Max(0f, Thirst - _species.ThirstRate / 60f * activity * (1f + Math.Max(0f, c.Dryness)) * dt);
 
             // ---- temperature ----
             TargetWarmth = AmbientWarmth(c);

@@ -15,15 +15,11 @@ in vec4 vColor;
 uniform sampler2D uAlbedo;
 uniform sampler2D uNormalMap;
 uniform int uHasNormalMap;
-uniform sampler2D uLayer0;
-uniform sampler2D uLayer1;
-uniform sampler2D uLayer2;
-uniform sampler2D uLayer3;
-uniform sampler2D uLayerN0;
-uniform sampler2D uLayerN1;
-uniform sampler2D uLayerN2;
-uniform sampler2D uLayerN3;
-uniform vec4 uLayerScale;
+uniform sampler2D uOrm;
+uniform int uHasOrm;
+uniform sampler2D uTransMap;
+uniform int uHasTrans;
+uniform float uParallax;
 uniform int uDetail;          // 0 low, 1 medium, 2 high
 
 uniform vec4 uTint;
@@ -294,6 +290,28 @@ void main()
 #elif defined(BIRD)
 #include "bird.glsl"
 #else
+#ifdef TERRAIN
+#include "terrain.glsl"
+#else
+// Relief of bark and rock: the height map is marched along the view ray in texture space.
+vec2 parallaxUV(vec3 P, vec3 N, vec3 V, vec2 uv, float dist)
+{
+    vec2 dx = dFdx(uv), dy = dFdy(uv);
+    mat3 f = cotangentFrame(N, P, uv);
+    vec3 v = vec3(dot(V, f[0]), dot(V, f[1]), max(dot(V, N), 0.0));
+    vec2 total = -v.xy / max(v.z, 0.25) * uParallax * (1.0 - smoothstep(7.0, 14.0, dist));
+    int n = uDetail >= 4 ? 14 : 8;
+    float dz = 1.0 / float(n), z = 1.0 - dz * 0.5 * hash12(gl_FragCoord.xy), zp = 1.0, hp = 1.0;
+    for (int i = 0; i < 14; i++)
+    {
+        if (i >= n) break;
+        float h = textureGrad(uOrm, uv + total * (1.0 - z), dx, dy).b;
+        if (h >= z) { float a = zp - hp, b = h - z; z = mix(z, zp, clamp(b / max(a + b, 1e-4), 0.0, 1.0)); break; }
+        hp = h; zp = z; z -= dz;
+    }
+    return uv + total * (1.0 - max(z, 0.0));
+}
+#endif
 
 void main()
 {
@@ -310,61 +328,19 @@ void main()
     float sparkleMask = uSparkle;
     float gloss = 1.0;
 
+    vec2 muv = vUV * uUVScale;
+
 #if defined(TERRAIN)
-    vec2 p = P.xz;
-    vec4 w = max(vColor, vec4(0.0));
-    w /= max(w.x + w.y + w.z + w.w, 1e-4);
-    float farBlend = uDetail >= 1 ? smoothstep(18.0, 160.0, dist) : 0.0;
-    vec2 uv0 = p * uLayerScale.x, uv1 = p * uLayerScale.y, uv2 = p * uLayerScale.z, uv3 = p * uLayerScale.w;
-    vec4 c0 = texture(uLayer0, uv0);
-    vec4 c1 = texture(uLayer1, uv1);
-    vec4 c2 = texture(uLayer2, uv2);
-    vec4 c3 = texture(uLayer3, uv3);
-    if (uDetail >= 1)
-    {
-        // second, larger-scale sample hides tiling in the distance
-        c0 = mix(c0, texture(uLayer0, uv0 * 0.19 + 0.31), farBlend * 0.65);
-        c1 = mix(c1, texture(uLayer1, uv1 * 0.19 + 0.17), farBlend * 0.65);
-        c3 = mix(c3, texture(uLayer3, uv3 * 0.19 + 0.53), farBlend * 0.65);
-        if (uDetail >= 2)
-        {
-            // triplanar rock on steep slopes
-            vec3 an = pow(abs(Ng), vec3(4.0));
-            an /= (an.x + an.y + an.z);
-            float s = uLayerScale.z;
-            c2 = texture(uLayer2, P.zy * s) * an.x + c2 * an.y + texture(uLayer2, P.xy * s) * an.z;
-        }
-        else c2 = mix(c2, texture(uLayer2, uv2 * 0.19 + 0.71), farBlend * 0.65);
-    }
-    c1.rgb *= 0.86;  // the snow maps are close to pure white; old snow reflects about 70 %
-    // macro variation (breaks up large uniform areas)
-    float m1 = valueNoise(p * 0.011) * 0.65 + valueNoise(p * 0.043) * 0.35;
-    float m2 = valueNoise(p * 0.027 + 17.0);
-    c0.rgb = mix(c0.rgb, c0.rgb * vec3(1.18, 1.08, 0.72), smoothstep(0.45, 0.85, m2) * 0.6);
-    // height-based blend sharpening (albedo brightness as height)
-    vec4 h = vec4(luma(c0.rgb), luma(c1.rgb), luma(c2.rgb), luma(c3.rgb));
-    vec4 hw = w + h * 0.45;
-    float ma = max(max(hw.x, hw.y), max(hw.z, hw.w)) - 0.22;
-    vec4 b = max(hw - ma, 0.0) * step(0.002, w);
-    b /= max(b.x + b.y + b.z + b.w, 1e-4);
-    albedo = vec4(c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w, 1.0);
-    albedo.rgb *= mix(0.84, 1.1, m1);
-    if (uDetail >= 1)
-    {
-        float nStrength = 1.0 - farBlend * 0.75;
-        vec3 tn = decodeNormal(texture(uLayerN0, uv0), 1.0) * b.x + decodeNormal(texture(uLayerN1, uv1), 1.0) * b.y
-                + decodeNormal(texture(uLayerN2, uv2), 1.0) * b.z + decodeNormal(texture(uLayerN3, uv3), 1.0) * b.w;
-        tn.xy *= nStrength;
-        mat3 tbn = cotangentFrame(Ng, P, p);
-        N = normalize(tbn * normalize(tn));
-    }
-    rough = mix(0.95, 0.55, b.y) - b.z * 0.1;
-    sparkleMask = max(uSparkle, 1.0) * b.y;
-    ao *= mix(1.0, 0.8, b.z);
-    // grass and litter are stacks of blades, not a smooth plane: without this a low sun turned the whole meadow milky
-    gloss = 1.0 - 0.85 * (b.x + b.w);
+    TerrainSurf ts = terrainSurface(P, Ng, V, dist, vColor, vUV);
+    albedo = vec4(ts.albedo, 1.0);
+    N = ts.N; rough = ts.rough; ao *= ts.ao;
+    sparkleMask = max(uSparkle, 1.0) * ts.snow;
+    // ground cover is a stack of blades and crumbs, not a smooth plane: only smooth (wet, icy) ground keeps the full sun lobe
+    gloss = mix(0.15, 1.0, smoothstep(0.80, 0.45, rough));
 #else
-    vec4 tex = texture(uAlbedo, vUV * uUVScale);
+    if (uHasOrm == 1 && uParallax > 0.0 && uDetail >= 3 && dist < 14.0) muv = parallaxUV(P, Ng, V, muv, dist);
+    vec4 tex = texture(uAlbedo, muv);
+    if (uHasOrm == 1) { vec3 orm = texture(uOrm, muv).rgb; ao *= orm.r; rough = orm.g; }
     if (uVertexAO == 1) { albedo = vec4(tex.rgb * vColor.rgb, tex.a); ao *= vColor.a; }
     else albedo = tex * vColor;
 #endif
@@ -382,7 +358,7 @@ void main()
 #ifndef TERRAIN
     if (uHasNormalMap == 1)
     {
-        vec2 uv = vUV * uUVScale;
+        vec2 uv = muv;
         mat3 tbn = cotangentFrame(Ng, P, uv);
         N = normalize(tbn * decodeNormal(texture(uNormalMap, uv), uNormalStrength));
     }
@@ -403,7 +379,8 @@ void main()
     {
         float back = max(-dot(Ng, uSunDir), 0.0) * 0.25;
         float fwd = pow(max(dot(-V, uSunDir), 0.0), 6.0);
-        vec3 trans = base * vec3(0.9, 1.0, 0.55) * uSunColor * (back + fwd * 0.45) * uTranslucency;
+        vec3 leaf = uHasTrans == 1 ? toLinear(texture(uTransMap, muv).rgb) : base * vec3(0.9, 1.0, 0.55);
+        vec3 trans = leaf * uSunColor * (back + fwd * 0.45) * uTranslucency;
         color += trans * mix(0.25, 1.0, shadow);
     }
     if (uRim > 0.0)
@@ -425,7 +402,7 @@ void main()
 #ifdef TERRAIN
     // sunlit snow: compress by luminance instead of clipping, so drifts, tracks and sparkle keep their relief
     float lum = luma(color);
-    if (lum > 0.45) color *= mix(1.0, (0.45 + (lum - 0.45) / (1.0 + (lum - 0.45) * 0.45)) / lum, b.y);
+    if (lum > 0.45) color *= mix(1.0, (0.45 + (lum - 0.45) / (1.0 + (lum - 0.45) * 0.45)) / lum, ts.snow);
 #endif
     color += uEmissive;
     // opaque surfaces store how much of their light is not ambient; screen-space AO then only darkens the ambient share

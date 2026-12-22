@@ -6,7 +6,7 @@ using BirdEngine.Graphics;
 namespace BirdGame.World
 {
     /// <summary>Biome of a point. Append-only (values are stored in saves / sent over the network).</summary>
-    public enum Region { Forest, Winter, Plains, SnowyForest, SnowyPlains, DeepForest }
+    public enum Region { Forest, Winter, Plains, SnowyForest, SnowyPlains, DeepForest, Canyon, Coast, Volcanic, Lavender, Tropics, Autumn, Savanna }
 
     public enum ResourceKind { Berries, Water, Seeds, Acorns, IceCrystals, Feathers }
 
