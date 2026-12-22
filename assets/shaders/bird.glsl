@@ -405,6 +405,7 @@ void main()
         direct += lobe;
         color = direct * uSunColor * shadow;
 
+        if (uGlowCount > 0) color += dielectric * glowLight(P, b.N);
         vec3 hemi = hemiAmbient(b.N);
         hemi = mix(hemi, vec3(luma(hemi)), 0.6);    // most of the bounce near a bird comes from its own plumage, not from the grass
         float specOcc = specularOcclusion(NoV, b.occ, rough);

@@ -108,6 +108,9 @@ namespace BirdGame.World
         /// <summary>True on ground that burns (lava): birds take damage and NPCs avoid it. y = height of the glowing surface.</summary>
         public virtual bool GetHazard(float x, float z, out float y) { y = 0; return false; }
 
+        /// <summary>True where the water is the sea: birds can swim in it but not drink it.</summary>
+        public virtual bool IsSaltWater(float x, float z) { return false; }
+
         /// <summary>Air of this map (haze colour, fog, clouds); called every frame after the time of day was applied.</summary>
         public virtual void SetupAir(Lighting light) { }
 

@@ -30,6 +30,9 @@ namespace BirdEngine.Graphics
         /// <summary>Hot air above lava, vents, desert ground: bends the picture behind it (needs post-processing, invisible on Low). Vertical quads
         /// or domes; vertex alpha = strength and must fade to 0 at the edges.</summary>
         HeatHaze,
+        /// <summary>Smoke, ash, steam: soft puffs lit by sun and sky (transparent, no shadow). Mesh from <see cref="SmokeColumn.Build"/>; Tint = colour
+        /// (sRGB: ash 0.3, steam 0.9), Opacity = density of one puff, Emissive = glow from below, plus the Smoke* fields.</summary>
+        Smoke,
     }
 
     /// <summary>Surface description consumed by SceneRenderer. Albedo textures are sRGB-authored PNGs.</summary>
@@ -82,6 +85,12 @@ namespace BirdEngine.Graphics
         public Vector3 WaterScatter = new Vector3(0.012f, 0.05f, 0.06f);
         /// <summary>Water: absorption relative to lake water (1). Clear tropical water 0.25, muddy pond 3.</summary>
         public float WaterAbsorb = 1f;
+        /// <summary>Smoke: metres it rises, metres the wind carries it, seconds a puff lives.</summary>
+        public float SmokeHeight = 60f, SmokeDrift = 25f, SmokePeriod = 30f;
+        /// <summary>Smoke: puff radius at the vent and at the end of its life (m).</summary>
+        public Vector2 SmokeRadius = new Vector2(3f, 14f);
+        /// <summary>Smoke: metres above the vent over which the Emissive glow fades.</summary>
+        public float SmokeGlowHeight = 20f;
         /// <summary>Lava: metres per second along UV v.</summary>
         public float FlowSpeed = 0.15f;
         /// <summary>Water: 0 = liquid, 1 = frozen ice.</summary>

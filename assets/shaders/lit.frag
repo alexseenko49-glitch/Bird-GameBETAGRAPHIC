@@ -1,6 +1,6 @@
 #version 330 core
 // BIRD ENGINE - forward lighting for every surface kind.
-// Variants (defines): default = Lit/Foliage, TERRAIN, WATER, LAVA, HAZE, UNLIT, BIRD (see bird.glsl).
+// Variants (defines): default = Lit/Foliage, TERRAIN, WATER, LAVA, HAZE, SMOKE, UNLIT, BIRD (see bird.glsl).
 // Sun: GGX specular + Lambert (energy-conserving split), cascaded shadows, hemisphere ambient,
 // sky specular, foliage translucency, rim light, snow sparkle, height + distance fog.
 in vec3 vWorldPos;
@@ -21,6 +21,10 @@ uniform sampler2D uTransMap;
 uniform int uHasTrans;
 uniform float uParallax;
 uniform float uFlow;
+uniform float uSmokeGlow;      // 1 / metres over which the glow from below fades
+uniform int uGlowCount;        // warm light of lava and fires near the camera
+uniform vec4 uGlowPos[8];      // xyz, reach in metres
+uniform vec3 uGlowColor[8];
 uniform int uDetail;          // 0 low, 1 medium, 2 high
 
 uniform vec4 uTint;
@@ -62,6 +66,17 @@ void writeAux(vec3 albedo)
     GAlbedo = vec4(albedo, 1.0);
 }
 
+uniform int uBackdrop;          // 1 = land, water, landmarks: drawn to the far plane
+uniform float uFadeDistance;    // where trees and props end
+
+// Trees and props dissolve before the view distance ends; the land behind them stays.
+void fadeOut(float dist)
+{
+    if (uBackdrop == 1) return;
+    float f = smoothstep(uFadeDistance * 0.80, uFadeDistance * 0.97, dist);
+    if (f > 0.0 && f > fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * float(uTemporal) * mod(uFrameIndex, 32.0), vec2(0.06711056, 0.00583715))))) discard;
+}
+
 // Alpha-test threshold: spread over frames when the temporal pass averages them, which gives leaves and feathers soft edges.
 float cutNoise()
 {
@@ -82,6 +97,19 @@ mat3 cotangentFrame(vec3 N, vec3 p, vec2 uv)
 }
 
 // Normal map sample -> tangent space. Images are uploaded top row first, so +Y (OpenGL convention) maps to -v.
+vec3 glowLight(vec3 P, vec3 N)
+{
+    vec3 sum = vec3(0.0);
+    for (int i = 0; i < 8; i++)
+    {
+        if (i >= uGlowCount) break;
+        vec3 d = uGlowPos[i].xyz - P;
+        float r2 = dot(d, d), reach = uGlowPos[i].w, x = clamp(1.0 - r2 / (reach * reach * 9.0), 0.0, 1.0);
+        sum += uGlowColor[i] * (max(dot(N, d) / sqrt(r2 + 1e-3) + 0.3, 0.0) / 1.3 * x * x / (1.0 + r2 / (reach * reach) * 4.0));
+    }
+    return sum;
+}
+
 vec3 decodeNormal(vec4 t, float strength)
 {
     vec3 n;
@@ -327,7 +355,7 @@ void main()
                 float k = 6.2831853 / wl, keep = (1.0 - smoothstep(0.03, 0.14, px / wl)) * (1.0 - smoothstep(150.0, 600.0, dist));
                 // crests are short and come in groups: without this the sea is a corrugated sheet from the air
                 float group = 0.15 + 1.6 * valueNoise(uv / wl * 0.31 + float(i) * 9.0 - d * uTime * 0.05);
-                slope += d * (h * k * group * keep * cos(k * dot(d, uv) - sqrt(9.81 * k) * uTime + float(i) * 1.7 + mix(1.0, 5.0, smoothstep(40.0, 200.0, dist)) * valueNoise(uv / wl * 0.23 + float(i) * 5.0)));
+                slope += d * (0.75 * h * k * group * keep * cos(k * dot(d, uv) - sqrt(9.81 * k) * uTime + float(i) * 1.7 + mix(1.0, 5.0, smoothstep(15.0, 120.0, dist)) * valueNoise(uv / wl * 0.23 + float(i) * 5.0)));
                 lost += h * k * (1.0 - keep) * 0.7;
                 wl *= 0.62; h *= 0.60;
             }
@@ -458,6 +486,8 @@ void main()
     vec2 off = n * vColor.a * uOpacity * 0.012 / max(dist * 0.05, 0.6);
     FragColor = vec4(texture(uSceneColor, clamp(suv + off, vec2(0.001), vec2(0.999))).rgb, 1.0);
 }
+#elif defined(SMOKE)
+#include "smoke.glsl"
 #elif defined(BIRD)
 #include "bird.glsl"
 #else
@@ -490,6 +520,9 @@ void main()
     vec3 toCam = uCameraPos - P;
     float dist = length(toCam);
     vec3 V = toCam / max(dist, 1e-4);
+#ifndef TERRAIN
+    fadeOut(dist);
+#endif
     vec3 Ng = normalize(vNormal);
     if (!gl_FrontFacing) Ng = -Ng;
     vec3 N = Ng;
@@ -550,6 +583,7 @@ void main()
     loadSkyVis(P, Ng);
     vec3 color = shadeSun(base, N, V, rough, uMetallic, shadow, foliage, gloss);
     vec3 ambient = ambientLight(base, N, V, rough, uMetallic, ao);
+    if (uGlowCount > 0) color += base * glowLight(P, N) * (1.0 - uMetallic);
     color += ambient;
 
     if (uFoliage == 1 && uTranslucency > 0.0)

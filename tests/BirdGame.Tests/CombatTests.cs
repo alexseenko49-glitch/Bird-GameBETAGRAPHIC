@@ -265,6 +265,7 @@ namespace BirdGame.Tests
     sealed class LakeWorld : IWorldQuery
     {
         public float GroundHeight(float x, float z) { return -2f; }
+        public bool Hazard(float x, float z, out float y) { y = 0; return false; }
         public float TerrainHeight(float x, float z) { return -2f; }
         public bool Water(float x, float z, out float surface, out bool frozen) { surface = 0; frozen = false; return true; }
         public bool ResolveCollision(ref Vector3 position, float radius) { return false; }

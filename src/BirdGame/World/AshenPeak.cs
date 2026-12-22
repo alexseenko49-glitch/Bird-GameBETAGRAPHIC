@@ -161,7 +161,12 @@ namespace BirdGame.World
             // smoke over the crater: soft puffs that drift with the wind; steam at the end of the flows
             for (int f = 0; f < (Smoke ? 3 : 0); f++)
             {
-                int v = f; Landmarks.Add(new Landmark { Mat = new Material { Kind = MaterialKind.Lit, Roughness = 1f, Opacity = 0.99f, CastShadows = false, DoubleSided = true }, Build = () => Plume(v) });
+                bool ash = f == 0; float e = ash ? 0f : FlowEnd(f - 1) - 12f, a0 = ash ? 0f : FlowA(f - 1, e); int seed = Seed + 60 + f;
+                Vector3 vent = ash ? new Vector3(Px, _lakeY + 2f, Pz) : new Vector3(Px + (float)Math.Cos(a0) * e, FlowY(0, 0, e, a0) + 0.5f, Pz + (float)Math.Sin(a0) * e);
+                var mat = ash
+                    ? new Material { Kind = MaterialKind.Smoke, CastShadows = false, Tint = new Vector4(0.54f, 0.52f, 0.50f, 1f), Opacity = 0.66f, SmokeHeight = 380f, SmokeDrift = 300f, SmokePeriod = 95f, SmokeRadius = new Vector2(13f, 85f), Emissive = new Vector3(1.5f, 0.36f, 0.06f), SmokeGlowHeight = 28f }
+                    : new Material { Kind = MaterialKind.Smoke, CastShadows = false, Tint = new Vector4(0.86f, 0.86f, 0.86f, 1f), Opacity = 0.30f, SmokeHeight = 34f, SmokeDrift = 20f, SmokePeriod = 16f, SmokeRadius = new Vector2(2.5f, 9f), Emissive = new Vector3(0.35f, 0.09f, 0.02f), SmokeGlowHeight = 4f };
+                Landmarks.Add(new Landmark { Mat = mat, Build = () => SmokeColumn.Build(vent, ash ? 14f : 5f, ash ? 90 : 26, seed, mat) });
             }
             // basalt arches: over the lower stream and in the west, both flight gates
             float ar = 250f, aa = FlowA(0, ar); Vector2 at = new Vector2((float)Math.Cos(aa), (float)Math.Sin(aa)), ac = new Vector2(Px, Pz) + at * ar, an = new Vector2(-at.Y, at.X);
@@ -169,22 +174,18 @@ namespace BirdGame.World
             AddArch(-300, -70, -262, -112, 22f, 9f, -5f, "rock/basalt", Seed + 4, 2.1f);
         }
 
-        /// <summary>Needs vertex alpha on transparent Lit materials (lit.frag); off until the shader has it.</summary>
-        static readonly bool Smoke = false;
-        MeshData Plume(int v)
+        static readonly bool Smoke = true;
+
+        /// <summary>The crater and points along both lava flows light the rock around them (visible at dusk and at night).</summary>
+        public override void Render(SceneRenderer r, Camera camera, float time)
         {
-            var m = new MeshData(); float e = v == 0 ? 0f : FlowEnd(v - 1) - 12f, a0 = v == 0 ? 0f : FlowA(v - 1, e); Vector3 b = v == 0 ? new Vector3(Px, _lakeY + 12f, Pz) : new Vector3(Px + (float)Math.Cos(a0) * e, FlowY(0, 0, e, a0) + 1f, Pz + (float)Math.Sin(a0) * e); int n = v == 0 ? 46 : 14; float len = v == 0 ? 250f : 34f, r0 = v == 0 ? 13f : 4f;
-            for (int i = 0; i < n; i++)
+            if (r != null && camera != null)
             {
-                float t = (i + Shapes.H(i, v)) / n, r = r0 * (0.8f + 3.2f * t) * (0.8f + 0.5f * Shapes.H(i, v + 5)); Vector3 c = b + new Vector3(len * 0.75f * t * t, len * (0.95f * t - 0.32f * t * t), len * 0.25f * t * t) + new Vector3(Shapes.H(i, v + 7) - 0.5f, Shapes.H(i, v + 8) - 0.5f, Shapes.H(i, v + 9) - 0.5f) * r * 0.9f; float al = (v == 0 ? 0.34f : 0.16f) * (1f - t) * S(0f, 0.08f, t), g = v == 0 ? 0.20f + 0.30f * t : 0.62f;
-                // three crossed discs, opaque in the middle, clear at the rim
-                for (int k = 0; k < 3; k++)
-                {
-                    Vector3 u = k == 1 ? Vector3.UnitZ : Vector3.UnitX, w = k == 2 ? Vector3.UnitZ : Vector3.UnitY; int c0 = m.AddVertex(c, Vector3.UnitY, Vector2.Zero, new Vector4(g, g * 0.97f, g * 0.94f, al));
-                    for (int j = 0; j <= 12; j++) { float q = j * 0.5235988f; m.AddVertex(c + (u * (float)Math.Cos(q) + w * (float)Math.Sin(q)) * r, Vector3.UnitY, Vector2.Zero, new Vector4(g, g * 0.97f, g * 0.94f, 0f)); if (j > 0) m.AddTriangle(c0, c0 + j, c0 + j + 1); }
-                }
+                r.AddGlow(new Vector3(Px, _lakeY + 4f, Pz), 26f, new Vector3(9f, 2.6f, 0.5f));
+                for (int f = 0; f < 2; f++)
+                    for (float d = 60f; d < FlowEnd(f); d += 24f) { float a = FlowA(f, d), x = Px + (float)Math.Cos(a) * d, z = Pz + (float)Math.Sin(a) * d; r.AddGlow(new Vector3(x, GetHeight(x, z) + 2f, z), 11f, new Vector3(7f, 1.9f, 0.36f)); }
             }
-            return m;
+            base.Render(r, camera, time);
         }
 
         /// <summary>Green pockets that the lava spared.</summary>

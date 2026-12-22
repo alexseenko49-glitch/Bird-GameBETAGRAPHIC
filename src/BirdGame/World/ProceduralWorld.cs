@@ -391,16 +391,19 @@ namespace BirdGame.World
             });
         }
 
+        /// <summary>Position of a scatter cell. In double and then rounded to 1/256 m: the 32-bit build (x87 arithmetic) must get exactly the same number.</summary>
+        static float Site(float start, int cell, float jitter, float spacing) { return (float)(Math.Floor((start + ((double)cell + jitter) * spacing) * 256.0 + 0.5) / 256.0); }
+
         protected delegate void SiteFn(float x, float z, uint h);
 
         protected void Jitter(float spacing, int salt, float x0, float x1, float z0, float z1, SiteFn fn)
         {
-            int ni = (int)((x1 - x0) / spacing), nj = (int)((z1 - z0) / spacing);
+            int ni = (int)((x1 - x0) / spacing + 0.001f), nj = (int)((z1 - z0) / spacing + 0.001f); // 1200 / 1.6f is 750 or 749.99998, depending on the build
             for (int j = 0; j < nj; j++)
                 for (int i = 0; i < ni; i++)
                 {
                     uint h = Hash(i, j, salt + Seed * 31);
-                    fn(x0 + (i + U(h, 0)) * spacing, z0 + (j + U(h, 1)) * spacing, h);
+                    fn(Site(x0, i, U(h, 0), spacing), Site(z0, j, U(h, 1), spacing), h);
                 }
         }
 

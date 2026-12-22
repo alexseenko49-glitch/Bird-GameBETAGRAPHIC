@@ -199,7 +199,7 @@ namespace BirdEngine.Graphics
                 _ssgi.Use();
                 _scene.BindDepth(0); _scene.BindColor(1);
                 _ssgi.Set("uDepth", 0); _ssgi.Set("uScene", 1);
-                _ssgi.Set("uProj", new Vector4(cam.Near, cam.Far, tanY * cam.Aspect, tanY));
+                _ssgi.Set("uProj", new Vector4(cam.Near, cam.DrawFar, tanY * cam.Aspect, tanY));
                 _ssgi.Set("uTexel", new Vector2(1f / _scene.Width, 1f / _scene.Height));
                 _ssgi.Set("uSamples", _extreme ? 16 : 10);
                 _ssgi.Set("uFrame", (float)(frame % 64));
@@ -211,7 +211,7 @@ namespace BirdEngine.Graphics
                 _resolve.Set("uScene", 0); _resolve.Set("uAlbedo", 1); _resolve.Set("uDepth", 2); _resolve.Set("uGi", 3); _resolve.Set("uAir", 4);
                 _resolve.Set("uHasAir", air ? 1 : 0);
                 _resolve.Set("uHalfTexel", new Vector2(1f / _gi.Width, 1f / _gi.Height));
-                _resolve.Set("uNearFar", new Vector2(cam.Near, cam.Far));
+                _resolve.Set("uNearFar", new Vector2(cam.Near, cam.DrawFar));
                 Fullscreen();
 
                 var dst = _histA; _histA = _histB; _histB = dst; // _histB = last frame, _histA = this one
@@ -225,6 +225,7 @@ namespace BirdEngine.Graphics
                 _taa.Set("uHasHistory", _historyValid ? 1f : 0f);
                 _taa.Set("uExposure", 0.6f);
                 _taa.Set("uJitter", jitter);
+                _taa.Set("uNearFar", new Vector2(cam.Near, cam.DrawFar));
                 Fullscreen();
                 _historyValid = true;
                 final = dst;

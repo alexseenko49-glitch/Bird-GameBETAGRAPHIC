@@ -10,6 +10,7 @@ uniform vec2 uTexel;
 uniform mat4 uReproject;    // current clip -> previous clip (camera only)
 uniform float uHasHistory;
 uniform float uExposure;
+uniform vec2 uNearFar;
 uniform vec2 uJitter;       // sample position in pixels relative to the pixel centre
 out vec4 FragColor;
 
@@ -30,10 +31,13 @@ vec3 historyAt(vec2 uv)
     return max(s.rgb / s.w, vec3(0.0));
 }
 
+float lin(float d) { float z = d * 2.0 - 1.0; return uNearFar.x * uNearFar.y / (uNearFar.y - z * (uNearFar.y - uNearFar.x)); }
+
 void main()
 {
     vec3 cur = texture(uScene, vUV).rgb;
-    if (uHasHistory < 0.5) { FragColor = vec4(cur, 0.0); return; }
+    float here = lin(texture(uDepth, vUV).r);
+    if (uHasHistory < 0.5) { FragColor = vec4(cur, here); return; }
     vec3 m1 = vec3(0.0), m2 = vec3(0.0), c0 = toY(comp(cur));
     vec3 rec = vec3(0.0); float recW = 0.0;      // this frame, resampled at the pixel centre (its samples sit at uJitter)
     float best = 1.0; vec2 bestUV = vUV;
@@ -55,12 +59,8 @@ void main()
         vel = vUV - (p.xy / p.w * 0.5 + 0.5);
     }
     else vel = texture(uVelocity, bestUV).rg;
-    // alpha of the history = "a moving object was here"; where it has just left, the old picture is of no use
-    vec4 rp = uReproject * vec4(vUV * 2.0 - 1.0, best * 2.0 - 1.0, 1.0);
-    vec2 camVel = vUV - (rp.xy / rp.w * 0.5 + 0.5);
-    float moving = smoothstep(0.7, 2.0, length((vel - camVel) / uTexel));
     vec2 huv = vUV - vel;
-    if (huv.x < 0.0 || huv.y < 0.0 || huv.x > 1.0 || huv.y > 1.0) { FragColor = vec4(cur, moving); return; }
+    if (huv.x < 0.0 || huv.y < 0.0 || huv.x > 1.0 || huv.y > 1.0) { FragColor = vec4(cur, here); return; }
     m1 /= 9.0;
     c0 = rec / recW;
     vec3 sd = sqrt(max(m2 / 9.0 - m1 * m1, vec3(0.0)));
@@ -72,6 +72,10 @@ void main()
     if (over > 1.0) h = m1 + dir / over;
     float speed = length(vel / uTexel);
     float blend = mix(0.07, 0.16, clamp(speed / 24.0, 0.0, 1.0));
-    blend = max(blend, 0.75 * smoothstep(0.2, 0.5, texture(uHistory, huv).a - moving));
-    FragColor = vec4(uncomp(max(fromY(mix(h, c0, blend)), vec3(0.0))), moving);
+    // history alpha = distance: if everything that was here is clearly nearer than everything that is here now, something has moved away and
+    // the old picture is of no use. Leaf edges have both near and far neighbours, so they keep their history.
+    float now = lin(best), was = 0.0;
+    for (int i = 0; i < 4; i++) was = max(was, texture(uHistory, huv + vec2(i < 2 ? -1.6 : 1.6, (i & 1) == 0 ? -1.6 : 1.6) * uTexel).a);
+    if (was < now * 0.93 - 0.05) blend = 1.0;
+    FragColor = vec4(uncomp(max(fromY(mix(h, c0, blend)), vec3(0.0))), here);
 }

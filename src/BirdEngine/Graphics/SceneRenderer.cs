@@ -32,7 +32,7 @@ namespace BirdEngine.Graphics
             public float Radius;
             public float ItemRadius;
             public float DistSq;
-            public bool Visible;
+            public bool Visible, Backdrop;
             public long Key;
         }
 
@@ -46,7 +46,7 @@ namespace BirdEngine.Graphics
         }
 
         // program ids (draw order of the opaque pass)
-        const int PLitInst = 0, PLit = 1, PUnlitInst = 2, PUnlit = 3, PTerrainInst = 4, PTerrain = 5, PWaterInst = 6, PWater = 7, PBirdInst = 8, PBird = 9, PLavaInst = 10, PLava = 11, PHazeInst = 12, PHaze = 13, ProgCount = 14;
+        const int PLitInst = 0, PLit = 1, PUnlitInst = 2, PUnlit = 3, PTerrainInst = 4, PTerrain = 5, PWaterInst = 6, PWater = 7, PBirdInst = 8, PBird = 9, PLavaInst = 10, PLava = 11, PHazeInst = 12, PHaze = 13, PSmoke = 14, ProgCount = 15;
         const int UnitAlbedo = 0, UnitNormal = 1, UnitOrm = 2, UnitTrans = 3, UnitSkyVis0 = 4, UnitSkyVis1 = 5, UnitTerrainA = 6, UnitTerrainB = 7, UnitSkyLut = 8, UnitShadow = 10, UnitSceneColor = 11, UnitSceneDepth = 12, UnitClouds = 13, UnitWaterNormal = 14, UnitShadowRaw = 15;
         uint _rawShadowSampler;
         bool _softDepthThisFrame;
@@ -104,6 +104,11 @@ namespace BirdEngine.Graphics
         public int QueuedCount { get { return _opaque.Count + _transparent.Count; } }
         /// <summary>Current far distance (view distance setting unless the camera overrides it).</summary>
         public float ViewDistance { get { return Camera != null ? Camera.Far : Settings.ViewDistance; } }
+        /// <summary>World code that sends ground, sea and landmarks up to <see cref="LandDistance"/> (not only ViewDistance) sets this in every Render call:
+        /// the shape of the land then reaches the horizon on all presets, trees and props still end at ViewDistance (they dissolve).</summary>
+        public bool LandToHorizon { get; set; }
+        /// <summary>Submit terrain chunks, sea and landmarks up to this distance.</summary>
+        public float LandDistance { get { return Camera != null ? Camera.DrawFar : Settings.ViewDistance; } }
         /// <summary>Density factor for optional detail (grass, small props, ambient particles): 0.4 low, 0.7 medium, 1 high.</summary>
         public float DetailDensity { get { return Settings.EffectsQuality <= 0 ? 0.4f : Settings.EffectsQuality == 1 ? 0.7f : Settings.EffectsQuality == 2 ? 1f : 1f; } }
         /// <summary>Generation-time multiplier for grass/detail instance counts (world builds this many times more detail instances; DetailDensity stays a 0..1 fraction): 1, Super 1.5.</summary>
@@ -145,6 +150,7 @@ namespace BirdEngine.Graphics
             Make(PLava, "lava", V, F, "LAVA");
             Make(PLavaInst, "lava_instanced", V, F, "LAVA", "INSTANCED");
             Make(PHaze, "haze", V, F, "HAZE");
+            Make(PSmoke, "smoke", V, F, "SMOKE");
             Make(PHazeInst, "haze_instanced", V, F, "HAZE", "INSTANCED");
             _shadowProgs[0] = MakeShadow("shadow", false, false);
             _shadowProgs[1] = MakeShadow("shadow_inst", true, false);
@@ -243,9 +249,11 @@ namespace BirdEngine.Graphics
             camera.Aspect = Height > 0 ? (float)Width / Height : 1f;
             if (camera.UseViewDistanceSetting) camera.Far = Settings.ViewDistance;
             camera.Far = Math.Max(camera.Far, 50f);
+            camera.BackdropFar = LandToHorizon && camera.UseViewDistanceSetting ? (Settings.EffectsQuality <= 0 ? 1200f : 3200f) : 0f;
+            LandToHorizon = false;
             camera.UpdateFrustum();
             _opaque.Clear(); _transparent.Clear();
-            _groundSum = Vector3.Zero; _groundWeight = 0f; _waterBodies = 0; _sea = false;
+            _groundSum = Vector3.Zero; _groundWeight = 0f; _waterBodies = 0; _sea = false; _glows = 0;
             DrawCalls = 0; Triangles = 0; ShadowDrawCalls = 0;
             _shadowsThisFrame = _shadow.Valid && Lighting.SunDirection.Y > 0.02f && Lighting.SunIntensity > 0.05f;
             _cloudOffset += Lighting.CloudSpeed * dt;
@@ -410,6 +418,22 @@ namespace BirdEngine.Graphics
         readonly float[] _waterDist = new float[4];
         int _waterBodies;
         bool _sea;
+        readonly Vector4[] _glowPos = new Vector4[8];
+        readonly Vector3[] _glowCol = new Vector3[8];
+        readonly float[] _glowKey = new float[8];
+        int _glows;
+
+        /// <summary>Warm light of lava, fire or lamps for this frame (call between Begin and End, any number: the 8 most important near the camera are
+        /// used). reach = metres to about a fifth of the strength; colour as light on a white surface, e.g. (2.2, 0.7, 0.15) for lava. No shadows.</summary>
+        public void AddGlow(Vector3 position, float reach, Vector3 color)
+        {
+            if (Camera == null || Settings.EffectsQuality < 1) return;
+            float key = Math.Max(0f, Vector3.Distance(position, Camera.Position) - reach);
+            if (key > 260f) return;
+            int slot = _glows < 8 ? _glows++ : -1;
+            if (slot < 0) { int far = 0; for (int i = 1; i < 8; i++) if (_glowKey[i] > _glowKey[far]) far = i; if (_glowKey[far] <= key) return; slot = far; }
+            _glowKey[slot] = key; _glowPos[slot] = new Vector4(position, reach); _glowCol[slot] = color * (1f - key / 260f);
+        }
         Vector4 _farSea;
         ShaderProgram _packShader;
         readonly List<TerrainTextures> _packed = new List<TerrainTextures>();
@@ -544,18 +568,20 @@ namespace BirdEngine.Graphics
                 if (e.Y < 0.5f) AddWaterBody(c, Math.Max(e.X, e.Z) * (mat.Waves > 0f ? 1f : 0.5f), mat.Waves);
             }
             float d2 = Vector3.DistanceSquared(c, Camera.Position);
-            float maxD = Camera.Far + r;
+            // the shape of the land does not end at the view distance; trees and props do
+            bool backdrop = mat.Kind == MaterialKind.Terrain || mat.Kind == MaterialKind.Water || mat.Kind == MaterialKind.Lava || mat.Kind == MaterialKind.Smoke || inst == null && r > 14f;
+            float maxD = (backdrop ? Camera.DrawFar : Camera.Far) + r;
             if (d2 > maxD * maxD) return;
             bool visible = !mat.ShadowOnly && Camera.SphereVisible(c, r + 0.25f);
             if (mat.Kind == MaterialKind.HeatHaze && !(PostProcessingActive && Settings.EffectsQuality >= 1)) return;
-            bool transparent = mat.Kind == MaterialKind.Water || mat.Kind == MaterialKind.HeatHaze || mat.Opacity < 0.999f;
+            bool transparent = mat.Kind == MaterialKind.Water || mat.Kind == MaterialKind.HeatHaze || mat.Kind == MaterialKind.Smoke || mat.Opacity < 0.999f;
             if (!visible)
             {
                 if (transparent || !_shadowsThisFrame || !mat.CastShadows || mat.Kind == MaterialKind.Unlit) return;
                 float sd = _shadow.MaxDistance + r + 40f;
                 if (d2 > sd * sd) return;
             }
-            var cmd = new DrawCmd { Mesh = mesh, Mat = mat, World = world, PrevWorld = inst == null && _post != null && _post.Temporal ? mesh.PreviousWorld(ref world) : world, Instances = inst, InstanceCount = count, Center = c, Radius = r, ItemRadius = itemRadius, DistSq = d2, Visible = visible };
+            var cmd = new DrawCmd { Mesh = mesh, Mat = mat, World = world, PrevWorld = inst == null && _post != null && _post.Temporal ? mesh.PreviousWorld(ref world) : world, Instances = inst, InstanceCount = count, Center = c, Radius = r, ItemRadius = itemRadius, DistSq = d2, Visible = visible, Backdrop = backdrop };
             int prog = ProgramFor(mat, inst != null);
             float dist = (float)Math.Sqrt(d2);
             long bucket = Math.Min(255, (long)(Math.Log(1.0 + dist) * 24.0));
@@ -572,6 +598,7 @@ namespace BirdEngine.Graphics
                 case MaterialKind.Unlit: return inst ? PUnlitInst : PUnlit;
                 case MaterialKind.Bird: return inst ? PBirdInst : PBird;
                 case MaterialKind.Lava: return inst ? PLavaInst : PLava;
+                case MaterialKind.Smoke: return PSmoke;
                 case MaterialKind.HeatHaze: return inst ? PHazeInst : PHaze;
                 default: return inst ? PLitInst : PLit;
             }
@@ -624,7 +651,7 @@ namespace BirdEngine.Graphics
             if (_transparent.Count > 0)
             {
                 bool hasWater = false;
-                for (int i = 0; i < _transparent.Count; i++) if (_transparent[i].Mat.Kind == MaterialKind.Water || _transparent[i].Mat.Kind == MaterialKind.HeatHaze) { hasWater = true; break; }
+                for (int i = 0; i < _transparent.Count; i++) if (_transparent[i].Mat.Kind == MaterialKind.Water || _transparent[i].Mat.Kind == MaterialKind.HeatHaze || _transparent[i].Mat.Kind == MaterialKind.Smoke) { hasWater = true; break; }
                 if (hasWater && _postThisFrame)
                 {
                     RenderTarget copy;
@@ -822,7 +849,7 @@ namespace BirdEngine.Graphics
             s.Set("uBounce", _bounce);
             s.Set("uFogColor", ToLinear(L.FogColor));
             s.Set("uFogParams", AirParams());
-            s.Set("uFarDistance", Camera.Far);
+            s.Set("uFarDistance", Camera.DrawFar); s.Set("uFadeDistance", Camera.Far); s.Set("uBackdrop", 1);
             s.Set("uTime", Time);
             s.Set("uExposure", L.Exposure);
             s.Set("uDirectOut", _postThisFrame && _post.Hdr ? 0 : 1);
@@ -833,6 +860,8 @@ namespace BirdEngine.Graphics
             s.Set("uCloudDome", _domeThisFrame ? 1 : 0);
             if (_domeThisFrame) s.Set("uCloudShift", _clouds3D.Shift(_cloudOffset * CloudDome.DriftScale));
             s.Set("uHasSea", _sea ? 1 : 0); s.Set("uFarSea", _farSea);
+            s.Set("uGlowCount", _glows);
+            if (_glows > 0) { s.Set("uGlowPos", _glowPos, 8); s.Set("uGlowColor", _glowCol, 8); }
             s.Set("uMipBias", _temporal ? -0.8f : 0f);
             s.Set("uCloudDetail", Settings.EffectsQuality >= 4 ? 2 : Settings.EffectsQuality >= 3 ? 1 : 0);
             s.Set("uDetail", Settings.EffectsQuality <= 0 ? 0 : Settings.EffectsQuality >= 4 ? 4 : Settings.EffectsQuality >= 3 ? 3 : Settings.EffectsQuality >= 2 || Settings.TextureQuality >= 2 ? 2 : 1);
@@ -850,7 +879,7 @@ namespace BirdEngine.Graphics
             else s.Set("uShadowCount", 0);
             s.Set("uHasSceneCopy", _sceneCopyThisFrame ? 1 : 0);
             s.Set("uScreenSize", new Vector2(Width, Height));
-            s.Set("uNearFar", new Vector2(Camera.Near, Camera.Far));
+            s.Set("uNearFar", new Vector2(Camera.Near, Camera.DrawFar));
             s.Set("uHasIceTex", _hasIceTex ? 1 : 0);
         }
 
@@ -919,6 +948,7 @@ namespace BirdEngine.Graphics
                 _lastMat = m;
             }
             if (m.Kind == MaterialKind.Water) s.Set("uWaterLevel", cmd.Center.Y);
+            s.Set("uBackdrop", cmd.Backdrop ? 1 : 0);
             if (cmd.Instances != null)
             {
                 cmd.Mesh.DrawInstanced(cmd.Instances, cmd.InstanceCount);
@@ -953,6 +983,12 @@ namespace BirdEngine.Graphics
             s.Set("uUVScale", m.UVScale);
             s.Set("uEmissive", m.Emissive);
             if (m.Kind == MaterialKind.Lava) s.Set("uFlow", m.FlowSpeed);
+            if (m.Kind == MaterialKind.Smoke)
+            {
+                s.Set("uSmoke", new Vector4(m.SmokeHeight, m.SmokeDrift, Math.Max(1f, m.SmokePeriod), 0f));
+                s.Set("uSmokeR", m.SmokeRadius); s.Set("uSmokeWind", new Vector3(Lighting.WindDirection, Lighting.WindStrength));
+                s.Set("uSmokeTint", new Vector3(m.Tint.X, m.Tint.Y, m.Tint.Z)); s.Set("uSmokeGlow", 1f / Math.Max(0.5f, m.SmokeGlowHeight));
+            }
             s.Set("uOpacity", m.Opacity);
             s.Set("uFrozen", m.Frozen);
             s.Set("uFoliage", m.Kind == MaterialKind.Foliage ? 1 : 0);
@@ -1009,7 +1045,7 @@ namespace BirdEngine.Graphics
                 s.Set("uWaterCount", _waterBodies);
                 s.Set("uWaterBody", _waterBody, 4);
             }
-            int wantCull = (m.DoubleSided || m.Kind == MaterialKind.Foliage || m.Kind == MaterialKind.Water || m.Kind == MaterialKind.Bird || m.Kind == MaterialKind.HeatHaze) ? 0 : 1;
+            int wantCull = (m.DoubleSided || m.Kind == MaterialKind.Foliage || m.Kind == MaterialKind.Water || m.Kind == MaterialKind.Bird || m.Kind == MaterialKind.HeatHaze || m.Kind == MaterialKind.Smoke) ? 0 : 1;
             if (wantCull != _cullState)
             {
                 if (wantCull == 1) _gl.Enable(EnableCap.CullFace); else _gl.Disable(EnableCap.CullFace);

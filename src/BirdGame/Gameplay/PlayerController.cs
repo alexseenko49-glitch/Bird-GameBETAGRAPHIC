@@ -15,6 +15,8 @@ namespace BirdGame.Gameplay
         bool Water(float x, float z, out float surface, out bool frozen);
         bool ResolveCollision(ref Vector3 position, float radius);
         float Ceiling { get; }
+        /// <summary>True over lava; surface = height of the glowing surface.</summary>
+        bool Hazard(float x, float z, out float surface);
     }
 
     /// <summary>IWorldQuery backed by the Forest Valley map.</summary>
@@ -22,11 +24,12 @@ namespace BirdGame.Gameplay
     {
         readonly GameWorld _v;
         public ValleyWorld(GameWorld v) { _v = v; }
-        public float GroundHeight(float x, float z) { return _v.GetGroundHeight(x, z); }
+        public float GroundHeight(float x, float z) { float g = _v.GetGroundHeight(x, z), y; return _v.GetHazard(x, z, out y) ? Math.Max(g, y - 0.03f) : g; } // birds stand on lava, they do not sink
         public float TerrainHeight(float x, float z) { return _v.GetHeight(x, z); }
         public bool Water(float x, float z, out float surface, out bool frozen) { return _v.GetWater(x, z, out surface, out frozen); }
         public bool ResolveCollision(ref Vector3 position, float radius) { return _v.ResolveCollision(ref position, radius); }
         public float Ceiling { get { return _v.FlightCeiling; } }
+        public bool Hazard(float x, float z, out float surface) { return _v.GetHazard(x, z, out surface); }
     }
 
     public struct PlayerInput
@@ -38,7 +41,7 @@ namespace BirdGame.Gameplay
         public bool FlyHeld, FlyPressed, DescendHeld, SprintHeld, AbilityPressed;
     }
 
-    public enum PlayerEvent { TookOff, Landed, HardLanding, Jumped, Flap, Footstep, Splash, EnterWater, AbilityUsed, AbilityDenied, DivePullUp, Bump, Exhausted }
+    public enum PlayerEvent { TookOff, Landed, HardLanding, Jumped, Flap, Footstep, Splash, EnterWater, AbilityUsed, AbilityDenied, DivePullUp, Bump, Exhausted, Burned }
 
     public enum MoveState { Ground, Air, Swim }
 
@@ -125,7 +128,7 @@ namespace BirdGame.Gameplay
 
         public void Teleport(Vector3 p, float yaw)
         {
-            Position = p; Yaw = yaw; Velocity = Vector3.Zero; AirSpeed = 0; _vy = 0; _push = Vector3.Zero; _rollTime = 0; Stunned = false;
+            Position = p; Yaw = yaw; Velocity = Vector3.Zero; AirSpeed = 0; _vy = 0; _push = Vector3.Zero; _rollTime = 0; Stunned = false; BurnTime = 0f; OnLava = false;
             State = MoveState.Ground;
             Position.Y = Math.Max(Position.Y, _world.GroundHeight(p.X, p.Z));
         }
@@ -171,6 +174,8 @@ namespace BirdGame.Gameplay
                 _push = MathX.Damp(_push, Vector3.Zero, State == MoveState.Air ? 4f : 6f, dt);
             }
 
+            UpdateBurn(dt);
+
             Vector3 before = Position;
             if (_world.ResolveCollision(ref Position, Species.Radius))
             {
@@ -184,6 +189,44 @@ namespace BirdGame.Gameplay
                     Velocity *= 0.4f;
                 }
             }
+        }
+
+        // =================== Lava ===================
+        /// <summary>HP per second while burning, and how long the feathers keep burning after the last contact.</summary>
+        public const float BurnDamage = 25f, BurnLinger = 0.6f;
+        /// <summary>Phoenix: walks on lava. Also set while the bird has spawn protection.</summary>
+        public bool FireProof;
+        /// <summary>Seconds the bird keeps burning (0 = not burning).</summary>
+        public float BurnTime { get; private set; }
+        public bool OnLava { get; private set; }
+        float _burnTick;
+
+        void UpdateBurn(float dt)
+        {
+            float surface;
+            OnLava = _world.Hazard(Position.X, Position.Z, out surface) && Position.Y <= surface + 0.12f;
+            if (FireProof || Species.FireProof || Stats.IsDead) { BurnTime = 0f; return; }
+            if (OnLava)
+            {
+                if (BurnTime <= 0f) _burnTick = 0f;
+                BurnTime = BurnLinger;
+                // the heat throws the bird up a little: a chance to take off
+                if (State != MoveState.Air && _vy <= 0f) _vy = 3.2f;
+                else if (State == MoveState.Air) _vy = Math.Max(_vy, 3.2f);
+            }
+            if (BurnTime <= 0f) return;
+            Stats.Damage(BurnDamage * dt, DamageCause.Burn);
+            BurnTime = Math.Max(0f, BurnTime - dt);
+            _burnTick -= dt;
+            if (_burnTick <= 0f) { _burnTick = 0.4f; Events.Add(PlayerEvent.Burned); }
+        }
+
+        /// <summary>Is there lava on the way within dist metres in this direction (or under the bird)?</summary>
+        public bool LavaAhead(float yaw, float dist)
+        {
+            float y, sx = (float)Math.Sin(yaw), sz = (float)Math.Cos(yaw);
+            for (float d = 0f; d <= dist; d += 1.5f) if (_world.Hazard(Position.X + sx * d, Position.Z + sz * d, out y)) return true;
+            return false;
         }
 
         // =================== Combat hooks ===================

@@ -249,7 +249,7 @@ def turf(raw, A):
                         o = cc[r2.integers(3)] + r2.normal(0, .06, 2); h = r2.uniform(.025, .06); a0 = r2.uniform(0, 6.28); k = r2.uniform(.8, 1.1)
                         for e in range(3): a = a0 + e * 2.094; d = np.array([np.cos(a), .12, np.sin(a)]); s = np.array([-np.sin(a), 0, np.cos(a)]); b = len(PP); c0 = np.array([o[0], h, o[1]]); z = r2.uniform(.008, .013); PP += [c0, c0 + d * z - s * z * .65, c0 + d * z * 1.7, c0 + d * z + s * z * .65]; N += [np.array([0, 1, 0])] * 4; C += [np.array([.24, .35, .15]) * k, np.array([.30, .42, .19]) * k, np.array([.33, .45, .21]) * k, np.array([.30, .42, .19]) * k]; F += [(b, b + 1, b + 2), (b, b + 2, b + 3)]
                 lods.append([(0, M(PP, N, np.zeros((len(PP), 2)), C, F))])
-            write_bgm('%s/nature/models/turf_%s_%s.bgm' % (A, nm, 'ab'[v]), [mat], lods, (5.5, 11, 40), dict(tags=['grass', 'turf', nm], radius=.75, height=.2))
+            write_bgm('%s/nature/models/turf_%s_%s.bgm' % (A, nm, 'ab'[v]), [mat], lods, (5.5, 9, 40), dict(tags=['grass', 'turf', nm], radius=.75, height=.2))
 
 def litter(raw, A):
     """Fallen leaves lying at all angles on the forest floor, 1.2 m tiles."""

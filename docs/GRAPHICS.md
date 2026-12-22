@@ -39,10 +39,15 @@ Medium 1.0x, High 1.05x. Software renderers get uncompressed textures: decoding 
 | Terrain | 4-6 `Layers` / `LayerNormals` / `LayerOrms` / `LayerUVScale` (repeats per metre) / `LayerRelief` (m), `SnowLayer` (-1 = none). Weights: vertex colour = layers 0-3, vertex UV = layers 4, 5 when there are more than 4. Packed into two texture arrays at the first draw (`TerrainTextures.cs`). Height blending, no visible tiling (High and up), side projection on cliffs, wet shores at the four nearest waters |
 | Water | `Waves` (m; 0 = lake), `WaterScatter`, `WaterAbsorb`. Sea: vertex colour R = depth, GB = direction to the beach. Screen-space reflections on Super / Extreme, otherwise sky + canopy |
 | Lava | UV in metres, v = flow; `FlowSpeed`, `Emissive` |
+| Smoke | mesh from `SmokeColumn.Build(vent, radius, puffs, seed, material)`; `SmokeHeight`, `SmokeDrift`, `SmokePeriod`, `SmokeRadius`, `SmokeGlowHeight`, Tint = colour, Opacity = density of a puff, Emissive = glow from below. Fades softly against the ground |
 | HeatHaze | vertex alpha = strength; needs the scene copy (not on Low) |
 
 Texture files under `/nature/` and `/terrain/` (from 256 px): mip chain built on the CPU, cut-outs keep their coverage, compressed by the driver on
 upload: BC1 / BC3 with `EXT_texture_compression_s3tc`, normals BC5 (core). Without S3TC they stay RGBA8. Normal maps: z is rebuilt from x, y.
+
+`SceneRenderer.AddGlow(position, reach, colour)`: warm light of lava or fire, any number per frame, the 8 most important near the camera are used (Medium
+and up, no shadows). `SceneRenderer.LandToHorizon` (set in every world Render) + `LandDistance`: ground, sea and landmarks reach the horizon on all
+presets while trees and props dissolve at the view distance. A map with a sea continues it to the horizon in the sky shader (`farSea`).
 
 ## Presets (GraphicsSettings → renderer)
 

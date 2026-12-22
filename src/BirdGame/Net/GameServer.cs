@@ -329,6 +329,7 @@ namespace BirdGame.Net
                 WriteItemBits(w);
                 w.Write(Config.Id);
                 w.Write((byte)Config.Mode);
+                WriteItemTable(w);
             }));
             BroadcastExcept(c, Wire.Frame(MsgType.PlayerJoined, w => info.Write(w)));
             Joined.Add(info);
@@ -373,6 +374,15 @@ namespace BirdGame.Net
             Pickups.Add(new KeyValuePair<int, int>(playerId, index));
             Broadcast(Wire.Frame(MsgType.PickupGranted, w => { w.Write(index); w.Write(playerId); }));
             return true;
+        }
+
+        /// <summary>Kind and place of every item. Items are addressed by index, so clients must not rely on their own copy of the world for this:
+        /// floating point differs a little between 32-bit, 64-bit and other runtimes.</summary>
+        void WriteItemTable(BinaryWriter w)
+        {
+            int n = Items != null ? Items.Points.Count : 0;
+            w.Write(n);
+            for (int i = 0; i < n; i++) { var s = Items.Points[i].Spawn; w.Write((byte)s.Kind); w.Write((byte)s.Region); Wire.Write(w, s.Position); }
         }
 
         void WriteItemBits(BinaryWriter w)

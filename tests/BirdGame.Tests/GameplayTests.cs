@@ -28,6 +28,9 @@ namespace BirdGame.Tests
         public float Ceiling { get { return 220f; } }
         public Region RegionAt(float x, float z) { return x < -100 ? Region.Forest : x > 100 ? Region.Plains : Region.Winter; }
         public bool IsWater(float x, float z) { return false; }
+        /// <summary>Lava pool at (0, 60), radius 10, surface 0.</summary>
+        public bool IsHazard(float x, float z) { return Vector2.Distance(new Vector2(x, z), new Vector2(0, 60)) < 10; }
+        public bool Hazard(float x, float z, out float y) { y = 0; return IsHazard(x, z); }
         readonly List<Perch> _perches = new List<Perch>();
         public FlatWorld() { for (int i = 0; i < 30; i++) _perches.Add(new Perch { Position = new Vector3(-300 + i * 20, 5, (i % 5) * 10), High = i % 2 == 0 }); }
         public IList<Perch> Perches { get { return _perches; } }

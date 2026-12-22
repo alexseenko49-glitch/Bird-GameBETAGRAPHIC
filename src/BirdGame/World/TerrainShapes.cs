@@ -223,6 +223,8 @@ namespace BirdGame.World
             return false;
         }
 
+        public override bool IsSaltWater(float x, float z) { float wh; bool fr; return HasSea && GetWater(x, z, out wh, out fr) && wh == SeaLevel; }
+
         protected bool Wet(float x, float z, float margin)
         {
             if (HasSea && GetHeight(x, z) < SeaLevel + margin * 0.12f) return true;
@@ -393,7 +395,7 @@ namespace BirdGame.World
             if (_seaNear == null) return;
             for (int i = 0; i < _seaNear.Length; i++)
             {
-                float d = Vector3.Distance(camera.Position, _seaC[i]); if (d > camera.Far + 60f) continue;
+                float d = Vector3.Distance(camera.Position, _seaC[i]); if (d > r.LandDistance) continue;
                 r.Draw(d < 230f ? _seaNear[i] : _seaFar[i], _seaMat, Matrix4x4.Identity);
             }
             if (_seaRing != null && camera.Far > 300f) r.Draw(_seaRing, _seaMat, Matrix4x4.Identity);

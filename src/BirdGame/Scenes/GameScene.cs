@@ -84,7 +84,8 @@ namespace BirdGame.Scenes
         Mesh _ringMesh;
         Material _ringMat;
         int _nearItem = -1;
-        bool _nearWater, _onIce;
+        /// <summary>_nearSea: salt water, no drinking.</summary>
+        bool _nearWater, _nearSea, _onIce;
 
         // UI
         Gui _gui;
@@ -235,7 +236,7 @@ namespace BirdGame.Scenes
             if (Args.Get("npcdemo") == "flock") _npcs.GatherFlock(_player.Position, yaw, _valley.GetGroundHeight);
             else if (Args.Get("npcdemo") == "1") _npcs.GatherNear(_player.Position + _player.Forward * 4f, _valley.GetGroundHeight);
 
-            _items = new ResourceField(_valley.ResourceSpawns);
+            _items = new ResourceField(_client != null && _client.ItemSpawns.Count > 0 ? _client.ItemSpawns : _valley.ResourceSpawns); // clients use the host's list
             if (_save != null) RestoreItemTimers(_save);
             _itemMeshes = ItemMeshes.Load(e.GL);
             int kinds = _itemMeshes.Length;
@@ -524,6 +525,7 @@ namespace BirdGame.Scenes
             }
             _echoThisFrame = false; _calledThisFrame = false;
             UpdateCombatInput(dt, control, input);
+            _player.FireProof = _combat.IFrames > 0.45f; // spawn protection also covers lava
             _player.Update(dt, pin);
             HandlePlayerEvents();
             UpdateCombatPost(dt);
@@ -681,6 +683,16 @@ namespace BirdGame.Scenes
         float _peckTimer;
 
         // ================= player events → feedback =================
+        /// <summary>Flames, smoke and a hiss at a burning bird.</summary>
+        void BurnFx(Vector3 p, bool mine)
+        {
+            var parts = Engine.Renderer.Particles;
+            parts.Burst(ParticlePreset.Sparkle, p + Vector3.UnitY * 0.25f, Vector3.UnitY * 1.5f, 10, new Vector4(1f, 0.45f, 0.08f, 1f));
+            parts.Burst(ParticlePreset.ShadowSmoke, p + Vector3.UnitY * 0.4f, Vector3.UnitY, 4, null);
+            if (mine) { _hurtFlash = 0.35f; Sfx("sfx/hurt", 0.8f, Rand(0.9f, 1.05f)); Sfx("sfx/dodge", 0.6f, 0.55f); }
+            else Engine.Audio.PlayAt("sfx/dodge", p, AudioBus.Effects, 0.6f, 0.55f, 3f, 40f);
+        }
+
         void HandlePlayerEvents()
         {
             var p = _player.Position;
@@ -690,6 +702,7 @@ namespace BirdGame.Scenes
             {
                 switch (ev)
                 {
+                    case PlayerEvent.Burned: BurnFx(p, true); break;
                     case PlayerEvent.TookOff:
                         Sfx("sfx/takeoff", 0.8f);
                         parts.Burst(ParticlePreset.Feathers, p + Vector3.UnitY * 0.2f, Vector3.UnitY, 4, null);
@@ -806,10 +819,10 @@ namespace BirdGame.Scenes
             float wh; bool frozen;
             bool overWater = _valley.GetWater(p.X, p.Z, out wh, out frozen);
             _onIce = overWater && frozen && !_player.Airborne;
-            _nearWater = false;
+            _nearWater = false; _nearSea = false;
             if (!_player.Airborne)
             {
-                if (overWater && !frozen) _nearWater = true;
+                if (overWater && !frozen) { if (_valley.IsSaltWater(p.X, p.Z)) _nearSea = true; else _nearWater = true; }
                 else if (!overWater)
                 {
                     // shore: probe around the bird for liquid water
@@ -818,7 +831,7 @@ namespace BirdGame.Scenes
                         float a = i * 1.047f;
                         float x = p.X + (float)Math.Sin(a) * 1.4f, z = p.Z + (float)Math.Cos(a) * 1.4f;
                         float h2; bool f2;
-                        if (_valley.GetWater(x, z, out h2, out f2) && !f2 && h2 > _valley.GetHeight(x, z)) _nearWater = true;
+                        if (_valley.GetWater(x, z, out h2, out f2) && !f2 && h2 > _valley.GetHeight(x, z)) { if (_valley.IsSaltWater(x, z)) _nearSea = true; else _nearWater = true; }
                     }
                 }
             }
@@ -829,6 +842,7 @@ namespace BirdGame.Scenes
                 else if (_nearItem >= 0) PickUp(_nearItem);
                 else if (_nearWater && _sipCooldown <= 0) Drink(false);
                 else if (_onIce && _sipCooldown <= 0) Drink(true);
+                else if (_nearSea) ShowHintOnce("hud.sea_water");
             }
 
             if (input.ActionPressed("Call") && _callCooldown <= 0)
@@ -927,7 +941,7 @@ namespace BirdGame.Scenes
             _overlay = Overlay.Dead;
             _deathTime = 0;
             var c = _player.Stats.LastDamage;
-            _deathCause = T(c == DamageCause.Starvation ? "death.starvation" : c == DamageCause.Dehydration ? "death.dehydration" : c == DamageCause.Cold ? "death.cold" : c == DamageCause.Attack ? "death.attack" : "death.impact");
+            _deathCause = T(c == DamageCause.Starvation ? "death.starvation" : c == DamageCause.Dehydration ? "death.dehydration" : c == DamageCause.Cold ? "death.cold" : c == DamageCause.Attack ? "death.attack" : c == DamageCause.Burn ? "death.lava" : "death.impact");
             if (c == DamageCause.Attack && _koBy != int.MinValue)
             {
                 string by = null;

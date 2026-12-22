@@ -97,7 +97,7 @@ namespace BirdGame.Gameplay
                     {
                         float x = _x0 + i * Cell, z = _z0 + j * Cell;
                         _h[j * _nx + i] = w.GroundHeight(x, z);
-                        _wet[j * _nx + i] = w.IsWater(x, z);
+                        _wet[j * _nx + i] = w.IsWater(x, z) || w.IsHazard(x, z);
                     }
                 for (int j = 0; j + 1 < _nz; j++)
                     for (int i = 0; i + 1 < _nx; i++)

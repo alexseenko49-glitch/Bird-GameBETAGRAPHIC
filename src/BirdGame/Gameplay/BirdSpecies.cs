@@ -17,6 +17,8 @@ namespace BirdGame.Gameplay
         public bool CanFly = true;
         /// <summary>Can hold position in the air (hummingbird).</summary>
         public bool CanHover;
+        /// <summary>Lava does not burn it (phoenix).</summary>
+        public bool FireProof;
 
         // ---- Ground ----
         public float WalkSpeed = 2.2f;
@@ -310,7 +312,7 @@ namespace BirdGame.Gameplay
             // Mythical firebird: very rare (cases only), strongest bird; immune to cold, slowly heals.
             d["phoenix"] = new BirdSpecies
             {
-                Id = "phoenix", WalkSpeed = 2.0f, SprintSpeed = 3.8f, JumpVelocity = 3.8f, Stride = 0.4f,
+                Id = "phoenix", FireProof = true, WalkSpeed = 2.0f, SprintSpeed = 3.8f, JumpVelocity = 3.8f, Stride = 0.4f,
                 FlySpeed = 17f, MaxFlySpeed = 30f, ClimbRate = 7f, GlideSink = 1.0f, TurnRate = 130f, TakeOffVelocity = 6f,
                 MaxStamina = 150f, FlapCost = 5f, BoostCost = 10f, SprintCost = 7f, StaminaRegen = 15f, GlideRegen = 3.5f,
                 MaxHp = 150f, HungerRate = 3.0f, ThirstRate = 3.0f, ColdResistance = 1f,

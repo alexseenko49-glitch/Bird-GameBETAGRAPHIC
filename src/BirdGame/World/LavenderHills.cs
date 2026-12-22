@@ -96,8 +96,8 @@ namespace BirdGame.World
                 if (e > 1.1f || Shapes.H(id, 21) < 0.36f || LaneD(x, z) < 5f || Shapes.Dist(x, z, Home.X, Home.Y) < 88f || _nG.Sample(x / 26f, z / 26f) < -0.42f || Wild(x, z) > 0.4f || Wet(x, z, 4f) || Occupied(x, z, 1.55f)) return;
                 float ex = Math.Abs(Edge(x + 1.2f, z) - Edge(x - 1.2f, z)), ez = Math.Abs(Edge(x, z + 1.2f) - Edge(x, z - 1.2f)); if (ex < 0.02f && ez < 0.02f) return;
                 // slide onto the border and run along it (wall models lie along X)
-                bool alongZ = ex > ez; float bx = x, bz = z, be = e;
-                for (int c = -4; c <= 4; c++) { float cx = alongZ ? x + c * 0.3f : x, cz = alongZ ? z : z + c * 0.3f, t = Edge(cx, cz); if (t < be) { be = t; bx = cx; bz = cz; } }
+                bool alongZ = ex > ez + 0.01f; float bx = x, bz = z, be = e;
+                for (int c = -4; c <= 4; c++) { float cx = alongZ ? x + c * 0.3f : x, cz = alongZ ? z : z + c * 0.3f, t = Edge(cx, cz); if (t < be - 0.002f) { be = t; bx = cx; bz = cz; } }
                 if (Occupied(bx, bz, 1.75f)) return; MarkOcc(bx, bz, 1.5f); Place(PT.MossyLog, bx, bz, (alongZ ? 1.5708f : 0f) + 0.10f * (U(h, 6) - 0.5f), 0.95f + 0.1f * U(h, 7), 0.10f, h);
             });
             Scatter(PT.Oak, 12f, 1, 4f, 0.65f, 1.05f, 0.12f, 0.8f, (x, z) => (0.55f * S(0.6f, 0.9f, Wild(x, z)) * S(330f, 300f, z) + 0.004f) * pad(x, z));

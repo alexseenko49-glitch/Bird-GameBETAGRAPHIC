@@ -3,6 +3,7 @@
 # software OpenGL (llvmpipe) next to BirdGame.exe (TEST ONLY — never shipped), then:
 #   1. runs BirdGame.exe --probe-gl            (OpenGL 3.3 context creation on Windows)
 #   2. runs the game and saves screenshots of menu / bird select / gameplay
+#   0. generates all maps with the x64 AND the x86 exe and compares the worlds (multiplayer depends on it; fails the build)
 #   3. captures launcher screenshots (main screen + setup wizard pages)
 param([string]$Package, [string]$Out)
 $ErrorActionPreference = "Stop"
@@ -15,6 +16,38 @@ $test = Join-Path $env:RUNNER_TEMP "birdgame-smoke"
 if (Test-Path $test) { Remove-Item -Recurse -Force $test }
 Copy-Item -Recurse $Package $test
 
+$exe = Join-Path $test "BirdGame.exe"
+$failed = $false
+
+# 0. World determinism: 64-bit and 32-bit players must stand in the same world (no GPU needed)
+$x86 = $Package -replace "x64", "x86"
+$worldsOk = $false
+if ($x86 -ne $Package -and (Test-Path (Join-Path $x86 "BirdGame.exe"))) {
+  $h64 = Join-Path $Out "world_x64.txt"; $h86 = Join-Path $Out "world_x86.txt"; $cmp = Join-Path $Out "world_compare.txt"
+  Remove-Item $h64, $h86, "$h64.bin", "$h86.bin", $cmp -ErrorAction SilentlyContinue
+  $exe86 = (Resolve-Path (Join-Path $x86 "BirdGame.exe")).Path
+  function RunTool($file, $arguments) {
+    $t = Start-Process -FilePath $file -ArgumentList $arguments -WorkingDirectory (Split-Path $file) -PassThru
+    $null = $t.Handle # keeps ExitCode readable
+    if (-not $t.WaitForExit(300000)) { try { $t.Kill() } catch {}; return -1 }
+    return $t.ExitCode
+  }
+  $c64 = RunTool $exe @("--world-hash", "`"$h64`"")
+  $c86 = RunTool $exe86 @("--world-hash", "`"$h86`"")
+  $cc = -1
+  if ($c64 -eq 0 -and $c86 -eq 0) { $cc = RunTool $exe @("--world-compare", "`"$h64`"", "`"$h86`"", "`"$cmp`"") }
+  Log "world hash exit codes: x64 $c64, x86 $c86, compare $cc"
+  foreach ($f in @($h64, $h86, $cmp)) { if (Test-Path $f) { Log (Get-Content $f -Raw) } }
+  $worldsOk = ($cc -eq 0)
+  Remove-Item "$h64.bin", "$h86.bin" -ErrorAction SilentlyContinue
+} else { Log "x86 package not found: $x86" }
+if ($worldsOk) { Log "WORLD DETERMINISM: PASS" }
+else {
+  Log "############ WORLD DETERMINISM: FAIL - x64 and x86 generate different maps (see DIFFERENT lines above) ############"
+  Write-Host "::error::World determinism check failed: x64 and x86 builds generate different maps"
+  $failed = $true
+}
+
 # --- Mesa3D for Windows (software rasterizer) ---
 $rel = Invoke-RestMethod -Headers @{ "User-Agent" = "birdgame-ci" } "https://api.github.com/repos/pal1000/mesa-dist-win/releases/latest"
 $asset = $rel.assets | Where-Object { $_.name -like "*release-msvc.7z" } | Select-Object -First 1
@@ -26,9 +59,6 @@ Invoke-WebRequest -Headers @{ "User-Agent" = "birdgame-ci" } $asset.browser_down
 Copy-Item "$env:RUNNER_TEMP\mesa\x64\*.dll" $test
 $env:GALLIUM_DRIVER = "llvmpipe"
 $env:BIRDGAME_DATA_DIR = Join-Path $env:RUNNER_TEMP "birdgame-data"
-
-$exe = Join-Path $test "BirdGame.exe"
-$failed = $false
 
 # 1. OpenGL probe
 $probe = Join-Path $Out "glprobe.txt"

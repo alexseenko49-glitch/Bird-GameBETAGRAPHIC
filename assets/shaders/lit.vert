@@ -33,11 +33,11 @@ vec3 seaWave(vec3 p, vec4 c, out vec3 n)
 {
     vec2 wind = normalize(uSeaWind.xy + vec2(1e-4));
     // far waves are drawn by the fragment shader alone, so meshes of different density meet without an edge
-    float amp = uWaves * smoothstep(0.0, 0.45, c.r) * (1.0 - smoothstep(140.0, 380.0, distance(p, uCamPosV)));
+    float amp = uWaves * smoothstep(0.0, 0.45, c.r) * (1.0 - smoothstep(70.0, 190.0, distance(p, uCamPosV)));
     vec3 o = p;
     vec2 sl = vec2(0.0);
     float len = max(uWaves * 26.0, 6.0), a = 0.5;
-    for (int i = 0; i < 5; i++)
+    for (int i = 0; i < 3; i++)      // shorter waves than three mesh cells would alias; the fragment shader has them
     {
         float ang = (float(i) - 2.0) * 0.55 * (i == 1 || i == 3 ? -1.0 : 1.0);
         vec2 d = mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * wind;
@@ -58,6 +58,15 @@ out vec3 vNormal;
 out vec2 vUV;
 out vec4 vColor;
 out vec4 vClip;
+#ifdef SMOKE
+out vec2 vPuff;
+out vec4 vSmoke;
+out vec4 vSmokeColor;
+uniform vec4 uSmoke;       // height, drift, seconds per cycle, tint
+uniform vec2 uSmokeR;      // radius at the vent, at the end
+uniform vec3 uSmokeWind;
+uniform vec3 uSmokeTint;
+#endif
 out vec4 vClipPrev;
 #ifdef BIRD
 out vec3 vLocal;            // part space, for patterns without UVs
@@ -78,6 +87,19 @@ void main()
     vec3 seaN = vec3(0.0, 1.0, 0.0);
     if (uWaves > 0.0) world.xyz = seaWave(world.xyz, aColor, seaN);
     else world.y += sin(world.x * 0.35 + uTime * 1.3) * 0.015 + cos(world.z * 0.29 + uTime * 1.1) * 0.015;
+#endif
+#ifdef SMOKE
+    float life = fract(aNormal.x + uTime / uSmoke.z), seed = aNormal.y;
+    float rise = 1.0 - pow(1.0 - life, 1.7);                       // fast out of the vent, slower as it cools
+    float rad = mix(uSmokeR.x, uSmokeR.y, pow(life, 0.75)) * aNormal.z;
+    world.y += uSmoke.x * rise;
+    world.xz += normalize(uSmokeWind.xy + vec2(1e-4)) * uSmoke.y * life * sqrt(life);
+    float sw = life * 9.0 + seed * 6.28;
+    world.xyz += vec3(sin(sw), 0.4 * sin(sw * 1.7 + 1.0), cos(sw * 0.8 + 2.0)) * rad * 0.45;
+    vSmoke = vec4(life, seed, rad, uSmoke.x * rise);
+    vSmokeColor = vec4(uSmokeTint * aColor.rgb, smoothstep(0.0, 0.06, life) * pow(1.0 - life, 0.55));
+    vPuff = aUV;
+    world.xyz += (vec3(uView[0][0], uView[1][0], uView[2][0]) * aUV.x + vec3(uView[0][1], uView[1][1], uView[2][1]) * aUV.y) * rad;
 #endif
     vWorldPos = world.xyz;
     vClip = vClipPrev = vec4(0.0, 0.0, 0.0, 1.0);

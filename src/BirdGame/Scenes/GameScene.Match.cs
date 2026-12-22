@@ -188,6 +188,7 @@ namespace BirdGame.Scenes
                     bool heavy = f.Combat.LastAttack == AttackKind.Charged || f.Combat.LastAttack == AttackKind.PeckFinisher;
                     Engine.Audio.PlayAt(heavy ? "sfx/attack_whoosh_heavy" : "sfx/attack_whoosh", f.Body.Position, AudioBus.Effects, 0.75f, Rand(0.92f, 1.08f), 3f, 50f);
                 }
+                foreach (var f in _arena.Fighters) if (f.IsBot && f.Body.Events.Contains(PlayerEvent.Burned)) BurnFx(f.Body.Position, false);
                 foreach (var f in _arena.Dodges) Engine.Audio.PlayAt("sfx/dodge", f.Body.Position, AudioBus.Effects, 0.6f, 1f, 3f, 40f);
                 foreach (var f in _arena.AbilityUses)
                 {

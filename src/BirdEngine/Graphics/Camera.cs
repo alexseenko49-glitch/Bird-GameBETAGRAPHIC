@@ -19,7 +19,12 @@ namespace BirdEngine.Graphics
         public Vector3 Right { get { var r = Vector3.Cross(Forward, Up); return r.LengthSquared() > 1e-8f ? Vector3.Normalize(r) : Vector3.UnitX; } }
 
         public Matrix4x4 View { get { return Matrix4x4.CreateLookAt(Position, Target, Up); } }
-        public Matrix4x4 Projection { get { return Matrix4x4.CreatePerspectiveFieldOfView(FovDegrees * (float)Math.PI / 180f, Aspect, Near, Far); } }
+        public Matrix4x4 Projection { get { return Matrix4x4.CreatePerspectiveFieldOfView(FovDegrees * (float)Math.PI / 180f, Aspect, Near, DrawFar); } }
+        /// <summary>Ground, sea, sky-line landmarks and smoke are drawn up to here; everything else ends at <see cref="Far"/> (view distance setting).
+        /// Set by SceneRenderer.Begin.</summary>
+        public float BackdropFar;
+        /// <summary>Distance of the far clipping plane.</summary>
+        public float DrawFar { get { return Math.Max(Far, BackdropFar); } }
         public Vector3 Forward { get { return Vector3.Normalize(Target - Position); } }
 
         readonly Vector4[] _planes = new Vector4[6];

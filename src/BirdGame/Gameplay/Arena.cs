@@ -422,6 +422,7 @@ namespace BirdGame.Gameplay
                 PlayerInput pin; CombatInput cin;
                 if (fight && f.Alive) f.Brain.Think(dt, f, Fighters, Center, Radius, out pin, out cin);
                 else { pin = new PlayerInput { CameraYaw = f.Body.Yaw }; cin = new CombatInput { Disabled = true }; }
+                AvoidLava(f, ref pin);
                 AttackInfo atk;
                 bool fired = f.Combat.Update(dt, cin, out atk);
                 f.Body.Stunned = f.Combat.Stunned;
@@ -449,6 +450,24 @@ namespace BirdGame.Gameplay
             if (State.Phase == MatchPhase.Waiting || State.Phase == MatchPhase.MatchEnd) return;
             State.Update(dt, new[] { Alive(0), Alive(1) }, new[] { TeamHp(0), TeamHp(1) }, null);
             if (State.RoundStarted) ResetRound();
+        }
+
+        /// <summary>NPC fighters walk around lava, do not land on it and jump off when they touched it.</summary>
+        static void AvoidLava(Fighter f, ref PlayerInput pin)
+        {
+            var b = f.Body;
+            if (f.Species.FireProof || !b.LavaAhead(pin.CameraYaw, b.Airborne ? 7f : 4f)) return;
+            bool fly = f.Species.CanFly && b.Stats.Stamina > 5f;
+            if (b.Airborne) { pin.DescendHeld = false; pin.FlyHeld = fly; return; }
+            if (b.OnLava && fly) { pin.FlyPressed = true; pin.FlyHeld = true; }
+            for (int i = 1; i <= 5; i++)
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float yaw = pin.CameraYaw + side * i * 0.55f;
+                    if (b.OnLava ? i < 5 && b.LavaAhead(yaw, 6f) : b.LavaAhead(yaw, 4f)) continue;
+                    pin.CameraYaw = yaw; pin.Move = new Vector2(0, 1f);
+                    return;
+                }
         }
 
         /// <summary>

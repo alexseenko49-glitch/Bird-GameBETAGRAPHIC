@@ -10,6 +10,7 @@ using System.Text;
 using System.Threading;
 using BirdGame.Common;
 using BirdGame.Gameplay;
+using BirdGame.World;
 
 namespace BirdGame.Net
 {
@@ -85,6 +86,8 @@ namespace BirdGame.Net
         public string ServerName { get; private set; }
         /// <summary>The server's random ID ("K7QF-M2XA"), from Welcome.</summary>
         public string ServerId { get; private set; } = "";
+        /// <summary>The host's items in index order (from Welcome).</summary>
+        public readonly List<ResourceSpawn> ItemSpawns = new List<ResourceSpawn>();
         /// <summary>Game mode of the server (from Welcome).</summary>
         public MatchMode Mode { get; private set; }
         /// <summary>Latest match state from the host (5x5 Ranked / Duel), null before the first one.</summary>
@@ -193,6 +196,8 @@ namespace BirdGame.Net
                     ReadItemBits(r);
                     ServerId = r.ReadString();
                     Mode = (MatchMode)r.ReadByte();
+                    int items = r.ReadInt32();
+                    for (int i = 0; i < items; i++) { var s = new ResourceSpawn { Kind = (ResourceKind)r.ReadByte(), Region = (Region)r.ReadByte() }; s.Position = Wire.ReadVector3(r); ItemSpawns.Add(s); }
                 }
                 _me.Id = LocalId;
                 Status = ClientStatus.Connected;

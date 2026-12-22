@@ -26,8 +26,12 @@ namespace BirdGame.World
         public bool KeepClear = true;
         /// <summary>With KeepClear = false: scale used around the spawn, nests and on the arena floor (short grass instead of none).</summary>
         public float ClearScale = 1f;
+        /// <summary>Clear radius (m) around the spawn and nests.</summary>
+        public float ClearRadius = 2.2f;
         /// <summary>Grass geometry: the finest LOD is kept for High and up.</summary>
         public bool Lush = false;
+        /// <summary>Left out on Medium and Low.</summary>
+        public bool HighOnly = false;
     }
 
     /// <summary>
@@ -46,14 +50,14 @@ namespace BirdGame.World
         readonly Dictionary<long, TileData> _tiles = new Dictionary<long, TileData>();
         readonly Func<float, float, float> _height;
         readonly Func<float, float, Vector3> _normal;
-        readonly Func<float, float, bool> _blocked;
+        readonly Func<float, float, float, bool> _blocked;
         readonly int _seed;
         readonly Matrix4x4[][] _buf;
         readonly int[] _cnt;
         int _frame;
         public int LastInstances, LastTriangles, LastDraws;
 
-        public GroundCover(List<CoverLayer> layers, int seed, Func<float, float, float> height, Func<float, float, Vector3> normal, Func<float, float, bool> blocked)
+        public GroundCover(List<CoverLayer> layers, int seed, Func<float, float, float> height, Func<float, float, Vector3> normal, Func<float, float, float, bool> blocked)
         {
             _layers = layers; _seed = seed; _height = height; _normal = normal; _blocked = blocked;
             _prefabIndex = new int[layers.Count][];
@@ -90,10 +94,10 @@ namespace BirdGame.World
                     {
                         uint h = Mix((uint)i * 73856093u ^ Mix((uint)j * 19349663u ^ (uint)(_seed + l * 7919) * 83492791u));
                         float x = (i + U(h, 0)) * L.Spacing, z = (j + U(h, 1)) * L.Spacing;
-                        if (U(h, 2) >= L.Density(x, z) || (L.KeepClear && _blocked(x, z))) continue;
+                        if (U(h, 2) >= L.Density(x, z) || (L.KeepClear && _blocked(x, z, L.ClearRadius))) continue;
                         float s = L.ScaleMin + (L.ScaleMax - L.ScaleMin) * U(h, 3), y = _height(x, z);
                         var up = Vector3.Normalize(Vector3.Lerp(Vector3.UnitY, _normal(x, z), L.Align));
-                        if (!L.KeepClear && L.ClearScale != 1f && _blocked(x, z)) s *= L.ClearScale;
+                        if (!L.KeepClear && L.ClearScale != 1f && _blocked(x, z, L.ClearRadius)) s *= L.ClearScale;
                         float a = U(h, 4) * 6.2831853f;
                         var fw = new Vector3((float)Math.Sin(a), 0, (float)Math.Cos(a));
                         var rt = Vector3.Normalize(Vector3.Cross(up, fw)); fw = Vector3.Cross(rt, up);
@@ -113,6 +117,7 @@ namespace BirdGame.World
         {
             _frame++;
             float q = Math.Max(.45f, Math.Min(2f, r.DetailDistance / 110f)), density = Math.Max(.15f, Math.Min(1f, r.DetailDensity)), lodScale = Math.Max(.6f, Math.Min(1.7f, r.LodDistanceScale));
+            if (density < 1f) lodScale *= .62f; // undergrowth is dense: Medium and Low switch to the lighter LODs early
             float maxD = 0;
             for (int l = 0; l < _layers.Count; l++) maxD = Math.Max(maxD, _layers[l].Distance * q);
             Vector3 cp = cam.Position;
@@ -165,7 +170,7 @@ namespace BirdGame.World
             for (int i = 0; i < t.Items.Length; i++)
             {
                 var L = _layers[t.Items[i].Layer];
-                if (L.Thin && t.Items[i].Rank > density || L.Distance * q < 10f) continue; // tiny pieces are not worth a draw call on the lower presets
+                if (L.HighOnly && density < 1f || L.Thin && t.Items[i].Rank > density || L.Distance * q < 10f) continue; // tiny pieces are not worth a draw call on the lower presets
                 float md = L.Distance * q * (.75f + .25f * t.Items[i].Rank), d = Vector3.Distance(cp, t.Items[i].P);
                 if (d > md) continue;
                 var pf = _prefabs[t.Items[i].Prefab];

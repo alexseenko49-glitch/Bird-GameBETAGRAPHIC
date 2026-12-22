@@ -183,6 +183,8 @@ namespace BirdGame.Tests
                 s.Items = new ResourceField(new[] { new ResourceSpawn { Kind = ResourceKind.Berries, Position = Vector3.Zero }, new ResourceSpawn { Kind = ResourceKind.Seeds, Position = Vector3.One } });
                 var a = Join(s, "A"); var b = Join(s, "B");
                 Assert.Equal(new[] { true, true }, a.ItemActive);
+                Assert.Equal(2, a.ItemSpawns.Count); // the host's item list, so an index means the same thing on every PC
+                Assert.Equal(ResourceKind.Seeds, a.ItemSpawns[1].Kind); Assert.Equal(Vector3.One, a.ItemSpawns[1].Position);
                 var both = new[] { a, b };
                 var got = new[] { new Collected(), new Collected() };
                 a.RequestPickup(1);

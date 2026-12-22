@@ -12,6 +12,8 @@ namespace BirdGame.Gameplay
         float GroundHeight(float x, float z);
         Region RegionAt(float x, float z);
         bool IsWater(float x, float z);
+        /// <summary>Lava: birds never land, walk, forage or spawn there.</summary>
+        bool IsHazard(float x, float z);
         IList<Perch> Perches { get; }
         IList<Nest> Nests { get; }
         IList<Lake> Lakes { get; }
@@ -23,9 +25,10 @@ namespace BirdGame.Gameplay
     {
         readonly GameWorld _v;
         public ValleyNpcWorld(GameWorld v) { _v = v; }
-        public float GroundHeight(float x, float z) { return _v.GetGroundHeight(x, z); }
+        public float GroundHeight(float x, float z) { float g = _v.GetGroundHeight(x, z), y; return _v.GetHazard(x, z, out y) ? Math.Max(g, y + 2f) : g; } // over lava: fly above the glow
         public Region RegionAt(float x, float z) { return _v.GetRegion(x, z); }
         public bool IsWater(float x, float z) { float h; bool f; return _v.GetWater(x, z, out h, out f) && !f; }
+        public bool IsHazard(float x, float z) { float y; return _v.GetHazard(x, z, out y); }
         public IList<Perch> Perches { get { return _v.Perches; } }
         public IList<Nest> Nests { get { return _v.Nests; } }
         public IList<Lake> Lakes { get { return _v.Lakes; } }
@@ -290,13 +293,19 @@ namespace BirdGame.Gameplay
             for (int tries = 0; tries < (shore ? 240 : 80); tries++)
             {
                 var p = new Vector3(_rng.Range(-_world.HalfSizeX * 0.9f, _world.HalfSizeX * 0.9f), 0, _rng.Range(-_world.HalfSizeZ * 0.9f, _world.HalfSizeZ * 0.9f));
-                if (_world.IsWater(p.X, p.Z)) continue;
+                if (Blocked(p.X, p.Z)) continue;
                 bool home = Array.IndexOf(def.Regions, _world.RegionAt(p.X, p.Z)) >= 0;
                 int score = (home ? 2 : 0) + (shore && home && NearWater(p) ? 1 : 0);
                 if (score > bestScore) { bestScore = score; best = p; }
                 if (score == (shore ? 3 : 2)) break;
             }
             return Ground(best);
+        }
+
+        /// <summary>Not a place to stand: open water, or lava within two metres.</summary>
+        bool Blocked(float x, float z)
+        {
+            return _world.IsWater(x, z) || _world.IsHazard(x, z) || _world.IsHazard(x + 2f, z) || _world.IsHazard(x - 2f, z) || _world.IsHazard(x, z + 2f) || _world.IsHazard(x, z - 2f);
         }
 
         bool NearWater(Vector3 p)
@@ -322,7 +331,7 @@ namespace BirdGame.Gameplay
                 int i = _rng.Range(0, perches.Count);
                 var pp = perches[i];
                 float d = Vector2.Distance(new Vector2(pp.Position.X, pp.Position.Z), new Vector2(near.X, near.Z));
-                if (d > maxDist) continue;
+                if (d > maxDist || _world.IsHazard(pp.Position.X, pp.Position.Z)) continue;
                 if (Array.IndexOf(b.Def.Regions, _world.RegionAt(pp.Position.X, pp.Position.Z)) < 0 && b.Def.Id != "magpie") continue;
                 float score = d + (b.Def.PrefersHigh && !pp.High ? 30f : 0f) + _rng.Range(0f, 15f);
                 if (avoid.HasValue && Vector3.Distance(pp.Position, avoid.Value) < 25f) score += 200f;
@@ -698,14 +707,16 @@ namespace BirdGame.Gameplay
                 Vector3 off = new Vector3(_rng.Range(-6f, 6f), 0, _rng.Range(-6f, 6f));
                 if (b.Group >= 0) off *= 0.6f;
                 b.Target = Ground(b.Anchor + off);
-                if (_world.IsWater(b.Target.X, b.Target.Z)) b.Target = Ground(b.Anchor);
+                if (Blocked(b.Target.X, b.Target.Z)) b.Target = Ground(b.Anchor);
             }
             else
             {
                 Vector3 dir = to / d;
                 float sp = b.Def.WalkSpeed;
                 b.Velocity = dir * sp;
-                b.Position += b.Velocity * dt;
+                Vector3 step = b.Position + b.Velocity * dt;
+                if (_world.IsHazard(step.X + dir.X, step.Z + dir.Z)) { b.Target = b.Position; b.Velocity = Vector3.Zero; return; } // the lava's edge: look for another spot
+                b.Position = step;
                 b.Position.Y = _world.GroundHeight(b.Position.X, b.Position.Z);
                 b.Yaw = MathX.DampAngle(b.Yaw, (float)Math.Atan2(dir.X, dir.Z), 8f, dt);
                 b.Hopping = b.Def.Id != "wild_goose";
@@ -757,8 +768,10 @@ namespace BirdGame.Gameplay
                 b.Flapping = true;
                 Vector3 dest = p - Vector3.Normalize(new Vector3(to.X, 0, to.Z) + new Vector3(0.001f, 0, 0)) * want;
                 dest.Y = _world.GroundHeight(dest.X, dest.Z);
+                if (_world.IsHazard(dest.X, dest.Z)) dest.Y += 4f;
                 FlyTowards(b, dest, dt, b.Def.FlySpeed * 0.9f, 4f);
-                if (Vector3.Distance(b.Position, dest) < 0.5f || (hd <= want + 0.5f && b.Position.Y - dest.Y < 0.4f)) { b.Flapping = false; b.Position.Y = dest.Y; }
+                if (_world.IsHazard(b.Position.X, b.Position.Z)) { } // keep flying
+                else if (Vector3.Distance(b.Position, dest) < 0.5f || (hd <= want + 0.5f && b.Position.Y - dest.Y < 0.4f)) { b.Flapping = false; b.Position.Y = dest.Y; }
             }
             else
             {
@@ -768,6 +781,7 @@ namespace BirdGame.Gameplay
                 {
                     Vector3 dir = new Vector3(to.X, 0, to.Z) / hd;
                     b.Velocity = dir * b.Def.WalkSpeed * 1.4f;
+                    if (_world.IsHazard(b.Position.X + dir.X * 1.5f, b.Position.Z + dir.Z * 1.5f)) b.Velocity = Vector3.Zero;
                     b.Position += b.Velocity * dt;
                     b.Hopping = true;
                 }
@@ -842,6 +856,7 @@ namespace BirdGame.Gameplay
                 // inactive time of day: rest on a perch (owls by day, others at night). Not sleeping — just resting.
                 int p = FindPerch(b, b.Position, 60f, avoid);
                 if (p >= 0 && Vector3.Distance(_world.Perches[p].Position, b.Position) > 1f) { FlyTo(b, _world.Perches[p].Position, NpcState.Perched, _world.Perches[p].Yaw); return; }
+                if (Blocked(b.Position.X, b.Position.Z)) { FlyTo(b, PickSpot(def), NpcState.Foraging, 0); return; }
                 SetState(b, b.Position.Y - _world.GroundHeight(b.Position.X, b.Position.Z) > 0.5f ? NpcState.Perched : NpcState.Resting, _rng.Range(20f, 40f));
                 return;
             }
@@ -860,7 +875,7 @@ namespace BirdGame.Gameplay
                 if (awayFromPlayer) spot = b.Position + Vector3.Normalize(new Vector3(b.Position.X - _ctx.PlayerPos.X, 0, b.Position.Z - _ctx.PlayerPos.Z) + new Vector3(0.01f, 0, 0)) * 40f;
                 spot.X = MathX.Clamp(spot.X, -_world.HalfSizeX + 20, _world.HalfSizeX - 20);
                 spot.Z = MathX.Clamp(spot.Z, -_world.HalfSizeZ + 20, _world.HalfSizeZ - 20);
-                if (Array.IndexOf(def.Regions, _world.RegionAt(spot.X, spot.Z)) < 0 || _world.IsWater(spot.X, spot.Z)) spot = PickSpot(def);
+                if (Array.IndexOf(def.Regions, _world.RegionAt(spot.X, spot.Z)) < 0 || Blocked(spot.X, spot.Z)) spot = PickSpot(def);
                 FlyTo(b, Ground(spot), NpcState.Foraging, 0);
                 return;
             }
@@ -879,6 +894,7 @@ namespace BirdGame.Gameplay
             }
             int perch = FindPerch(b, b.Position, awayFromPlayer ? 120f : 70f, avoid);
             if (perch >= 0) { FlyTo(b, _world.Perches[perch].Position, NpcState.Perched, _world.Perches[perch].Yaw); return; }
+            if (Blocked(b.Position.X, b.Position.Z)) { FlyTo(b, PickSpot(def), NpcState.Foraging, 0); return; }
             SetState(b, NpcState.Resting, _rng.Range(8f, 20f));
         }
 

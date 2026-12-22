@@ -11,6 +11,8 @@ namespace BirdGame
         public static int Main(string[] args)
         {
             if (args.Length >= 2 && args[0] == "--probe-gl") return GlProbe.Run(args[1]);
+            if (args.Length >= 2 && args[0] == "--world-hash") return World.WorldFingerprint.WriteAll(args[1]);
+            if (args.Length >= 4 && args[0] == "--world-compare") return World.WorldFingerprint.CompareFiles(args[1], args[2], args[3]);
             var gameArgs = GameArgs.Parse(args);
             GameArgs.Current = gameArgs;
             if (!string.IsNullOrEmpty(gameArgs.DataDir)) GamePaths.OverrideDataDirectory(gameArgs.DataDir);

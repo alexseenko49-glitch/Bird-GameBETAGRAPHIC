@@ -379,14 +379,14 @@ namespace BirdGame.World
         protected override void SetupKit(NatureKit kit, List<CoverLayer> cover)
         {
             SlopeTrees = new[] { "spruce_a" };
-            var all = new List<string> { "giant_oak_a", "giant_beech_a", "giant_spruce_a", "spruce_a", "oak_a", "beech_forest_a", "birch_a", "dead_a", "berry_a", "giant_log_a", "log_a", "stump_a", "rock_moss_a", "rock_moss_c", "boulder_b", "reeds_a" };
+            var all = new List<string> { "giant_oak_a", "giant_beech_a", "giant_spruce_a", "spruce_a", "oak_a", "beech_forest_a", "birch_a", "dead_a", "berry_a", "giant_log_a", "log_a", "stump_a", "rock_moss_c", "reeds_a" };
             all.AddRange(TemperateCoverModels);
             kit.Preload(all);
             KitSets[(int)PT.GiantOak] = kit.Set("giant_oak_a", "giant_beech_a"); KitSets[(int)PT.GiantPine] = kit.Set("giant_spruce_a"); KitSets[(int)PT.IvyTree] = kit.Set("oak_a");
             KitSets[(int)PT.Pine] = kit.Set("beech_forest_a", "spruce_a"); KitSets[(int)PT.Oak] = kit.Set("oak_a", "beech_forest_a"); KitSets[(int)PT.Birch] = kit.Set("birch_a"); KitSets[(int)PT.Dead] = kit.Set("dead_a");
             KitSets[(int)PT.BigLog] = kit.Set("giant_log_a"); KitSets[(int)PT.MossyLog] = kit.Set("log_a"); KitSets[(int)PT.Stump] = kit.Set("stump_a");
-            KitSets[(int)PT.MossyRock] = kit.Set("rock_moss_a", "rock_moss_c"); KitSets[(int)PT.Rock] = kit.Set("rock_moss_c"); KitSets[(int)PT.Boulder] = kit.Set("boulder_b");
-            KitSets[(int)PT.Bush] = kit.Set("bush_a"); KitSets[(int)PT.Berry] = kit.Set("berry_a"); KitSets[(int)PT.Reeds] = kit.Set("reeds_a");
+            KitSets[(int)PT.MossyRock] = kit.Set("rock_moss_c"); KitSets[(int)PT.Rock] = kit.Set("rock_moss_c"); KitSets[(int)PT.Boulder] = kit.Set("rock_moss_c");
+            KitSets[(int)PT.Bush] = new Prefab[0]; KitSets[(int)PT.Berry] = kit.Set("berry_a"); KitSets[(int)PT.Reeds] = kit.Set("reeds_a");
             foreach (var t in new[] { PT.Grass, PT.TallGrass, PT.Flowers, PT.Mushrooms, PT.Fern, PT.MossMound }) KitSets[(int)t] = new Prefab[0]; // replaced by the ground cover
             Func<float, float, float> open = (x, z) => { int li; if (LakeQ(x, z, out li) < 1.07f || StreamDist(x, z) < 0.5f || GetNormal(x, z).Y < 0.76f) return 0f; return 1f - GetSnowAmount(x, z); };
             TemperateCover(kit, cover, (x, z) => { float mw = MeadowW(x, z); return new Vector2(1f - mw, mw); }, (x, z) => C01(.62f + .3f * DeepW(x, z) + .45f * _nTree.Fbm(x / 60f, z / 60f, 3)), open, 1.7f, 1.6f);

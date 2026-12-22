@@ -1231,10 +1231,10 @@ namespace BirdGame.Content.Environment
                     }
             }
             // the scene draws items 1.8x: half size keeps them near life size, muted colours keep them from looking like plastic (the ring marks them)
-            float k = kind == ResourceKind.Water ? 0.8f : kind == ResourceKind.IceCrystals ? 0.7f : 0.5f;
+            float size = kind == ResourceKind.Water ? 0.8f : kind == ResourceKind.IceCrystals ? 0.7f : 0.5f;
             for (int i = 0; i < m.VertexCount; i++)
             {
-                m.Positions[i] *= k;
+                m.Positions[i] *= size;
                 if (kind == ResourceKind.Water || kind == ResourceKind.IceCrystals) continue;
                 var c = m.Colors[i]; float g = (c.X + c.Y + c.Z) / 3f, f = kind == ResourceKind.Berries ? 0.62f : 0.78f;
                 m.Colors[i] = new Vector4((g + (c.X - g) * 0.85f) * f, (g + (c.Y - g) * 0.85f) * f, (g + (c.Z - g) * 0.85f) * f, c.W);

@@ -107,6 +107,7 @@ namespace BirdGame.Scenes
         {
             var st = _player.Stats;
             DrawCombatHud(ui, s, W, H);
+            DrawShieldAndFire(ui, s, W, H);
             if (InMatch) DrawFighterTags(ui, s, W, H);
             // ---- minimap (top-left / top-right / off) ----
             var mm = MinimapRect(s, W);
@@ -174,6 +175,7 @@ namespace BirdGame.Scenes
             if (_nearItem >= 0) prompt = Localization.Format("hud.press_e_pick", T(ItemDef.Get(_items.Points[_nearItem].Spawn.Kind).NameKey));
             else if (_nearWater) prompt = T("hud.press_e_drink");
             else if (_onIce) prompt = T("hud.press_e_ice");
+            else if (_nearSea) prompt = T("hud.sea_water");
             if (prompt != null)
             {
                 var m = ui.MeasureText(prompt, 17 * s, true);
@@ -202,6 +204,28 @@ namespace BirdGame.Scenes
                 Theme.Surface(ui, hr, 0.8f * a, 8f);
                 ui.DrawTextShadow(wrapped, new Vector2(hr.X + 12 * s, hr.Y + 8 * s), 14 * s, new Vector4(1, 1, 1, a), TextAlign.Left, false, 1f);
             }
+        }
+
+        /// <summary>Spawn protection as a small timer above the bars; a warning while the bird burns.</summary>
+        void DrawShieldAndFire(UIRenderer ui, float s, float W, float H)
+        {
+            if (_player.BurnTime > 0f && !_player.Stats.IsDead)
+            {
+                float a = 0.65f + 0.35f * (float)Math.Sin(_time * 14f);
+                ui.DrawTextShadow(T("hud.lava"), new Vector2(W / 2, H * 0.60f), 24 * s, new Vector4(1f, 0.48f, 0.22f, a), TextAlign.Center, true);
+            }
+            float left = _combat.IFrames;
+            if (left < 0.45f || _combat.Dodging || _player.Stats.IsDead) return; // hits and dodges only give a blink of it
+            string text = T("hud.protected") + "  " + left.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+            var r = new RectF(16 * s, H - (InMatch ? 176 : 238) * s, ui.MeasureText(text, 13.5f * s, true).X + 48 * s, 32 * s);
+            Theme.Surface(ui, r, 0.9f, 8f);
+            // shield: a square top on a pointed bottom
+            var c = new Vector2(r.X + 20 * s, r.Center.Y);
+            var col = Theme.Diamond;
+            ui.FillRoundedRect(new RectF(c.X - 7 * s, c.Y - 8 * s, 14 * s, 9 * s), 2 * s, col);
+            ui.FillTriangle(c + new Vector2(-7, 0) * s, c + new Vector2(7, 0) * s, c + new Vector2(0, 9) * s, col);
+            ui.DrawText(text, new Vector2(r.X + 36 * s, r.Center.Y - ui.LineHeight(13.5f * s, true) / 2), 13.5f * s, Theme.Text, TextAlign.Left, true);
+            ui.FillRect(new RectF(r.X + 8 * s, r.Bottom - 2 * s, (r.W - 16 * s) * MathX.Clamp01(left / 3f), 2 * s), col);
         }
 
         void StatRow(UIRenderer ui, float s, float x, ref float y, int icon, float frac, Vector4 color, string label, string value, bool warn)

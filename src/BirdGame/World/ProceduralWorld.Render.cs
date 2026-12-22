@@ -157,7 +157,7 @@ namespace BirdGame.World
             foreach (var it in _inst) if (KitSets[it.Type] == null) needed.Add(SetName(it.Type));
             _env = new EnvironmentModels(engine, needed);
             _terrainMat = CreateTerrainMaterial(_env);
-            if (coverLayers.Count > 0) _cover = new GroundCover(coverLayers, Seed, GetHeight, GetNormal, (x, z) => NearNestOrSpawn(x, z, 2.2f) || (ClearZones.Count > 0 && InClearZone(x, z)));
+            if (coverLayers.Count > 0) _cover = new GroundCover(coverLayers, Seed, GetHeight, GetNormal, (x, z, rad) => NearNestOrSpawn(x, z, rad) || (ClearZones.Count > 0 && InClearZone(x, z)));
             var gl = engine.GL;
 
             float envMs = (float)sw.Elapsed.TotalMilliseconds;
@@ -527,6 +527,7 @@ namespace BirdGame.World
             var r = renderer;
             Vector3 cp = camera.Position;
             float far = camera.Far;
+            r.LandToHorizon = true; // terrain reaches the horizon on every preset; trees and props still end at the view distance
             float q = Math.Max(0.65f, Math.Min(r.ViewDistance > 1400f ? 3f : 1.8f, r.ViewDistance / 400f)); // Extreme (2400 m) reaches further; Low-Super unchanged
             float lodScale = Math.Max(0.25f, Math.Min(4f, r.LodDistanceScale)); // Super 1.6, High 1.25, Low 0.75
 
@@ -538,7 +539,7 @@ namespace BirdGame.World
                 for (int cx = 0; cx < ncx; cx++)
                 {
                     float d = BoxDist(cp, _chunkMin[cz, cx], _chunkMax[cz, cx]);
-                    if (d > far) continue;
+                    if (d > r.LandDistance) continue;
                     float tq = q * lodScale;
                     int lod = d < 90f * tq ? 0 : d < 200f * tq ? 1 : d < 420f * tq ? 2 : 3;
                     var cm = _chunks[cz, cx][lod];

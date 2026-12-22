@@ -450,7 +450,7 @@ namespace BirdGame.World
             kit.Preload(all);
             KitSets[(int)PT.Pine] = kit.Set(trees); KitSets[(int)PT.Oak] = kit.Set(oaks); KitSets[(int)PT.Birch] = kit.Set(birch); KitSets[(int)PT.Dead] = kit.Set("dead_a");
             KitSets[(int)PT.SnowPine] = kit.Set("spruce_snow_a", "spruce_snow_b"); KitSets[(int)PT.SnowBush] = kit.Set("bush_snow_a");
-            KitSets[(int)PT.Bush] = kit.Set(bushes); KitSets[(int)PT.Berry] = kit.Set(berries);
+            KitSets[(int)PT.Bush] = new Prefab[0]; // the cover's undergrowth takes over KitSets[(int)PT.Berry] = kit.Set(berries);
             KitSets[(int)PT.Rock] = kit.Set(rocks); KitSets[(int)PT.MossyRock] = kit.Set(mossy); KitSets[(int)PT.Boulder] = kit.Set(boulders); KitSets[(int)PT.SnowRock] = kit.Set("rock_snow_a", "rock_snow_b");
             KitSets[(int)PT.Log] = kit.Set("log_a"); KitSets[(int)PT.Stump] = kit.Set("stump_a"); KitSets[(int)PT.Reeds] = kit.Set("reeds_a");
             foreach (var t in new[] { PT.Grass, PT.TallGrass, PT.Flowers, PT.Mushrooms }) KitSets[(int)t] = new Prefab[0]; // replaced by the ground cover

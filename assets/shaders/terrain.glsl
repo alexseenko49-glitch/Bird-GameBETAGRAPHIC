@@ -187,6 +187,7 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
 
     // shores: soaked just above the water line, damp a little further up
     t.wet = 0.0;
+    float film = 1.0;
     for (int i = 0; i < 4; i++)
     {
         if (i >= uWaterCount) break;
@@ -194,13 +195,15 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
         float outside = distance(P.xz, wb.xy) - wb.z;
         if (outside > 5.0) continue;
         float up = P.y - wb.w + (m2 - 0.5) * 0.12;
+        film = min(film, up > -0.1 || outside > 0.0 ? 1.0 : 1.0 - smoothstep(0.1, 0.5, -up));
         t.wet = max(t.wet, (1.0 - smoothstep(0.02, 0.24, up)) * (1.0 - smoothstep(1.0, 5.0, outside)));
     }
     t.wet *= 1.0 - t.snow;
     if (t.wet > 0.0)
     {
         t.albedo *= mix(1.0, 0.68, t.wet);                    // sRGB-encoded: about 40 % of the light
-        t.rough = mix(t.rough, 0.22, t.wet * 0.8);
+        // under water there is no film that could mirror the sun
+        t.rough = mix(t.rough, mix(0.9, 0.22, film), t.wet * 0.8);
         t.N = normalize(mix(t.N, Ng, t.wet * 0.35));
     }
     return t;

@@ -22,7 +22,7 @@ namespace BirdGame.Gameplay
         public float Dryness;
     }
 
-    public enum DamageCause { None, Starvation, Dehydration, Cold, Impact, Attack }
+    public enum DamageCause { None, Starvation, Dehydration, Cold, Impact, Attack, Burn }
 
     /// <summary>
     /// HP, hunger, thirst, stamina and body temperature with the survival rules. Pure logic, unit tested.
