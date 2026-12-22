@@ -32,17 +32,17 @@ k = H / 1080; bold, med = A + 'fonts/Inter-Bold.ttf', A + 'fonts/Inter-Medium.tt
 def text(s, a, b, x, y, size, font=bold, color='white', fade=.25):
     al = f'if(lt(t,{a}),0,if(lt(t,{a + fade}),(t-{a})/{fade},if(lt(t,{b - fade}),1,if(lt(t,{b}),({b}-t)/{fade},0))))'
     cap.append(f"drawtext=fontfile={font}:text='{s}':fontsize={size * k:.0f}:fontcolor={color}:x={x}:y={y}:alpha='{al}':shadowcolor=black@0.55:shadowx={3 * k:.0f}:shadowy={3 * k:.0f}:enable='between(t,{a},{b})'")
-left, mid = f'{110 * k:.0f}', '(w-text_w)/2'; low = f'{H - 215 * k:.0f}'; small = f'{H - 128 * k:.0f}'; org = '0xF7B24A'
+left, mid = f'{110 * k:.0f}', '(w-text_w)/2'; low = f'{H - 232 * k:.0f}'; small = f'{H - 128 * k:.0f}'; org = '0xF7B24A'
 def section(big, sub, a, b): text(big, a, b, left, low, 78); text(sub, a, b, left, small, 34, med, org)
 text('Каждое утро начинается с полёта', 4.6, 7.7, mid, f'{H - 170 * k:.0f}', 46, med, fade=.6)
 text('BIRD GAME 1', 16.1, 19.8, mid, f'{H * .40:.0f}', 170, fade=.12); text('СНЯТО НА ДВИЖКЕ ИГРЫ', 16.6, 19.8, mid, f'{H * .40 + 200 * k:.0f}', 36, med, org)
-b = start['b_parrot']; section('39 ВИДОВ ПТИЦ', 'У каждой свой полёт', b, b + 10)
+b = start['b_parrot']; section('39 ВИДОВ ПТИЦ', 'У каждого свой полёт', b, b + 10)
 for m, n in MAPS.items(): section(n, '10 карт', start[m], start[m] + 2)
 b = start['g_start']; section('РЕЙТИНГОВЫЕ БОИ', 'Арены 5 на 5 и дуэли', b + 3, b + 7)
-b = start['g_case1']; section('КЕЙСЫ И ОБЛИКИ', 'Только за игровые алмазы', b, b + 2.5)
+b = start['g_case1']; section('КЕЙСЫ И ОБЛИКИ', 'Только за игровую валюту', b, b + 2.5)
 b = start['night']; section('ДЕНЬ И НОЧЬ', 'Живой мир', b, b + 2)
 b = start['friends']; section('ИГРАЙ С ДРУЗЬЯМИ', 'Мультиплеер', b, b + 4)
-b = start['finale']; text('BIRD GAME 1', b + 2, END, mid, f'{H * .17:.0f}', 170, fade=.5); text('ДЛЯ WINDOWS', b + 3, END, mid, f'{H * .17 + 205 * k:.0f}', 40, med, org, fade=.5)
+b = start['finale']; text('BIRD GAME 1', b + 2, END, mid, f'{H * .17:.0f}', 170, fade=.5); text('ДЛЯ WINDOWS', b + 3, END, mid, f'{H - 150 * k:.0f}', 44, med, org, fade=.5)
 
 drop = start['title']; N = len(S); inp = []; fl = ''
 for i, s in enumerate(S):
@@ -60,6 +60,6 @@ X = [x for x in X if os.path.exists(A + f'audio/{x[0]}.ogg') or print('missing s
 inp += ['-i', A + 'audio/music/main_menu.ogg']; fl += f'[{N}:a]atrim=0:{END},afade=t=out:st={END - 4}:d=4,volume=1.0[m];'
 for i, (f, at, v) in enumerate(X): inp += ['-i', A + f'audio/{f}.ogg']; fl += f'[{N + 1 + i}:a]aformat=sample_rates=48000:channel_layouts=stereo,atrim=0:3.5,afade=t=out:st=3:d=0.5,volume={v},adelay={int(at * 1000)}:all=1[s{i}];'
 fl += '[m]aformat=sample_rates=48000:channel_layouts=stereo[mm];[mm]' + ''.join(f'[s{i}]' for i in range(len(X))) + f'amix=inputs={len(X) + 1}:duration=first:normalize=0,loudnorm=I=-15:TP=-1.5:LRA=11,aresample=48000,alimiter=limit=0.84:level=disabled[a]'
-r = subprocess.run(['ffmpeg', '-v', 'error', '-y'] + inp + ['-filter_complex', fl, '-map', '[v]', '-map', '[a]', '-t', str(END), '-c:v', 'libx264', '-preset', 'slow' if W > 1000 else 'veryfast', '-crf', '18', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', out], stderr=subprocess.PIPE, text=True)
+r = subprocess.run(['ffmpeg', '-v', 'error', '-y'] + inp + ['-filter_complex', fl, '-map', '[v]', '-map', '[a]', '-t', str(END), '-c:v', 'libx264', '-preset', 'slow' if W > 1000 else 'veryfast', '-crf', '23', '-maxrate', '14M', '-bufsize', '28M', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', out], stderr=subprocess.PIPE, text=True)
 if r.returncode: sys.exit('ffmpeg failed: ' + r.stderr[:1500])
 print('done', out, END, 's')
