@@ -33,7 +33,7 @@ namespace BirdGame.Content.Models
             var b = s.Body = new BirdBodyProfile
             {
                 NeckOval = 1.05f, BreastFeather = 0.0115f, BellyFeather = 0.0150f, BackFeather = 0.0130f, TailCovert = 0.024f, FeatherAspect = 0.34f, Lift = 0.10f,
-                HackleHead = 0.0095f, HackleBase = 0.0125f, HackleAspect = 0.26f, HackleLift = 0.09f, HackleEnd = 0.08f,
+                HackleHead = 0.0095f, HackleBase = 0.0125f, HackleAspect = 0.30f, HackleLift = 0.09f, HackleEnd = 0.08f,
                 EdgeLight = 0.08f, UpperTailCovert = "rump", UnderTailCovert = "undertail", ThighFeather = 0.012f, FoldedSecondary = 81f, ClawCurve = 80f,
             };
             BodyLoft(b, 0.0290f, 0.0245f, 0.0320f, 0.62f, 0.66f, 0.004f); NeckLoft(b, 0.0265f, 0.0176f, 0.0092f);
@@ -60,7 +60,7 @@ namespace BirdGame.Content.Models
                 },
             };
             RoundEye(h, 0.268f, 0.52f, 0x2A1412, 0x0A0606, 0x4A1210);
-            HeadFeathers(h, 0.26f, 0.26f, 0.57f, 1.04f, 0.48f, 0.64f, 0.27f, 0.09f, 0.40f);
+            HeadFeathers(h, 0.26f, 0.26f, 0.57f, 1.04f, 0.48f, 0.64f, 0.35f, 0.09f, 0.40f);
             HeadMap(s, h, (pl, q) =>
             {
                 // mask: over the bill base, through the lores to the eye, down over chin and throat

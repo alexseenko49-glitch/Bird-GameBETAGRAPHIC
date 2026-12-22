@@ -45,7 +45,7 @@ namespace BirdGame.Content.Models
             var b = s.Body = new BirdBodyProfile
             {
                 NeckOval = 1.10f, BreastFeather = 0.020f, BellyFeather = 0.027f, BackFeather = 0.024f, TailCovert = 0.050f, FeatherAspect = 0.48f, Lift = 0.06f,
-                HackleHead = 0.0120f, HackleBase = 0.0220f, HackleAspect = 0.33f, HackleLift = 0.06f, HackleEnd = 0.10f,
+                HackleHead = 0.0120f, HackleBase = 0.0220f, HackleAspect = 0.38f, HackleLift = 0.06f, HackleEnd = 0.10f,
                 EdgeLight = 0.08f, UpperTailCovert = "rump", UnderTailCovert = "undertail", ThighFeather = 0.025f, FoldedSecondary = 82f, ClawCurve = 80f,
             };
             BodyLoft(b, 0.063f, 0.053f, 0.066f, 0.62f, 0.42f, 0.012f); NeckLoft(b, 0.053f, 0.0310f, 0.0170f);
@@ -69,7 +69,7 @@ namespace BirdGame.Content.Models
                 NostrilLen = 0f,
             };
             RoundEye(h, 0.285f, 0.50f, 0x2A46B4, 0x14205A, 0x2A46B4, 16f);
-            HeadFeathers(h, 0.26f, 0.26f, 0.40f, 0.88f, 0.44f, 0.66f, 0.29f, 0.06f, 0.30f);
+            HeadFeathers(h, 0.26f, 0.26f, 0.40f, 0.88f, 0.44f, 0.66f, 0.37f, 0.06f, 0.30f);
             // bare skin: an orange patch round the eye that reaches the bill
             var cur = s.Palette; // the palette of the bird being built (colour overrides): bill and skin follow it
             h.BareSkin = q => F.Abs(q.X) > 0.4f && q.Z < 1.06f && ToucanPatch(q) < 1.12f;

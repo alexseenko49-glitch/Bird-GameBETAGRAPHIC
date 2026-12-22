@@ -26,7 +26,7 @@ namespace BirdGame.Content.Models
         public static BirdSpec Get(string id)
         {
             Func<BirdSpec> f;
-            if (id == null || !Factories.TryGetValue(id, out f)) f = Pigeon;
+            if (id == null || !Factories.TryGetValue(id, out f)) f = SpeciesModels.RockDove;
             return f();
         }
 

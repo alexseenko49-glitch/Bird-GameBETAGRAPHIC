@@ -38,7 +38,7 @@ namespace BirdGame.Content.Models
             var b = s.Body = new BirdBodyProfile
             {
                 NeckOval = 1.05f, BreastFeather = 0.0075f, BellyFeather = 0.0115f, BackFeather = 0.0100f, TailCovert = 0.016f, FeatherAspect = 0.34f, Lift = 0.10f,
-                HackleHead = 0.0062f, HackleBase = 0.0078f, HackleAspect = 0.25f, HackleLift = 0.09f, HackleEnd = 0.10f,
+                HackleHead = 0.0062f, HackleBase = 0.0078f, HackleAspect = 0.29f, HackleLift = 0.09f, HackleEnd = 0.10f,
                 EdgeLight = 0.10f, UpperTailCovert = "rump", UnderTailCovert = "undertail", ThighFeather = 0.009f, FoldedSecondary = 80f, ClawCurve = 75f,
             };
             BodyLoft(b, 0.0225f, 0.0185f, 0.0245f, 0.62f, 0.70f, 0.003f); NeckLoft(b, 0.0205f, 0.0131f, 0.0068f);
@@ -61,7 +61,7 @@ namespace BirdGame.Content.Models
                 Nostril = new Vector2(0.16f, 0.40f), NostrilLen = 0.07f, NostrilWid = 0.022f, NostrilSlant = 8f,
             };
             RoundEye(h, 0.268f, 0.52f, 0x6B3A1A, 0x0E0806, 0xA04C18);
-            HeadFeathers(h, 0.26f, 0.22f, 0.40f, 0.94f, 0.46f, 0.57f, 0.29f, 0.09f, 0.40f);
+            HeadFeathers(h, 0.26f, 0.22f, 0.40f, 0.94f, 0.46f, 0.57f, 0.37f, 0.09f, 0.40f);
             HeadMap(s, h, (pl, q) =>
             {
                 float d = q.Z - orange.At(q.Y), o = F.Smooth(-0.10f, 0.10f, d), g = F.Smooth(-0.75f, -0.25f, d) * F.Smooth(1.15f, 0.8f, q.Y);

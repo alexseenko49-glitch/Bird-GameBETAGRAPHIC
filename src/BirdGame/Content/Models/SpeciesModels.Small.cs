@@ -185,11 +185,11 @@ namespace BirdGame.Content.Models
         /// Loose feathers of nape, cheek and throat that hang over the top of the neck: without them the head would end in a hard collar line.
         /// len in head units; colours run from the head plumage at the root to the neck plumage at the tip.
         /// </summary>
-        static void NeckSkirt(BirdModelData model, BirdSpec s, BirdPalette pal, BirdDetail q, float len, float aspect = 0.22f, int count = 26)
+        static void NeckSkirt(BirdModelData model, BirdSpec s, BirdPalette pal, BirdDetail q, float len, float aspect = 0.22f, int count = 20)
         {
             if (q == null || !q.Cards) return;
             var h = s.Head; int hi = model.IndexOf("head"); if (hi < 0) return;
-            var m = model.Parts[hi].Mesh; float k = q.FaceCards > 1f ? F.Pow(q.FaceCards, 1.6f) : 1f; int n = Math.Max(7, (int)(count / k)); float wide = Math.Min(2.6f, F.Pow((float)count / n, 0.8f));
+            var m = model.Parts[hi].Mesh; float k = q.FaceCards > 1f ? F.Pow(q.FaceCards, 1.6f) : 1f; int n = Math.Max(7, (int)(count / k)); float wide = Math.Min(1.8f, F.Pow((float)count / n, 0.8f));
             for (int side = 1; side >= -1; side -= 2)
                 for (int row = 4; row >= 0; row--)
                     for (int i = 0; i < n; i++)
@@ -223,7 +223,7 @@ namespace BirdGame.Content.Models
         {
             if (q == null || !q.Cards) return;
             var m = model.Parts[model.IndexOf("body")].Mesh; var lf = model.Body;
-            float k = Math.Max(1f, q.BodyCards), w0 = len * aspect * k * 1.3f; Vector3 down = new Vector3(0, -F.Cos(s.Posture), -F.Sin(s.Posture));
+            float k = Math.Min(2f, Math.Max(1f, q.BodyCards)), w0 = len * aspect * k * 1.3f; Vector3 down = new Vector3(0, -F.Cos(s.Posture), -F.Sin(s.Posture));
             Vector3 hub = lf.Eval(0.995f, 0.25f); hub.X = 0;
             for (int ring = 0; ring < 9; ring++)
             {

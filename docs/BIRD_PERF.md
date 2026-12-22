@@ -67,3 +67,18 @@ With the scheme the birds cost fewer triangles than the baseline birds on High (
 Draw calls are the remaining cost, and two thirds of them on High are shadow draws of bird parts. The fix needs one flag in the renderer (Graphic Agent): `Material.ShadowOnly` = skip the main pass, draw in `RenderShadowPass`.
 Then all birds except the player's and the few nearest can cast with the instanced distant model (`BirdModelCache.DrawLod`) while their visible parts use `CastShadows = false`. Estimated for the High flock: about 1,000 of 1,064 bird shadow draws saved.
 The distant pose set has no combat poses, so match fighters in the foreground should keep their own shadow.
+
+## Final numbers after the realistic birds (all species converted, 2026-12-22)
+
+Same script and views as the baseline. Frame times are software rendering on a busy machine: ignore them.
+
+```
+                           whole frame         |      birds only (+)       |
+preset   view    draws  shadow      tris |  draws  shadow      tris |  npcs  far       ms  ms-bare
+medium   spawn     233     101    587018 |     37      17     24246 |     4    4      213      176
+medium   flock     346     116    653433 |    150      32     90661 |    41   32      228      199
+medium   match     336     130    612678 |    138      44     53274 |     2    2      239      244
+high     spawn     391     225   1325234 |     54      35     64528 |     7    7      563      441
+high     flock     608     255   1433914 |    271      65    173208 |    42   24      568      646
+high     match     528     280   1375162 |    183      88    100652 |     4    4      644      358
+```

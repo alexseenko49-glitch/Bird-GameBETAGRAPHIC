@@ -47,7 +47,7 @@ namespace BirdGame.Content.Models
             var b = s.Body = new BirdBodyProfile
             {
                 NeckOval = 1.08f, BreastFeather = 0.0085f, BellyFeather = 0.0110f, BackFeather = 0.0090f, TailCovert = 0.018f, FeatherAspect = 0.42f, Lift = 0.07f,
-                HackleHead = 0.0075f, HackleBase = 0.0090f, HackleAspect = 0.30f, HackleLift = 0.07f, HackleEnd = 0.08f,
+                HackleHead = 0.0075f, HackleBase = 0.0090f, HackleAspect = 0.34f, HackleLift = 0.07f, HackleEnd = 0.08f,
                 EdgeLight = 0.08f, UpperTailCovert = "rump", UnderTailCovert = "undertail", ThighFeather = 0.007f, FoldedSecondary = 81f, ClawCurve = 80f,
             };
             BodyLoft(b, 0.0240f, 0.0200f, 0.0250f, 0.62f, 0.62f, 0.004f); NeckLoft(b, 0.0225f, 0.0160f, 0.0088f);
@@ -69,7 +69,7 @@ namespace BirdGame.Content.Models
                 NostrilLen = 0f,
             };
             RoundEye(h, 0.275f, 0.52f, 0x1A1614, 0x070606, 0x5A2C14);
-            HeadFeathers(h, 0.26f, 0.24f, 0.40f, 0.79f, 0.46f, 0.57f, 0.33f, 0.07f, 0.30f);
+            HeadFeathers(h, 0.26f, 0.24f, 0.40f, 0.79f, 0.46f, 0.57f, 0.43f, 0.07f, 0.30f);
             HeadMap(s, h, (pl, q) =>
             {
                 // loral stripe: orange above the gape line, black below it to the bill; behind the eye an orange patch, then a white flash
