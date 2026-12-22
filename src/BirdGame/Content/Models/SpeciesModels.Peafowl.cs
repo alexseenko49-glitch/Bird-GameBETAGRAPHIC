@@ -22,7 +22,7 @@ namespace BirdGame.Content.Models
             s.Iris = L(0x2E1C12);
             s.HalfSpan = 0.72f; s.ArmFrac = 0.47f; s.Chord = 0.29f; s.PrimaryLen = 0.32f; s.TipRound = 0.75f; s.Fingers = 0.6f; s.Secondaries = 16; s.Primaries = 10;
             s.ShoulderX = 0.64f; s.ShoulderY = 0.42f; s.ShoulderZ = 0.24f;
-            s.TailCount = 20; s.TailLen = 0.40f; s.TailW = 0.055f; s.TailSpread = 24f * F.Deg; s.TailShape = 0.25f; s.TailDroop = 2f * F.Deg;
+            s.TailCount = 14; s.TailLen = 0.40f; s.TailW = 0.055f; s.TailSpread = 24f * F.Deg; s.TailShape = 0.25f; s.TailDroop = 2f * F.Deg;
             s.Tibia = 0.190f; s.Tarsus = 0.145f; s.LegR = 0.0082f; s.ThighR = 0.050f; s.ToeLen = 0.088f; s.ClawLen = 0.014f; s.TalonThick = 0.9f;
             s.TuckY = 0.15f; s.TuckZ = 1.3f; s.TuckToes = 2.2f;
 
@@ -39,10 +39,10 @@ namespace BirdGame.Content.Models
             };
             s.NeckColor = (pl, t, up, side, pos) => F.Mix(pl["neck"], pl["head"], F.Smooth(0.7f, 1f, t));
             s.HeadColor = (pl, n, up) => pl["head"];
-            s.FeatherBands = g => g == FeatherGroup.GreaterCovert || g == FeatherGroup.MedianCovert || g == FeatherGroup.Tertial ? new[] { 0.28f, 0.42f, 0.56f, 0.70f, 0.84f } : null;
+            s.FeatherBands = g => g == FeatherGroup.GreaterCovert || g == FeatherGroup.MedianCovert || g == FeatherGroup.Tertial ? new[] { 0.28f, 0.48f, 0.68f, 0.88f } : null;
             s.FeatherColor = (pl, f, u, sv) =>
             {
-                if (f.Group == FeatherGroup.GreaterCovert || f.Group == FeatherGroup.MedianCovert || f.Group == FeatherGroup.Tertial) return ((int)(u * 7.1f + 0.5f + 0.6f * F.Hash(f.Index, 5))) % 2 == 0 ? pl["ink"] : pl["covert"];
+                if (f.Group == FeatherGroup.GreaterCovert || f.Group == FeatherGroup.MedianCovert || f.Group == FeatherGroup.Tertial) return ((int)(u * 5f + 0.6f + 0.6f * F.Hash(f.Index, 5))) % 2 == 0 ? pl["ink"] : pl["covert"];
                 return BirdSpec.DefaultFeather(pl, f, u, sv);
             };
             s.BeakGape = 18f * F.Deg; s.Beak = BeakStyle.Hooked; s.BeakHook = 0.15f;
@@ -51,7 +51,7 @@ namespace BirdGame.Content.Models
             {
                 Axis = new ProfileCurve(0, 0.020f, 0.4f, 0.004f, 1f, 0.004f), NeckRadius = new ProfileCurve(0, 0.092f, 0.15f, 0.074f, 0.35f, 0.053f, 0.6f, 0.038f, 0.85f, 0.026f, 1f, 0.0165f), NeckOval = 1.12f,
                 BreastFeather = 0.044f, BellyFeather = 0.055f, BackFeather = 0.042f, TailCovert = 0.09f, FeatherAspect = 0.72f, Lift = 0.05f,
-                HackleHead = 0.030f, HackleBase = 0.052f, HackleAspect = 0.50f, HackleLift = 0.03f, HackleEnd = 0.04f, EdgeLight = 0f, UpperTailCovert = "rump", UnderTailCovert = "undertail", ThighFeather = 0.040f, ThighEnd = 0.82f, FoldedSecondary = 74f, ClawCurve = 40f, FlightWidth = 1.1f,
+                HackleHead = 0.034f, HackleBase = 0.056f, HackleAspect = 0.50f, HackleLift = 0.03f, HackleEnd = 0.04f, EdgeLight = 0f, UpperTailCovert = "rump", UnderTailCovert = "undertail", ThighFeather = 0.050f, ThighEnd = 0.82f, FoldedSecondary = 74f, ClawCurve = 40f, FlightWidth = 1.1f,
                 Mark = (ref CardStyle st, float t, float up, float rnd) => { if (up > 0.4f && t < 0.88f) { st.Edge = L(0x0E1210); st.Edge.W = 1; st.Taper = 1f; } }, // bronze scales with black borders
             };
             Egg(s.Body, 0.108f, 0.105f, 0.122f, 0.60f, 0.66f);
@@ -64,7 +64,7 @@ namespace BirdGame.Content.Models
         /// <summary>Two dozen bare shafts, each with a small brush at the tip, standing in a narrow fan on the crown.</summary>
         static void PeacockCrest(BirdModelData model, BirdPalette pal, BirdDetail q)
         {
-            var h = model.Spec.Head; var m = model.Parts[model.IndexOf("head")].Mesh; int n = q.Cards ? 22 : 9; Vector4 wire = L(0xD8D2C2), tip = pal["neck"];
+            var h = model.Spec.Head; var m = model.Parts[model.IndexOf("head")].Mesh; int n = !q.Cards ? 9 : q.BodyCards > 1.3f ? 14 : 22; Vector4 wire = L(0xD8D2C2), tip = pal["neck"];
             for (int i = 0; i < n; i++)
             {
                 float f = (i + 0.5f) / n, r = F.Hash(i, 61) - 0.5f, a = F.Lerp(148f, 192f, f) * F.Deg, len = 1.95f + 0.25f * F.Sin(f * F.Pi) + 0.15f * r; // fan opens backwards
@@ -85,8 +85,7 @@ namespace BirdGame.Content.Models
             var way = new ProfileCurve(0, 0f, 0.2f, 0.065f, 0.45f, 0.190f, 0.7f, 0.310f, 0.9f, 0.365f, 1.2f, 0.375f, 1.5f, 0.375f); // depth below the root (world) over distance
             var turn = Matrix4x4.CreateRotationX(drop); // world to part
             Func<float, float, float, Vector3> at = (d, x, y) => Vector3.Transform(new Vector3(x, 0.02f - way.At(d) + y, -d), turn);
-            Vector4 ink = L(0x0B1220);
-            if (far)
+                        if (far)
             {
                 for (int i = 0; i < 5; i++)
                 {
@@ -98,7 +97,7 @@ namespace BirdGame.Content.Models
             }
             else
             {
-                int n = !q.Cards || q.BodyCards > 3f ? 20 : q.BodyCards > 1.7f ? 34 : q.BodyCards > 1.4f ? 46 : q.BodyCards > 1.1f ? 54 : 66, segs = q.Cards ? Math.Max(5, q.FlightSegs + 2) : 4; float wide = F.Sqrt(110f / n);
+                int n = !q.Cards || q.BodyCards > 3f ? 20 : q.BodyCards > 1.7f ? 26 : q.BodyCards > 1.4f ? 21 : q.BodyCards > 1.1f ? 46 : 56, segs = q.Cards ? Math.Max(5, q.FlightSegs + 2) : 4; float wide = F.Sqrt(110f / n);
                 for (int i = 0; i < n; i++)
                 {
                     float f = (float)i / (n - 1), r0 = F.Hash(i, 71), r1 = F.Hash(i, 72), r2 = F.Hash(i, 73); // long feathers first (below), short ones on top
@@ -110,14 +109,14 @@ namespace BirdGame.Content.Models
                     Plume(m, path, u => w * F.Lerp(0.45f, 1f, F.Smooth(0f, 0.35f, u)) * F.Lerp(1f, 0.8f, F.Smooth(0.85f, 1f, u)), face, (u, k) => BirdSurface.With(F.Mul(F.Mix(c0, c1, u), 0.55f + 0.45f * F.Abs(k)), BirdSurface.IridescentFeather), 2, (int)(r1 * 97), 0.25f);
                     // white-ish shaft of the long feathers
                     if (q.Cards && q.BodyCards < 1.4f && f < 0.4f) Plume(m, path, u => 0.0011f, face, (u, k) => BirdSurface.With(L(0xB9B39A), BirdSurface.Skin), 1, 1);
-                    if (i % 5 == 4 && f < 0.9f || !q.Cards && i % 2 == 0) continue;
+                    if (i % (q.BodyCards > 1.3f ? 3 : 5) == 2 && f < 0.9f || !q.Cards && i % 2 == 0) continue;
                     // eye spot: bronze disc, turquoise ring, dark blue heart
                     float er = 0.0225f * (0.85f + 0.3f * r2) * F.Lerp(1f, 0.72f, f); Vector3 tip = path[segs], back = Vector3.Normalize(path[segs - 1] - tip), sd = Vector3.Normalize(Vector3.Cross(back, face)), up = Vector3.Normalize(Vector3.Cross(sd, back)); if (Vector3.Dot(up, face) < 0) up = -up;
-                    Vector3 ec = tip + back * er * 1.35f + up * 0.0035f; Vector4[] ring = { ink, new Vector4(0.02f, 0.06f, 0.45f, 1), new Vector4(0.02f, 0.06f, 0.45f, 1), new Vector4(0.03f, 0.50f, 0.50f, 1), new Vector4(0.03f, 0.50f, 0.50f, 1), new Vector4(0.34f, 0.17f, 0.05f, 1), new Vector4(0.42f, 0.28f, 0.08f, 1), new Vector4(0.12f, 0.34f, 0.10f, 1) };
-                    float[] rad = { 0f, 0.30f, 0.33f, 0.36f, 0.58f, 0.62f, 0.86f, 1f }; int ns = q.Cards ? (q.BodyCards < 1.1f ? 10 : 7) : 5, i0 = m.VertexCount;
+                    Vector3 ec = tip + back * er * 1.35f + up * 0.0035f; Vector4[] ring = { new Vector4(0.02f, 0.05f, 0.36f, 1), new Vector4(0.02f, 0.06f, 0.45f, 1), new Vector4(0.03f, 0.50f, 0.50f, 1), new Vector4(0.03f, 0.50f, 0.50f, 1), new Vector4(0.34f, 0.17f, 0.05f, 1), new Vector4(0.42f, 0.28f, 0.08f, 1), new Vector4(0.12f, 0.34f, 0.10f, 1) };
+                    float[] rad = { 0f, 0.33f, 0.36f, 0.58f, 0.62f, 0.86f, 1f }; int ns = q.Cards ? (q.BodyCards < 1.1f ? 9 : 6) : 5, i0 = m.VertexCount;
                     for (int a = 0; a < rad.Length; a++) for (int b = 0; b <= ns; b++)
                     {
-                        float ph = F.TwoPi * b / ns, cs = F.Cos(ph), sn = F.Sin(ph), heart = a > 0 && a < 3 ? 1f - 0.45f * F.Smooth(0.6f, 1f, -cs) : 1f; // notch of the blue heart points to the base
+                        float ph = F.TwoPi * b / ns, cs = F.Cos(ph), sn = F.Sin(ph), heart = a == 1 ? 1f - 0.45f * F.Smooth(0.6f, 1f, -cs) : 1f; // notch of the blue heart points to the base
                         m.AddVertex(ec + (-back * cs * 1.18f + sd * sn) * (er * rad[a] * heart) + up * (0.0012f * (1 - rad[a])), up, new Vector2(rad[a] * 1.2f, b * 0.5f), BirdSurface.With(ring[a], BirdSurface.IridescentPlumage));
                     }
                     for (int a = 0; a < rad.Length - 1; a++) for (int b = 0; b < ns; b++) { int v = i0 + a * (ns + 1) + b, w2 = v + ns + 1; m.AddTriangle(v, w2, w2 + 1); if (a > 0) m.AddTriangle(v, w2 + 1, v + 1); }
@@ -148,7 +147,7 @@ namespace BirdGame.Content.Models
                 BillWidth = new ProfileCurve(0, 0.30f, 0.25f, 0.22f, 0.5f, 0.17f, 0.75f, 0.12f, 0.92f, 0.065f, 1f, 0.012f), BillSquare = 1.95f, LowerWidth = new ProfileCurve(0, 0.28f, 0.3f, 0.20f, 0.7f, 0.12f, 1f, 0.02f), LowerHingeZ = 0.3f,
                 BillColor = (u, d) => F.Mix(L(0x6E675F), L(0xA79D92), F.Smooth(0.75f, 0.3f, d)), LowerColor = (u, d) => L(0xA79C90),
                 Nostril = new Vector2(0.20f, 0.60f), NostrilLen = 0.13f, NostrilWid = 0.03f, NostrilSlant = -16f,
-                FeatherLen = p => F.Lerp(0.28f, 0.58f, F.Smooth(0.5f, -1.4f, p.Z)) * (1f - 0.45f * F.Exp(-(p.Y * p.Y + p.Z * p.Z) / 0.25f)), FeatherAspect = p => 0.40f, FeatherLift = p => 0.05f,
+                FeatherLen = p => F.Lerp(0.38f, 0.80f, F.Smooth(0.5f, -1.4f, p.Z)) * (1f - 0.45f * F.Exp(-(p.Y * p.Y + p.Z * p.Z) / 0.25f)), FeatherAspect = p => 0.40f, FeatherLift = p => 0.05f,
                 Flow = p => new Vector3(0, -0.2f - 0.6f * F.Smooth(0.2f, -0.8f, p.Y) - 0.8f * F.Smooth(-0.8f, -1.8f, p.Z), -1f),
             };
             t.Bill(h, new float[] { 654, 202, 690, 211, 730, 236, 752, 255, 761, 272 }, new float[] { 654, 240, 700, 246, 735, 257, 760, 272 }, new float[] { 650, 241, 700, 248, 742, 262 }, new float[] { 652, 263, 700, 262, 744, 266 });

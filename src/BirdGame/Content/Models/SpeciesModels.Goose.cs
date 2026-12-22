@@ -58,6 +58,7 @@ namespace BirdGame.Content.Models
                 HackleHead = 0.024f, HackleBase = 0.036f, HackleAspect = 0.40f, HackleLift = 0.04f, HackleEnd = 0.04f,
                 EdgeLight = 0.75f, UnderTailCovert = "undertail", UpperTailCovert = "undertail", ThighFeather = 0.040f, FoldedSecondary = 76f, ClawCurve = 30f,
             };
+            s.Body.MidSleek = 1f;
             Egg(s.Body, 0.134f, 0.116f, 0.130f, 0.58f, 0.75f);
             s.Finish = (m, pl, q) =>
             {

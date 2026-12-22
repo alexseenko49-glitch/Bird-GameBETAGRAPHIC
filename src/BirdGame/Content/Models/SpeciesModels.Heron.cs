@@ -20,6 +20,7 @@ namespace BirdGame.Content.Models
             s.BodyLen = 0.41f; s.BodySuper = 2.05f; s.Posture = 33f * F.Deg;
             NeckPath(s, new Vector2(0.135f, 0.085f), new Vector2(0.330f, 0.215f), new Vector2(0.185f, 0.36f), new Vector2(0.262f, 0.480f));
             s.FlyNeck = 0.85f;
+            s.FlyNeckPath = new[] { new Vector3(0, -0.150f, 0.310f), new Vector3(0, 0.190f, -0.130f), new Vector3(0, 0.085f, 0.125f) }; // folded back between the shoulders
             s.Iris = L(0xF2CC3C);
             s.HalfSpan = 0.88f; s.ArmFrac = 0.50f; s.Chord = 0.29f; s.PrimaryLen = 0.35f; s.TipRound = 0.55f; s.Fingers = 0.6f; s.Secondaries = 17; s.Primaries = 10;
             s.ShoulderX = 0.62f; s.ShoulderY = 0.40f; s.ShoulderZ = 0.27f;
@@ -57,7 +58,7 @@ namespace BirdGame.Content.Models
             {
                 Axis = new ProfileCurve(0, 0.012f, 0.5f, 0.002f, 1f, 0.006f), NeckRadius = new ProfileCurve(0, 0.058f, 0.15f, 0.045f, 0.3f, 0.034f, 0.5f, 0.0245f, 0.8f, 0.0205f, 1f, 0.0185f), NeckOval = 1.15f,
                 BreastFeather = 0.044f, BellyFeather = 0.05f, BackFeather = 0.06f, TailCovert = 0.09f, FeatherAspect = 0.42f, Lift = 0.07f,
-                HackleHead = 0.025f, HackleBase = 0.055f, HackleAspect = 0.30f, HackleLift = 0.05f, HackleEnd = 0.05f, EdgeLight = 0.20f, ThighFeather = 0.036f, ThighEnd = 0.50f, FoldedSecondary = 78f, ClawCurve = 45f,
+                HackleHead = 0.026f, HackleBase = 0.055f, HackleAspect = 0.30f, HackleLift = 0.05f, HackleEnd = 0.05f, EdgeLight = 0.20f, ThighFeather = 0.036f, ThighEnd = 0.50f, FoldedSecondary = 78f, ClawCurve = 45f,
             };
             Egg(s.Body, 0.068f, 0.076f, 0.082f, 0.64f, 0.8f);
             s.BodyW = 0.068f; s.BodyTop = 0.076f; s.BodyBot = 0.082f; s.HipX = 0.44f; HipAt(s, 0.035f, -0.055f, 0.345f);

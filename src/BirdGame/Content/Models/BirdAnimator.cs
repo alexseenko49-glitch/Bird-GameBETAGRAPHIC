@@ -150,10 +150,11 @@ namespace BirdGame.Content.Models
                 float w = _w[i] / sum;
                 for (int c = 0; c < NCH; c++) _pose[c] += _tmp[c] * w;
             }
+            _air = 0;
             if (_spec.FlyNeck != 0)
             {
-                float air = (_w[(int)BirdLocomotion.Fly] + _w[(int)BirdLocomotion.Glide] + _w[(int)BirdLocomotion.Dive] + 0.6f * _w[(int)BirdLocomotion.TakeOff] + 0.4f * _w[(int)BirdLocomotion.Land] + 0.5f * _w[(int)BirdLocomotion.Hover]) / sum;
-                _pose[NP] -= _spec.FlyNeck * air; _pose[HP] += _spec.FlyNeck * air;
+                float air = _air = (_w[(int)BirdLocomotion.Fly] + _w[(int)BirdLocomotion.Glide] + _w[(int)BirdLocomotion.Dive] + 0.6f * _w[(int)BirdLocomotion.TakeOff] + 0.4f * _w[(int)BirdLocomotion.Land] + 0.5f * _w[(int)BirdLocomotion.Hover]) / sum;
+                if (!NeckBlends) { _pose[NP] -= _spec.FlyNeck * air; _pose[HP] += _spec.FlyNeck * air; }
             }
             // direct params
             if (_spec.FlightNeck != 0) { float air = 1f - F.Clamp01(_pose[POST]); _pose[NP] -= _spec.FlightNeck * air; _pose[HP] += _spec.FlightNeck * air; }
@@ -191,7 +192,8 @@ namespace BirdGame.Content.Models
             _undGlide = 0; _lookYaw = 0; _lookPitch = 0; _flick = 0; _ruffle = 0; Time = 0;
             Array.Clear(_pose, 0, NCH);
             ModePose(m, new BirdAnimParams { Mode = m, FlapRate = 1, Speed = _smoothSpeed }, _pose);
-            if (_spec.FlyNeck != 0 && (m == BirdLocomotion.Glide || m == BirdLocomotion.Fly || m == BirdLocomotion.Dive)) { _pose[NP] -= _spec.FlyNeck; _pose[HP] += _spec.FlyNeck; }
+            _air = _spec.FlyNeck != 0 && (m == BirdLocomotion.Glide || m == BirdLocomotion.Fly || m == BirdLocomotion.Dive) ? 1f : 0f;
+            if (_air > 0 && !NeckBlends) { _pose[NP] -= _spec.FlyNeck; _pose[HP] += _spec.FlyNeck; }
             if (_spec.FlightNeck != 0) { float air = 1f - F.Clamp01(_pose[POST]); _pose[NP] -= _spec.FlightNeck * air; _pose[HP] += _spec.FlightNeck * air; }
             _pose[TP] += _spec.TailRaise * F.Clamp01(_pose[POST]);
             Apply();
@@ -664,6 +666,10 @@ namespace BirdGame.Content.Models
             return Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(axis), F.Acos(d));
         }
 
+        float _air;
+        /// <summary>The neck mesh has variants that bend it for flight (near models of some long-necked birds).</summary>
+        bool NeckBlends { get { return _neck >= 0 && _model.Parts[_neck].MeshVariants != null; } }
+
         void Apply()
         {
             var o = _pose;
@@ -681,10 +687,12 @@ namespace BirdGame.Content.Models
             {
                 Matrix4x4 nT = Matrix4x4.CreateRotationX(-(o[NP] + comp * s.NeckShare)) * Matrix4x4.CreateRotationY(o[NY]) * Matrix4x4.CreateTranslation(parts[_neck].Pivot) * bodyT;
                 PartTransforms[_neck] = nT;
+                Vector3 headPivot = parts[_head >= 0 ? _head : _neck].Pivot;
+                if (NeckBlends) { int nv = (int)Math.Round(F.Clamp01(_air) * (parts[_neck].MeshVariants.Length - 1)); PartVariant[_neck] = nv; headPivot = parts[_neck].PivotVariants[nv]; }
                 if (_head >= 0)
                 {
                     Matrix4x4 hT = Matrix4x4.CreateRotationZ(o[HR]) * Matrix4x4.CreateRotationX(-(o[HP] + comp * (1f - s.NeckShare))) * Matrix4x4.CreateRotationY(o[HY])
-                                   * Matrix4x4.CreateTranslation(parts[_head].Pivot + new Vector3(0, 0, o[HF])) * nT;
+                                   * Matrix4x4.CreateTranslation(headPivot + new Vector3(0, 0, o[HF])) * nT;
                     PartTransforms[_head] = hT;
                 }
             }

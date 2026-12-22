@@ -9,16 +9,17 @@ namespace BirdGame.Content.Models
     public static partial class SpeciesModels
     {
         /// <summary>
-        /// Greater flamingo (Phoenicopterus roseus), adult, about 1.25 m: small oval body on stilts, neck as long as the legs in a slim S, tiny head
+        /// Flamingo, about 1.25 m, in the saturated coral of the Caribbean flamingo (Phoenicopterus ruber): small oval body on stilts, neck as long as the legs in a slim S, tiny head
         /// that is mostly bill: a deep, trough-like lower mandible under a thin lid, both sharply bent down in the middle and black beyond the bend.
         /// Head units: 100 px of a side portrait turned 25 degrees nose down, eye at the origin.
         /// </summary>
-        public static BirdSpec GreaterFlamingo()
+        public static BirdSpec CaribbeanFlamingo()
         {
             var s = new BirdSpec { Id = "flamingo", Name = "Flamingo", Playable = true, FlapHz = 3f, GlideTendency = 0.45f, Gait = GaitStyle.Walk, StrideLength = 0.32f };
             s.BodyLen = 0.40f; s.BodyW = 0.095f; s.BodyTop = 0.10f; s.BodyBot = 0.105f; s.BodySuper = 2.05f; s.Posture = 14f * F.Deg;
             NeckPath(s, new Vector2(0.115f, -0.030f), new Vector2(0.385f, 0.010f), new Vector2(0.020f, 0.26f), new Vector2(0.150f, 0.375f));
             s.FlyNeck = 0.95f;
+            s.FlyNeckPath = new[] { new Vector3(0, 0.012f, 0.170f), new Vector3(0, 0.020f, 0.330f), new Vector3(0, 0.055f, 0.490f) };
             s.Iris = L(0xF0D44A);
             s.HalfSpan = 0.75f; s.ArmFrac = 0.48f; s.Chord = 0.21f; s.PrimaryLen = 0.29f; s.TipRound = 0.45f; s.Fingers = 0.25f; s.Secondaries = 14; s.Primaries = 10;
             s.ShoulderX = 0.62f; s.ShoulderY = 0.35f; s.ShoulderZ = 0.20f;
@@ -27,9 +28,9 @@ namespace BirdGame.Content.Models
             s.TuckY = 0.05f; s.TuckZ = 1.88f; s.TuckToes = 2.6f;
 
             var p = s.Palette;
-            p.Set("back", L(0xF7E3E1)).Set("belly", L(0xF8E9E6)).Set("breast", L(0xF8E4E1)).Set("head", L(0xF8EAE7)).Set("neck", L(0xF7E2DF)).Set("rump", L(0xF8E3E1)).Set("undertail", L(0xF7E0DE)).Set("tail", L(0xF6DEDC))
-             .Set("covert", L(0xF3C3C4)).Set("crimson", L(0xE8546C)).Set("tertial", L(0xF6D9D8)).Set("secondary", L(0x141113)).Set("primary", L(0x100E10)).Set("primary_covert", L(0xE8546C)).Set("underwing", L(0xE4566E))
-             .Set("beak", L(0xEC93A6)).Set("beak_lower", L(0xEC93A6)).Set("beak_tip", L(0x121013)).Set("cere", L(0xEFA5B2)).Set("legs", L(0xE77A90)).Set("thigh", L(0xF7E2E0)).Set("claw", L(0x4A3238));
+            p.Set("back", L(0xEE8F94)).Set("belly", L(0xF09FA4)).Set("breast", L(0xEE8B92)).Set("head", L(0xEF858A)).Set("neck", L(0xEB7A82)).Set("rump", L(0xEE8F94)).Set("undertail", L(0xF2ABAE)).Set("tail", L(0xF0969B))
+             .Set("covert", L(0xE86C78)).Set("crimson", L(0xDC4253)).Set("tertial", L(0xF09BA0)).Set("secondary", L(0x141113)).Set("primary", L(0x100E10)).Set("primary_covert", L(0xDC4253)).Set("underwing", L(0xD84A58))
+             .Set("beak", L(0xEC93A6)).Set("beak_lower", L(0xEC93A6)).Set("beak_tip", L(0x121013)).Set("cere", L(0xEFA5B2)).Set("legs", L(0xE2808A)).Set("thigh", L(0xEE9399)).Set("claw", L(0x4A3238));
             s.PrimarySlots = new[] { "back", "belly", "breast", "head", "neck", "rump", "undertail", "tail", "tertial", "covert", "thigh" };
             s.SecondarySlots = new[] { "crimson", "underwing", "primary_covert" };
             s.NeckColor = (pl, t, up, side, pos) => F.Mix(pl["breast"], F.Mix(pl["neck"], pl["head"], F.Smooth(0.6f, 1f, t)), F.Smooth(0f, 0.3f, t));
@@ -82,7 +83,7 @@ namespace BirdGame.Content.Models
                 IrisR = 0.155f, EyeballR = 0.30f, EyeForward = 16f, EyeDown = 0f, LidOpen = 1.10f, UpperLid = 1.02f, LidSlant = 0f, LowerLid = 1.05f,
                 LidColor = L(0xF0B9C2), LidEdgeColor = L(0xC98A93), LoreColorEye = L(0xF3D3D2), LoreColor = L(0xF0B4BE),
                 BareSkin = p => p.Z > 0.44f + 0.22f * (F.Hash((int)(p.Y * 40 + 900), (int)(p.Z * 40 + 900)) - 0.5f) + 0.85f * F.Smooth(-0.3f, -1.1f, p.Y) + 0.35f * F.Smooth(0.2f, 0.5f, p.Y),
-                BareColor = p => F.Mix(L(0xF6E7E3), L(0xF3C6CB), F.Smooth(0.75f, 1.45f, p.Z)),
+                BareColor = p => F.Mix(L(0xF7E8E2), L(0xF4CFC8), F.Smooth(0.75f, 1.45f, p.Z)),
                 CulmenZ = new ProfileCurve(false, 0, 1.36f, 0.09f, 1.80f, 0.26f, 2.62f, 0.36f, 3.07f, 0.48f, 3.49f, 0.66f, 3.94f, 0.81f, 4.25f, 0.92f, 4.36f, 1f, 4.30f),
                 CulmenY = new ProfileCurve(false, 0, 0.51f, 0.09f, 0.50f, 0.26f, 0.35f, 0.36f, 0.16f, 0.48f, -0.27f, 0.66f, -0.98f, 0.81f, -1.64f, 0.92f, -2.13f, 1f, -2.50f),
                 TomiumZ = new ProfileCurve(0, 1.36f, 0.09f, 1.72f, 0.26f, 2.38f, 0.36f, 2.82f, 0.48f, 3.24f, 0.66f, 3.68f, 0.81f, 3.98f, 0.92f, 4.14f, 1f, 4.24f),
@@ -94,6 +95,8 @@ namespace BirdGame.Content.Models
                 LowerWidth = new ProfileCurve(0, 0.50f, 0.2f, 0.45f, 0.4f, 0.40f, 0.55f, 0.36f, 0.7f, 0.30f, 0.85f, 0.21f, 1f, 0.05f),
                 BillColor = (u, d) => horn(u), LowerColor = (u, d) => horn(u * 0.98f),
                 Nostril = new Vector2(0.13f, 0.35f), NostrilLen = 0.20f, NostrilWid = 0.03f, NostrilSlant = 4f, LowerHingeZ = 0.8f,
+                // the coral fades to white only at the edge of the bare face
+                Plumage = (pl, p) => F.Mix(pl["head"], L(0xF7E4DD), 0.8f * F.Smooth(0.30f, 0.62f, p.Z - 0.85f * F.Smooth(-0.3f, -1.1f, p.Y))),
                 FeatherLen = p => F.Lerp(0.31f, 0.64f, F.Smooth(0.6f, -1.6f, p.Z)) * (1f - 0.3f * F.Exp(-(p.Y * p.Y + p.Z * p.Z) / 0.15f)),
                 FeatherAspect = p => 0.32f, FeatherLift = p => 0.05f,
                 Flow = p => new Vector3(0, -0.25f - 0.8f * F.Smooth(0.6f, -0.8f, p.Y) - 0.8f * F.Smooth(-0.8f, -1.8f, p.Z), -1f),

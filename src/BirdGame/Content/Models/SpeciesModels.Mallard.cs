@@ -59,6 +59,7 @@ namespace BirdGame.Content.Models
                 // grey flank feathers with fine wavy lines: every second row a shade darker at the tip
                 Mark = (ref CardStyle st, float t, float up, float rnd) => { if (t < 0.72f && t > 0.27f && up < 0.5f) { st.Base = F.Mul(st.Tip, 0.80f); st.Edge = F.Mul(st.Tip, 0.86f + 0.10f * rnd); st.Edge.W = 1; } },
             };
+            s.Body.MidSleek = 1f;
             Egg(s.Body, 0.084f, 0.076f, 0.088f, 0.57f, 0.72f);
             s.BodyW = 0.084f; s.BodyTop = 0.076f; s.BodyBot = 0.088f; s.HipX = 0.46f; HipAt(s, 0.004f, -0.054f, 0.098f);
             s.Finish = (m, pl, q) =>

@@ -178,6 +178,8 @@ namespace BirdGame.Content.Models
 
         /// <summary>Long necks: how far (radians) the neck is laid forward in the air, the head staying level. 0 = carried as on the ground.</summary>
         public float FlyNeck;
+        /// <summary>Neck curve in the air (NeckBend, NeckBend2, NeckEnd of the level body); the near models blend to it instead of using FlyNeck.</summary>
+        public Vector3[] FlyNeckPath;
         /// <summary>Species geometry the shared builder does not know (flippers, trains, plumes): called on the finished parts before the
         /// metrics are taken; the detail level is null for the distant model.</summary>
         public Action<BirdModelData, BirdPalette, BirdDetail> Finish;

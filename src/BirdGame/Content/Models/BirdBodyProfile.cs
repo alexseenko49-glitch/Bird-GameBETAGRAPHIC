@@ -43,6 +43,8 @@ namespace BirdGame.Content.Models
         public FeatherMark Mark, ThighMark;
         /// <summary>Tail feather length factor over -1 (right) .. 0 centre .. 1 (left); null = BirdSpec.TailShape.</summary>
         public Func<float, float> TailLength;
+        /// <summary>Middle distance model only: how sleek the few large cards lie, 0 = as the full model (loose plumage) .. 1 = flat and smaller (water birds).</summary>
+        public float MidSleek;
         /// <summary>Width of the flight feathers relative to a raptor's.</summary>
         public float FlightWidth = 1f;
         /// <summary>Wing: secondaries' angle to the body axis when folded (degrees, 90 = along it).</summary>

@@ -22,7 +22,7 @@ namespace BirdGame.Content.Models
             s.Iris = L(0xE08A2A);
             s.HalfSpan = 0.39f; s.ArmFrac = 0.46f; s.Chord = 0.17f; s.PrimaryLen = 0.18f; s.TipRound = 0.75f; s.Fingers = 0.5f; s.Secondaries = 14; s.Primaries = 10;
             s.ShoulderX = 0.66f; s.ShoulderY = 0.42f; s.ShoulderZ = 0.22f;
-            s.TailCount = 12; s.TailLen = 0.50f; s.TailW = 0.036f; s.TailSpread = 13f * F.Deg; s.TailDroop = -9f * F.Deg;
+            s.TailCount = 9; s.TailLen = 0.50f; s.TailW = 0.036f; s.TailSpread = 13f * F.Deg; s.TailDroop = -9f * F.Deg;
             s.Tibia = 0.094f; s.Tarsus = 0.072f; s.LegR = 0.0052f; s.ThighR = 0.034f; s.ToeLen = 0.056f; s.ClawLen = 0.010f; s.TalonThick = 0.9f;
             s.TuckY = 0.15f; s.TuckZ = 1.2f; s.TuckToes = 2.0f;
 
@@ -116,7 +116,7 @@ namespace BirdGame.Content.Models
                 BillWidth = new ProfileCurve(0, 0.47f, 0.25f, 0.34f, 0.5f, 0.25f, 0.75f, 0.17f, 0.92f, 0.09f, 1f, 0.015f), BillSquare = 1.95f, LowerWidth = new ProfileCurve(0, 0.40f, 0.3f, 0.30f, 0.7f, 0.18f, 1f, 0.03f), LowerHingeZ = 0.9f,
                 BillColor = (u, d) => F.Mix(L(0xC9C5B0), L(0xE8E4D2), F.Smooth(0f, 0.4f, u)), LowerColor = (u, d) => L(0xD6D2BE),
                 Nostril = new Vector2(0.16f, 0.62f), NostrilLen = 0.16f, NostrilWid = 0.04f, NostrilSlant = -20f,
-                FeatherLen = p => F.Lerp(0.28f, 0.72f, F.Smooth(1.2f, -1.4f, p.Z)), FeatherAspect = p => 0.32f, FeatherLift = p => 0.05f,
+                FeatherLen = p => F.Lerp(0.37f, 0.92f, F.Smooth(1.2f, -1.4f, p.Z)), FeatherAspect = p => 0.32f, FeatherLift = p => 0.05f,
                 Flow = p => new Vector3(0, -0.15f - 0.6f * F.Smooth(0.3f, -1.0f, p.Y) - 0.7f * F.Smooth(-0.8f, -1.9f, p.Z), -1f),
                 Plumage = (pl, p) => pl["head"],
                 Tufts = new[] { new BirdTuft { From = new Vector2(-1.25f, 40f), To = new Vector2(-1.55f, 62f), Count = 6, LenFrom = 0.9f, LenTo = 1.15f, Aspect = 0.24f, Taper = 0.35f, Dir = new Vector3(0.10f, 0.02f, -1f), Bend = new Vector3(0, 0.05f, 0), Spread = 0.08f, BaseSlot = "head", TipSlot = "head" } },

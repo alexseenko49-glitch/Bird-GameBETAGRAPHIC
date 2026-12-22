@@ -45,17 +45,18 @@ namespace BirdGame.Content.Models
             s.Body = new BirdBodyProfile
             {
                 Axis = new ProfileCurve(0, 0.004f, 0.5f, 0.0f, 1f, 0.004f), NeckRadius = new ProfileCurve(0, 0.060f, 0.2f, 0.048f, 0.4f, 0.036f, 0.65f, 0.031f, 0.9f, 0.029f, 1f, 0.025f), NeckOval = 1.10f,
-                BreastFeather = 0.034f, BellyFeather = 0.042f, BackFeather = 0.045f, TailCovert = 0.06f, FeatherAspect = 0.62f, Lift = 0.05f,
+                BreastFeather = 0.037f, BellyFeather = 0.045f, BackFeather = 0.045f, TailCovert = 0.06f, FeatherAspect = 0.62f, Lift = 0.05f,
                 HackleHead = 0.026f, HackleBase = 0.040f, HackleAspect = 0.36f, HackleLift = 0.05f, HackleEnd = 0.05f, EdgeLight = 0f, ThighFeather = 0.03f, FoldedSecondary = 76f, ClawCurve = 60f,
                 Mark = (ref CardStyle st, float t, float up, float rnd) => { if (up > 0.35f && t != 0.9f) { st.Edge = F.Mul(st.Tip, 0.18f); st.Edge.W = 1; } },
             };
+            s.Body.MidSleek = 1f;
             Egg(s.Body, 0.086f, 0.082f, 0.094f, 0.56f, 0.70f);
             s.BodyW = 0.086f; s.BodyTop = 0.082f; s.BodyBot = 0.094f; s.HipX = 0.44f; HipAt(s, -0.030f, -0.150f, 0.116f);
             s.Finish = (m, pl, q) =>
             {
                 if (q == null) return;
                 SkinEdge(m, 0.2f); NapeRows(m, pl, q, 0.8f, 0.28f);
-                Cloak(m, q, 0.80f, 0.34f, 0.165f, 0.070f, 0.036f, 0.9f, (t, v, u, r) => F.Mix(F.Mul(pl["back"], 0.85f + 0.3f * r), pl["margin"], F.Smooth(0.72f, 0.95f, u)));
+                Cloak(m, q, 0.80f, 0.34f, 0.165f, 0.074f, 0.042f, 0.9f, (t, v, u, r) => F.Mix(F.Mul(pl["back"], 0.85f + 0.3f * r), pl["margin"], F.Smooth(0.72f, 0.95f, u)));
             };
             DeriveFar(s);
             return s;
@@ -84,7 +85,7 @@ namespace BirdGame.Content.Models
                 BillWidth = new ProfileCurve(0, 0.49f, 0.15f, 0.37f, 0.4f, 0.27f, 0.62f, 0.22f, 0.76f, 0.215f, 0.88f, 0.15f, 1f, 0.02f), BillSquare = 2.4f,
                 LowerWidth = new ProfileCurve(0, 0.48f, 0.25f, 0.33f, 0.6f, 0.22f, 0.9f, 0.16f, 1f, 0.03f), LowerHingeZ = 0.1f,
                 BillColor = (u, d) => F.Mix(F.Mix(L(0xC9BB9C), L(0x8D8068), F.Smooth(0.45f, 0.85f, d)), L(0x3E382F), F.Smooth(0.66f, 0.84f, u)), LowerColor = (u, d) => F.Mix(L(0xE3D9C2), L(0xA99A7E), F.Smooth(0.5f, 1f, u)), NostrilLen = 0f,
-                FeatherLen = p => F.Lerp(0.35f, 0.95f, F.Smooth(1.0f, -2.0f, p.Z)) * (1f - 0.3f * F.Exp(-(p.Y * p.Y + p.Z * p.Z) / 0.25f)), FeatherAspect = p => 0.28f, FeatherLift = p => 0.05f + 0.08f * F.Smooth(-1.4f, -2.6f, p.Z),
+                FeatherLen = p => F.Lerp(0.46f, 1.22f, F.Smooth(1.0f, -2.0f, p.Z)) * (1f - 0.3f * F.Exp(-(p.Y * p.Y + p.Z * p.Z) / 0.25f)), FeatherAspect = p => 0.28f, FeatherLift = p => 0.05f + 0.08f * F.Smooth(-1.4f, -2.6f, p.Z),
                 Flow = p => new Vector3(0, -0.15f - 0.5f * F.Smooth(0.3f, -0.9f, p.Y) - 0.5f * F.Smooth(-1.6f, -3f, p.Z), -1f),
                 Plumage = (pl, p) =>
                 {

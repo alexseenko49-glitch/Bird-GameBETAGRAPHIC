@@ -50,7 +50,20 @@ namespace BirdGame.Content.Models
             Vector3 nb = s.NeckBase, ne = s.NeckBase + s.NeckEnd;
             var neckMesh = BuildNeck(s, pal, q, seed, out surfTris, out surfVerts);
             int neckIdx = model.Parts.Count;
-            model.Parts.Add(new BirdPart { Name = "neck", Parent = 0, Pivot = nb, Mesh = neckMesh, SurfaceTris = surfTris, SurfaceVerts = surfVerts });
+            var neckPart = new BirdPart { Name = "neck", Parent = 0, Pivot = nb, Mesh = neckMesh, SurfaceTris = surfTris, SurfaceVerts = surfVerts };
+            model.Parts.Add(neckPart);
+            if (s.FlyNeckPath != null && s.NeckBend2.HasValue)
+            {
+                // neck variants: 0 standing .. last in flight; PivotVariants = where the head sits
+                const int steps = 5; Vector3 a = s.NeckBend, b = s.NeckBend2.Value, c = s.NeckEnd; int st, sv;
+                neckPart.MeshVariants = new MeshData[steps]; neckPart.PivotVariants = new Vector3[steps]; neckPart.MeshVariants[0] = neckMesh; neckPart.PivotVariants[0] = c;
+                for (int i = 1; i < steps; i++)
+                {
+                    float f = (float)i / (steps - 1); s.NeckBend = Vector3.Lerp(a, s.FlyNeckPath[0], f); s.NeckBend2 = Vector3.Lerp(b, s.FlyNeckPath[1], f); s.NeckEnd = Vector3.Lerp(c, s.FlyNeckPath[2], f);
+                    neckPart.MeshVariants[i] = BuildNeck(s, pal, q, seed, out st, out sv); neckPart.PivotVariants[i] = s.NeckEnd;
+                }
+                s.NeckBend = a; s.NeckBend2 = b; s.NeckEnd = c;
+            }
 
             // ---------------- head and bill ----------------
             var hd = BirdHeadBuilder.Build(s, pal, q);
@@ -139,10 +152,10 @@ namespace BirdGame.Content.Models
                 float tone = 0.88f + 0.24f * F.Hash(seed, (int)(p.X * 9000), (int)(p.Z * 9000));
                 st.Base = F.Mul(c, 0.85f * tone); st.Tip = F.Mul(c, tone); st.Edge = PaleEdge(st.Tip, bp.EdgeLight * (0.5f + rnd)); st.Edge.W = 1;
                 if (bp.Mark != null) bp.Mark(ref st, u, up, rnd);
-                if (q.BodyCards > 2.5f) st.Band = false; // middle distance
+                if (q.BodyCards > 2.5f) { st.Band = false; st.Lift *= 1f - 0.85f * bp.MidSleek; st.Roll *= 1f - bp.MidSleek; st.Twist *= 1f - 0.5f * bp.MidSleek; } // middle distance
                 return true;
             };
-            FeatherCards.Scatter(m, (u, v) => body.Eval(u, v), 0.975f, 0.19f, 0.12f, 0.996f, style, q.BodyCards, 0.40f, 0.60f, q.ContourSegs, seed);
+            FeatherCards.Scatter(m, (u, v) => body.Eval(u, v), 0.975f, 0.19f, 0.12f, 0.996f, style, q.BodyCards * (q.BodyCards > 2.5f ? 1f - 0.2f * bp.MidSleek : 1f), 0.40f, 0.60f, q.BodyCards > 2.5f && bp.MidSleek > 0 ? 2 : q.ContourSegs, seed);
         }
 
         /// <summary>Plumage cape between head and shoulders, neck-local; u 0 under the head feathers .. 1 on the shoulders, v 0 back .. 0.5 throat.</summary>
@@ -217,6 +230,7 @@ namespace BirdGame.Content.Models
                 st.Base = F.Mul(c, 0.72f); st.Tip = c;
                 if (bp.Mark != null) bp.Mark(ref st, cowl ? 0.8f : 0.9f, F.Cos(v * F.TwoPi), rnd);
                 st.Band &= q.BodyCards < 2.5f;
+                if (q.BodyCards > 2.5f) { st.Lift *= 1f - 0.85f * bp.MidSleek; st.Roll *= 1f - bp.MidSleek; }
                 return true;
             };
             FeatherCards.Scatter(m, P, 0.0f, (1f - bp.HackleEnd) / (1f + inside), 0f, 0.98f, style, q.FaceCards, 0.27f, 0.5f, q.HackleSegs, seed + 3);

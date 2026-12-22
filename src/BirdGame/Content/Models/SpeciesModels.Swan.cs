@@ -42,6 +42,7 @@ namespace BirdGame.Content.Models
                 BreastFeather = 0.060f, BellyFeather = 0.072f, BackFeather = 0.075f, TailCovert = 0.12f, FeatherAspect = 0.70f, Lift = 0.06f,
                 HackleHead = 0.036f, HackleBase = 0.062f, HackleAspect = 0.52f, HackleLift = 0.06f, HackleEnd = 0.04f, EdgeLight = 0.08f, UpperTailCovert = "back", UnderTailCovert = "belly", ThighFeather = 0.055f, FoldedSecondary = 70f, ClawCurve = 25f,
             };
+            s.Body.MidSleek = 1f;
             Egg(s.Body, 0.172f, 0.158f, 0.178f, 0.56f, 0.72f);
             s.BodyW = 0.172f; s.BodyTop = 0.158f; s.BodyBot = 0.178f; s.HipX = 0.46f; HipAt(s, -0.005f, -0.105f, 0.245f);
             s.Finish = (m, pl, q) => { NapeRows(m, pl, q, 0.8f, 0.24f); BodyRows(m, pl, q, 0.99f, 0.95f, 0.045f, 0.6f, null, 92); if (q == null) return; SkinEdge(m, 0.34f); };

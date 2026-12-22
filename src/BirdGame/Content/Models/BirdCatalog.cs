@@ -18,7 +18,7 @@ namespace BirdGame.Content.Models
             { "grey_heron", SpeciesModels.GreyHeron }, { "mute_swan", SpeciesModels.MuteSwan }, { "puffin", SpeciesModels.AtlanticPuffin },
             { "peafowl", SpeciesModels.IndianPeacock }, { "mallard", SpeciesModels.MallardDrake }, { "cormorant", SpeciesModels.GreatCormorant }, { "pheasant", SpeciesModels.PheasantCock },
             // 0.3
-            { "bullfinch", SpeciesModels.EurasianBullfinch }, { "kiwi", SpeciesModels.NorthIslandKiwi }, { "flamingo", SpeciesModels.GreaterFlamingo }, { "phoenix", SpeciesModels.Phoenix },
+            { "bullfinch", SpeciesModels.EurasianBullfinch }, { "kiwi", SpeciesModels.NorthIslandKiwi }, { "flamingo", SpeciesModels.CaribbeanFlamingo }, { "phoenix", SpeciesModels.Phoenix },
         };
 
         public static bool Exists(string id) { return id != null && Factories.ContainsKey(id); }
