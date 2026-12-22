@@ -40,7 +40,7 @@ namespace BirdGame.World
             cover.Add(new CoverLayer { Prefabs = kit.Set(herbs), Spacing = 1.9f, Distance = 30f, Align = .4f, ScaleMin = .75f, ScaleMax = 1.3f, Density = (x, z) => mix(x, z, .12f + .6f * S(-.05f, .4f, patch(x, z, 6f)), .02f, open(x, z)) });
             cover.Add(new CoverLayer { Prefabs = kit.Set(flowers), Spacing = 1.7f, Distance = 28f, Align = .6f, Density = (x, z) => mix(x, z, .45f * S(.2f, .5f, patch(x, z, 11f)) * (1f - shade(x, z)), .16f * S(.15f, .5f, patch(x, z, 17f)), open(x, z)) });
             // understorey: young spruces and hazel between the trunks (visual only, like the bushes of the world data nothing collides)
-            cover.Add(new CoverLayer { Prefabs = kit.Set("spruce_young_a", "bush_a"), Spacing = 5.2f, Distance = 170f, Thin = false, Align = 0f, ScaleMin = .3f, ScaleMax = .85f, Density = (x, z) => mix(x, z, .10f + .7f * S(-.05f, .4f, patch(x, z, 31f)), .015f, open(x, z)) });
+            cover.Add(new CoverLayer { Prefabs = kit.Set("spruce_young_a", "bush_a"), Spacing = 4.4f, Distance = 230f, Thin = false, Align = 0f, ScaleMin = .3f, ScaleMax = .85f, Density = (x, z) => mix(x, z, .22f + .7f * S(-.1f, .4f, patch(x, z, 31f)), .015f, open(x, z)) });
             cover.Add(new CoverLayer { Prefabs = kit.Set(stones), Spacing = 2.4f, Distance = 38f, KeepClear = false, Thin = false, ScaleMin = .35f, ScaleMax = 1.3f, Density = (x, z) => { int li; float q = LakeQ(x, z, out li); return q < .95f ? 0f : q < 1.25f ? .55f : mix(x, z, .16f, .10f, open(x, z)); } });
             cover.Add(new CoverLayer { Prefabs = kit.Set(sticks), Spacing = 2.6f, Distance = 32f, KeepClear = false, ScaleMin = .6f, ScaleMax = 1.2f, Density = (x, z) => mix(x, z, .42f * S(.25f, .6f, shade(x, z)), .01f, open(x, z)) });
         }

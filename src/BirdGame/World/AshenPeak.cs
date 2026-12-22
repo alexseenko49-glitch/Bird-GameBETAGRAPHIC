@@ -49,7 +49,7 @@ namespace BirdGame.World
             float t = Shapes.C01(1f - r / Reach), h = Top * (0.42f * t * t * t + 0.40f * t * t + 0.18f * t), g = _nC.Ridged(a * 5.2f + 11f, r / 260f, 3) * 0.7f + 0.3f * _nC.Ridged(a * 11f, r / 120f + 4f, 2);
             h -= (7f + 6f * t) * g * S(CraterR + 6f, 110f, r) * S(Reach, 230f, r);
             // rim breached where the streams leave
-            float breach = S(0.42f, 0.10f, Math.Abs(Wrap(a - FlowA(0, 50f)))) * 30f + S(0.30f, 0.08f, Math.Abs(Wrap(a - FlowA(1, 50f)))) * 16f, rim = Top * 0.755f + 5f * _nA.Sample((float)Math.Cos(a) * 2f, (float)Math.Sin(a) * 2f) - breach + 7f * (_nC.Ridged((float)Math.Cos(a) * 1.6f + r / 90f, (float)Math.Sin(a) * 1.6f, 3) - 0.5f);
+            float breach = S(0.30f, 0.06f, Math.Abs(Wrap(a - FlowA(0, 50f)))) * 17f + S(0.22f, 0.05f, Math.Abs(Wrap(a - FlowA(1, 50f)))) * 11f, rim = Top * 0.755f + 5f * _nA.Sample((float)Math.Cos(a) * 2f, (float)Math.Sin(a) * 2f) - breach + 19f * (_nC.Ridged((float)Math.Cos(a) * 1.5f + r / 90f, (float)Math.Sin(a) * 1.5f, 4) - 0.55f) - 9f * S(0.1f, 0.5f, _nA.Sample((float)Math.Cos(a) * 1.2f + 6f, (float)Math.Sin(a) * 1.2f));
             if (r < CraterR + 14f)
             {
                 float inner = Shapes.Lerp(Top * 0.755f - 44f, rim, Shapes.Terrace((r - 22f) / 20f, 2, 0.3f, 0.25f));
@@ -107,7 +107,7 @@ namespace BirdGame.World
         void AddLava()
         {
             _lakeY = Top * 0.755f - 44f + 3.2f; float ly = _lakeY;
-            Func<float, Material> lava = sp => new Material { Kind = MaterialKind.Lava, FlowSpeed = sp, Emissive = Vector3.One, CastShadows = false };
+            Func<float, Material> lava = sp => new Material { Kind = MaterialKind.Lava, FlowSpeed = sp, Emissive = new Vector3(2.1f, 1.9f, 1.8f), CastShadows = false };
             Landmarks.Add(new Landmark { Mat = lava(0.10f), Build = () =>
             {
                 var m = new MeshData(); int c = m.AddVertex(new Vector3(Px, ly, Pz), Vector3.UnitY, Vector2.Zero, Vector4.One); const int n = 40;
@@ -158,10 +158,33 @@ namespace BirdGame.World
                 for (int f = 0; f < 2; f++) for (float r = 60f; r < FlowEnd(f); r += 26f) { float a = FlowA(f, r), x = Px + (float)Math.Cos(a) * r, z = Pz + (float)Math.Sin(a) * r; quad(new Vector3(x, GetHeight(x, z) + 0.8f, z), 9f, 8f); }
                 return m;
             } });
+            // smoke over the crater: soft puffs that drift with the wind; steam at the end of the flows
+            for (int f = 0; f < (Smoke ? 3 : 0); f++)
+            {
+                int v = f; Landmarks.Add(new Landmark { Mat = new Material { Kind = MaterialKind.Lit, Roughness = 1f, Opacity = 0.99f, CastShadows = false, DoubleSided = true }, Build = () => Plume(v) });
+            }
             // basalt arches: over the lower stream and in the west, both flight gates
             float ar = 250f, aa = FlowA(0, ar); Vector2 at = new Vector2((float)Math.Cos(aa), (float)Math.Sin(aa)), ac = new Vector2(Px, Pz) + at * ar, an = new Vector2(-at.Y, at.X);
             AddArch(ac.X - an.X * 24f, ac.Y - an.Y * 24f, ac.X + an.X * 25f, ac.Y + an.Y * 25f, 17f, 8f, 3f, "rock/basalt", Seed, 1.7f);
             AddArch(-300, -70, -262, -112, 22f, 9f, -5f, "rock/basalt", Seed + 4, 2.1f);
+        }
+
+        /// <summary>Needs vertex alpha on transparent Lit materials (lit.frag); off until the shader has it.</summary>
+        static readonly bool Smoke = false;
+        MeshData Plume(int v)
+        {
+            var m = new MeshData(); float e = v == 0 ? 0f : FlowEnd(v - 1) - 12f, a0 = v == 0 ? 0f : FlowA(v - 1, e); Vector3 b = v == 0 ? new Vector3(Px, _lakeY + 12f, Pz) : new Vector3(Px + (float)Math.Cos(a0) * e, FlowY(0, 0, e, a0) + 1f, Pz + (float)Math.Sin(a0) * e); int n = v == 0 ? 46 : 14; float len = v == 0 ? 250f : 34f, r0 = v == 0 ? 13f : 4f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = (i + Shapes.H(i, v)) / n, r = r0 * (0.8f + 3.2f * t) * (0.8f + 0.5f * Shapes.H(i, v + 5)); Vector3 c = b + new Vector3(len * 0.75f * t * t, len * (0.95f * t - 0.32f * t * t), len * 0.25f * t * t) + new Vector3(Shapes.H(i, v + 7) - 0.5f, Shapes.H(i, v + 8) - 0.5f, Shapes.H(i, v + 9) - 0.5f) * r * 0.9f; float al = (v == 0 ? 0.34f : 0.16f) * (1f - t) * S(0f, 0.08f, t), g = v == 0 ? 0.20f + 0.30f * t : 0.62f;
+                // three crossed discs, opaque in the middle, clear at the rim
+                for (int k = 0; k < 3; k++)
+                {
+                    Vector3 u = k == 1 ? Vector3.UnitZ : Vector3.UnitX, w = k == 2 ? Vector3.UnitZ : Vector3.UnitY; int c0 = m.AddVertex(c, Vector3.UnitY, Vector2.Zero, new Vector4(g, g * 0.97f, g * 0.94f, al));
+                    for (int j = 0; j <= 12; j++) { float q = j * 0.5235988f; m.AddVertex(c + (u * (float)Math.Cos(q) + w * (float)Math.Sin(q)) * r, Vector3.UnitY, Vector2.Zero, new Vector4(g, g * 0.97f, g * 0.94f, 0f)); if (j > 0) m.AddTriangle(c0, c0 + j, c0 + j + 1); }
+                }
+            }
+            return m;
         }
 
         /// <summary>Green pockets that the lava spared.</summary>

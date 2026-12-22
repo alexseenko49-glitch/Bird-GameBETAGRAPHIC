@@ -172,8 +172,11 @@ def impostors(s, tex, builds, out, name, cell=256):
             C[y:y + cell - 4, x:x + cell - 4] = c; A[y:y + cell - 4, x:x + cell - 4] = al; N[y:y + cell - 4, x:x + cell - 4] = nn
             u0, u1, v0, v1 = x / (cell * 4), (x + cell - 4) / (cell * 4), y / (cell * n), (y + cell - 4) / (cell * n)
             if k < 3: q = np.array([(x0, 0, 0), (-x0, 0, 0), (-x0, H, 0), (x0, H, 0)]) @ Rm; nz = np.array([0, 0, 1.]) @ Rm
-            else: yc = g['y0'] + (H - g['y0']) * (.25 if s.kind == 'spruce' else .35); q = np.array([(x0, yc, -x0), (-x0, yc, -x0), (-x0, yc, x0), (x0, yc, x0)]) * np.array([1, 1, -1]); nz = np.array([0, 1., 0]); q = q * np.array([1, 1, -1])
-            ms.append(M(q, np.tile(nz, (4, 1)), [(u0, v1), (u1, v1), (u1, v0), (u0, v0)] if k < 3 else [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], None, [(0, 1, 2), (0, 2, 3)] if k < 3 else [(0, 2, 1), (0, 3, 2)]))
+            if k < 3: ms.append(M(q, np.tile(nz, (4, 1)), [(u0, v1), (u1, v1), (u1, v0), (u0, v0)], None, [(0, 1, 2), (0, 2, 3)])); continue
+            # view from above on a shallow dome: a flat card would show as a line across the crown when seen from the side
+            top = H * (.86 if s.kind == 'spruce' else .90); low = g['y0'] + (H - g['y0']) * (.12 if s.kind == 'spruce' else .30); dp, dn, du = [np.array([0, top, 0])], [np.array([0, 1., 0])], [((u0 + u1) / 2, (v0 + v1) / 2)]
+            for j in range(6): a = j * np.pi / 3; e = np.array([np.cos(a), 0, np.sin(a)]); rr = R * (.42 if s.kind == 'spruce' else .72); dp.append(e * rr + (0, low, 0)); dn.append(norm(e + (0, .8, 0))); du.append(((u0 + u1) / 2 + e[0] * rr / W * (u1 - u0), (v0 + v1) / 2 + e[2] * rr / W * (v1 - v0)))
+            ms.append(M(dp, dn, du, None, [(0, 1 + (j + 1) % 6, 1 + j) for j in range(6)]))
         meshes.append(merge(ms))
     A = np.clip(A * 1.5, 0, 1); save(out + '/tex/imp_%s_albedo.png' % name, np.dstack([C, A])); save(out + '/tex/imp_%s_normal.jpg' % name, N, 88); return meshes
 
@@ -188,6 +191,7 @@ SPECS = {
     'pine': Spec(kind='pine', h=17, cb=.55, cr=3.0, r=.21, bark='pine', twig='pine', shape=pine_shape, wob=.15, flare=.6, n1=21, n2=7, card=.85, dens=.7, pitch=(1.45, .75), up=.55, stubs=9, wind=.14, upper=(1.25, .92, .68), tags=['tree', 'conifer', 'temperate']),
     'oak': Spec(h=13.5, cb=.24, cr=5.0, r=.36, bark='oak', twig='oak', wob=.45, flare=1.0, n1=19, n2=9, card=.74, dens=.85, pitch=(1.3, .35), up=.45, leader=.86, wind=.2, tags=['tree', 'broadleaf', 'temperate'], tile=1.4),
     'beech': Spec(tint=(.78, .77, .73), h=16, cb=.30, cr=4.2, r=.28, bark='beech', twig='beech', wob=.25, flare=1.1, n1=18, n2=8, card=.72, dens=.75, pitch=(1.15, .3), up=.45, leader=.88, wind=.2, parallax=0, tags=['tree', 'broadleaf', 'temperate']),
+    'beech_forest': Spec(tint=(.78, .77, .73), h=19, cb=.42, cr=5.8, r=.33, bark='beech', twig='beech', wob=.3, flare=1.2, n1=20, n2=10, card=.9, dens=.66, pitch=(1.2, .35), up=.4, leader=.88, wind=.18, parallax=0, tags=['tree', 'broadleaf', 'temperate', 'tall'], variants=2),
     'birch': Spec(h=14.5, cb=.32, cr=2.7, r=.13, bark='birch', twig='birch', wob=.25, flare=.5, n1=24, n2=8, card=.74, dens=.8, pitch=(.85, .25), up=.25, droop=.42, leader=.93, shape=birch_shape, wind=.35, parallax=0, branch_tint=(.42, .36, .32), tags=['tree', 'broadleaf', 'temperate']),
     'bush': Spec(h=1.9, cb=.05, cr=1.15, r=.028, bark='beech', twig='beech', wob=.5, flare=.2, lobes=3, n1=15, n2=4, card=.60, dens=.75, pitch=(1.15, .35), up=.6, leader=.8, wind=.7, parallax=0, tags=['bush', 'temperate'], dist=(10, 26, 60), hvar=.12),
     'berry': Spec(h=1.5, cb=.05, cr=1.0, r=.024, bark='beech', twig='berry', wob=.5, flare=.2, lobes=3, n1=14, n2=4, card=.58, dens=.75, pitch=(1.2, .35), up=.5, leader=.8, wind=.7, parallax=0, tags=['bush', 'berry', 'temperate'], dist=(12, 28, 60), variants=2),

@@ -15,7 +15,8 @@ no `layout(binding)`, no GL 4.x calls, ASCII-only shaders. Also runs on Mesa llv
    that comes through the canopy instead: forest interiors are interiors. All 24 directions are rendered at once after a jump.
 4. **Opaque pass**: GGX + Lambert, ambient = sky x visibility + canopy light + one bounce from the ground (colour = mean of the terrain layers
    nearby). On Super / Extreme it also writes motion vectors (camera, wind, moving parts) and albedo.
-5. Sky and clouds, then a colour + depth copy, **water / heat haze / translucent** (back to front), particles.
+5. Sky; **clouds** (`CloudDome.cs`, Medium and up by day): cumulus and cirrus ray-marched into one hemispherical picture (768-1536 px), one of 48 strips per
+   frame, averaged with the previous picture and moved with the wind in between; also seen in water. Then a colour + depth copy, **water / heat haze / translucent** (back to front), particles.
 6. Super / Extreme: **screen-space light** (`ssgi.frag`, half size: occlusion 0-2 m and one bounce of what is visible), **sun-lit air** (`air.frag`,
    half size: the view ray marched through the shadow cascades), both applied in `resolve.frag`; then **temporal anti-aliasing** (`taa.frag`,
    16 sub-pixel offsets, variance clipping, no sharpening). It replaces MSAA; the alpha test of leaves and feathers is spread over frames.
@@ -23,6 +24,12 @@ no `layout(binding)`, no GL 4.x calls, ASCII-only shaders. Also runs on Mesa llv
    FXAA / MSAA on Medium to Ultra. No vignette, grain, chromatic aberration or sharpening.
 
 If a temporal target or shader is not supported, Super and Extreme run like Ultra.
+
+**Air:** `Lighting.FogDensity` 0.0025 = clear day (about 37 km visibility), extinction grows with its square (0.005 = 9 km). The default ground mist
+(`FogHeightDensity` 0.0012) exists only in the morning; what a map adds on top of 0.0012 stays all day.
+
+**Cost** (llvmpipe, CPU time per frame, Forest Valley start with the 0.3 content, 1280x720, against the renderer before the world stage): Low 0.8x,
+Medium 1.0x, High 1.05x. Software renderers get uncompressed textures: decoding BC blocks in software doubles the frame time, hardware does it for free.
 
 ## Materials
 

@@ -988,8 +988,7 @@ namespace BirdGame.Scenes
             var p = _player.Position;
             var world = BirdVisual.World(p, _player.Yaw, _player.BodyPitch, _player.Bank);
             bool ghost = (_species.Ability == AbilityKind.ShadowFlight || _species.Ability == AbilityKind.SilentSwoop) && _player.Ability.IsActive;
-            bool blink = _combat.Invulnerable && !_combat.Dodging && _combat.IFrames > 0.3f && ((int)(_time * 12) & 1) == 0;
-            _playerVisual.Draw(r, world, _playerAnim, ghost || blink);
+            _playerVisual.Draw(r, world, _playerAnim, ghost); // spawn protection no longer blinks: with temporal anti-aliasing it looked like a see-through bird
         }
 
         BirdModelCache _lodCache;

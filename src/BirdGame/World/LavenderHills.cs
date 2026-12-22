@@ -49,29 +49,34 @@ namespace BirdGame.World
             int j = (int)Math.Floor(wz / D); float sh = 60f * Shapes.H(j, 77), fx = (wx + sh) / W; int i = (int)Math.Floor(fx);
             float u = fx - i, v = wz / D - j, cut = 0.32f + 0.36f * Shapes.H(i * 3 + 1, j * 5); bool split = Shapes.H(i + 9, j - 4) < 0.5f; int k = split && u > cut ? 1 : 0; id = i * 4001 + j * 31 + k * 7; float r = Shapes.H(id, 5);
             kind = r < 0.56f ? 0 : r < 0.76f ? 1 : 2; edge = Math.Min(Math.Min(u, 1 - u) * W, Math.Min(v, 1 - v) * D); if (split) edge = Math.Min(edge, Math.Abs(u - cut) * W);
+            if (ShowField(x, z)) { kind = 0; id = 77; edge = Math.Min(62f - Math.Abs(x - 160f), 17f - Math.Abs(z - 30f)); }
             row = z;   // all rows run west-east, so plants, soil texture and far view agree
         }
+        /// <summary>The field in front of the spawn, below the mill: always in flower.</summary>
+        static bool ShowField(float x, float z) { return Math.Abs(x - 160f) < 62f && Math.Abs(z - 30f) < 17f; }
+        static bool Harvested(int id) { return id != 77 && Shapes.H(id, 31) < 0.10f; }
+        const float RowGap = 1.9f;
         float Edge(float x, float z) { int k, id; float r, e; Field(x, z, out k, out r, out e, out id); return e; }
         float Wild(float x, float z) { return Math.Max(Math.Max(S(318f, 340f, z - 24f * Sin(x / 121f)), S(-430f, -455f, z + 20f * Sin(x / 90f))), Math.Max(S(0.32f, 0.38f, _nTree.Fbm(x / 130f + 3f, z / 130f, 2)), S(34f, 28f, Shapes.Dist(x, z, Farm.X, Farm.Y)))); }
         /// <summary>1 on a lavender row (rows) or in a lavender field, else 0.</summary>
         float Lav(float x, float z, bool rows)
         {
             int k, id; float r, e; Field(x, z, out k, out r, out e, out id);
-            if (k != 0 || e < 3.2f || LaneD(x, z) < 5.5f || Shapes.Dist(x, z, Mill.X, Mill.Y) < 16f || Shapes.Dist(x, z, Home.X, Home.Y) < 62f || Wild(x, z) > 0.5f || Wet(x, z, 4f)) return 0f;
-            if (!rows) return 1f; float f = r / 1.9f; f -= (float)Math.Floor(f); return Math.Abs(f - 0.5f) < 0.21f ? 1f : 0f;
+            if (k != 0 || e < 3.2f || LaneD(x, z) < 5.5f || Shapes.Dist(x, z, Mill.X, Mill.Y) < 16f || Shapes.Dist(x, z, Home.X, Home.Y) < 62f || Shapes.Dist(x, z, PlayerSpawn.X, PlayerSpawn.Z) < 5f || (k != 0 || id != 77) && Wild(x, z) > 0.5f || Wet(x, z, 4f)) return 0f;
+            if (!rows) return 1f; if (Harvested(id)) return 0f; float f = r / RowGap; f -= (float)Math.Floor(f); return Math.Abs(f - 0.5f) < 0.17f ? 1f : 0f;
         }
 
         public override Region GetRegion(float x, float z) { return Wild(x, z) > 0.5f ? Region.Plains : Region.Lavender; }
-        protected override string[] Layers { get { return new[] { "kit:meadow", "kit:lavender", "rock:limestone", "dirt_path", "dry_grass", "savanna_soil" }; } }
-        protected override void TuneTerrain(Material m) { m.LayerUVScale[1] = 1f / 7.6f; m.LayerUVScale[0] = 0.30f; }
+        protected override string[] Layers { get { return new[] { "kit:meadow", "gravel", "rock:limestone", "dirt_path", "dry_grass", "savanna_soil" }; } }
+        protected override void TuneTerrain(Material m) { m.LayerUVScale[0] = 0.30f; }
         protected override Vector4 Splat(float x, float z, float h, Vector3 n) { return new Vector4(1, 0, 0, 0); }
         protected override Vector2 SplatExtra(float x, float z, float h, Vector3 n, ref Vector4 w)
         {
             int k, id; float r, e; Field(x, z, out k, out r, out e, out id);
             float patch = _nB.Fbm(x / 12f, z / 12f, 2), rock = S(0.80f, 0.64f, n.Y + 0.05f * patch), lane = S(3.4f, 2.0f, LaneD(x, z) + 0.6f * patch), lav = Lav(x, z, false); int li; float q = LakeQ(x, z, out li); lane = Math.Max(lane, 0.8f * S(1.25f, 1.02f, q));
-            float rest = 1 - rock, l = rest * lane; rest -= l; float lv = rest * lav * 0.92f, so = rest * lav * 0.08f; rest -= lv + so;
+            float rest = 1 - rock, l = rest * lane; rest -= l; float lv = rest * lav * 0.50f, so = 0f, pale = rest * lav * 0.42f; rest -= lv + pale;
             float dry = rest * (k == 1 && Wild(x, z) < 0.5f ? 0.85f : 0.28f + 0.5f * S(-0.1f, 0.5f, _nG.Fbm(x / 41f, z / 41f, 2))); rest -= dry;
-            w = new Vector4(rest, lv, rock, l); return new Vector2(dry, so);
+            w = new Vector4(rest, lv, rock, l + pale); return new Vector2(dry, so);
         }
 
         protected override void Populate()
@@ -81,7 +86,7 @@ namespace BirdGame.World
             for (float x = -HalfX - 20; x < HalfX + 20; x += 9.5f) foreach (var sd in new[] { -1f, 1f })
             {
                 uint h = Hash((int)(x * 10), (int)sd, 91); if (U(h, 1) < 0.22f || _nG.Sample(x / 120f, 4f) < -0.25f) continue;
-                float px = x + 1.6f * (U(h, 2) - 0.5f), pz = LaneZ(px) + sd * (6.2f + 0.8f * U(h, 3)); if (Wet(px, pz, 3f) || Shapes.Dist(px, pz, Home.X, Home.Y) < 80f) continue;
+                float px = x + 1.6f * (U(h, 2) - 0.5f), pz = LaneZ(px) + sd * (6.2f + 0.8f * U(h, 3)); if (Math.Abs(px - Mill.X) < 13f || Wet(px, pz, 3f) || Shapes.Dist(px, pz, Home.X, Home.Y) < 80f) continue;
                 MarkOcc(px, pz, 2f); Place(PT.GiantPine, px, pz, U(h, 4) * 6.28f, 0.72f + 0.5f * U(h, 5), 0.15f, h);
             }
             // dry stone walls along the borders of the fields, with gates and fallen stretches
@@ -129,6 +134,42 @@ namespace BirdGame.World
             ExtraPerches.Add(new Perch { Position = f + new Vector3(-7, 5.2f, 0), Yaw = 1.5f, High = true });
         }
 
+        /// <summary>First view: lavender rows with the mill on its hill behind them.</summary>
+        protected override void ChooseSpawn() { PlayerSpawn = new Vector3(158f, GetHeight(158f, 11.5f), 11.5f); }
+
+        // ---- lavender hedges: one long cushion per row, silver-green below and violet on top; the plants of the ground cover stand on them near the camera
+        readonly List<Mesh> _rows = new List<Mesh>(); Material _rowMat;
+        MeshData Rows(float x0, float z0, float size)
+        {
+            var m = new MeshData(); const float st = 2.4f; int nx = (int)(size / st); int r0 = (int)Math.Ceiling(z0 / RowGap - 0.5f), r1 = (int)Math.Ceiling((z0 + size) / RowGap - 0.5f);
+            float[] off = { -0.64f, -0.46f, 0f, 0.46f, 0.64f }, up = { -0.06f, 0.30f, 0.47f, 0.30f, -0.06f };
+            for (int r = r0; r < r1; r++)
+            {
+                float zc = (r + 0.5f) * RowGap; int prev = -1;
+                for (int i = 0; i <= nx; i++)
+                {
+                    float x = x0 + i * size / nx; if (Lav(x, zc, false) <= 0f) { prev = -1; continue; }
+                    int k, id; float a, e; Field(x, zc, out k, out a, out e, out id); bool cut = Harvested(id); float h1 = Shapes.H(r, (int)(x * 5f)), tone = 0.80f + 0.4f * Shapes.H(r, id), tall = (cut ? 0.55f : 0.86f + 0.34f * h1) * (h1 < 0.02f ? 0.3f : 1f), wide = 0.86f + 0.26f * Shapes.H((int)(x * 5f), r + 9), greener = cut ? 1f : C01(0.10f + 0.50f * _nB.Fbm(x / 19f, zc / 9f, 2) + 0.35f * (Shapes.H(id, 41) - 0.5f)); int first = m.VertexCount;
+                    Vector3 low = new Vector3(0.17f, 0.19f, 0.12f), side = new Vector3(0.42f, 0.48f, 0.30f), top = Vector3.Lerp(new Vector3(0.50f, 0.38f, 0.78f), cut ? new Vector3(0.50f, 0.52f, 0.34f) : new Vector3(0.40f, 0.42f, 0.36f), greener);
+                    for (int j = 0; j < 5; j++)
+                    {
+                        float z = zc + off[j] * wide + 0.10f * (h1 - 0.5f); Vector3 c = (j == 2 ? top : j == 1 || j == 3 ? Vector3.Lerp(side, top, 0.38f) : low) * tone;
+                        m.AddVertex(new Vector3(x, GetHeight(x, z) + up[j] * tall, z), Vector3.Normalize(new Vector3(0.5f * (Shapes.H(r + 3, (int)(x * 5f)) - 0.5f), j == 2 ? 1f : 0.55f, off[j] * 1.5f)), new Vector2(x, zc + off[j] * 1.5f) * 0.55f, new Vector4(c, 1));
+                    }
+                    if (prev >= 0) for (int j = 0; j < 4; j++) { m.AddTriangle(prev + j, prev + j + 1, first + j + 1); m.AddTriangle(prev + j, first + j + 1, first + j); }
+                    prev = first;
+                }
+            }
+            return m;
+        }
+        public override void LoadGraphics(BirdEngine.Core.Engine engine)
+        {
+            if (_rowMat != null) return; base.LoadGraphics(engine); Func<string, bool, Texture2D> tex = (n, srgb) => engine.Assets.OptionalTexture("nature/models/ground/lavender_" + n + ".jpg", true, false);
+            _rowMat = new Material { Kind = MaterialKind.Lit, Albedo = tex("albedo", true), Normal = tex("normal", false), Orm = tex("orm", false), Roughness = 0.9f, CastShadows = false };
+            const float size = 96f; for (float z = -HalfZ - 60; z < HalfZ + 60; z += size) for (float x = -HalfX - 60; x < HalfX + 60; x += size) { var d = Rows(x, z, size); if (d.VertexCount > 0) _rows.Add(new Mesh(engine.GL, d)); }
+        }
+        public override void Dispose() { foreach (var m in _rows) m.Dispose(); _rows.Clear(); base.Dispose(); }
+
         Prefab _sails; float _millBase;
         protected override void SetupKit(NatureKit kit, List<CoverLayer> cover)
         {
@@ -138,7 +179,7 @@ namespace BirdGame.World
             Func<float, float, float, float> patch = (x, z, s) => _nB.Sample(x / s + s, z / s);
             Func<float, float, float> grass = (x, z) => LaneD(x, z) < 3f || GetNormal(x, z).Y < 0.78f || Shapes.Dist(x, z, Mill.X, Mill.Y) < 5f || Wet(x, z, 0.5f) || Lav(x, z, false) > 0 ? 0f : 1f;
             Func<float, float, bool> stub = (x, z) => { int k, id; float r, e; Field(x, z, out k, out r, out e, out id); return k == 1; };
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "lavender_a", "lavender_b" }), Spacing = 0.62f, Distance = 105f, ScaleMin = .95f, ScaleMax = 1.3f, Align = .5f, Density = (x, z) => Lav(x, z, true) });
+            cover.Add(new CoverLayer { Prefabs = Tinted(Any(kit, new[] { "lavender_a", "lavender_b" }), new Vector4(1.04f, 1.12f, 0.92f, 1)), Spacing = 0.50f, Distance = 75f, ScaleMin = .95f, ScaleMax = 1.4f, Align = .5f, Density = (x, z) => Lav(x, z, true) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_green_short_a", "grass_green_short_b" }), Spacing = 1.0f, Distance = 48f, Density = (x, z) => grass(x, z) * (stub(x, z) ? .25f : C01(.85f + .4f * patch(x, z, 8f))) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_golden_short_a", "grass_golden_short_b" }), Spacing = 1.0f, Distance = 48f, Density = (x, z) => grass(x, z) * (stub(x, z) ? .85f : C01(.2f + .5f * patch(x, z, 11f))) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_golden_tall_a", "grass_golden_tall_b" }), Spacing = 1.5f, Distance = 60f, Density = (x, z) => grass(x, z) * (stub(x, z) ? .75f : C01(.15f + .7f * patch(x, z, 13f))) });
@@ -148,7 +189,8 @@ namespace BirdGame.World
 
         public override void Render(SceneRenderer r, Camera camera, float time)
         {
-            base.Render(r, camera, time); if (_sails == null || r == null || camera == null) return;
+            base.Render(r, camera, time); if (r != null && camera != null) foreach (var row in _rows) r.Draw(row, _rowMat, Matrix4x4.Identity);
+            if (_sails == null || r == null || camera == null) return;
             var m = Matrix4x4.CreateRotationZ(time * 0.55f) * Matrix4x4.CreateTranslation(0, 9.6f, 3.05f) * Matrix4x4.CreateScale(MillScale) * Matrix4x4.CreateRotationY(MillYaw) * Matrix4x4.CreateTranslation(Mill.X, _millBase, Mill.Y);
             float d = Vector3.Distance(camera.Position, new Vector3(Mill.X, _millBase, Mill.Y)); if (d > camera.Far) return;
             foreach (var p in _sails.Lods[Math.Min(_sails.Lods.Length - 1, d < 60f ? 0 : d < 150f ? 1 : 2)].Parts) r.Draw(p.Mesh, p.Material, m);

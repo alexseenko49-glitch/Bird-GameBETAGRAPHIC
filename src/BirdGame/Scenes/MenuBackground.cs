@@ -6,14 +6,15 @@ using BirdEngine.Core;
 using BirdEngine.Graphics;
 using BirdEngine.MathUtil;
 using BirdGame.Common;
+using BirdGame.Content.Environment;
 using BirdGame.Content.Models;
 using BirdGame.World;
 
 namespace BirdGame.Scenes
 {
     /// <summary>
-    /// Animated 3D background of the main menu: the Forest Valley seen from a forest lake shore at golden hour,
-    /// with wind in trees and grass, a slow camera drift, a few birds flying loops in the distance and drifting leaves.
+    /// Animated 3D background of the main menu: a forest lake of the Forest Valley in the early morning, low over the shore: reeds and a
+    /// boulder with a resting eagle in the foreground, mist on the water, birds crossing the lake, a slow camera drift.
     /// Uses the real ForestValley map. While the map is still a flat stub (no geometry, height 0 everywhere) a small
     /// self-contained valley (terrain, lake, pines, broadleaf trees, grass, rocks) is generated instead, so the menu
     /// always has a proper backdrop. Owned by the Graphics agent.
@@ -41,6 +42,12 @@ namespace BirdGame.Scenes
         readonly List<FlyingBird> _birds = new List<FlyingBird>();
         readonly List<BirdModelInstance> _birdInstances = new List<BirdModelInstance>();
         Material _birdMat;
+        // foreground dressing from the nature kit
+        NatureKit _kit;
+        struct Prop { public Prefab P; public Matrix4x4[] M; }
+        readonly List<Prop> _props = new List<Prop>();
+        BirdAnimator _perchedAnim; BirdModelInstance _perched; Matrix4x4 _perchedWorld;
+        float _water;
 
         /// <summary>Alternative vantage points (0 = default) for screenshots: --set menu_cam=1.</summary>
         public int Vantage;
@@ -56,7 +63,8 @@ namespace BirdGame.Scenes
             ChooseVantage();
             SetupLighting();
             CreateBirds();
-            Camera.FovDegrees = 62f;
+            if (_fallback == null) { try { DressForeground(); } catch (Exception ex) { Log.Error("Menu foreground failed", ex); } }
+            Camera.FovDegrees = 52f;
             Camera.Near = 0.2f;
         }
 
@@ -91,52 +99,112 @@ namespace BirdGame.Scenes
                 if (!l.Frozen && (!found || l.Center.X < lake.Center.X)) { lake = l; found = true; }
             Vector3 center = found ? lake.Center : _world.PlayerSpawn;
             float radius = found ? lake.Radius : 20f;
-            // look from the forest edge towards the map centre (+X): lake in the foreground, valley and snowy hills behind
-            Vector3 dir = Vector3.Normalize(new Vector3(1f, 0f, 0.35f));
-            if (Vantage == 1) dir = Vector3.Normalize(new Vector3(0.6f, 0f, -0.8f));
-            if (Vantage == 2) dir = Vector3.Normalize(new Vector3(-0.3f, 0f, 1f));
-            _camBase = center - dir * (radius + 14f);
-            _camBase.Y = Math.Max(_world.GetGroundHeight(_camBase.X, _camBase.Z), found ? lake.WaterHeight : 0f) + 3.4f;
-            _lookBase = center + dir * 260f;
-            _lookBase.Y = _camBase.Y + 6f;
+            _water = found ? lake.WaterHeight : 0f;
+            // a spot on the shore with open water in front and no trunk or bush near the lens; the menu column covers the left third,
+            // so the view aims to put the far shore and the light on the right
+            float best = float.MaxValue; Vector3 dir = Vector3.UnitX;
+            for (int k = 0; k < 48; k++)
+            {
+                float a = k * MathX.TwoPi / 48f;
+                var d = new Vector3((float)Math.Cos(a), 0, (float)Math.Sin(a));
+                float shore = radius * 0.7f;
+                while (shore < radius * 1.6f && _world.GetHeight(center.X - d.X * shore, center.Z - d.Z * shore) < _water + 0.25f) shore += 0.5f;
+                var cam = center - d * (shore + 2.5f);
+                float score = Math.Abs(_world.GetHeight(cam.X, cam.Z) - _water - 0.6f) * 2f + (k - 1 == Vantage ? -100f : 0f);
+                foreach (var p in _world.Perches) if (p.High && Vector2.Distance(new Vector2(p.Position.X, p.Position.Z), new Vector2(cam.X, cam.Z)) < 7f) score += 6f;
+                var probe = cam; probe.Y = _world.GetHeight(cam.X, cam.Z) + 0.5f;
+                if (_world.ResolveCollision(ref probe, 3.5f)) score += 8f;
+                for (int f = 0; f < 3; f++)   // no trunk between the lens and the water
+                    for (int s = -1; s <= 1; s++)
+                    {
+                        var q = cam + d * (3f + f * 4f) + new Vector3(-d.Z, 0, d.X) * (s * (2f + f * 2f)); q.Y = Math.Max(_world.GetHeight(q.X, q.Z), _water) + 0.6f;
+                        if (_world.ResolveCollision(ref q, 1.9f)) score += 10f;
+                    }
+                score += 2f * Math.Abs(d.Z - 0.35f); // roughly towards the valley
+                if (score < best) { best = score; dir = d; _camBase = cam; }
+            }
+            _camBase.Y = Math.Max(_world.GetGroundHeight(_camBase.X, _camBase.Z), _water) + 1.55f;
+            _lookBase = _camBase + dir * 100f;
+            _lookBase.Y = _camBase.Y + 7.5f;
         }
+
+        void DressForeground()
+        {
+            if (!NatureKit.Available(_engine)) return;
+            _kit = new NatureKit(_engine);
+            _kit.Preload(new[] { "reeds_a", "reeds_b", "boulder_b", "stone_a", "grass_green_tall_a" });
+            Vector3 view = Vector3.Normalize(new Vector3(_lookBase.X - _camBase.X, 0, _lookBase.Z - _camBase.Z)), right = new Vector3(-view.Z, 0, view.X);
+            _world.ClearZones.Add(new Vector3(_camBase.X + view.X * 7f, 10f, _camBase.Z + view.Z * 7f)); // no bushes in front of the lens
+            var rng = new Rng(5);
+            Func<float, float, float, Vector3> at = (f, s, sink) => { var p = _camBase + view * f + right * s; p.Y = _world.GetHeight(p.X, p.Z) - sink; return p; };
+            // reeds in loose stands on both sides, open in the middle
+            foreach (var name in new[] { "reeds_a", "reeds_b" })
+            {
+                var m = new List<Matrix4x4>();
+                for (int i = 0; i < 10; i++)
+                {
+                    bool r = i % 3 != 0;
+                    var p = at(rng.Range(4.2f, 11f), r ? rng.Range(4.2f, 9f) : rng.Range(-7.5f, -3f), 0.05f);
+                    if (_water - p.Y > 0.9f) continue;
+                    m.Add(Matrix4x4.CreateScale(rng.Range(0.65f, 1.05f)) * Matrix4x4.CreateRotationY(rng.Range(0f, 6.28f)) * Matrix4x4.CreateTranslation(p));
+                }
+                AddProp(name, m);
+            }
+            var g = new List<Matrix4x4>();
+            for (int i = 0; i < 22; i++) { var p = at(rng.Range(1.2f, 4.5f), rng.Range(-5f, 5f), 0f); if (p.Y > _water + 0.12f) g.Add(Matrix4x4.CreateScale(rng.Range(0.6f, 1.0f)) * Matrix4x4.CreateRotationY(rng.Range(0f, 6.28f)) * Matrix4x4.CreateTranslation(p)); }
+            AddProp("grass_green_tall_a", g);
+            // boulder at the water's edge with a resting eagle, right of the middle
+            var bp = at(6.6f, 1.7f, 0.1f); bp.Y = Math.Max(bp.Y, _water - 0.55f);
+            var boulder = _kit.Get("boulder_b");
+            float bs = 0.62f, yaw = (float)Math.Atan2(view.X, view.Z);
+            var bm = Matrix4x4.CreateScale(bs) * Matrix4x4.CreateRotationY(yaw + 0.6f) * Matrix4x4.CreateTranslation(bp);
+            AddProp("boulder_b", new List<Matrix4x4> { bm });
+            var st = new List<Matrix4x4>();
+            for (int i = 0; i < 9; i++) st.Add(Matrix4x4.CreateScale(rng.Range(0.5f, 1.6f)) * Matrix4x4.CreateRotationY(rng.Range(0f, 6.28f)) * Matrix4x4.CreateTranslation(at(rng.Range(2.5f, 6f), rng.Range(-2.5f, 3.5f), 0.02f)));
+            AddProp("stone_a", st);
+            if (boulder != null && boulder.Perches.Count > 0 && _birds.Count > 0)
+            {
+                _perched = _birds[0].Inst; _perchedAnim = new BirdAnimator(BirdModels.Build("eagle"));
+                _perchedWorld = Matrix4x4.CreateRotationY(yaw + 2.0f) * Matrix4x4.CreateTranslation(Vector3.Transform(boulder.Perches[0], bm) - new Vector3(0, 0.02f, 0));
+            }
+        }
+
+        void AddProp(string name, List<Matrix4x4> m) { var p = _kit.Get(name); if (p != null && m.Count > 0) _props.Add(new Prop { P = p, M = m.ToArray() }); }
 
         void SetupLighting()
         {
             var L = Lighting;
-            L.SetTimeOfDay(0.295f);
-            // golden-hour sun low and to the front-right of the view so leaves glow and the lake catches the light
+            L.SetTimeOfDay(0.315f);
+            // morning sun in front, right of the frame: leaves and reeds glow, the water carries the light, the menu column stays calm
             Vector3 view = _lookBase - _camBase; view.Y = 0;
             view = MathX.SafeNormalize(view, Vector3.UnitZ);
             Vector3 right = new Vector3(-view.Z, 0, view.X);
-            Vector3 sunH = Vector3.Normalize(view * 0.62f + right * 0.78f);
-            L.SunDirection = Vector3.Normalize(sunH * 0.96f + new Vector3(0, 0.27f, 0));
-            L.SunColor = new Vector3(1.0f, 0.8f, 0.58f);
-            L.SunIntensity = 3.4f;
-            L.SkyZenith = new Vector3(0.22f, 0.42f, 0.76f);
-            L.SkyHorizon = new Vector3(0.88f, 0.8f, 0.72f);
-            L.AmbientSky = new Vector3(0.42f, 0.46f, 0.56f);
-            L.AmbientGround = new Vector3(0.2f, 0.17f, 0.12f);
-            L.FogColor = new Vector3(0.78f, 0.75f, 0.7f);
-            L.FogDensity = 0.0009f;
-            L.FogHeightDensity = 0.0014f;
-            L.FogHeightFalloff = 0.05f;
-            L.FogBaseHeight = 0f;
-            L.CloudCoverage = 0.42f;
-            L.WindStrength = 0.9f;
-            L.Exposure = 1.05f;
+            Vector3 sunH = Vector3.Normalize(view * 0.38f + right * 0.92f);
+            L.SunDirection = Vector3.Normalize(sunH * 0.90f + new Vector3(0, 0.40f, 0));
+            L.SunColor = new Vector3(1.0f, 0.87f, 0.70f);
+            L.SunIntensity = 3.8f;
+            L.AmbientSky = new Vector3(0.58f, 0.64f, 0.72f);
+            L.AmbientGround = new Vector3(0.24f, 0.23f, 0.16f);
+            L.FogColor = new Vector3(0.84f, 0.84f, 0.80f);
+            L.FogDensity = 0.0010f;
+            // thin mist lying on the lake
+            L.FogHeightDensity = 0.0075f;
+            L.FogHeightFalloff = 0.22f;
+            L.FogBaseHeight = _water;
+            L.CloudCoverage = 0.30f;
+            L.WindStrength = 0.7f;
+            L.Exposure = 1.18f;
             L.BloomStrength = 0.06f;
-            L.GradeGain = new Vector3(1.03f, 1.0f, 0.95f);
-            L.GradeLift = new Vector3(0.01f, 0.012f, 0.025f);
-            L.Saturation = 1.08f;
-            L.Vignette = 0.3f;
+            L.GradeGain = new Vector3(1.03f, 1.0f, 0.96f);
+            L.Saturation = 1.05f;
+            L.Vignette = 0.2f;
         }
 
         void CreateBirds()
         {
             var a = _engine.Assets;
             _birdMat = new Material { Kind = MaterialKind.Bird, Roughness = 0.7f };
-            string[] species = { "eagle", "eagle", "pigeon", "raven", "pigeon" };
+            string[] species = { "eagle", "falcon", "pigeon", "pigeon", "pigeon", "raven" };
             var models = new Dictionary<string, BirdModelData>();
             var insts = new Dictionary<string, BirdModelInstance>();
             Vector3 view = Vector3.Normalize(new Vector3(_lookBase.X - _camBase.X, 0, _lookBase.Z - _camBase.Z));
@@ -154,18 +222,18 @@ namespace BirdGame.Scenes
                 }
                 catch (Exception ex) { Log.Error("Menu bird model failed: " + sp, ex); continue; }
                 bool eagle = sp == "eagle";
-                float dist = eagle ? 70f + i * 25f : 45f + i * 12f;
+                float dist = eagle ? 30f : 26f + i * 7f;
                 var b = new FlyingBird
                 {
                     Inst = inst,
                     Anim = new BirdAnimator(model),
-                    Center = _camBase + view * dist + right * rng.Range(-25f, 25f),
-                    RadiusX = eagle ? rng.Range(28f, 40f) : rng.Range(18f, 30f),
-                    RadiusZ = eagle ? rng.Range(16f, 24f) : rng.Range(10f, 16f),
-                    Height = (eagle ? rng.Range(26f, 38f) : rng.Range(9f, 16f)),
+                    Center = _camBase + view * dist + right * (eagle ? 9f : rng.Range(-4f, 20f)),
+                    RadiusX = eagle ? 17f : rng.Range(14f, 24f),
+                    RadiusZ = eagle ? 11f : rng.Range(8f, 14f),
+                    Height = eagle ? 6.5f : rng.Range(4f, 13f),
                     Speed = eagle ? 9f : 13f,
                     Phase = rng.Range(0, 6.28f),
-                    Scale = eagle ? 1.6f : 1.5f,
+                    Scale = 1.0f,
                     Glide = eagle,
                     Bob = rng.Range(0, 6.28f),
                 };
@@ -177,6 +245,7 @@ namespace BirdGame.Scenes
         public void Update(float dt)
         {
             _time += dt;
+            if (_perchedAnim != null) try { _perchedAnim.Update(dt, new BirdAnimParams { Mode = BirdLocomotion.Idle, FlapRate = 1f }); } catch (Exception) { }
             foreach (var b in _birds)
             {
                 float circumference = (float)(Math.PI * (b.RadiusX + b.RadiusZ));
@@ -200,7 +269,7 @@ namespace BirdGame.Scenes
             float t = time;
             Vector3 view = Vector3.Normalize(_lookBase - _camBase);
             Vector3 right = Vector3.Normalize(new Vector3(-view.Z, 0, view.X));
-            Camera.Position = _camBase + right * (float)Math.Sin(t * 0.05) * 2.2f + new Vector3(0, (float)Math.Sin(t * 0.083) * 0.35f, 0) + view * (float)Math.Sin(t * 0.037) * 1.5f;
+            Camera.Position = _camBase + right * (float)Math.Sin(t * 0.05) * 0.45f + new Vector3(0, (float)Math.Sin(t * 0.083) * 0.10f, 0) + view * (float)Math.Sin(t * 0.037) * 0.4f;
             Camera.Target = _lookBase + right * (float)Math.Sin(t * 0.041 + 1.0) * 6f + new Vector3(0, (float)Math.Sin(t * 0.06) * 1.5f, 0);
             Camera.Up = Vector3.UnitY;
 
@@ -224,6 +293,9 @@ namespace BirdGame.Scenes
                     }
                 }
             }
+            foreach (var p in _props)
+                foreach (var part in p.P.Lods[0].Parts) r.DrawInstanced(part.Mesh, part.Material, p.M, p.M.Length);
+            if (_perched != null) try { _perched.Draw(r, _birdMat, _perchedWorld, _perchedAnim); } catch (Exception) { }
             DrawBirds(r, time);
             r.Particles.SetAmbient(AmbientEffect.FallingLeaves, 0.55f, Camera.Position + view * 10f + new Vector3(0, 2f, 0));
             r.End();
@@ -248,6 +320,7 @@ namespace BirdGame.Scenes
         {
             foreach (var i in _birdInstances) i.Dispose();
             if (_fallback != null) _fallback.Dispose();
+            if (_kit != null) _kit.Dispose();
             _world.Dispose();
         }
 

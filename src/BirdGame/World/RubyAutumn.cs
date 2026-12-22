@@ -104,6 +104,9 @@ namespace BirdGame.World
             Scatter(PT.Pine, 8f, 12, 2.4f, 0.8f, 1.2f, 0.12f, 0.70f, (x, z) => Wood(x, z) * (0.05f + 0.6f * S(75f, 125f, GetHeight(x, z)) + 0.30f * S(0.05f, 0.4f, _nA.Sample(x / 62f + 9f, z / 62f))), 130f);
             Scatter(PT.Oak, 6.6f, 1, 2.2f, 0.75f, 1.25f, 0.12f, 0.76f, (x, z) => { float hh = GetHeight(x, z); return Wood(x, z) * (1f - S(110f, 150f, hh)) * (0.70f - 0.45f * S(0.0f, 0.35f, _nG.Sample(x / 85f, z / 85f))); }, 130f);    // maples
             Scatter(PT.Birch, 6.6f, 11, 2.2f, 0.8f, 1.2f, 0.10f, 0.76f, (x, z) => Wood(x, z) * 0.62f * S(-0.1f, 0.4f, _nG.Sample(x / 85f, z / 85f)) + 0.03f * S(0.1f, 0.5f, 1 - Wood(x, z)), 130f);
+            // the ring of mountains: sparser real trees over the canopy texture
+            Func<float, float, float> ring = (x, z) => Math.Max(Math.Abs(x) - HalfX, Math.Abs(z) - HalfZ) < 128f ? 0f : 0.8f * S(-0.35f, -0.1f, _nTree.Fbm(x / 160f, z / 160f, 2));
+            Scatter(PT.Oak, 9f, 31, 3f, 0.95f, 1.5f, 0.12f, 0.6f, (x, z) => ring(x, z) * 0.75f, 197f); Scatter(PT.Pine, 10f, 32, 3f, 0.9f, 1.4f, 0.12f, 0.55f, (x, z) => ring(x, z) * 0.55f, 197f); Scatter(PT.Birch, 13f, 33, 3f, 0.9f, 1.4f, 0.12f, 0.6f, (x, z) => ring(x, z) * 0.6f, 197f);
             Scatter(PT.Dead, 48f, 13, 2.5f, 0.7f, 1.1f, 0.1f, 0.8f, (x, z) => 0.3f * Wood(x, z));
             Scatter(PT.SnowRock, 22f, 21, 7f, 0.5f, 1.3f, 1.6f, 0.04f, (x, z) => 0.85f * CliffFoot(x, z), 160f); Scatter(PT.Boulder, 34f, 2, 3.5f, 0.7f, 1.4f, 0.2f, 0.5f, (x, z) => 0.10f + 0.5f * S(0.88f, 0.7f, GetNormal(x, z).Y));
             Scatter(PT.MossyRock, 12f, 3, 1.2f, 0.6f, 1.5f, 0.15f, 0.55f, (x, z) => 0.08f + 0.25f * S(8f, 1f, ShoreD(x, z)) + 0.2f * S(5f, 0f, StreamDist(x, z)));

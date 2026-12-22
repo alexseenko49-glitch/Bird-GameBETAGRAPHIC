@@ -36,6 +36,16 @@ void layerTap(int i, vec2 uv, vec2 dx, vec2 dy, bool stochastic, out vec4 a, out
     b = mix(textureGrad(uTerrainB, vec3(uv + oa, float(i)), dx, dy), textureGrad(uTerrainB, vec3(uv + ob, float(i)), dx, dy), t);
 }
 
+// Colour and height only, always without repetition (far scales).
+vec4 farTap(int i, vec2 uv, vec2 dx, vec2 dy)
+{
+    float k = valueNoise(uv * 0.8 + float(i) * 5.3) * 8.0, f = fract(k), id = floor(k);
+    vec2 oa = sin(vec2(3.0, 7.0) * id) * 7.3, ob = sin(vec2(3.0, 7.0) * (id + 1.0)) * 7.3;
+    if (f < 0.2) return textureGrad(uTerrainA, vec3(uv + oa, float(i)), dx, dy);
+    if (f > 0.8) return textureGrad(uTerrainA, vec3(uv + ob, float(i)), dx, dy);
+    return mix(textureGrad(uTerrainA, vec3(uv + oa, float(i)), dx, dy), textureGrad(uTerrainA, vec3(uv + ob, float(i)), dx, dy), smoothstep(0.2, 0.8, f));
+}
+
 // Height only (relief march).
 float layerHeight(int i, vec2 uv, vec2 dx, vec2 dy, bool stochastic)
 {
@@ -111,7 +121,7 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
     vec2 sp = alongX ? vec2(P.z, -P.y) : vec2(P.x, -P.y);
     vec2 sdx = alongX ? vec2(Px.z, -Px.y) : vec2(Px.x, -Px.y), sdy = alongX ? vec2(Py.z, -Py.y) : vec2(Py.x, -Py.y);
 
-    float farT = smoothstep(25.0, 140.0, dist) * (uDetail >= 1 ? 1.0 : 0.0);
+    float farT = smoothstep(25.0, 170.0, dist) * (uDetail >= 1 ? 1.0 : 0.0);
     vec4 A[6]; vec4 B[6];
     float hw[6];
     float best = 0.0, wTop = w[top] / sum;
@@ -132,14 +142,15 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
         if (farT > 0.05)
         {
             // far away a second, larger scale keeps structure where the fine texture has averaged out
-            vec4 f = textureGrad(uTerrainA, vec3((side > 0.5 ? sp : p) * s * 0.17 + 0.31, float(i)), dpx * s * 0.17, dpy * s * 0.17);
-            a.rgb = mix(a.rgb, f.rgb, farT * 0.6);
+            vec4 f = farTap(i, (side > 0.5 ? sp : p) * s * 0.17 + 0.31, (side > 0.5 ? sdx : dpx) * s * 0.17, (side > 0.5 ? sdy : dpy) * s * 0.17);
+            a.rgb = mix(a.rgb, f.rgb, farT);
+            a.a = mix(a.a, f.a, farT);
             // mountains: neither scale may show its repeat there; a third one, turned, over the mean colour of the others
-            float vf = smoothstep(150.0, 450.0, dist);
+            float vf = smoothstep(110.0, 300.0, dist);
             if (vf > 0.0)
             {
                 vec2 q = mat2(0.829, 0.559, -0.559, 0.829) * (side > 0.5 ? sp : p) * s * 0.029;
-                vec3 g = textureGrad(uTerrainA, vec3(q, float(i)), dpx * s * 0.029, dpy * s * 0.029).rgb;
+                vec3 g = farTap(i, q, (side > 0.5 ? sdx : dpx) * s * 0.029, (side > 0.5 ? sdy : dpy) * s * 0.029).rgb;
                 vec2 mq = side > 0.5 ? sp : p;
                 a.rgb = mix(a.rgb, g * (0.80 + 0.25 * valueNoise(mq * 0.017) + 0.15 * valueNoise(mq * 0.005 + 5.0)), vf);
             }
@@ -169,7 +180,7 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
     t.ao = nrm.w;
 
     vec2 n2 = (nrm.xy * 2.0 - 1.0) * vec2(1.0, -1.0);     // image up = -v
-    n2 *= 1.0 - smoothstep(30.0, 180.0, dist) * 0.6 - smoothstep(180.0, 600.0, dist) * 0.4;
+    n2 *= 1.0 - smoothstep(30.0, 180.0, dist) * 0.8 - smoothstep(140.0, 260.0, dist) * 0.2;
     vec3 off = vec3(n2.x, 0.0, n2.y);
     vec3 offS = alongX ? vec3(0.0, -n2.y, n2.x) : vec3(n2.x, -n2.y, 0.0);
     t.N = normalize(Ng + mix(off - Ng * dot(off, Ng), offS - Ng * dot(offS, Ng), side));

@@ -77,7 +77,7 @@ namespace BirdGame.Gameplay
     /// </summary>
     public sealed class MapRules
     {
-        public float StartTime = 0.3f;
+        public float StartTime = 0.35f;
         public string[] Music = { "music/forest_valley_1", "music/forest_valley_2", "music/forest_valley_3" };
         /// <summary>Species id -> number of birds.</summary>
         public Dictionary<string, int> Birds;

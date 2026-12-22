@@ -21,6 +21,6 @@ vec3 toneMap(vec3 c)
     // medium contrast, natural saturation (the bare transform is a flat log-like base)
     c = pow(max(c, vec3(0.0)), vec3(1.62));
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    c = l + (c - l) * 1.0;
+    c = l + (c - l) * 0.93;
     return clamp(fromAgx * c, 0.0, 1.0);
 }

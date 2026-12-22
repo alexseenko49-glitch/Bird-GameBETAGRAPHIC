@@ -32,6 +32,7 @@ namespace BirdGame.World
         Cell[] _cells;
         Prefab[] _prefabOfKey;                            // key = type * 8 + variant
         PT[] _typeOfKey;
+        int[] _bufKey;                                    // key whose buffers are used: types sharing a prefab share one draw call
         Matrix4x4[][] _buf;                               // [key * 4 + lod]
         int[] _cnt;
         Matrix4x4[] _nestMats;
@@ -147,6 +148,8 @@ namespace BirdGame.World
                 if (arr == null && !_env.Sets.TryGetValue(SetName(t), out arr)) continue;
                 for (int v = 0; v < 8; v++) { _prefabOfKey[t * 8 + v] = arr[v % arr.Length]; _typeOfKey[t * 8 + v] = (PT)t; }
             }
+            _bufKey = new int[keys];
+            for (int k = 0; k < keys; k++) { _bufKey[k] = k; for (int j = 0; j < k && _prefabOfKey[k] != null; j++) if (ReferenceEquals(_prefabOfKey[j], _prefabOfKey[k])) { _bufKey[k] = j; break; } }
             int pcx = (int)Math.Ceiling((GX1 - GX0) / PropCell), pcz = (int)Math.Ceiling((GZ1 - GZ0) / PropCell);
             var lists = new Dictionary<long, List<int>>();
             for (int i = 0; i < _inst.Count; i++)
@@ -497,7 +500,7 @@ namespace BirdGame.World
                             for (int k = 0; k < ld.Length && k < nl; k++) { float L = ld[k] * (kitGroup ? kitLod : q * lodScale); if (d2 < L * L) { lod = k; break; } }
                             if (lod < 0) { if (IsTree(t) || t == PT.Boulder || t == PT.BigLog) lod = nl - 1; else continue; }
                         }
-                        int bi = g.Key * 4 + lod;
+                        int bi = _bufKey[g.Key] * 4 + lod;
                         var b = _buf[bi];
                         if (b == null) { b = new Matrix4x4[256]; _buf[bi] = b; }
                         if (_cnt[bi] == b.Length) { Array.Resize(ref b, b.Length * 2); _buf[bi] = b; }
