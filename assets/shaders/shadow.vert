@@ -1,5 +1,5 @@
 #version 330 core
-// BIRD ENGINE - shadow map caster pass (depth only). Variants: INSTANCED, ALPHA_TEST.
+// BIRD ENGINE - shadow map caster pass (depth only). Variants: INSTANCED, ALPHA_TEST, BIRD.
 layout(location = 0) in vec3 aPosition;
 layout(location = 2) in vec2 aUV;
 layout(location = 3) in vec4 aColor;
@@ -15,6 +15,7 @@ uniform float uTime;
 #include "wind.glsl"
 out vec2 vUV;
 out float vAlpha;
+flat out float vSurface;
 void main()
 {
 #ifdef INSTANCED
@@ -26,5 +27,6 @@ void main()
     world.xyz = applyWind(aPosition, world.xyz, uTime);
     vUV = aUV;
     vAlpha = aColor.a;
+    vSurface = aColor.a;
     gl_Position = uLightViewProj * world;
 }

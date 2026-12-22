@@ -21,6 +21,8 @@ namespace BirdEngine.Graphics
         public static long FrameStamp;
         public int IndexCount { get; private set; }
         public int VertexCount { get; private set; }
+        /// <summary>Mean vertex colour (terrain: mean splat weights).</summary>
+        public Vector4 AverageColor { get; private set; }
         /// <summary>Local-space bounding sphere (for frustum culling).</summary>
         public Vector3 BoundsCenter { get; private set; }
         public float BoundsRadius { get; private set; }
@@ -49,6 +51,9 @@ namespace BirdEngine.Graphics
             IndexCount = idx.Length;
             VertexCount = data.VertexCount;
             Vector3 mn, mx; data.ComputeBounds(out mn, out mx);
+            Vector4 sum = Vector4.Zero;
+            for (int i = 0; i < data.Colors.Count; i++) sum += data.Colors[i];
+            AverageColor = data.Colors.Count > 0 ? sum / data.Colors.Count : Vector4.One;
             BoundsMin = mn; BoundsMax = mx;
             BoundsCenter = (mn + mx) * 0.5f;
             BoundsRadius = (mx - mn).Length() * 0.5f;

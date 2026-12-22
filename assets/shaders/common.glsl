@@ -8,6 +8,7 @@ uniform vec3 uSkyZenith;
 uniform vec3 uSkyHorizon;
 uniform vec3 uAmbientSky;
 uniform vec3 uAmbientGround;
+uniform vec3 uBounce;         // sunlight returned by the ground around the camera (sun * height * ground albedo)
 uniform vec3 uFogColor;
 uniform vec4 uFogParams;     // x distance density, y height-fog density, z height falloff, w fog base height
 uniform float uFarDistance;
@@ -23,7 +24,9 @@ vec3 toLinear(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
 
 vec3 acesFilm(vec3 x)
 {
-    return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+    // ACES fit with a shorter toe: 0.065 instead of 0.03. The original fit keeps only 21 % of the light in deep shade (and expects a
+    // brighter input than ours), which crushed shadowed bark, ground and dark plumage to black. Mid tones move by less than 5 %.
+    return clamp((x * (2.51 * x + 0.065)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
 }
 
 vec4 outputColor(vec3 col, float a)
@@ -103,6 +106,13 @@ float skyHaze(vec3 rd)
 vec3 hazedSky(vec3 rd)
 {
     return mix(skyGradient(rd), fogColorFor(rd), skyHaze(rd));
+}
+
+float fogAmount(vec3 P)
+{
+    vec3 d = P - uCameraPos;
+    float dist = length(d);
+    return clamp(fogDensityAlong(d / max(dist, 1e-4), dist), 0.0, 1.0);
 }
 
 vec3 applyFog(vec3 col, vec3 P)

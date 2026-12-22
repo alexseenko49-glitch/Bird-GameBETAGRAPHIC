@@ -13,6 +13,11 @@ namespace BirdGame.Rendering
         public readonly string Species;
         public readonly BirdModelData Model;
         public readonly BirdModelInstance Instance;
+        /// <summary>Intermediate detail level posed by the same animator, or null if the species has none (yet).</summary>
+        readonly BirdModelInstance _mid;
+        /// <summary>Triangles of the full model; characteristic size (m) for level-of-detail decisions.</summary>
+        public readonly int Triangles;
+        public readonly float Size;
         public readonly Material Material;
         /// <summary>Same material with Opacity &lt; 1 (Raven Shadow Flight).</summary>
         public readonly Material GhostMaterial;
@@ -22,6 +27,13 @@ namespace BirdGame.Rendering
             Species = species;
             Model = BirdModels.Build(species, appearance ?? new BirdAppearance());
             Instance = new BirdModelInstance(engine.GL, Model);
+            Triangles = Model.TriangleCount;
+            Size = BirdLodPolicy.ModelSize(Model);
+            if (BirdLodPolicy.WantsMid(Model))
+            {
+                var mid = BirdModels.Build(species, appearance ?? new BirdAppearance(), BirdLodPolicy.MidModelLod);
+                if (BirdLodPolicy.MidUsable(Model, mid)) _mid = new BirdModelInstance(engine.GL, mid);
+            }
             Material = CreateMaterial(engine.Assets);
             GhostMaterial = Material.Clone();
             GhostMaterial.Opacity = 0.4f;
@@ -30,19 +42,14 @@ namespace BirdGame.Rendering
 
         public static Material CreateMaterial(AssetManager a)
         {
-            return new Material
-            {
-                Kind = MaterialKind.Lit,
-                Albedo = Tex.Albedo(a, "textures/birds/feather_detail.png"),
-                Normal = Tex.Normal(a, "textures/birds/feather_normal.png"),
-                Roughness = 0.78f,
-                UVScale = 1f,
-            };
+            return new Material { Kind = MaterialKind.Bird, Roughness = 0.7f };
         }
 
-        public void Draw(SceneRenderer r, Matrix4x4 world, BirdAnimator anim, bool ghost = false)
+        public bool HasMid { get { return _mid != null; } }
+
+        public void Draw(SceneRenderer r, Matrix4x4 world, BirdAnimator anim, bool ghost = false, BirdLevel level = BirdLevel.Full)
         {
-            Instance.Draw(r, ghost ? GhostMaterial : Material, world, anim);
+            (level == BirdLevel.Full || _mid == null ? Instance : _mid).Draw(r, ghost ? GhostMaterial : Material, world, anim);
         }
 
         /// <summary>World matrix for a bird standing at pos facing yaw, with body pitch/bank (radians).</summary>
@@ -51,7 +58,7 @@ namespace BirdGame.Rendering
             return Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationZ(bank) * Matrix4x4.CreateRotationX(-pitch) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(pos);
         }
 
-        public void Dispose() { Instance.Dispose(); }
+        public void Dispose() { Instance.Dispose(); if (_mid != null) _mid.Dispose(); }
     }
 
     /// <summary>Texture loading conventions in one place.</summary>

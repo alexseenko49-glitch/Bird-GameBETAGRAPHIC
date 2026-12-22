@@ -31,11 +31,13 @@ float hash12(vec2 p)
     return fract((p3.x + p3.y) * p3.z);
 }
 
-vec3 acesFilm(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+// same curve as common.glsl (shorter toe than the usual fit, see there)
+vec3 acesFilm(vec3 x) { return clamp((x * (2.51 * x + 0.065)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 
 void main()
 {
-    vec3 c = texture(uScene, vUV).rgb;
+    vec4 scene = texture(uScene, vUV);
+    vec3 c = scene.rgb;
     vec2 dc = vUV - 0.5;
     if (uExtreme == 1 && uChromatic > 0.0)
     {
@@ -49,7 +51,7 @@ void main()
         if (uHasAO == 1)
         {
             vec2 a = texture(uAO, vUV).rg;
-            c *= mix(1.0, a.r, uAOStrength);
+            c *= mix(1.0, a.r, uAOStrength * (1.0 - clamp(scene.a, 0.0, 1.0)));  // alpha = share of the pixel that is NOT ambient light
             c += uShaftColor * a.g * a.g;
         }
         if (uHasBloom == 1) c += texture(uBloom, vUV).rgb * uBloomStrength;
@@ -67,9 +69,10 @@ void main()
     c = c * uGrade + uLift * (1.0 - c);
     float l = dot(c, vec3(0.299, 0.587, 0.114));
     c = mix(vec3(l), c, uSaturation);
-    c = clamp((c - 0.5) * uContrast + 0.5, 0.0, 1.0);
+    c = clamp(c, 0.0, 1.0);
+    c = clamp(c + (c - 0.5) * (uContrast - 1.0) * 4.0 * c * (1.0 - c), 0.0, 1.0);   // S-curve: leaves black and white where they are
     vec2 d = vUV - 0.5;
-    c *= 1.0 - dot(d, d) * uVignette * 1.6;
+    c *= 1.0 - dot(d, d) * uVignette;
     if (uExtreme == 1 && uGrain > 0.0)
     {
         float g = hash12(gl_FragCoord.xy + vec2(uTimeSeed * 61.0, uTimeSeed * 17.0)) - 0.5;

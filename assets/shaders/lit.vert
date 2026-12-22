@@ -22,6 +22,10 @@ out vec3 vWorldPos;
 out vec3 vNormal;
 out vec2 vUV;
 out vec4 vColor;
+#ifdef BIRD
+out vec3 vLocal;            // part space, for patterns without UVs
+flat out float vSurface;    // surface id; flat, so it never blends into another id across a triangle
+#endif
 
 void main()
 {
@@ -40,5 +44,9 @@ void main()
     vNormal = normalize(mat3(model) * aNormal);
     vUV = aUV;
     vColor = aColor;
+#ifdef BIRD
+    vLocal = aPosition;
+    vSurface = aColor.a;
+#endif
     gl_Position = uProj * uView * world;
 }

@@ -135,13 +135,7 @@ namespace BirdGame.Scenes
         void CreateBirds()
         {
             var a = _engine.Assets;
-            _birdMat = new Material
-            {
-                Albedo = a.OptionalTexture("textures/birds/feather_detail.png"),
-                Roughness = 0.75f,
-                Rim = 0.45f,
-                CastShadows = true,
-            };
+            _birdMat = new Material { Kind = MaterialKind.Bird, Roughness = 0.7f };
             string[] species = { "eagle", "eagle", "pigeon", "raven", "pigeon" };
             var models = new Dictionary<string, BirdModelData>();
             var insts = new Dictionary<string, BirdModelInstance>();

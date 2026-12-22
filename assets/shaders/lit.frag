@@ -1,6 +1,6 @@
 #version 330 core
 // BIRD ENGINE - forward lighting for every surface kind.
-// Variants (defines): default = Lit/Foliage, TERRAIN, WATER, UNLIT.
+// Variants (defines): default = Lit/Foliage, TERRAIN, WATER, UNLIT, BIRD (see bird.glsl).
 // Sun: GGX specular + Lambert (energy-conserving split), cascaded shadows, hemisphere ambient,
 // sky specular, foliage translucency, rim light, snow sparkle, height + distance fog.
 in vec3 vWorldPos;
@@ -82,7 +82,7 @@ vec3 hash33(vec3 p3)
     return fract((p3.xxy + p3.yxx) * p3.zyx);
 }
 
-vec3 shadeSun(vec3 base, vec3 N, vec3 V, float rough, float metal, float shadow, float foliage)
+vec3 shadeSun(vec3 base, vec3 N, vec3 V, float rough, float metal, float shadow, float foliage, float gloss)
 {
     vec3 L = uSunDir;
     float NoL = dot(N, L);
@@ -102,21 +102,34 @@ vec3 shadeSun(vec3 base, vec3 N, vec3 V, float rough, float metal, float shadow,
     vec3 kd = (1.0 - F) * (1.0 - metal);
     float diff = foliage > 0.5 ? max((NoL + 0.4) / 1.4, 0.0) : nl;
     if (foliage > 0.5) spec *= 0.15;
-    return (kd * base * diff + spec) * uSunColor * shadow;
+    return (kd * base * diff + spec * gloss) * uSunColor * shadow;
 }
+
+// Indirect diffuse light: sky above, ground below, plus one bounce of sunlight in the colour of the local ground. The bounce comes
+// from below and from the sunlit side of whatever faces the sun, i.e. from the direction opposite to it.
+vec3 hemiAmbient(vec3 N)
+{
+    vec3 a = mix(uAmbientGround, uAmbientSky, N.y * 0.5 + 0.5);
+    return a + uBounce * (0.55 - 0.40 * N.y - 0.20 * dot(N, vec3(uSunDir.x, 0.0, uSunDir.z)));
+}
+
+// How much of the reflected sky is hidden when the point itself is occluded (Lagarde).
+float specularOcclusion(float NoV, float ao, float rough) { return clamp(pow(NoV + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0); }
+
+
 
 vec3 ambientLight(vec3 base, vec3 N, vec3 V, float rough, float metal, float ao)
 {
-    vec3 hemi = mix(uAmbientGround, uAmbientSky, N.y * 0.5 + 0.5);
+    vec3 hemi = hemiAmbient(N);
     float NoV = max(dot(N, V), 1e-3);
     vec3 f0 = mix(vec3(0.04), base, metal);
     vec3 Fr = f0 + (max(vec3(1.0 - rough), f0) - f0) * pow(1.0 - NoV, 5.0);
     vec3 R = reflect(-V, N);
-    vec3 env = R.y > 0.0 ? skyGradient(R) : mix(uAmbientGround, uFogColor, 0.3);
+    vec3 env = R.y > 0.0 ? skyGradient(R) : mix(uAmbientGround + uBounce, uFogColor, 0.3);
     env = mix(env, hemi, rough);
-    vec3 diffuse = base * hemi * (1.0 - metal) * (1.0 - Fr * 0.5);
+    vec3 diffuse = base * hemi * (1.0 - metal) * (1.0 - Fr);
     vec3 spec = env * Fr * (1.0 - rough * 0.75) * (uFoliage == 1 ? 0.25 : 1.0);
-    return (diffuse + spec * ao) * ao;
+    return diffuse * ao + spec * specularOcclusion(NoV, ao, rough);
 }
 
 #ifdef WATER
@@ -195,7 +208,7 @@ void main()
         vec3 N = normalize(vec3(tn.x, tn.z, tn.y));
         float NoV = max(dot(N, V), 0.0);
         float F = 0.03 + 0.97 * pow(1.0 - NoV, 5.0);
-        col = shadeSun(alb, N, V, 0.22, 0.0, shadow, 0.0) + ambientLight(alb, N, V, 0.35, 0.0, 1.0);
+        col = shadeSun(alb, N, V, 0.22, 0.0, shadow, 0.0, 1.0) + ambientLight(alb, N, V, 0.35, 0.0, 1.0);
         col += alb * vec3(0.12, 0.3, 0.42) * uAmbientSky * 0.5; // subsurface blue
         vec3 R = reflect(-V, N);
         col = mix(col, skyFull(vec3(R.x, abs(R.y), R.z), false), F * 0.6);
@@ -278,6 +291,8 @@ void main()
     FragColor = outputColor(col, alpha * uOpacity);
 }
 
+#elif defined(BIRD)
+#include "bird.glsl"
 #else
 
 void main()
@@ -293,6 +308,7 @@ void main()
     float ao = uAO;
     float rough = uRoughness;
     float sparkleMask = uSparkle;
+    float gloss = 1.0;
 
 #if defined(TERRAIN)
     vec2 p = P.xz;
@@ -320,6 +336,7 @@ void main()
         }
         else c2 = mix(c2, texture(uLayer2, uv2 * 0.19 + 0.71), farBlend * 0.65);
     }
+    c1.rgb *= 0.86;  // the snow maps are close to pure white; old snow reflects about 70 %
     // macro variation (breaks up large uniform areas)
     float m1 = valueNoise(p * 0.011) * 0.65 + valueNoise(p * 0.043) * 0.35;
     float m2 = valueNoise(p * 0.027 + 17.0);
@@ -344,6 +361,8 @@ void main()
     rough = mix(0.95, 0.55, b.y) - b.z * 0.1;
     sparkleMask = max(uSparkle, 1.0) * b.y;
     ao *= mix(1.0, 0.8, b.z);
+    // grass and litter are stacks of blades, not a smooth plane: without this a low sun turned the whole meadow milky
+    gloss = 1.0 - 0.85 * (b.x + b.w);
 #else
     vec4 tex = texture(uAlbedo, vUV * uUVScale);
     if (uVertexAO == 1) { albedo = vec4(tex.rgb * vColor.rgb, tex.a); ao *= vColor.a; }
@@ -376,8 +395,9 @@ void main()
     float shadow = shadowFactor(P, Ns);
 
     rough = clamp(rough, 0.04, 1.0);
-    vec3 color = shadeSun(base, N, V, rough, uMetallic, shadow, foliage);
-    color += ambientLight(base, N, V, rough, uMetallic, ao);
+    vec3 color = shadeSun(base, N, V, rough, uMetallic, shadow, foliage, gloss);
+    vec3 ambient = ambientLight(base, N, V, rough, uMetallic, ao);
+    color += ambient;
 
     if (uFoliage == 1 && uTranslucency > 0.0)
     {
@@ -386,38 +406,6 @@ void main()
         vec3 trans = base * vec3(0.9, 1.0, 0.55) * uSunColor * (back + fwd * 0.45) * uTranslucency;
         color += trans * mix(0.25, 1.0, shadow);
     }
-#ifndef TERRAIN
-    if (uDetail >= 4 && uRim > 0.3 && dist < 60.0)
-    {
-        // Extreme bird shading (bird materials are the Lit materials with Rim >= 0.45).
-        // Smooth parts (eyes, beak, claws) have near-constant UVs; feathers tile ~10x per metre.
-        vec2 uvd = fwidth(vUV);
-        float uvRate = length(uvd) / max(length(fwidth(P)), 1e-5);
-        float smoothPart = 1.0 - smoothstep(0.6, 2.5, uvRate);
-        float lumB = luma(base);
-        float H = 0.0;
-        vec3 Hv = normalize(uSunDir + V);
-        // feathers: Kajiya-Kay anisotropic sheen along the feather direction (U runs base -> tip)
-        vec3 dpx = dFdx(P), dpy = dFdy(P);
-        vec2 dux = dFdx(vUV), duy = dFdy(vUV);
-        vec3 T = dpx * duy.y - dpy * dux.y;
-        if (dot(T, T) > 1e-12)
-        {
-            T = normalize(T - N * dot(N, T));
-            float th = dot(T, Hv);
-            float sheen = pow(sqrt(max(1.0 - th * th, 0.0)), 90.0) * max(dot(N, uSunDir), 0.0);
-            float sheen2 = pow(sqrt(max(1.0 - th * th, 0.0)), 18.0) * max(dot(N, uSunDir), 0.0);
-            color += uSunColor * shadow * (sheen * 0.22 + sheen2 * 0.04) * mix(vec3(1.0), base * 2.0 + 0.2, 0.5) * (1.0 - smoothPart);
-        }
-        // eyes / beak: glossy coat (wet eye highlight on very dark parts, lacquered beak)
-        float eye = smoothPart * (1.0 - smoothstep(0.03, 0.09, lumB));
-        float beak = smoothPart * (1.0 - eye);
-        float NoH = max(dot(N, Hv), 0.0);
-        color += uSunColor * shadow * (pow(NoH, 1400.0) * 60.0 * eye + pow(NoH, 120.0) * 1.4 * beak);
-        vec3 Rr = reflect(-V, N);
-        color += skyGradient(vec3(Rr.x, abs(Rr.y), Rr.z)) * (0.04 + 0.5 * pow(1.0 - max(dot(N, V), 0.0), 4.0)) * (eye * 0.9 + beak * 0.25);
-    }
-#endif
     if (uRim > 0.0)
     {
         float rim = pow(1.0 - max(dot(N, V), 0.0), 3.5) * uRim;
@@ -434,9 +422,16 @@ void main()
             color += uSunColor * g * 30.0 * sparkleMask * shadow * (1.0 - smoothstep(30.0, 60.0, dist));
         }
     }
+#ifdef TERRAIN
+    // sunlit snow: compress by luminance instead of clipping, so drifts, tracks and sparkle keep their relief
+    float lum = luma(color);
+    if (lum > 0.45) color *= mix(1.0, (0.45 + (lum - 0.45) / (1.0 + (lum - 0.45) * 0.45)) / lum, b.y);
+#endif
     color += uEmissive;
+    // opaque surfaces store how much of their light is not ambient; screen-space AO then only darkens the ambient share
+    float share = (1.0 - fogAmount(P)) * luma(ambient) / max(luma(color), 1e-4);
     color = applyFog(color, P);
-    FragColor = outputColor(color, uOpacity);
+    FragColor = outputColor(color, uOpacity < 0.999 ? uOpacity : 1.0 - clamp(share, 0.0, 1.0) * float(1 - uDirectOut));
 #endif
 }
 #endif

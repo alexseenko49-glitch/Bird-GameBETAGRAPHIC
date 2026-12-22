@@ -14,6 +14,15 @@ namespace BirdEngine.Graphics
         Water,
         /// <summary>No lighting (effects, markers).</summary>
         Unlit,
+        /// <summary>
+        /// Birds. Vertex colour RGB = base colour, ALPHA = surface id: 1.00 under-plumage (UV in feather units, u along the feather flow),
+        /// 0.90 feather card (u 0 base..1 tip, v 0..1 across, 0.5 = shaft; adding a whole number to v gives the card its own barb pattern),
+        /// 0.75 bill/claw (u 0 base..1 tip), 0.60 bare skin, 0.50 eye (u 0 centre, 0.5 pupil edge, 1 iris edge, v = angle / 2pi),
+        /// 0.40 or less = plain lit surface (accessories; also any surface with constant UVs). All vertices of a triangle must share one id.
+        /// Always double-sided, cards are cut out procedurally (AlphaCutoff is ignored). Leave Albedo and Normal null:
+        /// Albedo is only for skin pattern textures (see PatternScale). Rim, NormalStrength and VertexAO are not used.
+        /// </summary>
+        Bird,
     }
 
     /// <summary>Surface description consumed by SceneRenderer. Albedo textures are sRGB-authored PNGs.</summary>
@@ -59,6 +68,10 @@ namespace BirdEngine.Graphics
         /// <summary>Light transmitted through foliage (Kind = Foliage only). 0 disables.</summary>
         public float Translucency = 0.6f;
 
+        /// <summary>Kind = Bird with an Albedo (skin pattern): tiles per metre, projected in part space so the pattern runs across feather cards.
+        /// 0 = sample with UV * UVScale.</summary>
+        public float PatternScale = 0f;
+
         internal int RenderId;
         static int _nextRenderId;
         internal int GetRenderId() { if (RenderId == 0) RenderId = System.Threading.Interlocked.Increment(ref _nextRenderId); return RenderId; }
@@ -83,6 +96,8 @@ namespace BirdEngine.Graphics
         /// <summary>0..1 (0 = midnight, 0.25 = sunrise, 0.5 = noon, 0.75 = sunset).</summary>
         public float TimeOfDay = 0.42f;
         public float Exposure = 1.0f;
+        /// <summary>One bounce of sunlight from the ground around the camera into the ambient light (0 = off). The colour follows the terrain (grass, snow, rock, dirt).</summary>
+        public float BounceStrength = 0.9f;
 
         // ---- Additions (Graphics agent) — optional atmosphere / post parameters ----
         /// <summary>Exponential height fog: density at FogBaseHeight (0 disables).</summary>

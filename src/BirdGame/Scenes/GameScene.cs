@@ -231,7 +231,8 @@ namespace BirdGame.Scenes
                     catch (Exception ex) { Log.Error("NPC model '" + b.Def.Id + "' failed, using robin", ex); _npcVisuals[b.Def.Id] = new BirdVisual(e, "robin", null); }
                 }
             _lodCache = new BirdModelCache(e.GL);
-            if (Args.Get("npcdemo") == "1") _npcs.GatherNear(_player.Position + _player.Forward * 4f, _valley.GetGroundHeight);
+            if (Args.Get("npcdemo") == "flock") _npcs.GatherFlock(_player.Position, yaw, _valley.GetGroundHeight);
+            else if (Args.Get("npcdemo") == "1") _npcs.GatherNear(_player.Position + _player.Forward * 4f, _valley.GetGroundHeight);
 
             _items = new ResourceField(_valley.ResourceSpawns);
             if (_save != null) RestoreItemTimers(_save);
@@ -954,15 +955,23 @@ namespace BirdGame.Scenes
         public override void Render(float dt)
         {
             if (!_loaded) { DrawLoading(); return; }
+            if (PerfSkipRender) return;
+            PerfBeginRender();
             var r = Engine.Renderer;
             r.Begin(_cam, _light, _time);
             _valley.Render(r, _cam, _time);
-            DrawPlayer(r);
-            DrawRemotePlayers(r);
-            DrawFighters(r);
-            DrawNpcs(r, dt);
+            if (!PerfHideBirds)
+            {
+                _birdLod.Configure(Engine.Settings.Graphics.EffectsQuality);
+                _birdLod.BeginFrame(_cam.FovDegrees, r.Height);
+                DrawPlayer(r);
+                DrawRemotePlayers(r); // fighters and players get the detail budget before the NPCs
+                DrawFighters(r);
+                DrawNpcs(r, dt);
+            }
             DrawItems(r);
             r.End();
+            PerfEndRender(r);
             DrawUI(dt);
         }
 
@@ -977,16 +986,17 @@ namespace BirdGame.Scenes
 
         BirdModelCache _lodCache;
         int _npcLodDrawn;
+        readonly BirdLodPolicy _birdLod = new BirdLodPolicy();
+        BirdLevel[] _npcLevels;
 
-        /// <summary>Near NPCs: full models (capped by effects quality). Far NPCs: pre-baked LOD poses drawn instanced (BirdModelCache.DrawLod).</summary>
+        /// <summary>Near NPCs: full models (BirdLodPolicy decides the level). Far NPCs: pre-baked LOD poses drawn instanced (BirdModelCache.DrawLod).</summary>
         void DrawNpcs(SceneRenderer r, float dt)
         {
             var g = Engine.Settings.Graphics;
             float maxDist = Math.Min(g.ShadowQuality >= 4 ? 260f : 200f, g.ViewDistance * 0.5f);
-            float fullDist = g.EffectsQuality >= 3 ? 60f : g.EffectsQuality == 2 ? 50f : 40f;
-            int maxFull = g.EffectsQuality == 0 ? 12 : g.EffectsQuality == 1 ? 20 : g.EffectsQuality == 2 ? 32 : 44;
             _npcDraw.Clear();
             _npcLodDrawn = 0;
+            if (_npcLevels == null) { _npcLevels = new BirdLevel[_npcs.Birds.Count]; for (int i = 0; i < _npcLevels.Length; i++) _npcLevels[i] = BirdLevel.Far; }
             var cp = _cam.Position;
             for (int i = 0; i < _npcs.Birds.Count; i++)
             {
@@ -1002,11 +1012,11 @@ namespace BirdGame.Scenes
                 var vis = _npcVisuals[b.Def.Id];
                 if (_npcAnims[i] == null) _npcAnims[i] = new BirdAnimator(vis.Model);
                 float d = Vector3.Distance(b.Position, cp);
-                bool full = n < maxFull && d < fullDist;
-                _npcAnims[i].Update(full ? dt : dt, NpcAnim(b));
+                var level = _npcLevels[i] = _birdLod.Choose(vis.Size, d, vis.Triangles, vis.HasMid, n, _npcLevels[i]);
+                _npcAnims[i].Update(dt, NpcAnim(b));
                 float pitch = b.KnockedOut ? 0f : b.Pitch, bank = b.KnockedOut ? 0f : b.Bank; // KO pose comes from BirdAction.KnockedOut
                 var world = BirdVisual.World(b.Position, b.Yaw, pitch, bank);
-                if (full) vis.Draw(r, world, _npcAnims[i]);
+                if (level != BirdLevel.Far) vis.Draw(r, world, _npcAnims[i], false, level);
                 else { _lodCache.DrawLod(r, vis.Material, world, _npcAnims[i], b.Def.Id); _npcLodDrawn++; }
             }
             _lodCache.Flush(r);

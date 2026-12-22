@@ -32,6 +32,7 @@ namespace BirdGame.Scenes
         readonly MatchState _netMatch = new MatchState(MatchMode.Ranked5v5);
         NetMatchInfo _netInfo;
         readonly Dictionary<string, BirdVisual> _fighterVis = new Dictionary<string, BirdVisual>();
+        readonly Dictionary<int, BirdLevel> _fighterLevels = new Dictionary<int, BirdLevel>();
         readonly Dictionary<int, BirdAnimator> _fighterAnims = new Dictionary<int, BirdAnimator>();
         Material[] _teamRingMats;
         MatchPhase _seenPhase = MatchPhase.Waiting;
@@ -128,7 +129,7 @@ namespace BirdGame.Scenes
                 _teamRingMats[t] = new Material { Kind = MaterialKind.Unlit, Tint = c, DoubleSided = true, CastShadows = false, Emissive = new Vector3(c.X, c.Y, c.Z) * 0.9f };
             }
             Vector3 center = _arenaCenterPre ?? FindArenaCenter();
-            int seed = Environment.TickCount;
+            int seed = Args.Has("matchseed") ? (int)Args.GetFloat("matchseed", 1) : Environment.TickCount; // matchseed: repeatable measurements
             _arena = new ArenaMatch(_mode, center, _valley.GetGroundHeight, seed);
             _arenaLocal = !Multiplayer;
             _meF = _arena.Add(LocalId, 0, GameApp.Instance.PlayerName, _species, _player, _combat, null);
@@ -449,7 +450,12 @@ namespace BirdGame.Scenes
                     BirdAnimator an;
                     if (!_fighterAnims.TryGetValue(f.Id, out an)) continue;
                     if (!_cam.SphereVisible(f.Body.Position, 2f)) continue;
-                    _fighterVis[f.Species.Id].Draw(r, BirdVisual.World(f.Body.Position, f.Body.Yaw, f.Alive ? f.Body.BodyPitch : 0f, f.Alive ? f.Body.Bank : 0f), an);
+                    var vis = _fighterVis[f.Species.Id];
+                    BirdLevel level;
+                    if (!_fighterLevels.TryGetValue(f.Id, out level)) level = BirdLevel.Mid;
+                    level = _birdLod.Choose(vis.Size, Vector3.Distance(f.Body.Position, _cam.Position), vis.Triangles, vis.HasMid, -1, level);
+                    _fighterLevels[f.Id] = level;
+                    vis.Draw(r, BirdVisual.World(f.Body.Position, f.Body.Yaw, f.Alive ? f.Body.BodyPitch : 0f, f.Alive ? f.Body.Bank : 0f), an, false, level);
                 }
                 return;
             }

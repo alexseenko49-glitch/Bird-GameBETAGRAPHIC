@@ -46,7 +46,7 @@ namespace BirdEngine.Graphics
         }
 
         // program ids (draw order of the opaque pass)
-        const int PLitInst = 0, PLit = 1, PUnlitInst = 2, PUnlit = 3, PTerrainInst = 4, PTerrain = 5, PWaterInst = 6, PWater = 7, ProgCount = 8;
+        const int PLitInst = 0, PLit = 1, PUnlitInst = 2, PUnlit = 3, PTerrainInst = 4, PTerrain = 5, PWaterInst = 6, PWater = 7, PBirdInst = 8, PBird = 9, ProgCount = 10;
         const int UnitAlbedo = 0, UnitNormal = 1, UnitLayer0 = 2, UnitLayerN0 = 6, UnitShadow = 10, UnitSceneColor = 11, UnitSceneDepth = 12, UnitClouds = 13, UnitWaterNormal = 14, UnitShadowRaw = 15;
         uint _rawShadowSampler;
         bool _softDepthThisFrame;
@@ -62,7 +62,7 @@ namespace BirdEngine.Graphics
         readonly Comparison<DrawCmd> _sortTransparent = (a, b) => b.DistSq.CompareTo(a.DistSq);
 
         readonly Prog[] _progs = new Prog[ProgCount];
-        readonly Prog[] _shadowProgs = new Prog[4]; // 0 opaque, 1 opaque inst, 2 alpha, 3 alpha inst
+        readonly Prog[] _shadowProgs = new Prog[6]; // 0 opaque, 1 opaque inst, 2 alpha, 3 alpha inst, 4 bird, 5 bird inst
         ShaderProgram _sky, _particleShader;
         uint _emptyVao;
         ShadowMap _shadow;
@@ -142,10 +142,14 @@ namespace BirdEngine.Graphics
             Make(PWaterInst, "water_instanced", V, F, "WATER", "INSTANCED");
             Make(PUnlit, "unlit", V, F, "UNLIT");
             Make(PUnlitInst, "unlit_instanced", V, F, "UNLIT", "INSTANCED");
+            Make(PBird, "bird", V, F, "BIRD");
+            Make(PBirdInst, "bird_instanced", V, F, "BIRD", "INSTANCED");
             _shadowProgs[0] = MakeShadow("shadow", false, false);
             _shadowProgs[1] = MakeShadow("shadow_inst", true, false);
             _shadowProgs[2] = MakeShadow("shadow_alpha", false, true);
             _shadowProgs[3] = MakeShadow("shadow_alpha_inst", true, true);
+            _shadowProgs[4] = MakeShadow("shadow_bird", false, false, true);
+            _shadowProgs[5] = MakeShadow("shadow_bird_inst", true, false, true);
             _sky = ShaderLibrary.Create(_gl, _assets, "sky", "shaders/sky.vert", "shaders/sky.frag");
             _sky.Use(); _sky.Set("uClouds", UnitClouds);
             _particleShader = ShaderLibrary.Create(_gl, _assets, "particles", "shaders/particle.vert", "shaders/particle.frag");
@@ -163,11 +167,12 @@ namespace BirdEngine.Graphics
             _progs[id] = new Prog { S = s, Id = id, LocModel = s.Loc("uModel") };
         }
 
-        Prog MakeShadow(string name, bool inst, bool alpha)
+        Prog MakeShadow(string name, bool inst, bool alpha, bool bird = false)
         {
             var defs = new List<string>();
             if (inst) defs.Add("INSTANCED");
             if (alpha) defs.Add("ALPHA_TEST");
+            if (bird) defs.Add("BIRD");
             var s = ShaderLibrary.Create(_gl, _assets, name, "shaders/shadow.vert", "shaders/shadow.frag", defs.ToArray());
             s.Use(); s.Set("uAlbedo", UnitAlbedo);
             return new Prog { S = s, LocModel = s.Loc("uModel") };
@@ -225,6 +230,7 @@ namespace BirdEngine.Graphics
             camera.Far = Math.Max(camera.Far, 50f);
             camera.UpdateFrustum();
             _opaque.Clear(); _transparent.Clear();
+            _groundSum = Vector3.Zero; _groundWeight = 0f;
             DrawCalls = 0; Triangles = 0; ShadowDrawCalls = 0;
             _shadowsThisFrame = _shadow.Valid && Lighting.SunDirection.Y > 0.02f && Lighting.SunIntensity > 0.05f;
             _cloudOffset += Lighting.CloudSpeed * dt;
@@ -238,6 +244,37 @@ namespace BirdEngine.Graphics
             float c = m.M31 * m.M31 + m.M32 * m.M32 + m.M33 * m.M33;
             return (float)Math.Sqrt(Math.Max(a, Math.Max(b, c)));
         }
+
+        // Local ground colour for the light bounce: average splat weights of the terrain chunks around the camera (no GPU work).
+        static readonly Vector3 AlbGrass = new Vector3(0.11f, 0.13f, 0.045f), AlbSnow = new Vector3(0.70f, 0.75f, 0.82f), AlbRock = new Vector3(0.22f, 0.21f, 0.19f), AlbDirt = new Vector3(0.17f, 0.12f, 0.075f);
+        Vector3 _groundSum, _groundAlbedo = AlbGrass, _bounce;
+        float _groundWeight;
+
+        void AddGround(Mesh mesh, Vector3 center, float radius)
+        {
+            float dx = center.X - Camera.Position.X, dz = center.Z - Camera.Position.Z;
+            float d = (float)Math.Sqrt(dx * dx + dz * dz) / Math.Max(radius, 1f);
+            float w = 1f / (0.02f + d * d * d * d);
+            Vector4 c = mesh.AverageColor;
+            float sum = c.X + c.Y + c.Z + c.W;
+            if (sum < 1e-3f) return;
+            _groundSum += (AlbGrass * c.X + AlbSnow * c.Y + AlbRock * c.Z + AlbDirt * c.W) * (w / sum);
+            _groundWeight += w;
+        }
+
+        void UpdateBounce()
+        {
+            if (_groundWeight > 0f)
+            {
+                Vector3 target = _groundSum / _groundWeight;
+                float k = _bounceInit ? 1f - (float)Math.Exp(-_dt * 1.5f) : 1f;
+                _groundAlbedo += (target - _groundAlbedo) * k;
+                _bounceInit = true;
+            }
+            float sunY = Vector3.Normalize(Lighting.SunDirection).Y;
+            _bounce = Lighting.SunColor * _groundAlbedo * (Lighting.SunIntensity * (0.15f + 0.85f * Math.Max(sunY, 0f)) * Lighting.BounceStrength);
+        }
+        bool _bounceInit;
 
         /// <summary>True if a world-space sphere is inside the view frustum and view distance (call between Begin and End).</summary>
         public bool IsVisible(Vector3 center, float radius)
@@ -305,6 +342,7 @@ namespace BirdEngine.Graphics
 
         void Queue(Mesh mesh, Material mat, Matrix4x4 world, Matrix4x4[] inst, int count, Vector3 c, float r, float itemRadius)
         {
+            if (mat.Kind == MaterialKind.Terrain && inst == null) AddGround(mesh, c, r);
             float d2 = Vector3.DistanceSquared(c, Camera.Position);
             float maxD = Camera.Far + r;
             if (d2 > maxD * maxD) return;
@@ -331,6 +369,7 @@ namespace BirdEngine.Graphics
                 case MaterialKind.Terrain: return inst ? PTerrainInst : PTerrain;
                 case MaterialKind.Water: return inst ? PWaterInst : PWater;
                 case MaterialKind.Unlit: return inst ? PUnlitInst : PUnlit;
+                case MaterialKind.Bird: return inst ? PBirdInst : PBird;
                 default: return inst ? PLitInst : PLit;
             }
         }
@@ -342,6 +381,7 @@ namespace BirdEngine.Graphics
             _endWatch.Restart();
             _lastMat = null; _lastProg = -1; _cullState = -1;
             Particles.UpdateInternal(_dt, Camera, Lighting);
+            UpdateBounce();
 
             _postThisFrame = _post.Configure(Width, Height, Settings);
             if (_shadowsThisFrame) RenderShadowPass();
@@ -366,6 +406,8 @@ namespace BirdEngine.Graphics
             _opaque.Sort(_sortOpaque);
             for (int i = 0; i < _opaque.Count; i++) if (_opaque[i].Visible) Execute(_opaque[i]);
 
+            SetAlphaToCoverage(false);
+
             DrawSky();
 
             if (_transparent.Count > 0)
@@ -387,10 +429,27 @@ namespace BirdEngine.Graphics
                 _gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
                 _gl.DepthMask(false);
                 _lastMat = null; _lastProg = -1;
-                for (int i = 0; i < _transparent.Count; i++) Execute(_transparent[i]);
+                int birdPrepassEnd = 0;
+                for (int i = 0; i < _transparent.Count; i++)
+                {
+                    // Translucent birds (ghost ability, ghost skins): layered feather cards would add up to an opaque clump, so a run of
+                    // bird parts lays down its depth first and only the front layer is blended.
+                    if (i >= birdPrepassEnd && _transparent[i].Mat.Kind == MaterialKind.Bird)
+                    {
+                        birdPrepassEnd = i;
+                        _gl.ColorMask(false, false, false, false);
+                        _gl.DepthMask(true);
+                        while (birdPrepassEnd < _transparent.Count && _transparent[birdPrepassEnd].Mat.Kind == MaterialKind.Bird) Execute(_transparent[birdPrepassEnd++]);
+                        _gl.ColorMask(true, true, true, true);
+                        _gl.DepthMask(false);
+                    }
+                    Execute(_transparent[i]);
+                }
                 _gl.DepthMask(true);
                 _gl.Disable(EnableCap.Blend);
             }
+
+            SetAlphaToCoverage(false);
 
             // Extreme: soft particles need the opaque depth as a texture (copy it unless the water pass already did)
             _softDepthThisFrame = false;
@@ -449,9 +508,11 @@ namespace BirdEngine.Graphics
                     if (!m.CastShadows || m.Kind == MaterialKind.Unlit || m.Kind == MaterialKind.Water) continue;
                     if (c > 0 && m.Kind == MaterialKind.Foliage && cmd.ItemRadius < 1.2f) continue; // grass/small plants only in the first cascade
                     if (!_shadow.SphereInCascade(c, cmd.Center, cmd.Radius)) continue;
-                    bool alpha = m.AlphaCutoff > 0f && m.Albedo != null;
+                    bool bird = m.Kind == MaterialKind.Bird;
+                    bool alpha = !bird && m.AlphaCutoff > 0f && m.Albedo != null;
                     bool inst = cmd.Instances != null;
-                    var p = _shadowProgs[(alpha ? 2 : 0) + (inst ? 1 : 0)];
+                    // feather cut-outs are only resolvable in the first cascade; further out the card quads are smaller than a texel
+                    var p = _shadowProgs[(bird && c == 0 ? 4 : alpha ? 2 : 0) + (inst ? 1 : 0)];
                     if (p != current)
                     {
                         current = p;
@@ -477,7 +538,7 @@ namespace BirdEngine.Graphics
                         }
                         lastMat = m;
                     }
-                    int wantCull = (m.DoubleSided || m.Kind == MaterialKind.Foliage) ? 0 : 1;
+                    int wantCull = (m.DoubleSided || m.Kind == MaterialKind.Foliage || bird) ? 0 : 1;
                     if (wantCull != cull) { if (wantCull == 1) _gl.Enable(EnableCap.CullFace); else _gl.Disable(EnableCap.CullFace); cull = wantCull; }
                     if (inst)
                     {
@@ -520,6 +581,7 @@ namespace BirdEngine.Graphics
             s.Set("uSkyHorizon", ToLinear(L.SkyHorizon));
             s.Set("uAmbientSky", L.AmbientSky);
             s.Set("uAmbientGround", L.AmbientGround);
+            s.Set("uBounce", _bounce);
             s.Set("uFogColor", ToLinear(L.FogColor));
             s.Set("uFogParams", new Vector4(L.FogDensity, L.FogHeightDensity, L.FogHeightFalloff, L.FogBaseHeight));
             s.Set("uFarDistance", Camera.Far);
@@ -629,6 +691,15 @@ namespace BirdEngine.Graphics
             DrawCalls++;
         }
 
+        bool _a2cOn;
+        /// <summary>Feather edges at MSAA quality: the fragment alpha selects the covered samples (GL 3.3 core).</summary>
+        void SetAlphaToCoverage(bool on)
+        {
+            if (on == _a2cOn) return;
+            _a2cOn = on;
+            if (on) _gl.Enable(EnableCap.SampleAlphaToCoverage); else _gl.Disable(EnableCap.SampleAlphaToCoverage);
+        }
+
         void ApplyMaterial(ShaderProgram s, Material m)
         {
             s.Set("uTint", m.Tint);
@@ -647,7 +718,16 @@ namespace BirdEngine.Graphics
             s.Set("uVertexAO", m.VertexAO ? 1 : 0);
             s.Set("uNormalStrength", m.NormalStrength);
             s.Set("uTranslucency", m.Kind == MaterialKind.Foliage ? m.Translucency : 0f);
-            bool hasNormal = m.Normal != null && Settings.EffectsQuality > 0;
+            if (m.Kind == MaterialKind.Bird)
+            {
+                bool a2c = _postThisFrame && _post.Samples >= 2 && m.Opacity >= 0.999f;
+                s.Set("uAlphaToCoverage", a2c ? 1 : 0);
+                s.Set("uHasPattern", m.Albedo != null ? 1 : 0);
+                s.Set("uPatternScale", m.PatternScale);
+                SetAlphaToCoverage(a2c);
+            }
+            else SetAlphaToCoverage(false);
+            bool hasNormal = m.Kind != MaterialKind.Bird && m.Normal != null && Settings.EffectsQuality > 0;
             s.Set("uHasNormalMap", hasNormal ? 1 : 0);
             if (m.Kind == MaterialKind.Water)
             {
@@ -670,7 +750,7 @@ namespace BirdEngine.Graphics
                 var sc = m.LayerUVScale;
                 s.Set("uLayerScale", new Vector4(sc.Length > 0 ? sc[0] : 0.08f, sc.Length > 1 ? sc[1] : 0.06f, sc.Length > 2 ? sc[2] : 0.05f, sc.Length > 3 ? sc[3] : 0.08f));
             }
-            int wantCull = (m.DoubleSided || m.Kind == MaterialKind.Foliage || m.Kind == MaterialKind.Water) ? 0 : 1;
+            int wantCull = (m.DoubleSided || m.Kind == MaterialKind.Foliage || m.Kind == MaterialKind.Water || m.Kind == MaterialKind.Bird) ? 0 : 1;
             if (wantCull != _cullState)
             {
                 if (wantCull == 1) _gl.Enable(EnableCap.CullFace); else _gl.Disable(EnableCap.CullFace);
