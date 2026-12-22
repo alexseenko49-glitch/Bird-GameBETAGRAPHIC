@@ -11,6 +11,14 @@ namespace BirdGame.Gameplay
     /// </summary>
     public sealed class ThirdPersonCamera
     {
+        /// <summary>Free way from a point along a direction (GameWorld.SphereCast).</summary>
+        public delegate float CastFn(Vector3 from, Vector3 dir, float maxDist, float radius, out bool thick);
+        /// <summary>Optional: solid objects between bird and camera.</summary>
+        public CastFn Cast;
+        /// <summary>Size of the camera; how long a trunk may cover the bird before the camera moves in; how long the way must be free before it moves out.</summary>
+        public const float CastRadius = 0.25f, TrunkGrace = 0.25f, ReleaseDelay = 0.3f;
+        float _blocked, _free, _objectDist = float.MaxValue;
+
         public float Yaw;
         public float Pitch = 0.25f;          // radians, positive = looking down at the bird
         public float Distance = 3f;
@@ -56,7 +64,10 @@ namespace BirdGame.Gameplay
                 Vector3 p = _smoothTarget + back * t;
                 if (p.Y < groundHeight(p.X, p.Z) + 0.3f) { allowed = Math.Max(MinDistance * 0.5f, t - wantDist / 8f); break; }
             }
-            _currentDist = allowed < _currentDist ? allowed : MathX.Damp(_currentDist, allowed, 4f, dt);
+            float limit = ObjectLimit(back, wantDist, dt);
+            if (allowed < _currentDist) _currentDist = allowed; // the ground: at once
+            if (limit < _currentDist) _currentDist = MathX.Damp(_currentDist, limit, 14f, dt);
+            else if (Math.Min(limit, allowed) > _currentDist) _currentDist = MathX.Damp(_currentDist, Math.Min(limit, allowed), 4f, dt);
             Vector3 pos = _smoothTarget + back * _currentDist;
             float gh = groundHeight(pos.X, pos.Z) + 0.35f;
             if (pos.Y < gh) pos.Y = gh;
@@ -64,7 +75,27 @@ namespace BirdGame.Gameplay
             Target = _smoothTarget;
         }
 
-        public void Snap() { _init = false; }
+        /// <summary>Largest distance the objects allow. Passing trunks are ignored for a moment and the limit is kept a little after the way is free,
+        /// so the camera does not pump in and out while flying through a forest.</summary>
+        float ObjectLimit(Vector3 back, float wantDist, float dt)
+        {
+            if (Cast == null) return float.MaxValue;
+            bool thick;
+            float d = Cast(_smoothTarget, back, wantDist, CastRadius, out thick);
+            if (d < wantDist - 1e-3f)
+            {
+                _blocked += dt; _free = 0f;
+                if (thick || _blocked >= TrunkGrace) _objectDist = Math.Max(0.35f, d);
+            }
+            else
+            {
+                _free += dt; _blocked = 0f;
+                if (_free >= ReleaseDelay) _objectDist = float.MaxValue;
+            }
+            return _objectDist;
+        }
+
+        public void Snap() { _init = false; _blocked = 0f; _objectDist = float.MaxValue; }
 
         public void ApplyTo(Camera cam)
         {

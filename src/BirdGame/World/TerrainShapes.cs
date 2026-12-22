@@ -215,6 +215,27 @@ namespace BirdGame.World
             return hit;
         }
 
+        internal override void DumpTo(WorldFingerprint f)
+        {
+            base.DumpTo(f);
+            foreach (var b in _balls) f.Colliders.Add(new WorldFingerprint.Item { Kind = 1, X = b.C.X, Y = b.C.Y, Z = b.C.Z, A = b.R });
+        }
+
+        /// <summary>Also arches, sea stacks and buildings.</summary>
+        public override float SphereCast(Vector3 from, Vector3 dir, float maxDist, float radius, out bool thick)
+        {
+            float best = base.SphereCast(from, dir, maxDist, radius, out thick);
+            for (int i = 0; i < _balls.Count; i++)
+            {
+                var o = from - _balls[i].C; float r = _balls[i].R + radius, b = Vector3.Dot(o, dir), c = o.LengthSquared() - r * r;
+                if (b >= 0 || c <= 0) continue; // behind, or already touching
+                float q = b * b - c; if (q <= 0) continue;
+                float t = -b - (float)Math.Sqrt(q);
+                if (t < best) { best = t; thick = true; }
+            }
+            return best;
+        }
+
         // ------------------------------------------------------------------ water
         public override bool GetWater(float x, float z, out float waterHeight, out bool frozen)
         {

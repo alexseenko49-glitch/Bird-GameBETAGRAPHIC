@@ -194,6 +194,50 @@ namespace BirdGame.Tests
         }
 
         [Fact]
+        public void CameraKeepsOutOfRocksWithoutJitter()
+        {
+            float wall = 100f; bool thickWall = true;
+            var c = new ThirdPersonCamera { Pitch = 0f, Cast = (Vector3 f, Vector3 d, float m, float r, out bool t) => { t = thickWall; return Math.Min(m, wall); } };
+            c.Configure(4f, 0.5f);
+            Action<int> run = n => { for (int i = 0; i < n; i++) c.Update(1f / 60, Vector2.Zero, 0, Vector3.Zero, 0, false, 0, (x, z) => -50f); };
+            Func<float> dist = () => Vector3.Distance(c.Position, c.Target);
+            run(30); Assert.InRange(dist(), 3.9f, 4.1f);
+            wall = 1.5f; run(1); Assert.InRange(dist(), 2.5f, 3.9f); // smooth, no jump
+            run(40); Assert.InRange(dist(), 1.4f, 1.6f);
+            wall = 100f; run(10); Assert.InRange(dist(), 1.4f, 1.6f); // waits before it moves out
+            run(200); Assert.InRange(dist(), 3.9f, 4.1f);
+            // trees passing by quickly do not move it at all
+            thickWall = false;
+            for (int k = 0; k < 10; k++) { wall = 1f; run(8); wall = 100f; run(8); Assert.InRange(dist(), 3.9f, 4.1f); }
+            wall = 1f; run(90); Assert.InRange(dist(), 0.9f, 1.1f); // one that stays in the way does
+        }
+
+        [Fact]
+        public void SphereCastAgreesWithTheCollisionOfTheBird()
+        {
+            foreach (string id in new[] { "amber_canyon", "gull_coast", "endless_forest", "coral_crown" })
+                using (var w = MapCatalog.Create(id))
+                {
+                    var rng = new Random(5); int hits = 0, wrong = 0;
+                    for (int n = 0; n < 20000; n++)
+                    {
+                        var from = new Vector3((float)(rng.NextDouble() - 0.5) * w.HalfSizeX * 1.6f, 0, (float)(rng.NextDouble() - 0.5) * w.HalfSizeZ * 1.6f);
+                        from.Y = w.GetHeight(from.X, from.Z) + 1f + (float)rng.NextDouble() * 6f;
+                        var dir = Vector3.Normalize(new Vector3((float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() * 0.3f, (float)rng.NextDouble() - 0.5f));
+                        var p = from; if (w.ResolveCollision(ref p, 0.25f)) continue;
+                        bool thick; float d = w.SphereCast(from, dir, 8f, 0.25f, out thick);
+                        if (d >= 8f) continue;
+                        hits++;
+                        // ResolveCollision treats the ends of trunks a little differently: test just inside the surface
+                        p = from + dir * (d + 0.1f);
+                        if (!w.ResolveCollision(ref p, 0.25f)) wrong++;
+                    }
+                    Assert.True(hits > 20, id + " hits " + hits);
+                    Assert.True(wrong <= hits / 10, id + ": " + wrong + " of " + hits + " hits without an object");
+                }
+        }
+
+        [Fact]
         public void BurnTextsAreLocalised()
         {
             foreach (string k in new[] { "hud.lava", "hud.protected", "hud.sea_water", "death.lava" }) Assert.True(Localization.HasKey(k), k);

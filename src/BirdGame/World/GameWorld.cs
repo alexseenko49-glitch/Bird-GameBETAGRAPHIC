@@ -147,6 +147,12 @@ namespace BirdGame.World
         /// <summary>Pushes a sphere (bird) out of solid objects (tree trunks, rocks) and keeps it inside the map. Returns true if a collision happened.</summary>
         public abstract bool ResolveCollision(ref Vector3 position, float radius);
 
+        /// <summary>
+        /// How far a sphere can move from `from` along the unit vector dir before it touches a solid object (same data as ResolveCollision, without
+        /// thin trunks and without the ground); maxDist when the way is free. thick = the object is a rock or a huge trunk, not something one passes by.
+        /// </summary>
+        public virtual float SphereCast(Vector3 from, Vector3 dir, float maxDist, float radius, out bool thick) { thick = false; return maxDist; }
+
         /// <summary>Square top-down colour map (see MinimapImage). CPU only; safe to call before LoadGraphics. Typical size 256-512.</summary>
         public virtual MinimapImage BuildMinimap(int size)
         {
