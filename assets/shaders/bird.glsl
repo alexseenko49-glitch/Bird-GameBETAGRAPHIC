@@ -275,6 +275,7 @@ void main()
     b.rough = uRoughness; b.wrap = 0.0; b.occ = uAO; b.thin = 0.0; b.sheen = 0.0; b.scatter = vec3(1.0);
     float f0 = 0.04;
     bool plumage = false;
+    float darkHorn = 0.0;   // 1 = dark bill or claw
     float black = 0.0;      // 1 = black plumage
 
     vec3 Ns = dot(Ng, uSunDir) < 0.0 ? -Ng : Ng;
@@ -308,6 +309,7 @@ void main()
         {
             // keratin: layered horn. Growth lines run around the bill, wear lines along it, and the tip is thin and translucent.
             b.base = limitAlbedo(mix(b.base, vec3(luma(b.base)), 0.08), 0.33);
+            darkHorn = 1.0 - smoothstep(0.03, 0.12, luma(b.base));
             float tip = smoothstep(0.55, 1.0, vUV.x);
             float mott = gNoise3(vLocal * 95.0) - 0.5;
             float w = detailFade(fuv.x, 34.0) * float(min(uDetail, 1));
@@ -322,10 +324,10 @@ void main()
             b.base = mix(b.base, vec3(luma(b.base)) * vec3(1.12, 1.08, 1.0), chalk * 0.13);
             // horn is thin at the tip and along the edges: light gets through and warms it
             float edge = pow(1.0 - max(dot(Ng, V), 0.0), 2.0);
-            b.base *= 1.0 + vec3(0.30, 0.16, 0.02) * max(tip * 0.8, edge);
-            b.base = mix(b.base, b.base * vec3(1.06, 1.0, 0.90) + 0.012, tip * 0.6);
+            b.base *= 1.0 + vec3(0.30, 0.16, 0.02) * max(tip * 0.8, edge) * (1.0 - darkHorn);
+            b.base = mix(b.base, b.base * vec3(1.06, 1.0, 0.90) + 0.012 * (1.0 - darkHorn), tip * 0.6);
             b.rough = clamp(0.36 + mott * 0.10 + chalk * 0.18, 0.2, 0.7);
-            b.wrap = 0.14 + 0.22 * max(tip, edge); b.scatter = vec3(1.0, 0.86, 0.70); f0 = 0.045;
+            b.wrap = 0.14 + 0.22 * max(tip, edge); b.scatter = mix(vec3(1.0, 0.86, 0.70), vec3(1.0), darkHorn); f0 = 0.045;
         }
         else if (abs(id - 0.60) < 0.05)
         {
@@ -408,6 +410,15 @@ void main()
         vec3 env = mix(surroundings(R), hemi, rough);
         color += dielectric * hemi * b.occ * mix(vec3(1.0), b.scatter, b.wrap * 0.4);
         vec3 sheen = env * Fr * (plumage && uMetallic <= 0.0 ? 0.45 : 1.0 - rough * 0.6) * specOcc;
+        if (darkHorn > 0.0 && uMetallic <= 0.0)
+        {
+            // On dark horn a full grazing reflection of the sunlit ground is a pale yellow rim around the bill. Near a bird that ground is
+            // mostly hidden by its own breast, and worn horn has no mirror-like edge: weaker grazing term, dim neutral ground.
+            float below = smoothstep(0.10, -0.25, R.y);
+            vec3 e = mix(env, vec3(luma(env)) * 0.35, below);
+            vec3 F = spec + (Fr - spec) * 0.25;
+            sheen = mix(sheen, e * F * (1.0 - rough * 0.6) * specOcc, darkHorn);
+        }
         if (black > 0.0 && uMetallic <= 0.0) sheen = mix(sheen, env * vec3(0.85, 0.95, 1.1) * (0.004 + 0.10 * pow(1.0 - NoV, 4.0)) * specOcc, black);
         color += sheen;
         if (irid > 0.0) color += film * irid * luma(env) * (0.2 + 0.8 * NoV) * 0.42 * specOcc;
