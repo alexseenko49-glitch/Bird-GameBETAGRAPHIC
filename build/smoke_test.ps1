@@ -97,7 +97,7 @@ Start-Sleep -Seconds 20
 $ca = @("--width", "800", "--height", "450", "--windowed", "--data-dir", "`"$clientDir`"", "--scene", "game", "--bird", "toucan",
         "--set", "spawn=-410,-1.8", "--set", "yaw=0", "--set", "mp=join:127.0.0.1:47790", "--set", "mpname=Bob", "--set", "netlog=1",
         "--set", "sendchat=HiFromBob", "--set", "sendchatat=4", "--set", "attackrepeat=1.2", "--set", "playerlist=1",
-        "--shots", "10:`"$Out\win_mp_client.png`",45:`"$Out\win_mp_client_after_host_left.png`"", "--quit-after-shots")
+        "--shots", "10:`"$Out\win_mp_client.png`",90:`"$Out\win_mp_client_after_host_left.png`"", "--quit-after-shots")
 $cp = Start-Process -FilePath $exe -ArgumentList $ca -WorkingDirectory $test -PassThru
 if (-not $hp.WaitForExit(600000)) { Log "mp host timed out"; try { $hp.Kill() } catch {} }
 if (-not $cp.WaitForExit(600000)) { Log "mp client timed out"; try { $cp.Kill() } catch {} }

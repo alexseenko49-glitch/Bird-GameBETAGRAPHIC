@@ -1,5 +1,6 @@
 using System;
 using BirdEngine.Core;
+using BirdEngine.Graphics;
 using BirdGame.Common;
 using BirdGame.Gameplay;
 using BirdGame.Net;
@@ -96,6 +97,7 @@ namespace BirdGame.Core
                 case "models": return new BirdGame.Content.ModelViewerScene();
                 case "casemodels": return new BirdGame.Content.Cases.CaseViewerScene();
                 case "valley": return new BirdGame.Content.ForestValleyPreviewScene();
+                case "trailer": return new BirdGame.Content.TrailerScene();
                 default: return CreateMainMenu();
             }
         }
@@ -133,8 +135,23 @@ namespace BirdGame.Core
             try { Settings.Save(); } catch (Exception ex) { Log.Error("Settings save failed", ex); }
         }
 
+        System.IO.Stream _rec;
+
+        /// <summary>--set record=FILE: every frame between recfrom and recto seconds as raw RGB, bottom row first (tools/trailer reads it through a pipe); quits at recto.</summary>
+        void Record()
+        {
+            float t = (float)(Engine.TotalTime - _startTime), dt = Args.FixedDt > 0 ? Args.FixedDt : 1f / 30f;
+            if (t < Args.GetFloat("recfrom", 0f) - dt * 0.5f) return;
+            if (_rec == null) _rec = new System.IO.FileStream(Args.Get("record"), System.IO.FileMode.Create, System.IO.FileAccess.Write);
+            byte[] px = GLDevice.ReadBackBuffer(Engine.Width, Engine.Height);
+            _rec.Write(px, 0, px.Length);
+            if (t < Args.GetFloat("recto", 1f) - dt * 1.5f) return;
+            _rec.Dispose(); _rec = null; Args.Values.Remove("record"); Engine.Quit();
+        }
+
         public void OnPostFrame(float dt)
         {
+            if (Args.Has("record")) Record();
             if (_shotIndex < Args.Shots.Count && Engine.TotalTime - _startTime >= Args.Shots[_shotIndex].Key)
             {
                 try { Engine.SaveScreenshot(Args.Shots[_shotIndex].Value); } catch (Exception ex) { Log.Error("Screenshot failed", ex); }

@@ -393,6 +393,7 @@ namespace BirdGame.Scenes
         // ---------------------------------------------------------------- Chat
         void DrawChatLog(UIRenderer ui, float s, float H, bool open)
         {
+            if (GameArgs.Current.Get("quiet") == "1") return;
             var msgs = _session.Messages;
             int maxLines = open ? 10 : 5;
             float y = H - 280 * s, x = 16 * s, fs = 14 * s;

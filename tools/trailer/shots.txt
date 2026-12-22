@@ -1,0 +1,421 @@
+# Trailer shots for --scene trailer (src/BirdGame/Content/TrailerScene.cs). One block per shot:
+#   map ID, time 0..1, fov DEG, clouds 0..1, fog FACTOR, far M, shake AMOUNT, ambient EFFECT, clear X Z RADIUS
+#   cam T x y z lookx looky lookz        camera key; y "g3" = 3 m above the ground
+#   follow T right up fwd lright lup lfwd   camera key relative to the first bird
+#   bird SPECIES [SCALE], then p T x y z | yaw DEG | head DEG | rate X | mode T NAME | act T NAME (Call, Peck, TalonStrike, ...)
+#   wing SPECIES right up fwd             formation bird; origin spawn = coordinates relative to the player's start
+#   burst T PRESET                        particles at the first bird
+#   flock SPECIES COUNT SPREAD SEED      birds around the path of the last "bird"
+
+# ---- intro
+shot dawn
+map endless_forest
+time 0.285
+fov 40
+follow 0 5 1.2 9 0 0.6 0
+follow 4 3.4 0.6 7 0 0.6 0
+bird wild_goose
+p 0 -60 g33 -60
+p 4 -20 g33 -20
+mode 0 Fly
+flock wild_goose 8 4 3
+
+shot eagle_close
+map ashen_peak
+time 0.36
+fov 8
+fog 0.4
+cam 0 -248.2 79.75 153.9 -250 79.46 150
+cam 4 -247.7 79.72 153.6 -250 79.48 150
+bird eagle
+p 0 -250 79 150
+yaw 50
+head -10
+mode 0 Idle
+act 1.6 Call
+
+shot eagle_takeoff
+map forest_valley
+time 0.33
+fov 45
+follow 0 -3 0.6 -4 0 0.3 3
+follow 4 2 1.4 -5 0 0.2 5
+bird eagle
+p 0 -300 g5 -60
+p 2 -280 g10 -46
+p 4 -258 g20 -30
+mode 0 Fly
+
+shot eagle_rise
+map lavender_hills
+time 0.40
+fov 50
+follow 0 -2.2 0.9 3.4 0 0.3 0
+follow 4 3.0 0.9 1.4 0 0.3 0
+bird eagle
+p 0 60 g22 -70
+p 2 80 g25 -52
+p 4 100 g28 -36
+mode 0 Fly
+mode 2 Glide
+
+shot title
+map ashen_peak
+time 0.40
+fov 50
+fog 0.5
+cam 0 -300 85 190 130 135 -20
+cam 4 -285 90 177 130 135 -20
+bird crow
+p 0 -288 84 176
+p 4 -262 100 140
+mode 0 Fly
+flock crow 10 5 5
+
+# ---- birds, one second each
+shot b_parrot
+map coral_crown
+time 0.40
+fov 32
+follow 0 2.6 0.5 1.5 0 0 0.1
+follow 2 2.0 0.2 2.2 0 0 0.1
+bird parrot
+p 0 -150 g17 90
+p 2 -138 g18 74
+mode 0 Fly
+flock parrot 3 2.2 4
+
+shot b_flamingo
+map coral_crown
+time 0.36
+fov 36
+follow 0 5 1.0 1.8 0 0.7 -0.6
+follow 2 4.2 1.2 2.8 0 0.7 -0.6
+bird flamingo
+p 0 -270 14 180
+p 2 -246 15 164
+mode 0 Fly
+wing flamingo -1.8 0.3 -1.7
+wing flamingo -3.6 0.5 -3.5
+wing flamingo 0.3 -0.8 -2.6
+wing flamingo -2.2 -0.7 1.2
+
+shot b_owl
+map snowy_fall
+time 0.42
+fov 32
+follow 0 -0.9 -1.5 2.3 0 0.25 0
+follow 2 0.4 -1.3 1.8 0 0.25 0
+bird snowy_owl
+p 0 -100 g19 0
+p 2 -86 g18 6
+mode 0 Glide
+mode 0.9 Fly
+
+shot b_hummingbird
+map lavender_hills
+time 0.40
+fov 20
+cam 0 140.44 g1.47 20.32 140 g1.44 20
+cam 2 140.36 g1.44 20.38 140 g1.44 20
+bird hummingbird
+p 0 140 g1.4 20
+yaw 85
+mode 0 Hover
+
+shot b_toucan
+map coral_crown
+time 0.38
+fov 30
+follow 0 -2.0 0.1 1.3 0 0 0.05
+follow 2 -1.5 0.3 1.7 0 0 0.05
+bird toucan
+p 0 -150 g14 60
+p 2 -136 g15 72
+mode 0 Fly
+
+shot b_puffin
+map gull_coast
+time 0.38
+fov 30
+follow 0 1.7 0.25 1.0 0 0.05 -0.1
+follow 2 1.3 0.2 1.4 0 0.05 -0.1
+bird puffin
+p 0 -385 12 -230
+p 2 -363 12 -208
+mode 0 Fly
+wing puffin -0.8 0.15 -0.5
+wing puffin -1.7 -0.1 0.5
+wing puffin -2.4 0.4 -1.1
+wing puffin -3.0 0.0 1.3
+wing puffin -3.6 0.5 0.0
+
+shot b_peafowl
+map lavender_hills
+time 0.40
+fov 20
+origin spawn
+cam 0 -3.0 g1.0 3.6 0 g0.7 0
+cam 2 -3.3 g0.95 3.3 0 g0.75 0
+bird peafowl
+p 0 0 g0 0
+yaw 25
+head -10
+mode 0 Idle
+
+shot b_kingfisher
+map forest_valley
+time 0.40
+fov 26
+follow 0 0.9 0.15 0.7 0 0 0
+follow 2 0.75 0.05 0.85 0 0 0
+bird kingfisher
+p 0 -300 g12 -60
+p 2 -282 g12 -48
+mode 0 Fly
+
+shot b_penguin
+map snowy_fall
+time 0.42
+fov 30
+origin spawn
+follow 0 1.8 0.7 2.9 0 0.55 -0.3
+follow 2 1.3 0.6 2.5 0 0.55 -0.3
+bird penguin
+p 0 0 g0 0
+p 2 0.9 g0 0.9
+mode 0 Walk
+wing penguin -0.9 0 -0.8
+
+shot b_phoenix
+map ashen_peak
+time 0.42
+fov 42
+fog 0.4
+follow 0 4.2 0.3 0.8 0 0.3 0
+follow 2 3.4 0.0 1.4 0 0.3 0
+bird phoenix
+p 0 -215 104 90
+p 2 -201 107 117
+mode 0 Fly
+
+# ---- maps, two seconds each
+shot m_canyon
+map amber_canyon
+time 0.39
+fov 58
+follow 0 0.7 1.0 -3.2 0 0.3 6
+follow 3 -0.5 0.8 -2.8 0 0.3 6
+bird golden_eagle
+p 0 -44 62 24
+p 1.5 -14 59 27.5
+p 3 18 58 32
+mode 0 Glide
+mode 1.2 Fly
+
+shot m_coast
+map gull_coast
+time 0.40
+fov 58
+follow 0 0.9 0.6 -2.6 0 0.2 7
+follow 3 -0.6 0.4 -2.0 0 0.2 7
+bird puffin
+p 0 -392 32 -222
+p 1.5 -366 27 -199
+p 3 -339 23 -175
+mode 0 Fly
+wing puffin 1.3 0.3 1.2
+wing puffin -1.4 0.1 0.9
+wing puffin 2.6 -0.2 3.0
+wing puffin -2.6 0.5 3.2
+wing puffin -0.6 -0.5 4.5
+wing puffin 1.0 0.7 5.5
+
+shot m_volcano
+map ashen_peak
+time 0.44
+fov 58
+fog 0.3
+follow 0 1.4 1.0 -2.8 0 -0.4 6
+follow 3 -0.4 0.8 -2.4 0 -0.2 6
+bird raven
+p 0 -20 245 110
+p 1.5 -4 240 97
+p 3 14 236 82
+mode 0 Fly
+mode 1.4 Glide
+wing raven 2.2 0.3 2.0
+
+shot m_lavender
+map lavender_hills
+time 0.40
+fov 50
+cam 0 128 g2.0 18 170 63 92
+cam 3 131 g4.0 26 170 62 92
+bird magpie
+p 0 129.0 g2.7 21.5
+p 3 141 g5 48
+mode 0 Fly
+wing magpie 1.1 0.3 -0.8
+wing magpie -1.3 0.1 0.6
+
+shot m_atoll
+map coral_crown
+time 0.42
+fov 56
+follow 0 1.2 0.5 -3.2 0 0.8 7
+follow 3 -0.6 0.3 -2.8 0 1.0 7
+bird parrot
+p 0 110 14 225
+p 1.5 100 18 205
+p 3 90 24 184
+mode 0 Fly
+wing parrot 1.6 0.5 1.6
+wing parrot -1.7 0.2 1.0
+
+shot m_autumn
+map ruby_autumn
+time 0.38
+fov 55
+cam 0 -215 45 22 200 30 40
+cam 3 -195 38 23 200 34 40
+bird mute_swan
+p 0 -207 43 21
+p 3 -172 36 25
+mode 0 Fly
+wing mute_swan 3 0.3 -2
+wing mute_swan -3 0.1 -1.6
+
+shot m_savanna
+map sunfire_savanna
+time 0.40
+fov 46
+origin spawn
+follow 0 -5 1.6 5 0 1.2 0
+follow 3 -5.5 1.3 1.5 0 1.2 0
+bird ostrich
+p 0 0 g0 0
+p 3 27 g0 18
+mode 0 Run
+wing ostrich 2.4 0 -3
+
+shot m_snow
+map snowy_fall
+time 0.40
+fov 56
+fog 0.5
+follow 0 -0.9 0.4 -2.0 0 0.0 7
+follow 3 0.6 0.3 -1.7 0 0.0 7
+ambient Snowfall
+bird falcon
+p 0 -200 72 0
+p 1.5 -176 67 6
+p 3 -152 63 14
+mode 0 Glide
+mode 1.0 Fly
+
+shot m_forest
+map endless_forest
+time 0.36
+fov 60
+follow 0 0 1.1 -3.6 0 0.1 5
+follow 3 0 0.8 -3.0 0 0.1 5
+bird hawk
+p 0 -40 g4 -40
+p 3 0 g4 -18
+mode 0 Fly
+
+# ---- fights: the birds' own combat animations
+shot f_clash
+map ruby_autumn
+time 0.40
+fov 50
+shake 1.5
+follow 0 5.0 0.8 5.0 0 0.4 4.0
+follow 1.3 4.0 0.6 1.6 0 0.4 0.6
+follow 3 4.4 0.7 -1.0 0 0.6 -0.4
+bird eagle
+p 0 -190 50 20
+p 1.3 -177.5 50 23.6
+p 3.2 -163 52 28
+mode 0 Fly
+act 1.0 TalonStrike
+burst 1.35 Feathers
+bird falcon
+p 0 -164 55 28.5
+p 1.3 -176.6 50.6 23.4
+p 1.8 -178.5 52.4 21.0
+p 3.2 -176 58 12
+mode 0 Dive
+mode 1.0 Fly
+act 1.0 TalonStrike
+act 1.5 Flinch
+
+shot f_chase
+map amber_canyon
+time 0.39
+fov 52
+shake 1.5
+follow 0 1.6 0.9 3.4 0 0.2 -1
+follow 2.4 -1.2 0.6 2.8 0 0.2 -1
+bird raven
+p 0 -40 57 25
+p 1.2 -20 53 28
+p 2.4 2 49 27
+mode 0 Fly
+act 1.15 BarrelRoll
+bird hawk
+p 0 -45.5 58.6 24
+p 1.2 -22.2 53.7 27.6
+p 2.4 -1 51.5 25.6
+mode 0 Dive
+mode 0.8 Fly
+act 0.95 TalonStrike
+
+# ---- night, friends, finale
+shot night
+map ashen_peak
+time 0.80
+fov 52
+fog 0.5
+follow 0 0.9 -0.1 -2.2 0 0.35 7
+follow 4 -0.5 0.0 -1.9 0 0.45 7
+bird barn_owl
+p 0 -36 157 59
+p 2 -20 161 48
+p 4 -3 167 36
+mode 0 Fly
+mode 2.2 Glide
+
+shot friends
+map coral_crown
+time 0.40
+fov 40
+follow 0 3.0 -0.7 5.2 0 0.5 0
+follow 4 -1.6 -0.5 4.2 0 0.5 0
+bird eagle
+p 0 -290 22 190
+p 4 -246 26 160
+mode 0 Fly
+wing parrot 1.5 0.3 -0.2
+wing falcon -1.6 0.5 -0.2
+wing toucan 2.6 -0.1 -1.0
+wing snowy_owl -2.9 -0.2 -1.0
+wing pigeon 0.8 -0.5 0.8
+wing raven -0.6 1.2 -1.6
+
+shot finale
+map gull_coast
+time 0.30
+fov 48
+follow 0 -1.8 0.5 -3.4 0 0.3 4
+follow 5 1.0 0.9 -5.2 0 0.5 8
+follow 8 0 1.2 -7.0 0 0.8 10
+bird eagle
+p 0 50 52 -250
+p 4 78 56 -205
+p 8 106 63 -160
+mode 0 Fly
+mode 3 Glide
+mode 6.2 Fly
+

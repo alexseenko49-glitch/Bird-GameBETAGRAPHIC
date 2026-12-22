@@ -217,7 +217,7 @@ namespace BirdGame.Scenes
 
             _ach = new Achievements(Profile);
             _session = new LocalSession(Multiplayer ? GameApp.Instance.PlayerName : T(_species.NameKey));
-            if (!Multiplayer) _session.PostSystem(T("net.chat_local"), 0);
+            if (!Multiplayer && GameArgs.Current.Get("quiet") != "1") _session.PostSystem(T("net.chat_local"), 0); // quiet=1: trailer footage without the notice and pop-ups
 
             // NPCs: Local Mode density follows the effects quality; multiplayer always uses 1.0 so host and clients spawn the same birds
             int fx = Engine.Settings.Graphics.EffectsQuality;
@@ -510,7 +510,7 @@ namespace BirdGame.Scenes
             if (_regionToast > 0) _regionToast -= dt;
             if (_hintTimer > 0) _hintTimer -= dt;
             if (_savedToast > 0) _savedToast -= dt;
-            _toasts.Update(dt);
+            if (GameArgs.Current.Get("quiet") == "1") _toasts.Update(99f); else _toasts.Update(dt);
 
             // ---------- player input ----------
             bool control = _overlay == Overlay.None && !_player.Stats.IsDead && !MatchFrozen && (!InMatch || !Multiplayer || MatchSt.Phase == MatchPhase.Waiting || MeInRound);
