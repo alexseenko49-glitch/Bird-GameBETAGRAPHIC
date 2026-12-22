@@ -125,12 +125,14 @@ shadow caster). Vertex colour RGB = base colour, alpha = surface id, read **flat
 |---|---|---|---|
 | 1.00 | under-plumage | feather units, u along the feather flow | disturbed overlapping rows, no regular grid |
 | 0.90 | feather card | u 0 base..1 tip, v k..k+1 across (whole number k = barb pattern) | outline, splits, shaft and barbs cut and shaded procedurally; wrapped diffuse, transmission |
-| 0.75 | bill, claws | u 0 base..1 tip, v around | growth lines, stains, smooth GGX |
+| 0.95 / 0.85 | iridescent card / solid plumage | as 0.90 / 1.00 | vertex colour = colour seen face-on, its saturation = strength; hue moves towards blue at glancing angles |
+| 0.75 | bill, claws | u 0 base..1 tip, v around | chalky wear, faint growth lines, thin warm edges and tip, smooth GGX |
 | 0.60 | bare skin | - (part space) | fine pebbling, soft light |
 | 0.50 | eye | u 0 centre, 0.5 pupil edge, 1 iris edge; v = angle / 2 pi | iris below a refracting wet cornea, lid shadow |
 | <= 0.40 | plain | any | ordinary lit surface with `Roughness` / `Metallic` |
 
-- `Albedo` is only for skin patterns (`PatternScale` = tiles per metre in part space, 0 = by UV). `Normal`, `AlphaCutoff`, `Rim`, `NormalStrength`
+- White plumage in direct sun is exposed about half as bright as the scene, so feathers keep their relief; shade and overcast are unaffected.
+- `Albedo` is only for skin patterns, applied to plumage ids only (`PatternScale` = tiles per metre in part space, 0 = by UV). `Normal`, `AlphaCutoff`, `Rim`, `NormalStrength`
   and `VertexAO` are ignored; always double-sided. `Emissive`, `Opacity` and `Metallic` work.
 - Edges: alpha-to-coverage with MSAA, otherwise a derivative-sharpened cutoff. Every pattern fades to its mean before it can alias;
   `uDetail` 0 (Low) skips the barbs and rows.

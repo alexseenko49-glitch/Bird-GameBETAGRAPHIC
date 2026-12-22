@@ -27,12 +27,20 @@ Goal: anatomically believable birds. The bald eagle is the quality reference; ot
 | alpha | region | UV meaning |
 |---|---|---|
 | 1.00 | under-plumage / solid body surface | u along feather flow, v across, in FEATHER units (1 = one feather) |
-| 0.90 | feather card | u 0 base -> 1 tip, v 0..1 across (0.5 = shaft) |
+| 0.95 | iridescent feather card | as 0.90 |
+| 0.90 | feather card | u 0 base -> 1 tip, v k..k+1 across (k + 0.5 = shaft; whole number k = barb pattern of this card) |
+| 0.85 | iridescent solid plumage (under 0.95 cards, distant models) | as 1.00 |
 | 0.75 | bill / claw keratin | u 0 base -> 1 tip, v around |
 | 0.60 | bare skin: cere, lids, gape, legs | metres-ish, isotropic |
 | 0.50 | eye | u radial: 0 centre, 0.5 pupil edge, 1.0 iris edge, >1 sclera; v = angle / 2pi |
+| 0.35 | plain lit surface: accessories, effects | any |
 
-Decode with a tolerance of +-0.04. Vertex RGB is the base colour (iris colour for the eye). Vertex AO is not available: bake into RGB sparingly.
+Iridescence costs no extra vertex data: vertex RGB = the colour seen **face-on in good light**, strength = its **saturation** (grey, black and
+white vertices look like ordinary plumage, so fade the patch out by desaturating). At a glancing angle the hue moves towards blue / violet
+(green -> blue -> violet, purple -> red -> bronze, up to about 80 degrees); without direct light the patch gets dark and keeps a dull sheen. Use bright, saturated
+colours (sRGB like all vertex colours): mallard head (0.05, 0.55, 0.25), pigeon neck (0.15, 0.6, 0.35) with (0.6, 0.2, 0.55) below it, peafowl (0.05, 0.25, 0.8).
+
+Ids are read flat per triangle, tolerance +-0.02: never share a vertex between two regions and never interpolate the alpha. Vertex RGB is the base colour (iris colour for the eye). Vertex AO is not available: bake into RGB sparingly.
 `BirdSurface` (static constants, `Content/Models/BirdSurface.cs`) holds the numbers. Until a species is converted it emits alpha 1.0
 everywhere and must still render acceptably.
 

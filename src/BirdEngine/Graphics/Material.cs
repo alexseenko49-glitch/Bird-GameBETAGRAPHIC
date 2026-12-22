@@ -17,6 +17,7 @@ namespace BirdEngine.Graphics
         /// <summary>
         /// Birds. Vertex colour RGB = base colour, ALPHA = surface id: 1.00 under-plumage (UV in feather units, u along the feather flow),
         /// 0.90 feather card (u 0 base..1 tip, v 0..1 across, 0.5 = shaft; adding a whole number to v gives the card its own barb pattern),
+        /// 0.95 / 0.85 = the same card / solid plumage but iridescent (strength = saturation of the vertex colour),
         /// 0.75 bill/claw (u 0 base..1 tip), 0.60 bare skin, 0.50 eye (u 0 centre, 0.5 pupil edge, 1 iris edge, v = angle / 2pi),
         /// 0.40 or less = plain lit surface (accessories; also any surface with constant UVs). All vertices of a triangle must share one id.
         /// Always double-sided, cards are cut out procedurally (AlphaCutoff is ignored). Leave Albedo and Normal null:

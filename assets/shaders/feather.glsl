@@ -31,9 +31,9 @@ float featherOutline(float u, float s, float seed, float fray)
         // barbs cling together in bundles; bundles separate towards the tip
         float bundle = featherNoise(root * 11.0 + seed * 7.3 + side);
         float fine = featherNoise(root * 44.0 + seed * 3.7 + side);
-        len *= 1.0 - fray * (bundle * bundle * (0.05 + 0.24 * tip) + fine * (0.05 + 0.24 * tip));
+        len *= 1.0 - fray * (bundle * bundle * (0.04 + 0.17 * tip) + fine * (0.05 + 0.24 * tip));
         // one or two deep splits where the hooklets let go
-        float split = smoothstep(0.86, 0.95, featherNoise(root * 5.0 + seed * 5.1 + side * 2.0));
+        float split = smoothstep(0.90, 0.97, featherNoise(root * 5.0 + seed * 5.1 + side * 2.0));
         len *= 1.0 - fray * split * 0.55;
     }
     return len * 0.985 - a;

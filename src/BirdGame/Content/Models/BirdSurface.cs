@@ -14,6 +14,14 @@ namespace BirdGame.Content.Models
         public const float Plumage = 1.00f;
         /// <summary>Feather card: u 0 base .. 1 tip, v k .. k+1 across (whole number k = seed of the barb pattern).</summary>
         public const float Feather = 0.90f;
+        /// <summary>
+        /// Iridescent feather card (pigeon neck, magpie, mallard head, gorget, peafowl); UV as <see cref="Feather"/>. Vertex RGB = the colour seen
+        /// face-on in good light; seen at a glancing angle the hue moves towards blue / violet (up to about 80 degrees on the colour wheel).
+        /// Strength = saturation of the vertex colour: grey, black or white vertices look like ordinary plumage, so fade out by desaturating.
+        /// </summary>
+        public const float IridescentFeather = 0.95f;
+        /// <summary>Iridescent solid plumage (under the cards, distant models); UV as <see cref="Plumage"/>, colour as <see cref="IridescentFeather"/>.</summary>
+        public const float IridescentPlumage = 0.85f;
         /// <summary>Bill and claws: u 0 base .. 1 tip, v around.</summary>
         public const float Keratin = 0.75f;
         /// <summary>Bare skin: cere, lids, gape, legs.</summary>

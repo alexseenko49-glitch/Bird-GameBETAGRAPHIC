@@ -18,7 +18,7 @@ void main()
     if (a < uAlphaCutoff) discard;
 #endif
 #ifdef BIRD
-    if (abs(vSurface - 0.90) < 0.05 && featherOutline(vUV.x, fract(vUV.y) * 2.0 - 1.0, floor(vUV.y), 0.0) < 0.0) discard;
+    if (abs(vSurface - 0.925) < 0.045 && featherOutline(vUV.x, fract(vUV.y) * 2.0 - 1.0, floor(vUV.y), 0.0) < 0.0) discard;
 #endif
     FragColor = vec4(1.0);
 }
