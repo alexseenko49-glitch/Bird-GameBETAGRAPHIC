@@ -24,8 +24,8 @@ namespace BirdEngine.Graphics
         int _w, _h, _samples, _bloomLevels;
         bool _hdr, _fxaaOn, _wantPost, _temporal, _extreme, _autoExposure, _historyValid, _exposureValid;
         /// <summary>Super / Extreme image chain: sub-pixel jitter + history instead of MSAA, screen-space light.</summary>
-        /// <summary>Extra exposure where the eye adaptation is off (night).</summary>
-        public float FixedGain = 1f;
+        /// <summary>0 day .. 1 night.</summary>
+        public float Night;
         public bool Temporal { get { return _temporal && Active; } }
         bool _temporalFailed;
         public bool Active { get; private set; }
@@ -297,7 +297,8 @@ namespace BirdEngine.Graphics
             _composite.Set("uExposureTex", 2);
             _composite.Set("uAutoExposure", _autoExposure ? 1 : 0);
             _composite.Set("uInputLDR", _hdr ? 0 : 1);
-            _composite.Set("uExposure", _autoExposure ? L.Exposure : L.Exposure * FixedGain);
+            _composite.Set("uExposure", _autoExposure ? L.Exposure : L.Exposure * (1f + 1.6f * Night));
+            _composite.Set("uNight", Night);
             _composite.Set("uGrade", L.GradeGain);
             _composite.Set("uLift", L.GradeLift);
             _composite.Set("uSaturation", L.Saturation);

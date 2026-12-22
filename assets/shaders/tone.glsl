@@ -6,6 +6,13 @@ vec3 agxCurve(vec3 x)
     return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;
 }
 
+// The eye by moonlight: dim surfaces lose their colour, bright things (fire, lamps, glowing items) keep it. c = exposed scene light.
+vec3 nightEye(vec3 c, float night)
+{
+    float rod = dot(c, vec3(0.10, 0.52, 0.38));
+    return mix(c, rod * vec3(0.84, 0.97, 1.20), night * 0.62 * (1.0 - smoothstep(0.25, 1.1, max(c.r, max(c.g, c.b)))));
+}
+
 // linear scene light (already exposed) -> display code values
 vec3 toneMap(vec3 c)
 {

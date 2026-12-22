@@ -96,19 +96,16 @@ namespace BirdGame.World
         {
             float patch = _nB.Fbm(x / 14f, z / 14f, 2), outer = S(0f, 120f, Math.Max(Math.Abs(x) - HalfX, Math.Abs(z) - HalfZ)), rock = S(0.80f, 0.62f, n.Y + 0.05f * patch) * (1f - 0.35f * outer), wood = Wood(x, z), shore = Math.Max(S(0.55f, 0.1f, h - Lake0) * S(10f, 5f, ShoreD(x, z)), S(1.5f, 0f, StreamDist(x, z)));
             float leaves = C01(wood * (1.05f + 0.6f * patch) + 0.12f + 0.25f * patch), moss = S(0.0f, 0.5f, _nG.Fbm(x / 30f, z / 30f, 2) + 0.3f * patch) * 0.6f, dry = 0.6f * (1 - wood) * S(-0.3f, 0.4f, _nG.Fbm(x / 60f + 4f, z / 60f, 2));
-            float far = S(95f, 175f, Math.Max(Math.Abs(x) - HalfX, Math.Abs(z) - HalfZ)) * S(-0.35f, -0.1f, _nTree.Fbm(x / 160f, z / 160f, 2)) * (1 - rock), rest = 1 - rock - far; float g = rest * shore; rest -= g; float d = rest * dry * (1 - leaves); rest -= d; float a = rest * leaves; rest -= a; w = new Vector4(a, rest, rock, far); return new Vector2(d, g);
+            float far = Beyond(x, z) * S(-0.35f, -0.1f, _nTree.Fbm(x / 160f, z / 160f, 2)) * (1 - rock), rest = 1 - rock - far; float g = rest * shore; rest -= g; float d = rest * dry * (1 - leaves); rest -= d; float a = rest * leaves; rest -= a; float tr = TrailAt(x, z, 1.7f) * (1 - rock - far); w = new Vector4(a, rest, rock, far) * (1 - tr); return new Vector2(d * (1 - tr) + 0.45f * tr, g * (1 - tr) + 0.55f * tr);
         }
 
         protected override void Populate()
         {
-            Scatter(PT.Pine, 8f, 12, 2.4f, 0.8f, 1.2f, 0.12f, 0.70f, (x, z) => Wood(x, z) * (0.05f + 0.6f * S(75f, 125f, GetHeight(x, z)) + 0.30f * S(0.05f, 0.4f, _nA.Sample(x / 62f + 9f, z / 62f))), 130f);
-            Scatter(PT.Oak, 6.6f, 1, 2.2f, 0.75f, 1.25f, 0.12f, 0.76f, (x, z) => { float hh = GetHeight(x, z); return Wood(x, z) * (1f - S(110f, 150f, hh)) * (0.70f - 0.45f * S(0.0f, 0.35f, _nG.Sample(x / 85f, z / 85f))); }, 130f);    // maples
-            Scatter(PT.Birch, 6.6f, 11, 2.2f, 0.8f, 1.2f, 0.10f, 0.76f, (x, z) => Wood(x, z) * 0.62f * S(-0.1f, 0.4f, _nG.Sample(x / 85f, z / 85f)) + 0.03f * S(0.1f, 0.5f, 1 - Wood(x, z)), 130f);
-            // the ring of mountains: sparser real trees over the canopy texture
-            Func<float, float, float> ring = (x, z) => Math.Max(Math.Abs(x) - HalfX, Math.Abs(z) - HalfZ) < 128f ? 0f : 0.8f * S(-0.35f, -0.1f, _nTree.Fbm(x / 160f, z / 160f, 2));
-            Scatter(PT.Oak, 9f, 31, 3f, 0.95f, 1.5f, 0.12f, 0.6f, (x, z) => ring(x, z) * 0.75f, 197f); Scatter(PT.Pine, 10f, 32, 3f, 0.9f, 1.4f, 0.12f, 0.55f, (x, z) => ring(x, z) * 0.55f, 197f); Scatter(PT.Birch, 13f, 33, 3f, 0.9f, 1.4f, 0.12f, 0.6f, (x, z) => ring(x, z) * 0.6f, 197f);
+            Scatter(PT.Pine, 8f, 12, 2.4f, 0.8f, 1.2f, 0.12f, 0.70f, (x, z) => Wood(x, z) * (0.05f + 0.6f * S(75f, 125f, GetHeight(x, z)) + 0.30f * S(0.05f, 0.4f, _nA.Sample(x / 62f + 9f, z / 62f))), 14f);
+            Scatter(PT.Oak, 6.6f, 1, 2.2f, 0.75f, 1.25f, 0.12f, 0.76f, (x, z) => { float hh = GetHeight(x, z); return Wood(x, z) * (1f - S(110f, 150f, hh)) * (0.70f - 0.45f * S(0.0f, 0.35f, _nG.Sample(x / 85f, z / 85f))); }, 14f);    // maples
+            Scatter(PT.Birch, 6.6f, 11, 2.2f, 0.8f, 1.2f, 0.10f, 0.76f, (x, z) => Wood(x, z) * 0.62f * S(-0.1f, 0.4f, _nG.Sample(x / 85f, z / 85f)) + 0.03f * S(0.1f, 0.5f, 1 - Wood(x, z)), 14f);
             Scatter(PT.Dead, 48f, 13, 2.5f, 0.7f, 1.1f, 0.1f, 0.8f, (x, z) => 0.3f * Wood(x, z));
-            Scatter(PT.SnowRock, 22f, 21, 7f, 0.5f, 1.3f, 1.6f, 0.04f, (x, z) => 0.85f * CliffFoot(x, z), 160f); Scatter(PT.Boulder, 34f, 2, 3.5f, 0.7f, 1.4f, 0.2f, 0.5f, (x, z) => 0.10f + 0.5f * S(0.88f, 0.7f, GetNormal(x, z).Y));
+            Scatter(PT.SnowRock, 22f, 21, 7f, 0.5f, 1.3f, 1.6f, 0.04f, (x, z) => 0.85f * CliffFoot(x, z), 40f); Scatter(PT.Boulder, 34f, 2, 3.5f, 0.7f, 1.4f, 0.2f, 0.5f, (x, z) => 0.10f + 0.5f * S(0.88f, 0.7f, GetNormal(x, z).Y));
             Scatter(PT.MossyRock, 12f, 3, 1.2f, 0.6f, 1.5f, 0.15f, 0.55f, (x, z) => 0.08f + 0.25f * S(8f, 1f, ShoreD(x, z)) + 0.2f * S(5f, 0f, StreamDist(x, z)));
             Scatter(PT.Log, 26f, 4, 2.5f, 0.8f, 1.2f, 0.08f, 0.85f, (x, z) => 0.28f * Wood(x, z)); Scatter(PT.Stump, 30f, 14, 1.5f, 0.8f, 1.2f, 0.05f, 0.85f, (x, z) => 0.25f * Wood(x, z));
             Scatter(PT.Bush, 9f, 5, 0f, 0.6f, 1.15f, 0.06f, 0.8f, (x, z) => 0.22f * Wood(x, z)); Scatter(PT.Berry, 19f, 6, 1f, 0.8f, 1.1f, 0.05f, 0.85f, (x, z) => 0.26f);
@@ -121,19 +118,25 @@ namespace BirdGame.World
             for (int k = 0; k < 40; k++) { float a = k * 0.157f; for (float r = 330f; r > 20f; r -= 3f) { float x = 40f + (float)Math.Cos(a) * r, z = 18f + (float)Math.Sin(a) * r * 0.6f; if (GetHeight(x, z) < Lake0 && ShoreD(x, z) < 6f) { if (k % 2 == 0) ResourceSpawns.Add(new ResourceSpawn { Kind = ResourceKind.Water, Position = new Vector3(x, Lake0, z), Region = Region.Autumn }); break; } } }
         }
 
+        static readonly Vector4 Russet = new Vector4(2.1f, 0.78f, 0.50f, 1);
         protected override void SetupKit(NatureKit kit, List<CoverLayer> cover)
         {
-            var maple = Any(kit, new[] { "maple_autumn_a", "maple_autumn_b", "maple_autumn_c" }); var all = new List<Prefab>(maple); all.AddRange(Tinted(maple, new Vector4(0.80f, 0.36f, 0.40f, 1))); all.AddRange(Tinted(maple, new Vector4(0.98f, 0.62f, 0.55f, 1))); all.Add(Tinted(maple, new Vector4(1.05f, 1.45f, 0.9f, 1))[0]); KitSets[(int)PT.Oak] = all.ToArray(); KitSets[(int)PT.Birch] = Any(kit, new[] { "birch_autumn_a", "birch_autumn_b", "birch_autumn_c" }, new[] { "birch_a", "birch_b" });
-            KitSets[(int)PT.SnowRock] = Any(kit, new[] { "granite_cliff_a", "granite_cliff_b" }); KitSets[(int)PT.Pine] = Any(kit, new[] { "spruce_a", "spruce_b" }); KitSets[(int)PT.Dead] = Any(kit, new[] { "dead_a", "dead_b" }); KitSets[(int)PT.Boulder] = Any(kit, new[] { "boulder_a", "boulder_b" }); KitSets[(int)PT.MossyRock] = Any(kit, new[] { "rock_moss_a", "rock_moss_b", "rock_moss_c" });
-            KitSets[(int)PT.Log] = Any(kit, new[] { "log_a", "log_b" }); KitSets[(int)PT.Stump] = Any(kit, new[] { "stump_a", "stump_b" }); KitSets[(int)PT.Bush] = Any(kit, new[] { "bush_autumn_a", "bush_autumn_b" }, new[] { "bush_a", "bush_b" }); KitSets[(int)PT.Berry] = Any(kit, new[] { "berry_a", "berry_b" }); KitSets[(int)PT.Reeds] = Any(kit, new[] { "reeds_a", "reeds_b" });
-            Func<float, float, float> open = (x, z) => OnLake(x, z) || StreamDist(x, z) < 0.3f || GetNormal(x, z).Y < 0.76f ? 0f : 1f; Func<float, float, float, float> patch = (x, z, s) => _nB.Sample(x / s + s, z / s);
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "litter_autumn_a", "litter_autumn_b" }, new[] { "litter_a", "litter_b", "litter_c" }), Spacing = 0.95f, Distance = 24f, KeepClear = false, Density = (x, z) => open(x, z) * (0.15f + 0.85f * S(.15f, .6f, Wood(x, z))) });
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_golden_short_a", "grass_golden_short_b" }), Spacing = 1.0f, Distance = 48f, Density = (x, z) => open(x, z) * C01(1.0f - 1.0f * Wood(x, z) + .4f * patch(x, z, 7f)) });
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_golden_tall_a", "grass_golden_tall_b" }), Spacing = 1.5f, Distance = 60f, Density = (x, z) => open(x, z) * C01(.6f - 1.1f * Wood(x, z) + .8f * patch(x, z, 12f)) });
+            var maple = Any(kit, new[] { "maple_autumn_a", "maple_autumn_b", "maple_autumn_c" }); var red = Tinted(maple, new Vector4(0.80f, 0.36f, 0.40f, 1)); var all = new List<Prefab>(maple); all.RemoveAt(2); all.Add(red[2]); all.Add(red[1]); all.Add(Tinted(maple, new Vector4(0.98f, 0.62f, 0.55f, 1))[0]); all.Add(Tinted(maple, new Vector4(1.05f, 1.45f, 0.9f, 1))[0]); KitSets[(int)PT.Oak] = all.ToArray(); SlopeSet = new[] { maple[0], red[1], kit.Get("birch_autumn_a"), kit.Get("spruce_a") }; TreeLine = 190f; KitSets[(int)PT.Birch] = Any(kit, new[] { "birch_autumn_a", "birch_autumn_b", "birch_autumn_c" }, new[] { "birch_a", "birch_b" });
+            KitSets[(int)PT.SnowRock] = Any(kit, new[] { "granite_cliff_a", "granite_cliff_b" }); KitSets[(int)PT.Pine] = Any(kit, new[] { "spruce_a", "spruce_b" }); KitSets[(int)PT.Dead] = Any(kit, new[] { "dead_a" }); KitSets[(int)PT.Boulder] = Any(kit, new[] { "boulder_a", "boulder_b" }); KitSets[(int)PT.MossyRock] = Any(kit, new[] { "rock_moss_a", "rock_moss_c" });
+            KitSets[(int)PT.Log] = Any(kit, new[] { "log_a" }); KitSets[(int)PT.Stump] = Any(kit, new[] { "stump_a" }); KitSets[(int)PT.Bush] = Tinted(kit.Set("bush_a"), Russet); KitSets[(int)PT.Berry] = Any(kit, new[] { "berry_a" }); KitSets[(int)PT.Reeds] = Any(kit, new[] { "reeds_a" });
+            Func<float, float, float> open = (x, z) => OnLake(x, z) || StreamDist(x, z) < 0.3f || GetNormal(x, z).Y < 0.76f ? 0f : 1f - TrailAt(x, z, 1.0f); Func<float, float, float, float> patch = (x, z, s) => _nB.Sample(x / s + s, z / s);
+            // grass in the glades, russet thickets along the edge of the wood, leaves drifted against the trunks
+            Turf(kit, cover, false, new Vector4(1.25f, 1.0f, 0.75f, 1), 1f, .72f, (x, z) => open(x, z) * C01(1.15f - 1.0f * Wood(x, z) + .6f * patch(x, z, 6f)));
+            Turf(kit, cover, true, Vector4.One, 1f, 1.1f, (x, z) => open(x, z) * C01(.55f - .4f * Wood(x, z) + .8f * patch(x, z, 11f)));
+            Thicket(kit, cover, "bush_a", "bramble_a", "sapling_a", Russet, 1f, open, Wood);
+            cover.Add(new CoverLayer { Prefabs = kit.Set("leaf_drift_a"), Spacing = 1.2f, Distance = 26f, ScaleMin = .7f, ScaleMax = 1.5f, KeepClear = false, Density = (x, z) => open(x, z) * C01(.85f * Foot(x, z, 1.5f) + .5f * S(.2f, .6f, patch(x, z, 5.5f)) * Wood(x, z)) });
+            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "litter_autumn_a", "litter_autumn_b" }, new[] { "litter_a" }), Spacing = 0.95f, Distance = 24f, KeepClear = false, Density = (x, z) => open(x, z) * (0.15f + 0.85f * S(.15f, .6f, Wood(x, z))) });
+            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_golden_short_a" }), Spacing = 1.0f, Distance = 48f, Density = (x, z) => open(x, z) * C01(1.0f - 1.0f * Wood(x, z) + .4f * patch(x, z, 7f)) });
+            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_golden_tall_a" }), Spacing = 1.5f, Distance = 60f, Density = (x, z) => open(x, z) * C01(.6f - 1.1f * Wood(x, z) + .8f * patch(x, z, 12f)) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_green_short_a" }), Spacing = 1.3f, Distance = 40f, Density = (x, z) => open(x, z) * C01(.45f - .4f * Wood(x, z) + .5f * patch(x, z, 9f)) });
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "fern_a", "fern_b", "fern_c" }), Spacing = 1.9f, Distance = 48f, ScaleMin = .6f, ScaleMax = 1.2f, Align = .4f, Density = (x, z) => open(x, z) * .7f * S(.0f, .4f, patch(x, z, 14f)) * S(.2f, .6f, Wood(x, z)) });
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "branch_a", "branch_b", "branch_c" }), Spacing = 2.8f, Distance = 32f, KeepClear = false, Density = (x, z) => open(x, z) * .4f * Wood(x, z) });
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "stone_a", "stone_b" }), Spacing = 2.0f, Distance = 38f, KeepClear = false, Thin = false, ScaleMin = .35f, ScaleMax = 1.3f, Density = (x, z) => { float d = ShoreD(x, z); return d < -8f ? 0f : .08f + .55f * S(9f, 3f, d); } });
+            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "fern_a", "fern_b" }), Spacing = 1.9f, Distance = 48f, ScaleMin = .6f, ScaleMax = 1.2f, Align = .4f, Density = (x, z) => open(x, z) * .7f * S(.0f, .4f, patch(x, z, 14f)) * S(.2f, .6f, Wood(x, z)) });
+            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "branch_a" }), Spacing = 2.8f, Distance = 32f, KeepClear = false, Density = (x, z) => open(x, z) * .4f * Wood(x, z) });
+            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "stone_a" }), Spacing = 2.0f, Distance = 38f, KeepClear = false, Thin = false, ScaleMin = .35f, ScaleMax = 1.3f, Density = (x, z) => { float d = ShoreD(x, z); return d < -8f ? 0f : .08f + .55f * S(9f, 3f, d); } });
         }
 
         Mesh _lakeMesh; Material _lakeMat;

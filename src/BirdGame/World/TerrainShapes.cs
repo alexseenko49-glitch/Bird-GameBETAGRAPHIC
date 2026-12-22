@@ -308,7 +308,7 @@ namespace BirdGame.World
 
         // ------------------------------------------------------------------ graphics
         protected BirdEngine.Core.Engine Engine;
-        Material _seaMat; Mesh[] _seaNear, _seaFar; Vector3[] _seaC; Mesh _seaRing; const float SeaChunk = 64f;
+        Material _seaMat; Mesh[] _seaNear, _seaFar; Vector3[] _seaC; Mesh _seaRing; const float SeaChunk = 128f;
         protected Material LakeWater;
         /// <summary>Colour and clearness of the ponds and streams.</summary>
         protected Vector3 PondScatter = new Vector3(0.012f, 0.05f, 0.06f); protected float PondAbsorb = 1f;
@@ -351,9 +351,9 @@ namespace BirdGame.World
                 for (int i = 0; i < nx; i++)
                 {
                     float x0 = GX0 + i * SeaChunk, z0 = GZ0 + j * SeaChunk; bool sea = false;
-                    for (int k = 0; k < 81 && !sea; k++) sea = GetHeight(x0 + (k % 9) * 8f, z0 + (k / 9) * 8f) < SeaLevel + 0.6f;
+                    for (int k = 0; k < 289 && !sea; k++) sea = GetHeight(x0 + (k % 17) * 8f, z0 + (k / 17) * 8f) < SeaLevel + 0.6f;
                     if (!sea) continue;
-                    near.Add(new Mesh(gl, SeaPatch(x0, z0, 22))); far.Add(new Mesh(gl, SeaPatch(x0, z0, 6))); cs.Add(new Vector3(x0 + SeaChunk / 2, SeaLevel, z0 + SeaChunk / 2));
+                    near.Add(new Mesh(gl, SeaPatch(x0, z0, 44))); far.Add(new Mesh(gl, SeaPatch(x0, z0, 12))); cs.Add(new Vector3(x0 + SeaChunk / 2, SeaLevel, z0 + SeaChunk / 2));
                 }
             _seaNear = near.ToArray(); _seaFar = far.ToArray(); _seaC = cs.ToArray();
             // open sea to the horizon
@@ -437,6 +437,25 @@ namespace BirdGame.World
         {
             Vector3 n = GetNormal(x, z); float l = (float)Math.Sqrt(n.X * n.X + n.Z * n.Z); if (l < 0.02f) return 0f; float dx = n.X / l, dz = n.Z / l, h = GetHeight(x, z);
             return GetHeight(x - dx * 6f, z - dz * 6f) - h > 5f && h - GetHeight(x + dx * 5f, z + dz * 5f) < 3.5f ? 1f : 0f;
+        }
+
+        /// <summary>0 on the map, 1 on the land beyond it: the hills there carry a closed wood in the ground texture, whatever the view distance of the trees.</summary>
+        protected float Beyond(float x, float z) { return S(45f, 140f, Math.Max(Math.Abs(x) - HalfSizeX, Math.Abs(z) - HalfSizeZ)); }
+
+        /// <summary>Blades of real grass around the camera; the ground texture carries on behind them. wind = extra sway for exposed places.</summary>
+        protected static void Turf(NatureKit kit, List<CoverLayer> cover, bool dry, Vector4 tint, float wind, float spacing, Func<float, float, float> density)
+        {
+            var set = Tinted(kit.Set(dry ? "turf_dry_a" : "turf_green_a"), tint); foreach (var p in set) foreach (var l in p.Lods) foreach (var a in l.Parts) a.Material.Wind *= wind;
+            cover.Add(new CoverLayer { Prefabs = set, Spacing = spacing, Distance = 24f, ScaleMin = .8f, ScaleMax = 1.35f, KeepClear = false, ClearScale = .7f, Lush = true, Density = density });
+        }
+
+        /// <summary>Bushes, brambles and young trees in belts. shade = canopy 0..1; belts run along the edge of the wood and in patches between the trunks.</summary>
+        protected void Thicket(NatureKit kit, List<CoverLayer> cover, string bush, string low, string sapling, Vector4 tint, float amount, Func<float, float, float> open, Func<float, float, float> shade)
+        {
+            Func<float, float, float> belt = (x, z) => { float o = open(x, z); if (o <= 0f) return 0f; float c = shade(x, z); return o * amount * C01(.95f * S(.22f, .42f, c) * S(.85f, .55f, c) + .9f * S(0f, .32f, _nB.Sample(x / 15f + 15f, z / 15f - 15f)) * S(.2f, .5f, c)); };
+            if (low != null) cover.Add(new CoverLayer { Prefabs = Tinted(kit.Set(low), tint), ClearRadius = 4f, Spacing = 2.0f, Distance = 60f, Align = .5f, ScaleMin = .6f, ScaleMax = 1.35f, Density = (x, z) => .6f * belt(x, z) });
+            if (bush != null) cover.Add(new CoverLayer { Prefabs = Tinted(kit.Set(bush), tint), ClearRadius = 6.5f, Spacing = 3.3f, Distance = 130f, Thin = false, Align = 0f, ScaleMin = .5f, ScaleMax = 1.5f, Density = (x, z) => .5f * belt(x, z) });
+            if (sapling != null) cover.Add(new CoverLayer { Prefabs = Tinted(kit.Set(sapling), tint), ClearRadius = 7f, Spacing = 4.0f, Distance = 130f, Thin = false, Align = 0f, ScaleMin = .55f, ScaleMax = 1.5f, Density = (x, z) => .5f * belt(x, z) });
         }
 
         /// <summary>First set that exists in the kit; later ones are placeholders until the real models are delivered.</summary>

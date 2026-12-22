@@ -407,10 +407,11 @@ namespace BirdGame.Scenes
             if (_hurtFlash > 0 || _player.Stats.Hp < _player.Stats.MaxHp * 0.25f)
             {
                 float a = Math.Max(_hurtFlash / 0.35f * 0.35f, _player.Stats.Hp < _player.Stats.MaxHp * 0.25f ? 0.12f + 0.08f * (float)Math.Sin(_time * 5) : 0f);
-                var c = new Vector4(0.7f, 0.02f, 0.02f, a);
-                float e = 60 * s;
-                ui.FillRect(new RectF(0, 0, W, e), c); ui.FillRect(new RectF(0, H - e, W, e), c);
-                ui.FillRect(new RectF(0, e, e, H - 2 * e), c); ui.FillRect(new RectF(W - e, e, e, H - 2 * e), c);
+                // soft red edges
+                var c = new Vector4(0.7f, 0.02f, 0.02f, a * 1.4f); var c0 = new Vector4(0.7f, 0.02f, 0.02f, 0f);
+                float e = 130 * s;
+                ui.FillRectGradient(new RectF(0, 0, W, e), c, c0); ui.FillRectGradient(new RectF(0, H - e, W, e), c0, c);
+                ui.FillRectGradientH(new RectF(0, 0, e, H), c, c0); ui.FillRectGradientH(new RectF(W - e, 0, e, H), c0, c);
             }
 
             // charge meter under the crosshair area

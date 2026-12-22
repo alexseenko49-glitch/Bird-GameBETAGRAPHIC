@@ -23,3 +23,8 @@ for k in range(900):
 C = C * .45 + np.array([.42, .24, .11]) * .55
 d = np.clip(H + .35 * (lob - .5), 0, 1); C = np.where(C.sum(2, keepdims=True) == 0, np.array([.30, .20, .11]), C) * (.30 + .85 * d)[..., None] * (.75 + .5 * noise(N, 230, rng))[..., None]
 save(G + 'canopy_autumn_albedo.jpg', C, 90); save(G + 'canopy_autumn_normal.jpg', normal(d, 9), 88); save(G + 'canopy_autumn_orm.jpg', np.dstack([.35 + .65 * d, np.full((N, N), .9), d]), 85)
+# the same crowns as a summer wood and as a snowed-in one (hills beyond the view distance of the trees)
+sh = (.35 + .8 * d)[..., None]; v = (.8 + .4 * noise(N, 40, rng))[..., None]; green = np.array([.20, .25, .11]) * sh * v
+save(G + 'canopy_green_albedo.jpg', green, 90); save(G + 'canopy_green_normal.jpg', normal(d, 9), 88); save(G + 'canopy_green_orm.jpg', np.dstack([.35 + .65 * d, np.full((N, N), .9), d]), 85)
+cap = np.clip((d - .55) / .25 + .7 * (noise(N, 190, rng) - .5), 0, 1)[..., None]; save(G + 'canopy_snow_albedo.jpg', np.array([.17, .20, .18]) * sh * (1 - cap) + np.array([.74, .78, .82]) * (.8 + .2 * d)[..., None] * cap, 90)
+save(G + 'canopy_snow_normal.jpg', normal(d, 9), 88); save(G + 'canopy_snow_orm.jpg', np.dstack([.45 + .55 * d, np.full((N, N), .85), d]), 85)

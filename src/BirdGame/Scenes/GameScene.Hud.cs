@@ -211,8 +211,10 @@ namespace BirdGame.Scenes
         {
             if (_player.BurnTime > 0f && !_player.Stats.IsDead)
             {
-                float a = 0.65f + 0.35f * (float)Math.Sin(_time * 14f);
-                ui.DrawTextShadow(T("hud.lava"), new Vector2(W / 2, H * 0.60f), 24 * s, new Vector4(1f, 0.48f, 0.22f, a), TextAlign.Center, true);
+                string warn = T("hud.lava");
+                var box = RectF.Centered(new Vector2(W / 2, H * 0.27f), ui.MeasureText(warn, 24 * s, true).X + 48 * s, 48 * s);
+                Theme.Surface(ui, box, 0.95f, 8f);
+                ui.DrawText(warn, new Vector2(W / 2, box.Center.Y - ui.LineHeight(24 * s, true) / 2), 24 * s, new Vector4(1f, 0.55f + 0.2f * (float)Math.Sin(_time * 14f), 0.25f, 1f), TextAlign.Center, true);
             }
             float left = _combat.IFrames;
             if (left < 0.45f || _combat.Dodging || _player.Stats.IsDead) return; // hits and dodges only give a blink of it

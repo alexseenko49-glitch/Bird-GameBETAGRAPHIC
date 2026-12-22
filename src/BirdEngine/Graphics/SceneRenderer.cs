@@ -728,7 +728,7 @@ namespace BirdEngine.Graphics
                     _gl.BindVertexArray(_emptyVao);
                     _gl.DrawArrays(PrimitiveType.Triangles, 0, 3);
                 }
-                _post.FixedGain = 1f + 1.6f * _night;
+                _post.Night = _night;
                 _post.Finish(Lighting, Width, Height, Camera, air, inv * _prevVP, _jitter, _frame, _dt);
                 DrawCalls += 3 + _post.BloomLevels * 2 + (_temporal ? 4 : 0);
             }

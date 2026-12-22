@@ -61,6 +61,10 @@ namespace BirdGame.World
         /// <summary>Kit trees for the mountain sides that are too steep for the world's own trees (render only, never collide; outside the playable
         /// rectangle). Set in SetupKit.</summary>
         protected string[] SlopeTrees;
+        /// <summary>Prepared prefabs instead of SlopeTrees (recoloured autumn trees).</summary>
+        protected Prefab[] SlopeSet;
+        /// <summary>Share of slope trees at a point, 0..1 (sea, lava fields, open plains).</summary>
+        protected virtual float SlopeDensity(float x, float z, float h) { return 1f; }
         /// <summary>Height (m) where the slope forest ends.</summary>
         protected float TreeLine = 135f;
         sealed class SlopeCell { public Vector3 Min, Max; public Matrix4x4[] M; public Vector3[] P; public byte[] V; }
@@ -80,8 +84,8 @@ namespace BirdGame.World
 
         void BuildSlopeForest()
         {
-            if (SlopeTrees == null || _kit == null) return;
-            _slopePrefabs = _kit.Set(SlopeTrees);
+            if (SlopeTrees == null && SlopeSet == null || _kit == null) return;
+            _slopePrefabs = SlopeSet ?? _kit.Set(SlopeTrees);
             if (_slopePrefabs.Length == 0) return;
             const float ext = 1500f, cell = 150f, step = 8.5f;
             int nc = (int)(2 * ext / cell);
@@ -102,7 +106,7 @@ namespace BirdGame.World
                         float h = field ? GetHeight(x, z) : BaseHeight(x, z);
                         float line = TreeLine + 28f * _nB.Sample(x / 70f + 3f, z / 70f);
                         float d = S(line + 12f, line - 40f, h) * .85f * C01(.75f + .9f * _nTree.Sample(x / 55f, z / 55f));
-                        if (U(q, 2) > d) continue;
+                        if (U(q, 2) > d || U(q, 2) > d * SlopeDensity(x, z, h)) continue;
                         float e = 6f, hx = (field ? GetHeight(x + e, z) : BaseHeight(x + e, z)) - h, hz = (field ? GetHeight(x, z + e) : BaseHeight(x, z + e)) - h;
                         float ny = e / (float)Math.Sqrt(e * e + hx * hx + hz * hz);
                         if (ny < .44f) continue;

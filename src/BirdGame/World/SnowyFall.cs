@@ -302,7 +302,7 @@ namespace BirdGame.World
         }
 
         // ---------------------------------------------------------------- graphics
-        protected override Material CreateTerrainMaterial(EnvironmentModels env) { return ExtraLayers ? NatureTerrain.Create(_engineRef, 1, "dry_grass", "kit:snow", "rock:granite_cliff", "kit:litter", "kit:snow_wind") : env.Mat.TerrainWith("grass", "snow_fresh", "rock", "frozen_dirt"); }
+        protected override Material CreateTerrainMaterial(EnvironmentModels env) { return ExtraLayers ? NatureTerrain.Create(_engineRef, 1, "dry_grass", "kit:snow", "rock:granite_cliff", "kit:litter", "kit:snow_wind", "kit:canopy_snow") : env.Mat.TerrainWith("grass", "snow_fresh", "rock", "frozen_dirt"); }
 
         /// <summary>Snowy Fall uses snow-laden pines (snowy needle cards + thin clumps) instead of Forest Valley's tiered snow pines.</summary>
         protected override string SetName(int type) { return type == (int)PT.SnowPine ? "snow_pine_laden" : base.SetName(type); }
@@ -337,13 +337,15 @@ namespace BirdGame.World
         {
             float old = w.Y * 0.5f * S(0.05f, 0.6f, _nB.Fbm(x / 23f - 5f, z / 14f, 3) + 0.35f * PlainsW(x, z));
             w.Y -= old;
-            return new Vector2(old, 0f);
+            // the mountains beyond the map: snowed-in forest up to the tree line, whatever the view distance of the trees
+            float line = TreeLine + 28f * _nB.Sample(x / 70f + 3f, z / 70f), wood = S(35f, 130f, Math.Max(Math.Abs(x) - HalfSizeX, Math.Abs(z) - HalfSizeZ)) * S(line + 25f, line - 25f, h) * S(.42f, .62f, n.Y) * .9f;
+            w *= 1f - wood; return new Vector2(old * (1f - wood), wood);
         }
 
         protected override void SetupKit(NatureKit kit, List<CoverLayer> cover)
         {
-            string[] grass = { "grass_frost_short_a", "grass_frost_tall_a" };
-            kit.Preload(new[] { "pine_snow_a", "pine_snow_b", "spruce_snow_a", "spruce_snow_b", "spruce_snow_c", "spruce_a", "dead_a", "rock_snow_a", "rock_snow_b", "rock_a", "log_snow_a", "stump_snow_a", "bush_snow_a", "bush_snow_b", "berry_a", "reeds_a", "reeds_b", "snow_drift_a", "snow_drift_b", "branch_a", "boulder_snow_a", grass[0], grass[1] });
+            string[] grass = { "grass_frost_short_a", "grass_frost_tall_a" }; SlopeTrees = new[] { "spruce_snow_a", "pine_snow_a" }; TreeLine = 150f;
+            kit.Preload(new[] { "pine_snow_a", "pine_snow_b", "spruce_snow_a", "spruce_snow_b", "spruce_snow_c", "spruce_a", "dead_a", "rock_snow_a", "rock_snow_b", "rock_a", "log_snow_a", "stump_snow_a", "bush_snow_a", "bush_snow_b", "berry_a", "reeds_a", "reeds_b", "snow_drift_a", "snow_drift_b", "branch_a", "boulder_snow_a", "turf_dry_a", "thin_dead_a", grass[0], grass[1] });
             KitSets[(int)PT.SnowPine] = kit.Set("pine_snow_a", "pine_snow_b", "spruce_snow_c"); KitSets[(int)PT.SnowSpruce] = kit.Set("spruce_snow_a", "spruce_snow_b"); KitSets[(int)PT.FrostPine] = kit.Set("spruce_snow_c", "spruce_a");
             KitSets[(int)PT.Dead] = kit.Set("dead_a"); KitSets[(int)PT.SnowRock] = kit.Set("rock_snow_a", "rock_snow_b", "boulder_snow_a"); KitSets[(int)PT.Rock] = kit.Set("rock_a");
             KitSets[(int)PT.SnowLog] = kit.Set("log_snow_a"); KitSets[(int)PT.Stump] = kit.Set("stump_snow_a"); KitSets[(int)PT.SnowBush] = kit.Set("bush_snow_a", "bush_snow_b"); KitSets[(int)PT.Berry] = kit.Set("berry_a");
@@ -355,6 +357,9 @@ namespace BirdGame.World
             cover.Add(new CoverLayer { Prefabs = kit.Set(grass), Spacing = 1.15f, Distance = 55f, ScaleMin = .7f, ScaleMax = 1.25f, Sink = .06f, Density = (x, z) => open(x, z) * C01(PlainsW(x, z) * (.45f + .9f * patch(x, z, 16f)) + .55f * S(.2f, .55f, patch(x, z, 12f))) });
             cover.Add(new CoverLayer { Prefabs = kit.Set("branch_a"), Spacing = 3f, Distance = 30f, KeepClear = false, Density = (x, z) => open(x, z) * .35f * (1f - PlainsW(x, z)) });
             cover.Add(new CoverLayer { Prefabs = kit.Set("rock_snow_a", "rock_snow_b"), Spacing = 4.2f, Distance = 60f, ScaleMin = .12f, ScaleMax = .42f, Sink = .1f, Density = (x, z) => open(x, z) * .22f });
+            // dry grass and bare saplings poke through the snow
+            cover.Add(new CoverLayer { Prefabs = kit.Set("turf_dry_a"), Spacing = 1.25f, Distance = 26f, ScaleMin = .6f, ScaleMax = 1.1f, Sink = .10f, KeepClear = false, ClearScale = .6f, Lush = true, Density = (x, z) => open(x, z) * C01(PlainsW(x, z) * (.35f + .9f * patch(x, z, 9f)) + .6f * S(.1f, .5f, patch(x, z, 7f))) });
+            cover.Add(new CoverLayer { Prefabs = kit.Set("thin_dead_a"), ClearRadius = 6.5f, Spacing = 5.5f, Distance = 90f, Thin = false, Align = 0f, ScaleMin = .3f, ScaleMax = .9f, Density = (x, z) => open(x, z) * (.10f + .5f * S(.05f, .4f, patch(x, z, 19f))) });
             // young spruces bent under the snow
             cover.Add(new CoverLayer { Prefabs = kit.Set("spruce_snow_b", "bush_snow_a"), Spacing = 6.2f, Distance = 170f, Thin = false, Align = 0f, ScaleMin = .14f, ScaleMax = .42f, Density = (x, z) => open(x, z) * (1f - .85f * PlainsW(x, z)) * (.12f + .6f * S(-.05f, .4f, patch(x, z, 31f))) });
         }

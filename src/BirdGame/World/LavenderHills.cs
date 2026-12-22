@@ -62,13 +62,13 @@ namespace BirdGame.World
         float Lav(float x, float z, bool rows)
         {
             int k, id; float r, e; Field(x, z, out k, out r, out e, out id);
-            if (k != 0 || e < 3.2f || LaneD(x, z) < 5.5f || Shapes.Dist(x, z, Mill.X, Mill.Y) < 16f || Shapes.Dist(x, z, Home.X, Home.Y) < 62f || Shapes.Dist(x, z, PlayerSpawn.X, PlayerSpawn.Z) < 5f || (k != 0 || id != 77) && Wild(x, z) > 0.5f || Wet(x, z, 4f)) return 0f;
+            if (k != 0 || e < 3.2f || Math.Abs(x) > HalfX + 24f || Math.Abs(z) > HalfZ + 24f || LaneD(x, z) < 5.5f || Shapes.Dist(x, z, Mill.X, Mill.Y) < 16f || Shapes.Dist(x, z, Home.X, Home.Y) < 62f || Shapes.Dist(x, z, PlayerSpawn.X, PlayerSpawn.Z) < 5f || (k != 0 || id != 77) && Wild(x, z) > 0.5f || Wet(x, z, 4f)) return 0f;
             if (!rows) return 1f; if (Harvested(id)) return 0f; float f = r / RowGap; f -= (float)Math.Floor(f); return Math.Abs(f - 0.5f) < 0.17f ? 1f : 0f;
         }
 
         public override Region GetRegion(float x, float z) { return Wild(x, z) > 0.5f ? Region.Plains : Region.Lavender; }
-        protected override string[] Layers { get { return new[] { "kit:meadow", "gravel", "rock:limestone", "dirt_path", "dry_grass", "savanna_soil" }; } }
-        protected override void TuneTerrain(Material m) { m.LayerUVScale[0] = 0.30f; }
+        protected override string[] Layers { get { return new[] { "kit:meadow", "gravel", "rock:limestone", "dirt_path", "dry_grass", "kit:canopy_green" }; } }
+        protected override void TuneTerrain(Material m) { m.LayerUVScale[0] = 0.30f; m.LayerUVScale[5] = 0.20f; }
         protected override Vector4 Splat(float x, float z, float h, Vector3 n) { return new Vector4(1, 0, 0, 0); }
         protected override Vector2 SplatExtra(float x, float z, float h, Vector3 n, ref Vector4 w)
         {
@@ -76,7 +76,7 @@ namespace BirdGame.World
             float patch = _nB.Fbm(x / 12f, z / 12f, 2), rock = S(0.80f, 0.64f, n.Y + 0.05f * patch), lane = S(3.4f, 2.0f, LaneD(x, z) + 0.6f * patch), lav = Lav(x, z, false); int li; float q = LakeQ(x, z, out li); lane = Math.Max(lane, 0.8f * S(1.25f, 1.02f, q));
             float rest = 1 - rock, l = rest * lane; rest -= l; float lv = rest * lav * 0.50f, so = 0f, pale = rest * lav * 0.42f; rest -= lv + pale;
             float dry = rest * (k == 1 && Wild(x, z) < 0.5f ? 0.85f : 0.28f + 0.5f * S(-0.1f, 0.5f, _nG.Fbm(x / 41f, z / 41f, 2))); rest -= dry;
-            w = new Vector4(rest, lv, rock, l + pale); return new Vector2(dry, so);
+            so = (rest + dry) * Beyond(x, z) * S(-0.45f, -0.2f, _nTree.Sample(x / 170f, z / 170f)); float kp = 1 - so / Math.Max(1e-4f, rest + dry); w = new Vector4(rest * kp, lv, rock, l + pale); return new Vector2(dry * kp, so);
         }
 
         protected override void Populate()
@@ -175,16 +175,21 @@ namespace BirdGame.World
         {
             _sails = kit.Get("windmill_sails"); _millBase = GetHeight(Mill.X, Mill.Y) - 0.1f * MillScale;
             KitSets[(int)PT.GiantOak] = Any(kit, new[] { "windmill" }); KitSets[(int)PT.GiantPine] = Any(kit, new[] { "cypress_a", "cypress_b" }); KitSets[(int)PT.MossyLog] = Any(kit, new[] { "wall_a", "wall_b" });
-            KitSets[(int)PT.Oak] = Any(kit, new[] { "oak_a", "oak_b", "oak_c" }); KitSets[(int)PT.Pine] = Any(kit, new[] { "pine_a", "pine_b", "pine_c" }); KitSets[(int)PT.SnowRock] = Any(kit, new[] { "limestone_cliff_a", "limestone_cliff_b" }); KitSets[(int)PT.Boulder] = Any(kit, new[] { "limestone_boulder_a", "limestone_boulder_b" }); KitSets[(int)PT.Bush] = Any(kit, new[] { "bush_a", "bush_c" }); KitSets[(int)PT.Berry] = Any(kit, new[] { "berry_a", "berry_b" });
+            KitSets[(int)PT.Oak] = Any(kit, new[] { "oak_a", "oak_b" }); KitSets[(int)PT.Pine] = Any(kit, new[] { "pine_a", "pine_b" }); KitSets[(int)PT.SnowRock] = Any(kit, new[] { "limestone_cliff_a", "limestone_cliff_b" }); KitSets[(int)PT.Boulder] = Any(kit, new[] { "limestone_boulder_a", "limestone_boulder_b" }); KitSets[(int)PT.Bush] = Any(kit, new[] { "bush_a", "bush_c" }); KitSets[(int)PT.Berry] = Any(kit, new[] { "berry_a" });
             Func<float, float, float, float> patch = (x, z, s) => _nB.Sample(x / s + s, z / s);
             Func<float, float, float> grass = (x, z) => LaneD(x, z) < 3f || GetNormal(x, z).Y < 0.78f || Shapes.Dist(x, z, Mill.X, Mill.Y) < 5f || Wet(x, z, 0.5f) || Lav(x, z, false) > 0 ? 0f : 1f;
+            SlopeTrees = new[] { "oak_a", "pine_a", "oak_b" }; TreeLine = 170f;
             Func<float, float, bool> stub = (x, z) => { int k, id; float r, e; Field(x, z, out k, out r, out e, out id); return k == 1; };
-            cover.Add(new CoverLayer { Prefabs = Tinted(Any(kit, new[] { "lavender_a", "lavender_b" }), new Vector4(1.04f, 1.12f, 0.92f, 1)), Spacing = 0.50f, Distance = 75f, ScaleMin = .95f, ScaleMax = 1.4f, Align = .5f, Density = (x, z) => Lav(x, z, true) });
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_green_short_a", "grass_green_short_b" }), Spacing = 1.0f, Distance = 48f, Density = (x, z) => grass(x, z) * (stub(x, z) ? .25f : C01(.85f + .4f * patch(x, z, 8f))) });
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_golden_short_a", "grass_golden_short_b" }), Spacing = 1.0f, Distance = 48f, Density = (x, z) => grass(x, z) * (stub(x, z) ? .85f : C01(.2f + .5f * patch(x, z, 11f))) });
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_golden_tall_a", "grass_golden_tall_b" }), Spacing = 1.5f, Distance = 60f, Density = (x, z) => grass(x, z) * (stub(x, z) ? .75f : C01(.15f + .7f * patch(x, z, 13f))) });
+            cover.Add(new CoverLayer { Prefabs = Tinted(Any(kit, new[] { "lavender_a" }), new Vector4(1.04f, 1.12f, 0.92f, 1)), Spacing = 0.50f, Distance = 75f, ScaleMin = .95f, ScaleMax = 1.4f, Align = .5f, Density = (x, z) => Lav(x, z, true) });
+            // meadows and field margins in real grass, brambles on the banks and under the oaks
+            Turf(kit, cover, false, Vector4.One, 1f, .68f, (x, z) => grass(x, z) * (stub(x, z) ? .12f : C01(1f + .4f * patch(x, z, 7f))));
+            Turf(kit, cover, true, Vector4.One, 1f, .95f, (x, z) => grass(x, z) * (stub(x, z) ? .95f : C01(.3f + .8f * patch(x, z, 12f))));
+            Thicket(kit, cover, "bush_a", "bramble_a", "sapling_a", Vector4.One, .8f, grass, (x, z) => .75f * Wild(x, z) + .3f * S(5f, 2f, Edge(x, z)));
+            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_green_short_a" }), Spacing = 1.0f, Distance = 48f, Density = (x, z) => grass(x, z) * (stub(x, z) ? .25f : C01(.85f + .4f * patch(x, z, 8f))) });
+            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_golden_short_a" }), Spacing = 1.0f, Distance = 48f, Density = (x, z) => grass(x, z) * (stub(x, z) ? .85f : C01(.2f + .5f * patch(x, z, 11f))) });
+            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "grass_golden_tall_a" }), Spacing = 1.5f, Distance = 60f, Density = (x, z) => grass(x, z) * (stub(x, z) ? .75f : C01(.15f + .7f * patch(x, z, 13f))) });
             cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "dandelion_a", "celandine_a", "periwinkle_a" }), Spacing = 1.8f, Distance = 28f, Density = (x, z) => grass(x, z) * .6f * S(.0f, .4f, patch(x, z, 15f)) });
-            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "stone_a", "stone_b" }), Spacing = 2.3f, Distance = 34f, KeepClear = false, Thin = false, ScaleMin = .2f, ScaleMax = .8f, Density = (x, z) => LaneD(x, z) < 4.5f ? .45f : .05f });
+            cover.Add(new CoverLayer { Prefabs = Any(kit, new[] { "stone_a" }), Spacing = 2.3f, Distance = 34f, KeepClear = false, Thin = false, ScaleMin = .2f, ScaleMax = .8f, Density = (x, z) => LaneD(x, z) < 4.5f ? .45f : .05f });
         }
 
         public override void Render(SceneRenderer r, Camera camera, float time)

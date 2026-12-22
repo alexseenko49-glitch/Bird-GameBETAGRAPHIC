@@ -9,6 +9,9 @@ no `layout(binding)`, no GL 4.x calls, ASCII-only shaders. Also runs on Mesa llv
 1. Particles (CPU). **Light of the frame** (`Atmosphere.cs`, Medium and up, by day): one lookup texture with the sky radiance (single scattering of
    Rayleigh, Mie and ozone + an estimate of the higher orders), recomputed a few rows per frame when the sun moves. Sun colour, sky, shade and
    haze all come from it. At night and on Low the colours of `Lighting` are used.
+   **Night**: `TimeOfDay` drives it, not `SunDirection` (the scenes put the moon there once the sun is 3 degrees down). The sun light fades to
+   zero before that switch and the moon light rises after it, so nothing jumps. Moon (0.7 degrees, phase), stars and Milky Way are in
+   `clouds.glsl`; the ray-marched clouds keep running with the moon as light; `nightEye` in `tone.glsl` takes colour out of dim surfaces.
 2. **Sun shadows**: cascades in a depth array (`Material.CastShadows`, `Material.ShadowOnly`, bird cut-outs in cascade 0 only).
 3. **Sky visibility** (Super / Extreme, `SkyVisibility.cs`): depth + colour of the surroundings from one of 24 sky directions per frame (256 x 256),
    averaged into a 48 x 16 x 48 grid (84 x 28 x 84 m) around the camera. Gives the share of the sky each point sees and the leaf-coloured light

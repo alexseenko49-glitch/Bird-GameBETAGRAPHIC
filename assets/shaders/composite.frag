@@ -9,6 +9,7 @@ uniform float uBloomNorm;       // 1 / number of summed bloom levels
 uniform float uBloomStrength;   // share of the light the lens spreads (about 4 %)
 uniform int uInputLDR;
 uniform float uExposure;
+uniform float uNight;
 uniform sampler2D uExposureTex;
 uniform int uAutoExposure;
 uniform vec3 uGrade;            // per-channel gain (region tint)
@@ -31,7 +32,7 @@ void main()
     {
         if (uHasBloom == 1) c = mix(c, texture(uBloom, vUV).rgb * uBloomNorm, uBloomStrength);
         float e = uExposure * (uAutoExposure == 1 ? texture(uExposureTex, vec2(0.5)).r : 1.12);
-        c = toneMap(c * e);
+        c = toneMap(nightEye(c * e * (uAutoExposure == 1 ? 1.0 - 0.22 * uNight : 1.0), uNight));
     }
     c = c * uGrade + uLift * (1.0 - c);
     float l = dot(c, vec3(0.299, 0.587, 0.114));
