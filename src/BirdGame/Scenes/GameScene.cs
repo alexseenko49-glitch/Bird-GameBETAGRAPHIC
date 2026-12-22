@@ -245,7 +245,7 @@ namespace BirdGame.Scenes
             {
                 _itemMats[i] = new Material { Roughness = (ResourceKind)i == ResourceKind.Water || (ResourceKind)i == ResourceKind.IceCrystals ? 0.15f : 0.6f, CastShadows = false };
                 _itemGlowMats[i] = _itemMats[i].Clone();
-                _itemGlowMats[i].Emissive = new Vector3(0.35f, 0.3f, 0.15f);
+                _itemGlowMats[i].Emissive = new Vector3(0.09f, 0.075f, 0.04f);
             }
             var ring = new MeshData();
             Primitives.Ring(ring, Vector3.Zero, 0.32f, 0.4f, new Vector4(1f, 0.9f, 0.4f, 1f), 32);
@@ -1135,7 +1135,7 @@ namespace BirdGame.Scenes
                 if (glow)
                 {
                     float pulse = 0.5f + 0.5f * (float)Math.Sin(_time * 4f + pt.Phase);
-                    mat.Emissive = new Vector3(0.25f, 0.22f, 0.1f) * (0.6f + pulse);
+                    mat.Emissive = new Vector3(0.065f, 0.055f, 0.025f) * (0.6f + pulse);
                     r.Draw(_ringMesh, _ringMat, Matrix4x4.CreateScale(1f + pulse * 0.15f) * Matrix4x4.CreateTranslation(pos + new Vector3(0, 0.03f, 0)));
                 }
                 r.Draw(_itemMeshes[k], mat, world);
