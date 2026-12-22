@@ -6,6 +6,9 @@ namespace BirdGame.Content.Models
 {
     public static partial class SpeciesModels
     {
+        /// <summary>Bare patch round the eye: an ellipse that is open towards the bill; 1 = its edge.</summary>
+        static float ToucanPatch(Vector3 q) { float z = Math.Min(0f, q.Z - 0.15f); return F.Sqrt(q.Y * q.Y / 0.85f + z * z / 0.81f); }
+
         /// <summary>
         /// Toco toucan (Ramphastos toco): 0.60 m with a 19 cm bill, 1.1 m span. The bill is as deep as the head and as long as the body: thin-walled,
         /// flat-sided, arched, orange with a red ridge and cutting edge, a black oval at the tip and a black band at the base. Bare orange skin and a
@@ -21,16 +24,16 @@ namespace BirdGame.Content.Models
             s.ShoulderX = 0.70f; s.ShoulderY = 0.45f; s.ShoulderZ = 0.25f;
             s.TailCount = 10; s.TailLen = 0.155f; s.TailW = 0.040f; s.TailSpread = 11f * F.Deg; s.TailShape = 0.06f; s.TailDroop = 2f * F.Deg;
             s.HipHeight = 0.098f; s.HipX = 0.46f; s.HipY = -0.42f; s.HipZ = -0.04f; s.Tibia = 0.062f; s.Tarsus = 0.050f; s.LegR = 0.0052f; s.ThighR = 0.0210f; s.ToeLen = 0.042f; s.ClawLen = 0.013f; s.Toes = ToeLayout.Zygodactyl;
-            s.TuckY = 0.05f; s.TuckZ = 1.1f; s.TuckToes = 1.9f;
+            s.TuckY = 0f; s.TuckZ = 1.4f; s.TuckToes = 2.2f;
             var p = s.Palette;
-            p.Set("back", 0x0C0C0F).Set("belly", 0x0D0D10).Set("breast", 0x0D0D10).Set("head", 0x0B0B0E).Set("bib", 0xEFE9DA).Set("bib_edge", 0xE8C860).Set("covert", 0x0D0D11).Set("secondary", 0x0C0C10).Set("tertial", 0x0D0D11).Set("primary", 0x0D0D10)
-             .Set("tail", 0x0C0C0F).Set("undertail", 0xB8161C).Set("rump", 0xE9E7E1).Set("eyering", 0x2A46B4).Set("face", 0xE07A16)
-             .Set("beak", 0xE8790F).Set("beak_lower", 0xDA5A12).Set("beak_tip", 0x111113).Set("beak_ridge", 0xB4281C).Set("beak_base", 0xEFA81A).Set("cere", 0x121214).Set("legs", 0x5C7898).Set("claw", 0x1C1C1E).Set("underwing", 0x141417).Set("thigh", 0x0D0D10);
+            p.Set("back", 0x0C0C0F).Set("belly", 0x0D0D10).Set("breast", 0x0D0D10).Set("head", 0x0B0B0E).Set("bib", 0xD7D1C4).Set("bib_edge", 0x907C3B).Set("covert", 0x0D0D11).Set("secondary", 0x0C0C10).Set("tertial", 0x0D0D11).Set("primary", 0x0D0D10)
+             .Set("tail", 0x0C0C0F).Set("undertail", 0x720D11).Set("rump", 0xD1CFCA).Set("eyering", 0x192B70).Set("face", 0x8B4B0D)
+             .Set("beak", 0x904A09).Set("beak_lower", 0x87380A).Set("beak_tip", 0x111113).Set("beak_ridge", 0x701811).Set("beak_base", 0x94680F).Set("cere", 0x121214).Set("legs", 0x2D3E51).Set("claw", 0x1C1C1E).Set("underwing", 0x141417).Set("thigh", 0x0D0D10);
             s.PrimarySlots = new[] { "back", "head", "belly", "breast", "covert", "secondary", "tertial", "primary", "tail", "thigh" };
             s.SecondarySlots = new[] { "beak", "beak_lower", "beak_base" };
             s.BodyColor = (pl, t, up, side, pos) =>
             {
-                float bib = F.Smooth(0.80f, 0.86f, t) * F.Smooth(0.35f, 0.18f, up), edge = F.Smooth(0.755f, 0.79f, t) * F.Smooth(0.30f, 0.1f, up);
+                float bib = F.Smooth(0.80f, 0.84f, t) * F.Smooth(0.35f, 0.18f, up), edge = F.Smooth(0.785f, 0.80f, t) * F.Smooth(0.30f, 0.1f, up) * 0.45f;
                 var c = F.Mix(F.Mix(pl["back"], pl["undertail"], edge), pl["bib"], bib);
                 c = F.Mix(c, pl["undertail"], F.Smooth(0.25f, 0.19f, t) * F.Smooth(0.05f, -0.2f, up));
                 return F.Mix(c, pl["rump"], F.Smooth(0.27f, 0.21f, t) * F.Smooth(0.2f, 0.45f, up));
@@ -42,10 +45,10 @@ namespace BirdGame.Content.Models
             var b = s.Body = new BirdBodyProfile
             {
                 NeckOval = 1.10f, BreastFeather = 0.020f, BellyFeather = 0.027f, BackFeather = 0.024f, TailCovert = 0.050f, FeatherAspect = 0.48f, Lift = 0.06f,
-                HackleHead = 0.0120f, HackleBase = 0.0220f, HackleAspect = 0.26f, HackleLift = 0.06f, HackleEnd = 0.10f,
+                HackleHead = 0.0120f, HackleBase = 0.0220f, HackleAspect = 0.33f, HackleLift = 0.06f, HackleEnd = 0.10f,
                 EdgeLight = 0.08f, UpperTailCovert = "rump", UnderTailCovert = "undertail", ThighFeather = 0.025f, FoldedSecondary = 82f, ClawCurve = 80f,
             };
-            BodyLoft(b, 0.063f, 0.053f, 0.066f, 0.62f, 0.42f, 0.012f); NeckLoft(b, 0.053f, 0.0375f, 0.0270f);
+            BodyLoft(b, 0.063f, 0.053f, 0.066f, 0.62f, 0.42f, 0.012f); NeckLoft(b, 0.053f, 0.0310f, 0.0170f);
             var h = new BirdHeadProfile
             {
                 Scale = 0.0172f, NeckJoint = new Vector2(-1.25f, -1.10f), ZBack = -3.0f, ZBill = 1.05f,
@@ -66,26 +69,28 @@ namespace BirdGame.Content.Models
                 NostrilLen = 0f,
             };
             RoundEye(h, 0.285f, 0.50f, 0x2A46B4, 0x14205A, 0x2A46B4, 16f);
-            HeadFeathers(h, 0.24f, 0.24f, 0.36f, 0.80f, 0.40f, 0.60f, 0.24f, 0.06f, 0.3f);
+            HeadFeathers(h, 0.26f, 0.26f, 0.40f, 0.88f, 0.44f, 0.66f, 0.29f, 0.06f, 0.30f);
             // bare skin: an orange patch round the eye that reaches the bill
-            h.BareSkin = q => F.Abs(q.X) > 0.4f && q.Z < 1.06f && (q.Y * q.Y / 0.92f + F.Pow(Math.Min(0f, q.Z - 0.25f), 2f) / 0.80f) < 1f;
+            var cur = s.Palette; // the palette of the bird being built (colour overrides): bill and skin follow it
+            h.BareSkin = q => F.Abs(q.X) > 0.4f && q.Z < 1.06f && ToucanPatch(q) < 1.12f;
             h.BareColor = q =>
             {
-                float r = F.Sqrt(q.Y * q.Y + q.Z * q.Z);
-                return F.Mix(s.Palette["eyering"], F.Mul(s.Palette["face"], 0.94f + 0.06f * F.Sin(q.Y * 24f + q.Z * 9f)), F.Smooth(0.50f, 0.58f, r));
+                return F.Mix(F.Mul(cur["face"], 0.94f + 0.06f * F.Sin(q.Y * 24f + q.Z * 9f)), F.Mul(PlumageAt(s, cur, q), 0.62f), F.Smooth(0.92f, 1.08f, ToucanPatch(q)));
             };
-            HeadMap(s, h, (pl, q) => F.Mix(pl["bib"], pl["head"], F.Smooth(-0.05f, 0.05f, q.Y - F.Lerp(-0.80f, 0.10f, F.Smooth(0.1f, -1.0f, q.Z)) + 1.5f * F.Smooth(-1.2f, -2.4f, q.Z))));
+            HeadMap(s, h, (pl, q) => { cur = pl; return F.Mix(pl["bib"], pl["head"], F.Smooth(-0.05f, 0.05f, q.Y - F.Lerp(-0.80f, 0.10f, F.Smooth(0.1f, -1.0f, q.Z)) + 1.5f * F.Smooth(-1.2f, -2.4f, q.Z))); });
             h.BillColor = (u, v) =>
             {
-                var c = F.Mix(F.Mix(s.Palette["beak_ridge"], s.Palette["beak"], F.Smooth(0.02f, 0.30f, v)), s.Palette["beak_base"], F.Smooth(0.35f, 0.70f, v) * F.Smooth(0.95f, 0.55f, u) * 0.85f);
-                c = F.Mix(c, s.Palette["beak_ridge"], F.Smooth(0.93f, 0.985f, v) * 0.85f);
+                var c = F.Mix(F.Mix(cur["beak_ridge"], cur["beak"], F.Smooth(0.02f, 0.30f, v)), cur["beak_base"], F.Smooth(0.35f, 0.70f, v) * F.Smooth(0.95f, 0.55f, u) * 0.85f);
+                c = F.Mix(c, cur["beak_ridge"], F.Smooth(0.93f, 0.985f, v) * 0.85f);
                 // black oval on the side of the tip, reaching the very point
                 float du = (u - 0.90f) / 0.155f, dv = (v - 0.50f) / 0.60f, oval = F.Smooth(1.08f, 0.94f, F.Sqrt(du * du + dv * dv));
-                return F.Mix(c, s.Palette["beak_tip"], F.Clamp01(Math.Max(oval, F.Smooth(0.965f, 0.98f, u)) + F.Smooth(0.042f, 0.034f, u)));
+                return F.Mix(c, cur["beak_tip"], F.Clamp01(Math.Max(oval, F.Smooth(0.965f, 0.98f, u)) + F.Smooth(0.052f, 0.044f, u)));
             };
-            h.LowerColor = (u, v) => F.Mix(F.Mix(s.Palette["beak_lower"], s.Palette["beak_ridge"], F.Smooth(0.25f, 0.9f, u) * 0.75f), s.Palette["beak_tip"], F.Smooth(0.02f, -0.02f, u - 0.05f - 0.17f * v * v));
+            h.LowerColor = (u, v) => F.Mix(F.Mix(cur["beak_lower"], cur["beak_ridge"], F.Smooth(0.25f, 0.9f, u) * 0.75f), cur["beak_tip"], F.Smooth(0.02f, -0.02f, u - 0.05f - 0.17f * v * v));
             s.Head = h; DeriveFar(s);
-            s.Finish = (m, pal, q) => { BillFringe(m, s, pal, q, 60, 2f, 52f, a => 0.22f, 0.3f); BillFringe(m, s, pal, q, 40, 128f, 178f, a => 0.24f, 0.3f); };
+            s.Finish = (m, pal, q) => { NeckSkirt(m, s, pal, q, 0.85f, 0.24f); Silky(m, 0.25f, "head", "neck", "body"); SkinRing(m, s, q, 0.265f, 0.47f, pal["eyering"]);
+                var rim = new Vector2[15]; for (int i = 0; i < rim.Length; i++) { float a = F.Lerp(75f, 285f, i / 14f) * F.Deg; rim[i] = new Vector2(0.15f + 0.90f * F.Cos(a), 0.92f * F.Sin(a)); }
+                SkinEdge(m, s, pal, q, rim, v => Vector3.Normalize(new Vector3(0, v.Y * 0.7f, v.Z - 0.15f)) + new Vector3(0, 0, -0.5f), 40, 0.30f, 0.30f); BillFringe(m, s, pal, q, 60, 2f, 52f, a => 0.22f, 0.3f); BillFringe(m, s, pal, q, 40, 128f, 178f, a => 0.24f, 0.3f); };
             return s;
         }
     }

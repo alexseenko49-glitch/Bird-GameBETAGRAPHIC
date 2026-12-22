@@ -166,6 +166,9 @@ namespace BirdGame.Content.Models
         public float PerchPitch;
         /// <summary>How far the head drops forward in flight (radians): owls carry it upright when they stand and in line with the body when they fly.</summary>
         public float FlightNeck;
+        /// <summary>Share of the standing body pitch that the neck joint takes back (the head takes the rest). 1 = neck and head stay level as one piece and the
+        /// body turns under them (owls, see BirdBodyProfile.Cowl).</summary>
+        public float NeckShare = 0.5f;
         /// <summary>Tail raised while standing (radians), so it clears the ground under an upright body.</summary>
         public float TailRaise;
         /// <summary>Legs in flight: foot below / behind the hip in tibia lengths, and how far the toes swing back (radians).</summary>

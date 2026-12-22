@@ -19,8 +19,11 @@ namespace BirdGame.Content.Models
             b.HalfWidth = c(w, 1f, 0.95f); b.Top = c(top, 0.75f, 0.95f); b.Bottom = c(bot, 1.05f, 0.90f); b.Axis = new ProfileCurve(0, axisRear, 0.4f, axisRear * 0.15f, 1f, w * 0.06f);
         }
 
-        /// <summary>Neck radius from the body to the skull.</summary>
-        static void NeckLoft(BirdBodyProfile b, float r0, float mid, float r1) { b.NeckRadius = new ProfileCurve(0, r0, 0.35f, F.Lerp(r0, mid, 0.6f), 0.65f, mid, 0.88f, F.Lerp(mid, r1, 0.55f), 1f, r1); }
+        /// <summary>
+        /// Neck radius: r0 at the body, mid where it leaves the skull, r1 at the joint. The tube must stay narrower than the skull as long as it
+        /// runs inside it, or its rim shows as a collar; NeckSkirt covers the step.
+        /// </summary>
+        static void NeckLoft(BirdBodyProfile b, float r0, float mid, float r1) { b.NeckRadius = new ProfileCurve(0, r0, 0.25f, F.Lerp(r0, mid, 0.34f), 0.52f, mid, 0.76f, F.Lerp(mid, r1, 0.6f), 1f, r1); }
 
         /// <summary>Feather cover of a head. Lengths in head units: around the eye, forehead (at the bill), crown, nape, cheek, throat.</summary>
         static void HeadFeathers(BirdHeadProfile h, float eye, float forehead, float crown, float nape, float cheek, float throat, float aspect, float lift, float loose = 0f)
@@ -175,7 +178,93 @@ namespace BirdGame.Content.Models
             s.BodyLen = len; s.BodyW = w; s.BodyTop = top; s.BodyBot = bot; s.Posture = posture * F.Deg;
             s.NeckBase = new Vector3(0, top * 0.25f, len * 0.27f); s.NeckEnd = new Vector3(0, up - top * 0.25f, fwd - len * 0.27f); s.NeckBend = s.NeckEnd * 0.5f + new Vector3(0, 0, len * 0.03f);
             s.ShoulderX = 0.72f; s.ShoulderY = 0.42f; s.ShoulderZ = 0.24f;
-            s.HipX = 0.45f; s.HipY = -0.45f; s.HipZ = -0.04f; s.TuckY = 0.05f; s.TuckZ = 1.0f; s.TuckToes = 1.9f;
+            s.HipX = 0.45f; s.HipY = -0.45f; s.HipZ = -0.04f; s.TuckY = 0f; s.TuckZ = 1.4f; s.TuckToes = 2.2f;
+        }
+
+        /// <summary>
+        /// Loose feathers of nape, cheek and throat that hang over the top of the neck: without them the head would end in a hard collar line.
+        /// len in head units; colours run from the head plumage at the root to the neck plumage at the tip.
+        /// </summary>
+        static void NeckSkirt(BirdModelData model, BirdSpec s, BirdPalette pal, BirdDetail q, float len, float aspect = 0.22f, int count = 26)
+        {
+            if (q == null || !q.Cards) return;
+            var h = s.Head; int hi = model.IndexOf("head"); if (hi < 0) return;
+            var m = model.Parts[hi].Mesh; float k = q.FaceCards > 1f ? F.Pow(q.FaceCards, 1.6f) : 1f; int n = Math.Max(7, (int)(count / k)); float wide = Math.Min(2.6f, F.Pow((float)count / n, 0.8f));
+            for (int side = 1; side >= -1; side -= 2)
+                for (int row = 4; row >= 0; row--)
+                    for (int i = 0; i < n; i++)
+                    {
+                        float r0 = F.Hash(i, row, side + 51), r1 = F.Hash(i, row, side + 61), r2 = F.Hash(i, row, side + 71), f = (i + r0) / n;
+                        // from the nape (upper row far back) round under the cheek to the throat
+                        float z = F.Lerp(h.ZBack + 0.42f, 0.25f, f), ang = (F.Lerp(72f, 118f, F.Smooth(0f, 0.45f, f)) + row * F.Lerp(14f, 11f, f) + 8f * (r1 - 0.5f)) * F.Deg;
+                        Vector3 p = h.Surface(z, ang), e = h.Surface(z - 0.08f, ang), t = h.Surface(z, ang + 0.05f) - h.Surface(z, ang - 0.05f);
+                        if (h.BareSkin != null && h.BareSkin(p)) continue;
+                        Vector3 nn = Vector3.Normalize(Vector3.Cross(t, p - e)); if (Vector3.Dot(nn, new Vector3(p.X, p.Y + 0.5f, 0)) < 0) nn = -nn;
+                        Vector3 outw = Vector3.Normalize(new Vector3(p.X, 0, p.Z - h.NeckJoint.X) + new Vector3(0.001f, 0, 0));
+                        Vector3 d = Vector3.Normalize(new Vector3(-0.12f * p.X, -1f, -0.55f + 0.35f * f) + outw * (0.10f + 0.16f * r2) + new Vector3(0, 0, r1 - 0.5f) * 0.25f);
+                        Vector3 nr = Vector3.Normalize(nn * 0.35f + outw + Vector3.UnitY * 0.25f); nr = Vector3.Normalize(nr - d * Vector3.Dot(nr, d));
+                        float l = len * (0.70f + 0.6f * r0), up = F.Clamp((h.NeckJoint.X - p.Z) / 1.3f, -1f, 1f);
+                        Vector4 c = PlumageAt(s, pal, p), nc = s.NeckColor(pal, 0.86f, up, side * F.Sqrt(Math.Max(0f, 1f - up * up)), Vector3.Zero); float tone = 0.88f + 0.2f * r1;
+                        HeadCard(m, h, p - nn * 0.02f, d, nr, l, l * aspect * wide, -outw * 0.10f, 0.35f, F.Mul(c, 0.85f * tone), F.Mul(F.Mix(c, nc, 0.75f), tone), Math.Max(2, q.HackleSegs), (int)(r0 * 97), side);
+                    }
+        }
+
+        /// <summary>Evens out the light-dark step between feather base and tip: the hair-like, silky plumage of small birds.</summary>
+        static void Silky(BirdModelData model, float amount, params string[] parts)
+        {
+            foreach (var name in parts)
+            {
+                int i = model.IndexOf(name); if (i < 0 || model.Parts[i].Mesh == null) continue;
+                var m = model.Parts[i].Mesh;
+                for (int v = 0; v < m.VertexCount; v++)
+                {
+                    var c = m.Colors[v]; if (F.Abs(c.W - BirdSurface.Feather) > 0.01f) continue;
+                    float k = 1f + amount * (1f - m.UVs[v].X);
+                    m.Colors[v] = new Vector4(F.Clamp01(c.X * k), F.Clamp01(c.Y * k), F.Clamp01(c.Z * k), c.W);
+                }
+            }
+        }
+
+        /// <summary>A flat ring of bare skin around the eye (blue in the toucan, grey in the pigeon), radii in head units, lying on the head surface.</summary>
+        static void SkinRing(BirdModelData model, BirdSpec s, BirdDetail q, float r0, float r1, Vector4 color)
+        {
+            if (q == null) return;
+            var h = s.Head; int hi = model.IndexOf("head"); if (hi < 0) return;
+            var m = model.Parts[hi].Mesh; int seg = Math.Max(10, q.EyeSectors); color.W = BirdSurface.Skin;
+            for (int side = 1; side >= -1; side -= 2)
+            {
+                int start = m.VertexCount; Vector3 mir = new Vector3(side, 1, 1);
+                for (int i = 0; i <= 3; i++)
+                    for (int j = 0; j <= seg; j++)
+                    {
+                        float r = i == 0 ? r0 : i == 1 ? F.Lerp(r0, r1, 0.35f) : i == 2 ? F.Lerp(r0, r1, 0.8f) : r1, a = F.TwoPi * j / seg, z = r * F.Cos(a), y = r * F.Sin(a), lift = i == 0 ? 0.035f : i == 1 ? 0.075f : i == 2 ? 0.05f : -0.01f;
+                        Func<float, float, Vector3> S = (zz, yy) => new Vector3(h.SideX(zz, yy), yy, zz);
+                        Vector3 nn = Vector3.Normalize(Vector3.Cross(S(z, y + 0.05f) - S(z, y - 0.05f), S(z + 0.05f, y) - S(z - 0.05f, y))); if (nn.X < 0) nn = -nn;
+                        Vector3 nr = Vector3.Normalize(nn + new Vector3(0, F.Sin(a), F.Cos(a)) * (i == 0 ? -0.5f : i == 3 ? 0.7f : 0.1f));
+                        var c = F.Mul(color, i == 0 ? 0.55f : 0.92f + 0.16f * F.Hash(j % seg, i, 5)); c.W = BirdSurface.Skin;
+                        m.AddVertex(h.ToPart((S(z, y) + nn * lift) * mir), nr * mir, new Vector2(r * 3f, a), c);
+                    }
+                for (int i = 0; i < 3; i++) for (int j = 0; j < seg; j++) { int a = start + i * (seg + 1) + j, b = a + seg + 1; m.AddTriangle(a, b, b + 1); m.AddTriangle(a, b + 1, a + 1); }
+            }
+        }
+
+        /// <summary>Feathers along the border of bare skin: rooted on a line of (z, y) points, pointing along dir, so the edge is ragged instead of cut.</summary>
+        static void SkinEdge(BirdModelData model, BirdSpec s, BirdPalette pal, BirdDetail q, Vector2[] line, Func<Vector3, Vector3> dir, int count, float len, float aspect, Vector4? color = null)
+        {
+            if (q == null || !q.Cards) return;
+            var h = s.Head; int hi = model.IndexOf("head"); if (hi < 0) return;
+            var m = model.Parts[hi].Mesh; int n = Math.Max(8, (int)(count / Math.Max(0.8f, q.FaceCards))); float wide = (float)count / n;
+            for (int side = 1; side >= -1; side -= 2)
+                for (int row = 1; row >= 0; row--)
+                    for (int i = 0; i < n; i++)
+                    {
+                        float r0 = F.Hash(i, row, side + 81), r1 = F.Hash(i, row, side + 91), f = (i + 0.2f + 0.6f * r0) / n * (line.Length - 1); int a = Math.Min(line.Length - 2, (int)f);
+                        Vector2 g = Vector2.Lerp(line[a], line[a + 1], f - a); float z = Math.Min(g.X, h.ZBill), y = g.Y;
+                        Vector3 p = new Vector3(h.SideX(z, y), y, z), d = dir(p); d = Vector3.Normalize(d + new Vector3(0, r1 - 0.5f, r0 - 0.5f) * 0.4f); p -= d * (0.10f * r1); p.X = h.SideX(p.Z, p.Y) + 0.03f;
+                        Vector3 nn = Vector3.Normalize(new Vector3(1f, 0.35f * (y + 0.4f), 0.2f * z));
+                        Vector4 c = color ?? PlumageAt(s, pal, p + d * 0.3f); float tone = 0.82f + 0.24f * r1, l = len * (0.7f + 0.6f * r0);
+                        HeadCard(m, h, p, d, nn, l, l * aspect * wide, -nn * 0.10f, 0.45f, F.Mul(c, 0.75f * tone), F.Mul(c, tone), Math.Max(1, q.HackleSegs), (int)(r0 * 97), side);
+                    }
         }
 
         /// <summary>Turns ordinary plumage of one part into iridescent plumage where the colour is saturated enough (whole cards; solid parts by triangle island).</summary>
@@ -189,14 +278,21 @@ namespace BirdGame.Content.Models
             }
         }
 
+        /// <summary>Per connected piece (one card is one piece): blue, green and purple plumage only, never orange, white or black.</summary>
         static void Irid(MeshData m)
         {
             if (m == null) return;
-            for (int i = 0; i < m.VertexCount; i++)
+            int nv = m.VertexCount; var root = new int[nv]; for (int i = 0; i < nv; i++) root[i] = i;
+            Func<int, int> find = null; find = x => { while (root[x] != x) { root[x] = root[root[x]]; x = root[x]; } return x; };
+            for (int t = 0; t + 2 < m.Indices.Count; t += 3) { int a = find((int)m.Indices[t]), b = find((int)m.Indices[t + 1]), c = find((int)m.Indices[t + 2]); root[b] = a; root[c] = a; }
+            var sum = new Vector4[nv];
+            for (int i = 0; i < nv; i++) { var c = m.Colors[i]; c.W = 1; sum[find(i)] += c; }
+            for (int i = 0; i < nv; i++)
             {
-                var c = m.Colors[i];
-                if (F.Abs(c.W - BirdSurface.Feather) < 0.01f) c.W = BirdSurface.IridescentFeather; else if (F.Abs(c.W - BirdSurface.Plumage) < 0.01f) c.W = BirdSurface.IridescentPlumage; else continue;
-                m.Colors[i] = c;
+                var c = m.Colors[i]; bool card = F.Abs(c.W - BirdSurface.Feather) < 0.01f; if (!card && F.Abs(c.W - BirdSurface.Plumage) > 0.01f) continue;
+                var a = sum[find(i)] / sum[find(i)].W; float hi = Math.Max(a.X, Math.Max(a.Y, a.Z)), lo = Math.Min(a.X, Math.Min(a.Y, a.Z));
+                if (hi - lo < 0.3f * hi || a.X > a.Z && a.X > a.Y && a.Z < a.X * 0.30f) continue; // greys, and reds or oranges without blue in them
+                c.W = card ? BirdSurface.IridescentFeather : BirdSurface.IridescentPlumage; m.Colors[i] = c;
             }
         }
     }

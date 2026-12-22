@@ -54,11 +54,16 @@ namespace BirdGame.Content.Models
                 Axis = new ProfileCurve(0, 0.030f, 0.4f, 0.004f, 1f, -0.012f),
                 NeckRadius = new ProfileCurve(0, 0.066f, 0.15f, 0.050f, 0.35f, 0.036f, 0.65f, 0.0265f, 0.9f, 0.0250f, 1f, 0.022f), NeckOval = 1.08f,
                 BreastFeather = 0.040f, BellyFeather = 0.050f, BackFeather = 0.055f, TailCovert = 0.09f, FeatherAspect = 0.70f, Lift = 0.06f,
-                HackleHead = 0.018f, HackleBase = 0.030f, HackleAspect = 0.40f, HackleLift = 0.04f, HackleEnd = 0.04f,
+                HackleHead = 0.024f, HackleBase = 0.036f, HackleAspect = 0.40f, HackleLift = 0.04f, HackleEnd = 0.04f,
                 EdgeLight = 0.75f, UnderTailCovert = "undertail", UpperTailCovert = "undertail", ThighFeather = 0.040f, FoldedSecondary = 76f, ClawCurve = 30f,
             };
             Egg(s.Body, 0.134f, 0.116f, 0.130f, 0.58f, 0.75f);
-            s.Finish = (m, pl, q) => BodyRows(m, pl, q, 0.99f, 0.95f, 0.034f, 0.62f, null, 92);
+            s.Finish = (m, pl, q) =>
+            {
+                if (q == null) return;
+                NapeRows(m, pl, q, 0.65f, 0.38f); BodyRows(m, pl, q, 0.99f, 0.95f, 0.034f, 0.62f, null, 92);
+                Cloak(m, q, 0.80f, 0.28f, 0.165f, 0.105f, 0.052f, 0.95f, (t, v, u, r) => F.Mix(F.Mul(pl["back"], 0.85f + 0.3f * r), pl["fringe"], 0.65f * F.Smooth(0.86f, 1f, u)));
+            };
             DeriveFar(s);
             return s;
         }
@@ -87,7 +92,7 @@ namespace BirdGame.Content.Models
                 LowerBottomY = new ProfileCurve(0, -1.20f, 0.4f, -1.07f, 0.8f, -0.95f, 1f, -0.82f), LowerWidth = new ProfileCurve(0, 0.58f, 0.3f, 0.48f, 0.7f, 0.38f, 0.9f, 0.25f, 1f, 0.05f),
                 BillColor = (u, d) => F.Mix(L(0x17161A), L(0x3A383C), F.Smooth(0.86f, 0.92f, u) * F.Smooth(0.5f, 0.8f, d)),
                 Nostril = new Vector2(0.36f, 0.62f), NostrilLen = 0.19f, NostrilWid = 0.055f, NostrilSlant = 6f, LowerHingeZ = 1.0f,
-                FeatherLen = p => F.Lerp(0.36f, 0.66f, F.Smooth(1.0f, -1.6f, p.Z)) * (1f - 0.35f * F.Exp(-(p.Y * p.Y + p.Z * p.Z) / 0.2f)),
+                FeatherLen = p => F.Lerp(0.40f, 0.78f, F.Smooth(1.0f, -1.6f, p.Z)) * (1f - 0.35f * F.Exp(-(p.Y * p.Y + p.Z * p.Z) / 0.2f)),
                 FeatherAspect = p => 0.40f, FeatherLift = p => 0.045f,
                 Flow = p => new Vector3(0, -0.2f - 0.7f * F.Smooth(0.5f, -1.0f, p.Y) - 0.8f * F.Smooth(-1.0f, -2.2f, p.Z), -1f),
                 Plumage = (pl, p) =>

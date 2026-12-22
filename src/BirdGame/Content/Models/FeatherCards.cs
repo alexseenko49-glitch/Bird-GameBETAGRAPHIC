@@ -19,6 +19,10 @@ namespace BirdGame.Content.Models
         public Vector4 Edge;
         /// <summary>Crisp cross band in the Tip colour before the Edge margin (needs Edge); costs two more segments near the bird.</summary>
         public bool Band;
+        /// <summary>May bend over a strong curve (plumage falling over a shoulder); otherwise such cards are dropped.</summary>
+        public bool Supple;
+        /// <summary>Grows on the closed end of a surface, where the parameters run together: do not follow them round the pole.</summary>
+        public bool Polar;
         /// <summary>Direction the feather points at (projected on the surface).</summary>
         public Vector3 Flow;
         /// <summary>Random spread of the direction (radians).</summary>
@@ -53,20 +57,31 @@ namespace BirdGame.Content.Models
             float lenK = Math.Min(1.4f, F.Pow(size, 0.55f)), widK = size * size / lenK, liftK = F.Pow(size, -0.8f);
             Func<float, float> wrap = x => x - F.Floor(x);
             Func<float, float> clampU = x => F.Clamp(x, uMin, uMax);
+            // which side is out: decided once for the whole surface (a flat, flaring row on its own cannot tell)
+            float side = 0;
+            for (int q = 1; q <= 5; q++)
+            {
+                float uq = F.Lerp(u0, u1, q / 6f); Vector3 cq = Vector3.Zero;
+                for (int i = 0; i < probes; i++) cq += P(uq, (i + 0.5f) / probes) / probes;
+                for (int i = 0; i < probes; i++)
+                {
+                    float v = (i + 0.5f) / probes; Vector3 pq = P(uq, v), n = Vector3.Cross(P(clampU(uq + eu), v) - P(clampU(uq - eu), v), P(uq, wrap(v + e)) - P(uq, wrap(v - e)));
+                    float nl = n.Length(), rl = (pq - cq).Length(); if (nl > 1e-16f && rl > 1e-9f) side += Vector3.Dot(n, pq - cq) / (nl * rl);
+                }
+            }
             for (; row < 400 && (u1 - u) * dir > 0; row++)
             {
                 // orientation, average feather length and stretch of this row
                 Vector3 c = Vector3.Zero; var pp = new Vector3[probes];
                 for (int i = 0; i < probes; i++) { pp[i] = P(u, (i + 0.5f) / probes); c += pp[i]; }
                 c /= probes;
-                float orient = 0, lens = 0, stretch = 0; int cnt = 0;
+                float orient = side, lens = 0, stretch = 0; int cnt = 0;
                 for (int i = 0; i < probes; i++)
                 {
                     float v = (i + 0.5f) / probes;
                     Vector3 pu = (P(clampU(u + eu), v) - P(clampU(u - eu), v)) / (clampU(u + eu) - clampU(u - eu)), pv = (P(u, wrap(v + e)) - P(u, wrap(v - e))) / (2 * e);
                     Vector3 n = Vector3.Cross(pu, pv);
                     float nl = n.Length(); if (nl > 1e-12f) n /= nl;
-                    orient += Vector3.Dot(n, Vector3.Normalize(pp[i] - c + new Vector3(1e-9f)));
                     CardStyle st;
                     if (style(u, v, pp[i], orient < 0 ? -n : n, 0.5f, out st)) { lens += st.Len; cnt++; }
                     stretch += pu.Length();
@@ -155,7 +170,7 @@ namespace BirdGame.Content.Models
                 if (i > 0)
                 {
                     float tu = cu + a * s, tv = cv + b * s;
-                    if (tu > uMin && tu < uMax && Math.Abs(b * s) < 0.4f)
+                    if (tu > uMin && tu < uMax && Math.Abs(b * s) < (st.Polar ? 0.13f : 0.4f))
                     {
                         tv -= F.Floor(tv);
                         Vector3 q1 = P(tu, tv);
@@ -191,7 +206,7 @@ namespace BirdGame.Content.Models
             }
             // a card that was bent far off its course by a fold in the surface would stick out like a twig
             Vector3 run = q - p; float rl = run.Length();
-            if (rl > 1e-6f && Vector3.Dot(run / rl, d) < 0.55f)
+            if (rl > 1e-6f && Vector3.Dot(run / rl, d) < (st.Supple ? -0.2f : 0.55f))
             {
                 int nv = m.VertexCount - v0;
                 m.Positions.RemoveRange(v0, nv); m.Normals.RemoveRange(v0, nv); m.UVs.RemoveRange(v0, nv); m.Colors.RemoveRange(v0, nv);

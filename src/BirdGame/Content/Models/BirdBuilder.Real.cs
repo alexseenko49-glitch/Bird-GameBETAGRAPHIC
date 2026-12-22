@@ -139,6 +139,23 @@ namespace BirdGame.Content.Models
             FeatherCards.Scatter(m, (u, v) => body.Eval(u, v), 0.975f, 0.19f, 0.12f, 0.996f, style, q.BodyCards, 0.40f, 0.60f, q.ContourSegs, seed);
         }
 
+        /// <summary>Plumage cape between head and shoulders, neck-local; u 0 under the head feathers .. 1 on the shoulders, v 0 back .. 0.5 throat.</summary>
+        static Vector3 CowlPoint(BirdSpec s, float u, float v)
+        {
+            var bp = s.Body; var h = s.Head;
+            float a = v * F.TwoPi, c = F.Cos(a), sn = F.Sin(a);
+            Vector3 back = bp.Cowl[0], side = bp.Cowl[1], front = bp.Cowl[2], end = c >= 0 ? back : front;
+            float k = F.Abs(c);
+            Vector3 top = h.ToPart(new Vector3(side.X * sn, F.Lerp(side.Y, end.Y, k * k * (1.6f - 0.6f * k)), F.Lerp(side.Z, end.Z, k))) + s.NeckEnd;
+            // the lower ring lies on the body as it stands
+            float ts = bp.ShoulderT; const float over = 1.05f;
+            Vector3 bot = new Vector3(bp.HalfWidth.At(ts) * sn * over, bp.Axis.At(ts) + (c >= 0 ? bp.Top.At(ts) : bp.Bottom.At(ts)) * c * over, (ts - 0.5f) * s.BodyLen) - s.NeckBase;
+            bot = Vector3.Transform(bot, Matrix4x4.CreateRotationX(-s.Posture));
+            // leaves the head in a slope and arrives along the body, so the last feathers lie on breast and back
+            Vector3 mid = bot + new Vector3(0, F.Sin(s.Posture), F.Cos(s.Posture)) * ((c > 0 ? 0.5f - 0.28f * c : 0.5f) * Vector3.Distance(top, bot));
+            return (1 - u) * (1 - u) * top + 2 * u * (1 - u) * mid + u * u * bot;
+        }
+
         static MeshData BuildNeck(BirdSpec s, BirdPalette pal, BirdDetail q, int seed, out int surfTris, out int surfVerts)
         {
             var bp = s.Body; var m = new MeshData();
@@ -150,8 +167,11 @@ namespace BirdGame.Content.Models
             if (sNeck) { nl0 = 0; Vector3 a0 = Vector3.Zero; for (int i = 1; i <= 12; i++) { Vector3 a1 = path(i / 12f); nl0 += Vector3.Distance(a0, a1); a0 = a1; } inside = Math.Min(inside, 1.4f * bp.NeckRadius.At(0) / nl0); }
             int nu = Math.Max(q.NeckU, Math.Min(q.NeckU * 4, (int)(nl0 / Math.Max(1e-4f, bp.NeckRadius.At(0.5f)) * q.NeckU * 0.45f)));
             // u: 0 at the head joint, grows towards the body (feather flow); the tube continues straight into the body
+            bool cowl = bp.Cowl != null;
+            if (cowl) { inside = 0; nu = Math.Max(5, q.NeckU + 2); }
             SurfaceFn P = (u, v) =>
             {
+                if (cowl) return CowlPoint(s, u, v);
                 float t = 1f - u * (1f + inside);
                 float tc = F.Clamp(t, 0.001f, 0.999f);
                 Vector3 c = path(tc), tan = Vector3.Normalize(path(Math.Min(1, tc + 0.02f)) - path(Math.Max(0, tc - 0.02f)));
@@ -182,10 +202,14 @@ namespace BirdGame.Content.Models
                 st.Len *= 1f - 0.30f * nape;
                 st.Width = st.Len * bp.HackleAspect;
                 st.Lift = bp.HackleLift * (1f - 0.75f * nape); st.Taper = 0.5f; st.Twist = 0.24f; st.Roll = 0.55f;
-                st.Flow = sNeck ? path(F.Clamp(t - 0.04f, 0, 0.96f)) - path(F.Clamp(t + 0.04f, 0.04f, 1f)) : -s.NeckEnd;
+                if (cowl)
+                {
+                    st.Len = F.Lerp(bp.HackleHead, bp.HackleBase, F.Smooth(0f, 0.7f, u)) * (0.8f + 0.5f * rnd); st.Width = st.Len * bp.HackleAspect; st.Lift = bp.HackleLift; st.Taper = 0.6f; st.Supple = true;
+                }
+                st.Flow = cowl ? CowlPoint(s, Math.Min(1f, u + 0.06f), v) - CowlPoint(s, Math.Max(0f, u - 0.06f), v) : sNeck ? path(F.Clamp(t - 0.04f, 0, 0.96f)) - path(F.Clamp(t + 0.04f, 0.04f, 1f)) : -s.NeckEnd;
                 Vector4 c = colAt(u, v, p);
                 st.Base = F.Mul(c, 0.72f); st.Tip = c;
-                if (bp.Mark != null) bp.Mark(ref st, 0.9f, F.Cos(v * F.TwoPi), rnd);
+                if (bp.Mark != null) bp.Mark(ref st, cowl ? 0.8f : 0.9f, F.Cos(v * F.TwoPi), rnd);
                 st.Band &= q.BodyCards < 2.5f;
                 return true;
             };
@@ -363,17 +387,17 @@ namespace BirdGame.Content.Models
         static Vector3 OnFlank(LoftShape body, Vector3 shoulder, float down, float z, BirdSpec s, out Vector3 n)
         {
             const float start = 0.18f, hang = 0.31f; // fraction of the full circle from the top: shoulder line, and where the wing leaves the flank
-            float len = body.Z1 - body.Z0, zc = Math.Max(z, body.Z0 + len * 0.22f), t = F.Clamp((zc - body.Z0) / len, 0.05f, 0.93f);
+            float len = body.Z1 - body.Z0, zc = Math.Max(z, body.Z0 + len * 0.22f), t = F.Clamp((zc - body.Z0) / len, 0.05f, s.Body.Cowl != null ? 0.68f : 0.93f);
             float shrink = F.Lerp(1f, 0.55f, F.Smooth(body.Z0 + len * 0.25f, body.Z0 - s.BodyLen * 0.45f, z));
             float around = F.Pi * (body.W(t) + (body.Ht(t) + body.Hb(t)) * 0.5f), v = Math.Max(F.Lerp(0.035f, 0.11f, F.Smooth(0.6f, 0.85f, t)), start + down * 1.1f / around);
             // the front edge of the wing stops at the shoulder of the breast, it does not reach forward beside the neck
-            float zl = body.Z0 + len * 0.80f; if (z > zl) z = zl + (z - zl) * 0.25f;
+            float zl = body.Z0 + len * (s.Body.Cowl != null ? 0.66f : 0.80f); if (z > zl) z = zl + (z - zl) * 0.25f;
             Vector3 q = body.Eval(t, Math.Min(v, hang)), a = body.Eval(t, Math.Min(v, hang) + 0.01f), c = body.Eval(t, Math.Min(v, hang) - 0.01f);
             Vector3 d = Vector3.Normalize(a - c);
             if (v > hang) { d = Vector3.Normalize(new Vector3(-0.06f, -1f, 0)); q += d * (v - hang) * around; }
             q.X *= shrink; q.Z = z;
             // the back slopes down to the tail: keep the tips riding on it
-            if (z < zc) q.Y += (z - zc) * 0.10f;
+            if (z < zc) q.Y += (z - zc) * s.Body.WingTipSink;
             n = Vector3.Normalize(new Vector3(-d.Y, d.X, 0)); if (n.X < 0) n = -n;
             return q;
         }

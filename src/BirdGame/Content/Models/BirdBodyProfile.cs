@@ -17,6 +17,15 @@ namespace BirdGame.Content.Models
         /// <summary>Neck radius from the body (0) to the head joint (1), plumage-free; Oval = height / width.</summary>
         public ProfileCurve NeckRadius;
         public float NeckOval = 1.05f;
+        /// <summary>
+        /// No visible neck (owls): instead of a tube, plumage falls from a ring around the head to a ring around the shoulders. Head units of the head
+        /// profile, x half width / y / z of the ring at the back, the side and the throat; ShoulderT = where on the body (t) it ends.
+        ///  Needs BirdSpec.NeckShare = 1; build it for the standing bird with NeckEnd pointing up.
+        /// </summary>
+        public Vector3[] Cowl;
+        public float ShoulderT = 0.55f;
+        /// <summary>Slope of the folded wing tips behind the body: positive = they sink (default), negative = they are carried higher.</summary>
+        public float WingTipSink = 0.10f;
         /// <summary>Contour feather length on the breast, belly, back and tail coverts; width / length.</summary>
         public float BreastFeather = 0.045f, BellyFeather = 0.055f, BackFeather = 0.055f, TailCovert = 0.09f, FeatherAspect = 0.62f;
         /// <summary>Tip lift of body feathers (loose plumage = higher).</summary>

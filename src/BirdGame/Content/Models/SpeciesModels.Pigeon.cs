@@ -21,17 +21,17 @@ namespace BirdGame.Content.Models
             s.ShoulderX = 0.70f; s.ShoulderY = 0.45f; s.ShoulderZ = 0.25f;
             s.TailCount = 12; s.TailLen = 0.118f; s.TailW = 0.030f; s.TailSpread = 20f * F.Deg; s.TailShape = 0.08f; s.TailDroop = 4f * F.Deg;
             s.HipHeight = 0.070f; s.HipX = 0.46f; s.HipY = -0.42f; s.HipZ = -0.02f; s.Tibia = 0.047f; s.Tarsus = 0.032f; s.LegR = 0.0032f; s.ThighR = 0.0150f; s.ToeLen = 0.031f; s.ClawLen = 0.007f; s.TalonThick = 1.0f; s.FeatheredTarsus = 0.2f;
-            s.TuckY = 0.05f; s.TuckZ = 1.1f; s.TuckToes = 1.9f;
+            s.TuckY = 0f; s.TuckZ = 1.4f; s.TuckToes = 2.2f;
             var p = s.Palette;
-            p.Set("back", 0x707680).Set("belly", 0x6F757F).Set("breast", 0x5C5E64).Set("rump", 0xA8ACB0).Set("undertail", 0x6A707A).Set("head", 0x3B4049).Set("throat", 0x3B4049)
-             .Set("covert", 0x838890).Set("secondary", 0x7D828A).Set("tertial", 0x787D85).Set("primary", 0x3F3F43).Set("primary_covert", 0x676B72).Set("bar", 0x17181B).Set("tail", 0x5A606A).Set("tail_tip", 0x1D1F23)
-             .Set("beak", 0x1E1B1C).Set("beak_lower", 0x201D1E).Set("beak_tip", 0x3A3536).Set("cere", 0xC6C0BB).Set("legs", 0x93383E).Set("claw", 0x2C2526).Set("neck_green", 0x176E48).Set("neck_purple", 0x6A2C60).Set("underwing", 0xB3B6B9).Set("thigh", 0x6A707A);
+            p.Set("back", 0x575C63).Set("belly", 0x565B63).Set("breast", 0x47494E).Set("rump", 0xA8ACB0).Set("undertail", 0x52575F).Set("head", 0x2E3138).Set("throat", 0x2E3138)
+             .Set("covert", 0x666A70).Set("secondary", 0x61656B).Set("tertial", 0x5D6167).Set("primary", 0x3F3F43).Set("primary_covert", 0x505358).Set("bar", 0x17181B).Set("tail", 0x464A52).Set("tail_tip", 0x1D1F23)
+             .Set("beak", 0x1E1B1C).Set("beak_lower", 0x201D1E).Set("beak_tip", 0x3A3536).Set("cere", 0xC6C0BB).Set("legs", 0x722B30).Set("claw", 0x2C2526).Set("neck_green", 0x115538).Set("neck_purple", 0x52224A).Set("underwing", 0xB3B6B9).Set("thigh", 0x52575F);
             s.PrimarySlots = new[] { "back", "belly", "breast", "rump", "undertail", "head", "throat", "tail", "covert", "secondary", "tertial", "primary_covert", "thigh" };
             s.SecondarySlots = new[] { "neck_green", "neck_purple" };
             s.BodyColor = (pl, t, up, side, pos) =>
             {
                 var c = BirdSpec.DefaultBody(pl, t, up, side, pos);
-                return F.Mix(c, pl["neck_purple"], 0.40f * F.Smooth(0.80f, 0.92f, t)); // the purple gloss runs out on the upper breast
+                return F.Mix(c, pl["neck_purple"], 0.18f * F.Smooth(0.84f, 0.95f, t)); // the purple gloss runs out on the upper breast
             };
             s.NeckColor = (pl, t, up, side, pos) =>
             {
@@ -60,10 +60,10 @@ namespace BirdGame.Content.Models
             s.Body = new BirdBodyProfile
             {
                 NeckOval = 1.05f, BreastFeather = 0.017f, BellyFeather = 0.022f, BackFeather = 0.020f, TailCovert = 0.042f, FeatherAspect = 0.72f, Lift = 0.05f,
-                HackleHead = 0.0062f, HackleBase = 0.0125f, HackleAspect = 0.52f, HackleLift = 0.07f, HackleEnd = 0.10f,
+                HackleHead = 0.0072f, HackleBase = 0.0130f, HackleAspect = 0.69f, HackleLift = 0.07f, HackleEnd = 0.10f,
                 EdgeLight = 0.12f, UpperTailCovert = "back", UnderTailCovert = "undertail", ThighFeather = 0.020f, FoldedSecondary = 82f, ClawCurve = 60f,
             };
-            BodyLoft(s.Body, 0.053f, 0.043f, 0.058f, 0.66f, 0.40f, 0.012f); NeckLoft(s.Body, 0.043f, 0.0225f, 0.0135f);
+            BodyLoft(s.Body, 0.053f, 0.043f, 0.058f, 0.66f, 0.40f, 0.012f); NeckLoft(s.Body, 0.043f, 0.0152f, 0.0098f);
             var h = new BirdHeadProfile
             {
                 Scale = 0.0136f, NeckJoint = new Vector2(-0.85f, -0.80f), ZBack = -2.4f, ZBill = 1.55f,
@@ -86,9 +86,9 @@ namespace BirdGame.Content.Models
                 Nostril = new Vector2(0.36f, 0.42f), NostrilLen = 0.11f, NostrilWid = 0.022f, NostrilSlant = 12f,
             };
             RoundEye(h, 0.285f, 0.52f, 0x8C8583, 0x3A2A28, 0x50555F, 14f);
-            HeadFeathers(h, 0.22f, 0.17f, 0.30f, 0.95f, 0.36f, 0.55f, 0.36f, 0.06f, 0.2f);
+            HeadFeathers(h, 0.24f, 0.19f, 0.33f, 1.04f, 0.46f, 0.68f, 0.51f, 0.06f, 0.20f);
             s.Head = h;
-            s.Finish = (m, pal, q) => { EyeFeathers(m, s, pal, q, default); BillFringe(m, s, pal, q, 44, 5f, 178f, a => a < 60 ? 0.18f : 0.20f, 0.35f); Iridescent(m, "neck"); Pupil(m, 0.42f); };
+            s.Finish = (m, pal, q) => { NeckSkirt(m, s, pal, q, 0.6f, 0.32f); Silky(m, 0.25f, "head", "neck", "body"); SkinRing(m, s, q, 0.285f, 0.345f, C(0x4C4746)); EyeFeathers(m, s, pal, q, default); BillFringe(m, s, pal, q, 44, 5f, 178f, a => a < 60 ? 0.18f : 0.20f, 0.35f); Iridescent(m, "neck"); Pupil(m, 0.42f); };
             return s;
         }
     }

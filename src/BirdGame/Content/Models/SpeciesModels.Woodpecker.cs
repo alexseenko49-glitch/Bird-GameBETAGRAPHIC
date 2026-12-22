@@ -15,19 +15,19 @@ namespace BirdGame.Content.Models
         {
             var s = new BirdSpec { Id = "woodpecker", Name = "Woodpecker", Playable = true, FlapHz = 9f, Gait = GaitStyle.Hop, Undulating = 0.6f, GlideTendency = 0.25f, StrideLength = 0.03f };
             SmallFrame(s, 0.118f, 0.0300f, 0.0250f, 0.0320f, 40f, 0.0360f, 0.0520f);
-            s.Iris = C(0x5A1E14);
+            s.Iris = C(0x2A0F0A);
             s.HalfSpan = 0.182f; s.ArmFrac = 0.42f; s.Chord = 0.088f; s.PrimaryLen = 0.104f; s.Fingers = 0.35f; s.TipRound = 0.7f; s.Primaries = 10; s.Secondaries = 10;
             s.TailCount = 10; s.TailLen = 0.088f; s.TailW = 0.017f; s.TailSpread = 16f * F.Deg; s.TailShape = 0.48f; s.TailDroop = 10f * F.Deg;
             s.HipHeight = 0.0385f; s.Tibia = 0.026f; s.Tarsus = 0.022f; s.LegR = 0.0019f; s.ThighR = 0.0085f; s.ToeLen = 0.021f; s.ClawLen = 0.0090f; s.Toes = ToeLayout.Zygodactyl;
             var p = s.Palette;
-            p.Set("back", 0x0C0E13).Set("white", 0xECEBE6).Set("belly", 0xCDBFA8).Set("breast", 0xC4B196).Set("head", 0x0C0E13).Set("face", 0xEDEBE4).Set("buff", 0xC9AE85).Set("throat", 0xCDBDA2).Set("crown", 0xB8161C)
-             .Set("covert", 0x0D0F14).Set("secondary", 0x0F1115).Set("tertial", 0x0E1014).Set("primary", 0x101215).Set("tail", 0x0C0D11).Set("rump", 0x0C0E13).Set("beak", 0x4A4E55).Set("beak_lower", 0x43464C).Set("beak_tip", 0x2E3034).Set("cere", 0x3A3C40)
-             .Set("legs", 0x4E504E).Set("claw", 0x2A2A2C).Set("undertail", 0xBE2026).Set("underwing", 0x8E8E8C).Set("thigh", 0xC0B29A);
+            p.Set("back", 0x0C0E13).Set("white", 0xD4D3CF).Set("belly", 0x7F7668).Set("breast", 0x796D5D).Set("head", 0x0C0E13).Set("face", 0xD5D3CD).Set("buff", 0x7C6C52).Set("throat", 0x7F7564).Set("crown", 0x720D11)
+             .Set("covert", 0x0D0F14).Set("secondary", 0x0F1115).Set("tertial", 0x0E1014).Set("primary", 0x101215).Set("tail", 0x0C0D11).Set("rump", 0x0C0E13).Set("beak", 0x2E3035).Set("beak_lower", 0x35383C).Set("beak_tip", 0x2E3034).Set("cere", 0x3A3C40)
+             .Set("legs", 0x3E403E).Set("claw", 0x2A2A2C).Set("undertail", 0x761317).Set("underwing", 0x585857).Set("thigh", 0x776E5F);
             s.PrimarySlots = new[] { "back", "head", "covert", "secondary", "tertial", "primary", "tail", "rump" };
             s.SecondarySlots = new[] { "crown", "undertail" };
             s.BodyColor = (pl, t, up, side, pos) =>
             {
-                var bot = F.Mix(pl["undertail"], F.Mix(pl["belly"], pl["breast"], F.Smooth(0.5f, 0.9f, t)), F.Smooth(0.26f, 0.36f, t));
+                var bot = F.Mix(pl["undertail"], F.Mix(pl["belly"], pl["breast"], F.Smooth(0.5f, 0.9f, t)), F.Smooth(0.34f, 0.42f, t));
                 return F.Mix(bot, pl["back"], F.Smooth(0.10f, 0.26f, up));
             };
             s.NeckColor = (pl, t, up, side, pos) =>
@@ -45,7 +45,7 @@ namespace BirdGame.Content.Models
                     case FeatherGroup.Primary: case FeatherGroup.Secondary: return F.Mix(pl["primary"], pl["white"], spot * F.Smooth(0.25f, 0.6f, F.Abs(sv)));
                     case FeatherGroup.Tail: return f.Frac > 0.72f ? F.Mix(pl["tail"], pl["white"], F.Smooth(0.35f, 0.5f, u) * (1 - 0.8f * F.Smooth(0.66f, 0.70f, u) * F.Smooth(0.80f, 0.76f, u))) : pl["tail"];
                     // the big white oval on the shoulder: inner coverts next to the back
-                    case FeatherGroup.MedianCovert: case FeatherGroup.GreaterCovert: return f.Index >= 0 && f.Frac < 0.34f ? pl["white"] : pl["covert"];
+                    case FeatherGroup.MedianCovert: return f.Index >= 0 && f.Frac < 0.46f ? pl["white"] : pl["covert"];
                     case FeatherGroup.Plume: return pl["back"];
                     default: return BirdSpec.DefaultFeather(pl, f, u, sv);
                 }
@@ -55,10 +55,10 @@ namespace BirdGame.Content.Models
             var b = s.Body = new BirdBodyProfile
             {
                 NeckOval = 1.05f, BreastFeather = 0.0120f, BellyFeather = 0.0155f, BackFeather = 0.0130f, TailCovert = 0.024f, FeatherAspect = 0.40f, Lift = 0.08f,
-                HackleHead = 0.0085f, HackleBase = 0.0120f, HackleAspect = 0.30f, HackleLift = 0.08f, HackleEnd = 0.12f,
+                HackleHead = 0.0085f, HackleBase = 0.0120f, HackleAspect = 0.28f, HackleLift = 0.08f, HackleEnd = 0.12f,
                 EdgeLight = 0.08f, UpperTailCovert = "back", UnderTailCovert = "undertail", ThighFeather = 0.012f, FoldedSecondary = 81f, ClawCurve = 105f,
             };
-            BodyLoft(b, 0.0300f, 0.0250f, 0.0320f, 0.60f, 0.50f, 0.004f); NeckLoft(b, 0.0245f, 0.0165f, 0.0125f);
+            BodyLoft(b, 0.0300f, 0.0250f, 0.0320f, 0.60f, 0.50f, 0.004f); NeckLoft(b, 0.0245f, 0.0125f, 0.0083f);
             var crown = new ProfileCurve(-2.5f, 0.62f, -1.6f, 0.60f, -0.8f, 0.48f, -0.2f, 0.34f, 0.35f, 0.34f, 0.7f, 0.50f, 1.05f, 0.80f, 1.3f, 1.0f); // lower edge of the black cap
             var h = new BirdHeadProfile
             {
@@ -78,7 +78,7 @@ namespace BirdGame.Content.Models
                 NostrilLen = 0f,
             };
             RoundEye(h, 0.265f, 0.52f, 0x33363C, 0x0A0A0C, 0x4A4C50);
-            HeadFeathers(h, 0.24f, 0.22f, 0.34f, 0.70f, 0.40f, 0.48f, 0.24f, 0.07f, 0.4f);
+            HeadFeathers(h, 0.31f, 0.26f, 0.44f, 0.83f, 0.53f, 0.62f, 0.37f, 0.07f, 0.40f);
             HeadMap(s, h, (pl, q) =>
             {
                 float cap = F.Smooth(-0.05f, 0.05f, q.Y - crown.At(q.Z));
@@ -93,7 +93,7 @@ namespace BirdGame.Content.Models
                 return F.Mix(F.Mix(c, pl["head"], F.Clamp01(cap + mous + bar + skin)), pl["crown"], nape);
             });
             s.Head = h; DeriveFar(s);
-            s.Finish = (m, pal, q) => { NasalBristles(m, s, pal, q, 0.24f, 0.45f, 26, 0.07f); EyeFeathers(m, s, pal, q, default); BillFringe(m, s, pal, q, 50, 4f, 178f, a => a < 80 ? 0.26f : a < 120 ? 0.18f : 0.30f, 0.24f); Pupil(m, 0.55f); };
+            s.Finish = (m, pal, q) => { NeckSkirt(m, s, pal, q, 0.75f, 0.22f); Silky(m, 0.40f, "head", "neck", "body"); NasalBristles(m, s, pal, q, 0.24f, 0.45f, 26, 0.07f); EyeFeathers(m, s, pal, q, default); BillFringe(m, s, pal, q, 50, 4f, 178f, a => a < 80 ? 0.26f : a < 120 ? 0.18f : 0.30f, 0.24f); Pupil(m, 0.55f); };
             return s;
         }
     }

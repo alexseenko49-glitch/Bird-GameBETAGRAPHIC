@@ -21,7 +21,7 @@ namespace BirdGame.Content.Models
             s.ShoulderX = 0.68f; s.ShoulderY = 0.45f; s.ShoulderZ = 0.25f;
             s.TailCount = 12; s.TailLen = 0.185f; s.TailW = 0.036f; s.TailSpread = 20f * F.Deg; s.TailShape = 0.07f; s.TailDroop = 2f * F.Deg;
             s.HipHeight = 0.126f; s.HipX = 0.50f; s.HipY = -0.35f; s.HipZ = -0.05f; s.Tibia = 0.078f; s.Tarsus = 0.062f; s.LegR = 0.0040f; s.ThighR = 0.0215f; s.ToeLen = 0.040f; s.ClawLen = 0.013f; s.TalonThick = 1.05f;
-            s.TuckY = 0.05f; s.TuckZ = 1.2f; s.TuckToes = 1.9f;
+            s.TuckY = 0f; s.TuckZ = 1.4f; s.TuckToes = 2.2f;
             CorvidBlack(s);
             s.HeadLen = 0.066f; s.HeadW = 0.021f; s.HeadTop = 0.024f; s.HeadBot = 0.024f; s.HeadCenter = new Vector3(0, 0.010f, 0.014f); s.HeadFrontTaper = 0.8f; s.NeckR0 = 0.045f; s.NeckR1 = 0.025f;
             s.EyeR = 0.0052f; s.Beak = BeakStyle.Pointed; s.BeakLen = 0.048f; s.BeakW = 0.012f; s.BeakH = 0.018f; s.BeakHook = 0.1f; s.BeakT = 0.9f; s.BeakTipFrom = 0.8f; s.BeakGape = 22f * F.Deg;
@@ -32,11 +32,12 @@ namespace BirdGame.Content.Models
                 Top = new ProfileCurve(0, 0.003f, 0.06f, 0.008f, 0.2f, 0.024f, 0.4f, 0.043f, 0.62f, 0.053f, 0.78f, 0.052f, 0.9f, 0.038f, 0.97f, 0.021f, 1f, 0.002f),
                 Bottom = new ProfileCurve(0, 0.005f, 0.06f, 0.016f, 0.2f, 0.040f, 0.4f, 0.059f, 0.62f, 0.064f, 0.78f, 0.057f, 0.9f, 0.040f, 0.97f, 0.021f, 1f, 0.002f),
                 Axis = new ProfileCurve(0, 0.012f, 0.4f, 0.002f, 1f, 0.004f),
-                NeckRadius = new ProfileCurve(0, 0.051f, 0.35f, 0.043f, 0.7f, 0.034f, 0.88f, 0.028f, 1f, 0.022f), NeckOval = 1.06f,
+                NeckOval = 1.06f,
                 BreastFeather = 0.021f, BellyFeather = 0.028f, BackFeather = 0.026f, TailCovert = 0.055f, FeatherAspect = 0.62f, Lift = 0.07f,
-                HackleHead = 0.013f, HackleBase = 0.030f, HackleAspect = 0.34f, HackleLift = 0.09f, HackleEnd = 0.20f,
+                HackleHead = 0.013f, HackleBase = 0.030f, HackleAspect = 0.43f, HackleLift = 0.09f, HackleEnd = 0.20f,
                 EdgeLight = 0.30f, UpperTailCovert = "back", UnderTailCovert = "belly", ThighFeather = 0.030f, FoldedSecondary = 82f, ClawCurve = 80f,
             };
+            NeckLoft(s.Body, 0.051f, 0.0290f, 0.0165f);
             var h = new BirdHeadProfile
             {
                 Scale = 0.0165f, NeckJoint = new Vector2(-1.2f, -1.0f), ZBack = -3.05f, ZBill = 1.5f,
@@ -58,9 +59,9 @@ namespace BirdGame.Content.Models
                 NostrilLen = 0f,
             };
             RoundEye(h, 0.28f, 0.52f, 0x161617, 0x050506, 0x09090A);
-            HeadFeathers(h, 0.34f, 0.24f, 0.46f, 1.35f, 0.62f, 1.0f, 0.20f, 0.10f, 0.6f);
+            HeadFeathers(h, 0.34f, 0.24f, 0.46f, 1.35f, 0.62f, 1.00f, 0.20f, 0.10f, 0.60f);
             s.Head = h;
-            s.Finish = (m, pal, q) => { NasalBristles(m, s, pal, q, 0.42f, 0.42f, 60, 0.085f); EyeFeathers(m, s, pal, q, default); BillFringe(m, s, pal, q, 60, 10f, 178f, a => a < 80 ? 0.55f : a < 125 ? 0.32f : 0.5f, 0.22f); Iridescent(m, "body", "wing_l", "wing_l_tip", "wing_r", "wing_r_tip", "tail"); };
+            s.Finish = (m, pal, q) => { NeckSkirt(m, s, pal, q, 1.05f, 0.2f); Silky(m, 0.25f, "head", "neck", "body"); NasalBristles(m, s, pal, q, 0.42f, 0.42f, 60, 0.085f); EyeFeathers(m, s, pal, q, default); BillFringe(m, s, pal, q, 60, 10f, 178f, a => a < 80 ? 0.55f : a < 125 ? 0.32f : 0.5f, 0.22f); Iridescent(m, "body", "wing_l", "wing_l_tip", "wing_r", "wing_r_tip", "tail"); };
             return s;
         }
 

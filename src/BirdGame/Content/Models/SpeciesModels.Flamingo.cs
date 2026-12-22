@@ -56,9 +56,10 @@ namespace BirdGame.Content.Models
                 Axis = new ProfileCurve(0, 0.020f, 0.5f, 0.004f, 1f, -0.010f),
                 NeckRadius = new ProfileCurve(0, 0.048f, 0.12f, 0.034f, 0.3f, 0.0245f, 0.6f, 0.0195f, 0.9f, 0.0175f, 1f, 0.016f), NeckOval = 1.10f,
                 BreastFeather = 0.034f, BellyFeather = 0.042f, BackFeather = 0.046f, TailCovert = 0.07f, FeatherAspect = 0.55f, Lift = 0.07f,
-                HackleHead = 0.016f, HackleBase = 0.034f, HackleAspect = 0.42f, HackleLift = 0.05f, HackleEnd = 0.05f,
+                HackleHead = 0.021f, HackleBase = 0.040f, HackleAspect = 0.42f, HackleLift = 0.05f, HackleEnd = 0.05f,
                 EdgeLight = 0.12f, ThighFeather = 0.030f, ThighEnd = 0.28f, FoldedSecondary = 74f, ClawCurve = 30f,
             };
+            s.Finish = (m, pl, q) => { if (q == null) return; SkinEdge(m, 0.2f); NapeRows(m, pl, q, 0.55f, 0.32f); Cloak(m, q, 0.80f, 0.24f, 0.17f, 0.095f, 0.034f, 0.75f, (t, v, u, r) => F.Mul(F.Mix(pl["back"], pl["covert"], 0.45f * v * r), F.Lerp(0.88f, 1.02f, u))); Pupil(m, 0.30f); };
             DeriveFar(s);
             return s;
         }
@@ -85,14 +86,14 @@ namespace BirdGame.Content.Models
                 CulmenY = new ProfileCurve(false, 0, 0.51f, 0.09f, 0.50f, 0.26f, 0.35f, 0.36f, 0.16f, 0.48f, -0.27f, 0.66f, -0.98f, 0.81f, -1.64f, 0.92f, -2.13f, 1f, -2.50f),
                 TomiumZ = new ProfileCurve(0, 1.36f, 0.09f, 1.72f, 0.26f, 2.38f, 0.36f, 2.82f, 0.48f, 3.24f, 0.66f, 3.68f, 0.81f, 3.98f, 0.92f, 4.14f, 1f, 4.24f),
                 TomiumY = new ProfileCurve(false, 0, -0.20f, 0.09f, -0.09f, 0.26f, -0.03f, 0.36f, -0.12f, 0.48f, -0.46f, 0.66f, -1.10f, 0.81f, -1.72f, 0.92f, -2.18f, 1f, -2.50f),
-                BillWidth = new ProfileCurve(0, 0.475f, 0.09f, 0.42f, 0.26f, 0.33f, 0.36f, 0.31f, 0.48f, 0.31f, 0.66f, 0.28f, 0.81f, 0.225f, 0.92f, 0.15f, 1f, 0.02f), BillSquare = 2.3f,
+                BillWidth = new ProfileCurve(0, 0.53f, 0.09f, 0.45f, 0.26f, 0.33f, 0.36f, 0.31f, 0.48f, 0.31f, 0.66f, 0.28f, 0.81f, 0.225f, 0.92f, 0.15f, 1f, 0.02f), BillSquare = 2.3f,
                 LowerTopZ = new ProfileCurve(0, 1.28f, 0.2f, 1.95f, 0.4f, 2.62f, 0.55f, 3.10f, 0.7f, 3.50f, 0.85f, 3.86f, 1f, 4.16f),
                 LowerTopY = new ProfileCurve(false, 0, -0.18f, 0.2f, -0.03f, 0.4f, 0.0f, 0.55f, -0.27f, 0.7f, -0.77f, 0.85f, -1.42f, 1f, -2.22f),
                 LowerBottomY = new ProfileCurve(false, 0, -1.10f, 0.12f, -1.26f, 0.25f, -1.32f, 0.4f, -1.33f, 0.55f, -1.55f, 0.7f, -1.88f, 0.85f, -2.22f, 1f, -2.46f),
                 LowerWidth = new ProfileCurve(0, 0.50f, 0.2f, 0.45f, 0.4f, 0.40f, 0.55f, 0.36f, 0.7f, 0.30f, 0.85f, 0.21f, 1f, 0.05f),
                 BillColor = (u, d) => horn(u), LowerColor = (u, d) => horn(u * 0.98f),
                 Nostril = new Vector2(0.13f, 0.35f), NostrilLen = 0.20f, NostrilWid = 0.03f, NostrilSlant = 4f, LowerHingeZ = 0.8f,
-                FeatherLen = p => F.Lerp(0.27f, 0.56f, F.Smooth(0.6f, -1.6f, p.Z)) * (1f - 0.3f * F.Exp(-(p.Y * p.Y + p.Z * p.Z) / 0.15f)),
+                FeatherLen = p => F.Lerp(0.31f, 0.64f, F.Smooth(0.6f, -1.6f, p.Z)) * (1f - 0.3f * F.Exp(-(p.Y * p.Y + p.Z * p.Z) / 0.15f)),
                 FeatherAspect = p => 0.32f, FeatherLift = p => 0.05f,
                 Flow = p => new Vector3(0, -0.25f - 0.8f * F.Smooth(0.6f, -0.8f, p.Y) - 0.8f * F.Smooth(-0.8f, -1.8f, p.Z), -1f),
             };

@@ -14,7 +14,9 @@ namespace BirdGame.Content.Models
             { "blue_jay", SpeciesModels.AmericanBlueJay }, { "woodpecker", SpeciesModels.GreatSpottedWoodpecker }, { "owl", SpeciesModels.TawnyOwl }, { "barn_owl", SpeciesModels.BarnOwl }, { "great_horned_owl", SpeciesModels.GreatHornedOwl }, { "robin", SpeciesModels.EuropeanRobin }, { "wild_goose", SpeciesModels.CanadaGoose }, { "magpie", SpeciesModels.EurasianMagpie },
             // 0.2
             { "falcon", SpeciesModels.Peregrine }, { "snowy_owl", SpeciesModels.SnowyOwl }, { "penguin", SpeciesModels.EmperorPenguin }, { "toucan", SpeciesModels.TocoToucan },
-            { "hawk", SpeciesModels.RedTailedHawk }, { "golden_eagle", SpeciesModels.GoldenEagle }, { "crow", SpeciesModels.CarrionCrow }, { "snow_bunting", SpeciesModels.SnowBunting }, { "kingfisher", SpeciesModels.CommonKingfisher }, { "cardinal", SpeciesModels.NorthernCardinal },
+            { "hawk", SpeciesModels.RedTailedHawk }, { "golden_eagle", SpeciesModels.GoldenEagle }, { "crow", SpeciesModels.CarrionCrow }, { "snow_bunting", SpeciesModels.SnowBunting }, { "kingfisher", SpeciesModels.CommonKingfisher }, { "cardinal", SpeciesModels.NorthernCardinal }, { "goldfinch", SpeciesModels.EuropeanGoldfinch }, { "blackbird", SpeciesModels.CommonBlackbird }, { "blue_tit", SpeciesModels.EurasianBlueTit }, { "jay", SpeciesModels.EurasianJay },
+            { "grey_heron", SpeciesModels.GreyHeron }, { "mute_swan", SpeciesModels.MuteSwan }, { "puffin", SpeciesModels.AtlanticPuffin },
+            { "peafowl", SpeciesModels.IndianPeacock }, { "mallard", SpeciesModels.MallardDrake }, { "cormorant", SpeciesModels.GreatCormorant }, { "pheasant", SpeciesModels.PheasantCock },
             // 0.3
             { "bullfinch", SpeciesModels.EurasianBullfinch }, { "kiwi", SpeciesModels.NorthIslandKiwi }, { "flamingo", SpeciesModels.GreaterFlamingo }, { "phoenix", SpeciesModels.Phoenix },
         };

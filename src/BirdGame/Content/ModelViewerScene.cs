@@ -272,7 +272,7 @@ namespace BirdGame.Content
                 _focus = Vector3.Transform(Vector3.Transform(hc, e0.Anim.PartTransforms[hi]), world0);
                 k *= md.Anchors.HeadRadius / 0.0675f * GameArgs.Current.GetFloat("camk", 1f); // camk > 1: room for long bills
             }
-            else { k *= Math.Max(md.Height, md.Length) / 0.85f; _focus = e0.Pos + new Vector3(0, c.LookY * Math.Max(md.Height, md.Length) / 0.85f * e0.Scale, 0); if (md.Height > md.Length && c.LookY < 0.5f && c.LookY > 0.2f) { _focus.Y = md.Height * 0.50f * e0.Scale; k *= 1.2f; } }
+            else { k *= Math.Max(md.Height, md.Length) / 0.85f * GameArgs.Current.GetFloat("camb", 1f); _focus = e0.Pos + new Vector3(0, c.LookY * Math.Max(md.Height, md.Length) / 0.85f * e0.Scale, 0); if (md.Height > md.Length && c.LookY < 0.5f && c.LookY > 0.2f) { _focus.Y = md.Height * 0.50f * e0.Scale; k *= 1.2f; } }
             _cam.Target = _focus;
             _cam.Position = _focus + new Vector3(F.Sin(c.Yaw) * F.Cos(c.Pitch), F.Sin(c.Pitch), F.Cos(c.Yaw) * F.Cos(c.Pitch)) * c.Dist * k;
             _cam.Near = c.Head ? 0.01f : 0.05f; _cam.Far = 400f; _cam.FovDegrees = c.Fov;

@@ -112,6 +112,22 @@ namespace BirdGame.Content.Models
             for (int i = 0; i < p.SurfaceVerts; i++) if (F.Abs(c[i].W - BirdSurface.Plumage) < 0.02f) c[i] = BirdSurface.With(color(p.Mesh.Positions[i]), BirdSurface.Skin);
         }
 
+        /// <summary>
+        /// Clean border of a bare patch on the head: the skull cells just outside of it (their feathers are rooted there and hide them) take the
+        /// skin colour too, so no stair-step of the grid shows between skin and plumage.
+        /// </summary>
+        static void SkinEdge(BirdModelData model, float reach)
+        {
+            var h = model.Spec.Head; var p = model.Parts[model.IndexOf("head")]; if (h.BareSkin == null) return;
+            Vector3 org = new Vector3(0, h.NeckJoint.Y, h.NeckJoint.X); var c = p.Mesh.Colors;
+            for (int i = 0; i < p.SurfaceVerts; i++)
+            {
+                if (F.Abs(c[i].W - BirdSurface.Plumage) > 0.02f) continue;
+                Vector3 u = p.Mesh.Positions[i] / h.Scale + org;
+                for (int k = 0; k < 8; k++) if (h.BareSkin(u + new Vector3(0, F.Sin(k * F.Pi / 4), F.Cos(k * F.Pi / 4)) * reach)) { c[i] = BirdSurface.With(h.BareColor(u), BirdSurface.Plumage); break; }
+            }
+        }
+
         /// <summary>Bare leg above the heel: radius over 0 hip .. 1 heel (metres), depth / width.</summary>
         static void BareThigh(BirdModelData model, BirdDetail q, ProfileCurve radius, float deep, Func<float, float, Vector4> color)
         {
@@ -201,12 +217,58 @@ namespace BirdGame.Content.Models
             CardStyleFn style = (float u, float v, Vector3 p, Vector3 n, float rnd, out CardStyle st) =>
             {
                 float phi = v * F.TwoPi, up = F.Cos(phi); Vector4 c = s.BodyColor(pal, u, up, F.Sin(phi), p);
+                if (from > 0.9f && up > 0.1f) { st = new CardStyle(); return false; } // the neck stands there
                 st = new CardStyle { Len = len, Width = len * width, Lift = 0.1f, Taper = 0.7f, Twist = 0.3f, Roll = 0.3f, Flow = new Vector3(0, -0.3f, -1f), Base = F.Mul(c, 0.8f), Tip = c, Edge = new Vector4(c.X, c.Y, c.Z, 0) };
                 if (mark != null) mark(ref st, u, up, rnd);
                 st.Flow.Z = 0.35f * st.Flow.Z; // the surface turns away from the flow here: hang down instead
                 return true;
             };
             FeatherCards.Scatter(model.Parts[0].Mesh, (u, v) => body.Eval(u, v), from, to, 0.01f, 0.99f, style, q.BodyCards, 0.40f, 0.60f, q.ContourSegs, seed);
+        }
+
+        /// <summary>
+        /// Scapulars: rows of long feathers from the shoulders over the back that cover the upper edge of the folded wing (without them the
+        /// primaries of a resting bird show on its back). color(t of the root 0..1, side position 0..1, u along the feather, random).
+        /// </summary>
+        static void Cloak(BirdModelData model, BirdDetail q, float from, float to, float reach, float len, float width, float taper, Func<float, float, float, float, Vector4> color, float id = BirdSurface.Feather)
+        {
+            if (q == null) return;
+            var s = model.Spec; var lf = model.Body; var m = model.Parts[0].Mesh; float size = q.Cards ? Math.Max(1f, q.BodyCards) : 2.2f, layer = 0.0035f * F.Pow(F.Clamp(s.HalfSpan / 0.3f, 0.12f, 3f), 0.85f);
+            float w = width * size, around = F.Pi * (lf.W(0.6f) + lf.Ht(0.6f)); int rows = Math.Max(3, (int)((from - to) * s.BodyLen / (len * 0.30f * F.Sqrt(size)))), cols = Math.Max(3, (int)(reach * around / (w * 0.62f))), segs = q.Cards ? Math.Max(3, q.FlightSegs) : 2;
+            for (int r = 0; r <= rows; r++)
+                for (int side = 1; side >= -1; side -= 2)
+                    for (int c = 0; c <= cols; c++)
+                    {
+                        float r0 = F.Hash(r, c, side + 51), r1 = F.Hash(r, c, side + 52), r2 = F.Hash(r, c, side + 53), t0 = F.Lerp(from, to, (r + 0.6f * (r0 - 0.5f)) / rows), v0 = reach * (c + 0.5f * (r & 1) + 0.4f * (r1 - 0.5f)) / cols, l = len * (0.85f + 0.3f * r2);
+                        var path = new List<Vector3>(); Vector3 face = Vector3.UnitY, dir = -Vector3.UnitZ;
+                        for (int i = 0; i <= segs; i++)
+                        {
+                            float d = l * i / segs, t = t0 - d / s.BodyLen, v = F.Clamp(v0 + 0.012f * i / segs, 0.002f, 0.4f); Vector3 p;
+                            if (t > 0.13f)
+                            {
+                                p = lf.Eval(t, v); Vector3 a = lf.Eval(t, v + 0.01f) - lf.Eval(t, Math.Max(0, v - 0.01f)), n = Vector3.Normalize(new Vector3(-a.Y, a.X, 0)); if (n.Y < 0 && v < 0.24f) n = -n;
+                                p += n * (layer * (F.Lerp(0.7f, 3.0f, F.Smooth(0.03f, 0.13f, v)) * F.Lerp(0.35f, 1f, F.Smooth(from + 0.02f, from - 0.16f, t0)) + 0.5f * r0 + 0.25f * r / rows) + 0.03f * d); if (i == 0) face = n;
+                                if (i > 0) dir = Vector3.Normalize(p - new Vector3(Math.Abs(path[i - 1].X), path[i - 1].Y, path[i - 1].Z));
+                            }
+                            else p = new Vector3(Math.Abs(path[i - 1].X), path[i - 1].Y, path[i - 1].Z) + dir * (l / segs);
+                            p.X *= side; path.Add(p);
+                        }
+                        float tt = t0, vv = v0 / reach, rr = r1; face.X *= side;
+                        Plume(m, path, u => 0.5f * w * F.Lerp(0.7f, 1f, F.Smooth(0f, 0.4f, u)) * F.Lerp(1f, taper, F.Smooth(0.5f, 1f, u)), face, (u, f) => BirdSurface.With(color(tt, vv, u, rr), id), 2, (int)(r0 * 97), 0.15f);
+                    }
+        }
+
+        /// <summary>Feathers on the back of the skull, which a raised neck leaves in sight (the shared plumage stops there).</summary>
+        static void NapeRows(BirdModelData model, BirdPalette pal, BirdDetail q, float len, float aspect)
+        {
+            if (q == null || !q.Cards) return;
+            var s = model.Spec; var h = s.Head; float k = h.Scale; Vector3 org = new Vector3(0, h.NeckJoint.Y, h.NeckJoint.X);
+            CardStyleFn style = (float u, float v, Vector3 pp, Vector3 n, float rnd, out CardStyle st) =>
+            {
+                Vector3 p = pp / k + org; Vector4 c = PlumageAt(s, pal, p); st = new CardStyle { Len = len * k, Width = len * k * aspect, Lift = 0.06f, Taper = 0.5f, Twist = 0.25f, Roll = 0.4f, Flow = new Vector3(0, -1f, -0.25f), Base = F.Mul(c, 0.72f), Tip = F.Mul(c, 0.9f + 0.12f * rnd) };
+                return h.BareSkin == null || !h.BareSkin(p);
+            };
+            FeatherCards.Scatter(model.Parts[model.IndexOf("head")].Mesh, (u, v) => h.ToPart(h.Surface(-u, v * F.TwoPi)), -(h.ZBack + 0.75f), -(h.ZBack + 0.02f), -h.ZBill, -(h.ZBack + 0.005f), style, q.FaceCards, 0.30f, 0.56f, q.HackleSegs, 77);
         }
 
         /// <summary>No visible wings / tail (kiwi): keeps the part and its variants with an invisible triangle.</summary>

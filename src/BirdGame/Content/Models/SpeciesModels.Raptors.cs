@@ -45,10 +45,10 @@ namespace BirdGame.Content.Models
             s.BodyLen = 0.215f; s.BodyW = 0.062f; s.BodyTop = 0.054f; s.BodyBot = 0.058f; s.BodySuper = 2.1f; s.Posture = 33f * F.Deg; s.PerchPitch = 30f * F.Deg;
             s.NeckBase = new Vector3(0, 0.014f, 0.072f); s.NeckEnd = new Vector3(0, 0.026f, 0.034f); s.NeckBend = new Vector3(0, 0.011f, 0.021f);
             s.Iris = C(0x1C1310);
-            s.HalfSpan = 0.53f; s.ArmFrac = 0.37f; s.Chord = 0.165f; s.PrimaryLen = 0.325f; s.Fingers = 0f; s.TipRound = 0f; s.Primaries = 10; s.Secondaries = 13;
+            s.HalfSpan = 0.53f; s.ArmFrac = 0.37f; s.Chord = 0.165f; s.PrimaryLen = 0.315f; s.Fingers = 0f; s.TipRound = 0f; s.Primaries = 10; s.Secondaries = 13;
             s.ShoulderX = 0.68f; s.ShoulderY = 0.5f; s.ShoulderZ = 0.24f;
             s.TailCount = 12; s.TailLen = 0.155f; s.TailW = 0.026f; s.TailSpread = 14f * F.Deg; s.TailShape = 0.12f; s.TailDroop = 2f * F.Deg;
-            s.HipHeight = 0.105f; s.HipX = 0.5f; s.HipY = -0.55f; s.HipZ = -0.06f; s.Tibia = 0.075f; s.Tarsus = 0.046f; s.LegR = 0.0056f; s.ThighR = 0.025f; s.ToeLen = 0.043f; s.ClawLen = 0.015f; s.TalonThick = 1f; s.FeatheredTarsus = 0.15f;
+            s.HipHeight = 0.116f; s.TailRaise = 8f * F.Deg; s.HipX = 0.5f; s.HipY = -0.55f; s.HipZ = -0.06f; s.Tibia = 0.082f; s.Tarsus = 0.050f; s.LegR = 0.0056f; s.ThighR = 0.025f; s.ToeLen = 0.043f; s.ClawLen = 0.015f; s.TalonThick = 1f; s.FeatheredTarsus = 0.15f;
             s.TuckY = 0f; s.TuckZ = 1.4f; s.TuckToes = 2.3f;
             var p = s.Palette;
             p.Set("back", 0x353D47).Set("rump", 0x4E5862).Set("covert", 0x333B44).Set("secondary", 0x2D343B).Set("tertial", 0x323A42).Set("primary", 0x1B1E22).Set("primary_covert", 0x30363D).Set("tail", 0x4A535C).Set("head", 0x191C21)
@@ -70,7 +70,7 @@ namespace BirdGame.Content.Models
             b.NeckRadius = new ProfileCurve(0, 0.042f, 0.5f, 0.034f, 0.85f, 0.029f, 1f, 0.021f); b.NeckOval = 1.05f;
             b.BreastFeather = 0.017f; b.BellyFeather = 0.020f; b.BackFeather = 0.020f; b.TailCovert = 0.05f; b.FeatherAspect = 0.72f; b.Lift = 0.07f;
             b.HackleHead = 0.011f; b.HackleBase = 0.018f; b.HackleAspect = 0.42f; b.HackleLift = 0.08f; b.HackleEnd = 0.1f; b.EdgeLight = 0.45f; b.UpperTailCovert = "rump"; b.UnderTailCovert = "undertail";
-            b.ThighFeather = 0.026f; b.FoldedSecondary = 86f; b.ClawCurve = 100f; b.FlightWidth = 0.92f;
+            b.ThighFeather = 0.026f; b.FoldedSecondary = 86f; b.ClawCurve = 100f; b.FlightWidth = 0.92f; b.WingTipSink = -0.14f;
             // underparts: fine black bars, one across every feather; the breast stays clean
             b.Mark = (ref CardStyle st, float t, float up, float rnd) =>
             {
@@ -89,9 +89,9 @@ namespace BirdGame.Content.Models
                 WidestY = new ProfileCurve(-3.3f, -0.8f, -1f, -0.7f, 0.95f, -0.85f),
                 SquareTop = new ProfileCurve(-3f, 2f, 0f, 2.2f, 1f, 2.1f),
                 BrowY = new ProfileCurve(-3.3f, 0.35f, -0.8f, 0.50f, 0f, 0.50f, 0.95f, 0.05f), BrowOut = new ProfileCurve(-1.2f, 0f, -0.2f, 0.07f, 0.4f, 0.08f, 0.9f, 0f),
-                MouthY = new ProfileCurve(-3.3f, -1.5f, -0.2f, -1.42f, 0.2f, -1.32f, 0.95f, -1.30f), GapeZ = 0.05f, LipBack = 0.045f, LipFront = 0.06f, LipOut = 0.11f,
-                OrbitDepth = 0.24f, LoreDepth = 0.06f, CheekOut = 0.05f, BareLores = false, LoreColor = C(0xE9B41C), LoreColorEye = C(0x33302C),
-                EyeX = 1.31f, IrisR = 0.35f, EyeballR = 0.53f, EyeForward = 20f, EyeDown = 3f, LidOpen = 0.98f, UpperLid = 0.86f, LidSlant = 0.12f, LowerLid = 0.96f, LidColor = C(0xE9B41C), LidEdgeColor = C(0x2A200C),
+                MouthY = new ProfileCurve(-3.3f, -1.5f, -0.2f, -1.42f, 0.2f, -1.32f, 0.95f, -1.30f), GapeZ = 0.28f, LipBack = 0f, LipFront = 0f, LipOut = 0f,
+                OrbitDepth = 0.30f, LoreDepth = 0.06f, CheekOut = 0.05f, BareLores = false, LoreColor = C(0xE9B41C), LoreColorEye = C(0x33302C),
+                EyeX = 1.235f, IrisR = 0.295f, EyeballR = 0.46f, EyeForward = 25f, EyeDown = 3f, LidOpen = 0.98f, UpperLid = 0.86f, LidSlant = 0.12f, LowerLid = 0.96f, LidColor = C(0xE9B41C), LidEdgeColor = C(0x2A200C),
                 CulmenZ = new ProfileCurve(false, 0, 0.85f, 0.15f, 1.12f, 0.35f, 1.50f, 0.6f, 1.86f, 0.8f, 1.98f, 0.92f, 1.95f, 1f, 1.84f),
                 CulmenY = new ProfileCurve(false, 0, 0.08f, 0.15f, 0.04f, 0.35f, -0.13f, 0.6f, -0.55f, 0.8f, -1.10f, 0.92f, -1.55f, 1f, -1.88f),
                 TomiumZ = new ProfileCurve(0, 0.80f, 0.35f, 1.22f, 0.6f, 1.50f, 0.72f, 1.60f, 0.78f, 1.60f, 0.9f, 1.72f, 1f, 1.82f),
@@ -105,10 +105,10 @@ namespace BirdGame.Content.Models
                 {
                     // black hood that runs down in a broad moustache; white cheek behind it, white throat
                     float ay = q.Y;
-                    float moust = G(q.Z, 0.05f, 0.62f) * F.Smooth(-2.05f, -1.6f, ay);
-                    float cheek = F.Smooth(-0.75f, -1.05f, ay) * F.Smooth(-0.55f, -0.85f, q.Z) * F.Smooth(-2.9f, -2.2f, q.Z);
-                    float throat = F.Smooth(-1.45f, -1.7f, ay);
-                    float white = F.Clamp01(Math.Max(cheek, throat) * (1f - F.Smooth(0.35f, 0.6f, moust)));
+                    float moust = F.Smooth(-0.50f, -0.30f, q.Z + 0.10f * (ay + 1f)) * F.Smooth(0.78f, 0.58f, q.Z) * F.Smooth(-2.15f, -1.9f, ay);
+                    float cheek = F.Smooth(-0.50f, -0.68f, ay) * F.Smooth(-0.30f, -0.45f, q.Z) * F.Smooth(-2.35f, -2.05f, q.Z);
+                    float throat = F.Smooth(-1.38f, -1.55f, ay) * F.Smooth(-2.6f, -2.2f, q.Z);
+                    float white = Math.Max(cheek, throat) * (1f - moust);
                     return F.Mix(pl["head"], pl["face"], white);
                 },
             };

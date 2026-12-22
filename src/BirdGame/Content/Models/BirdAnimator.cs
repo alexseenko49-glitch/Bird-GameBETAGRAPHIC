@@ -673,11 +673,11 @@ namespace BirdGame.Content.Models
             float comp = -(o[BP] * 0.6f + o[POST] * _model.PosturePitch);
             if (_neck >= 0)
             {
-                Matrix4x4 nT = Matrix4x4.CreateRotationX(-(o[NP] + comp * 0.5f)) * Matrix4x4.CreateRotationY(o[NY]) * Matrix4x4.CreateTranslation(parts[_neck].Pivot) * bodyT;
+                Matrix4x4 nT = Matrix4x4.CreateRotationX(-(o[NP] + comp * s.NeckShare)) * Matrix4x4.CreateRotationY(o[NY]) * Matrix4x4.CreateTranslation(parts[_neck].Pivot) * bodyT;
                 PartTransforms[_neck] = nT;
                 if (_head >= 0)
                 {
-                    Matrix4x4 hT = Matrix4x4.CreateRotationZ(o[HR]) * Matrix4x4.CreateRotationX(-(o[HP] + comp * 0.5f)) * Matrix4x4.CreateRotationY(o[HY])
+                    Matrix4x4 hT = Matrix4x4.CreateRotationZ(o[HR]) * Matrix4x4.CreateRotationX(-(o[HP] + comp * (1f - s.NeckShare))) * Matrix4x4.CreateRotationY(o[HY])
                                    * Matrix4x4.CreateTranslation(parts[_head].Pivot + new Vector3(0, 0, o[HF])) * nT;
                     PartTransforms[_head] = hT;
                 }

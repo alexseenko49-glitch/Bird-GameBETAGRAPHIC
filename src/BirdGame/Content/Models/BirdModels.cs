@@ -20,7 +20,7 @@ namespace BirdGame.Content.Models
         public static readonly string[] Playable = { "parrot", "hummingbird", "eagle", "raven", "ostrich", "pigeon", "falcon", "snowy_owl", "penguin", "toucan",
                                                      /* 0.3 */ "crow", "woodpecker", "bullfinch", "kiwi", "flamingo", "phoenix" };
         /// <summary>Models that no gameplay table uses yet.</summary>
-        public static readonly string[] ModelOnly = { "golden_eagle", "barn_owl", "great_horned_owl", "kingfisher", "cardinal" };
+        public static readonly string[] ModelOnly = { "golden_eagle", "barn_owl", "great_horned_owl", "kingfisher", "cardinal", "goldfinch", "blackbird", "blue_tit", "jay" };
         /// <summary>NPC species. crow and woodpecker are playable since 0.3 but NPCs keep using the same models.</summary>
         public static readonly string[] Npc = { "blue_jay", "woodpecker", "owl", "robin", "wild_goose", "magpie", "hawk", "crow", "snow_bunting" };
         public static readonly string[] AccessoryIds = { "acc_top_hat", "acc_crown", "acc_scarf", "acc_sunglasses", "acc_bow_tie", "acc_flower", "acc_headphones", "acc_party_hat" };
@@ -135,7 +135,8 @@ namespace BirdGame.Content.Models
         /// <summary>Forces a detail level of the realistic builder (tools/tests); null = by graphics preset.</summary>
         public static BirdDetail DetailOverride;
 
-        /// <summary>Detail level by graphics preset. The anatomy is the same everywhere; NPC species drop one level.</summary>
+        /// <summary>Detail level by graphics preset. The anatomy is the same everywhere, and NPC species use the preset's own level: BirdLodPolicy
+        /// limits how many of them are drawn in full.</summary>
         public static BirdDetail DetailLevel(bool playable, bool forceHigh)
         {
             if (DetailOverride != null) return DetailOverride;
@@ -154,7 +155,6 @@ namespace BirdGame.Content.Models
                 }
                 if (forceHigh) l = Math.Max(l, 2);
             }
-            if (!playable) l = Math.Max(0, l - 1);
             return l == 0 ? BirdDetail.Low : l == 1 ? BirdDetail.Medium : l == 2 ? BirdDetail.High : BirdDetail.Top;
         }
 
