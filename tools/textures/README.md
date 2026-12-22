@@ -187,3 +187,26 @@ The art contains no text.
 | `ui/cases/reward_{diamonds,skin,bird}.png` | 256² RGBA | Reward icons: a pile of cut diamonds, a paint palette with a feather brush, a generic songbird with sparkles. |
 | `birds/skins/<skinId>.png` | 512² RGBA | Seamless skin pattern / colour layer for bird plumage: `skin_hummingbird_{galaxy,bee,rainbow,santa}`, `skin_eagle_{acid,newyear,pumpkin}`, `skin_penguin_newyear`, `skin_woodpecker_robot`, `skin_pigeon_ghost`, `skin_{raven,crow}_zombie`. RGB is the full skin colour in sRGB (multiply with `feather_detail`); stripes and drips run across / along V the same way as the feather tips (+v = toward the tail). **Alpha is 255 everywhere except `skin_pigeon_ghost` (0.6–0.95, for a translucent look).** Stored with a light blur and 64 levels per channel to keep the set at about 4.4 MB. |
 | `ui/abilities/{vampire_drain,fire_nova}.png` | 128² RGBA | Same square glossy frame as the other abilities; red glow (hummingbird draining a heart) and orange glow (phoenix ring of fire). |
+
+## Photo-scanned nature sets (`fetch_nature.py`, CC0)
+
+`python3 tools/textures/fetch_nature.py [--group temperate|rest] [--only <name>]` downloads CC0 scans from Poly Haven and
+ambientCG into `~/.cache/birdgame_nature_raw`, outside the repo; set `BIRDGAME_NATURE_RAW` to use another folder. It writes the
+processed sets to `assets/nature/` and the source records to `assets/nature/SOURCES.json`.
+`python3 tools/textures/nature_sheet.py` writes the preview `screenshots/nature_sets_sheet.png`.
+
+* Surface sets (`ground|rock|bark/<name>_{albedo,normal,orm}.jpg`):
+  * The tiles are seamless; they are resized with wrap padding.
+  * Normals use the OpenGL convention.
+  * In the ORM map, R is AO, G is roughness and B is normalised height.
+  * The albedo is scaled in linear space to a physical mean (the `albedo_mean_linear` value in `SOURCES.json`, e.g. vegetation 0.07–0.09, snow 0.8, beach sand 0.35, basalt 0.07). Neutral materials also get a partial grey-world white balance.
+  * Hero sets are 2K and the rest are 1K. `real_size_m` in `SOURCES.json` gives the scanned area per tile.
+* Foliage (`foliage/<name>_{albedo,normal,trans}.png`, 1K):
+  * The albedo is RGBA, with colour dilated under the alpha.
+  * `trans` is a single-channel (L) transmission strength.
+  * The `layout` field in `SOURCES.json` says which kind each atlas is: the source UV layout of a Poly Haven model (needles, fern, grass, acacia), or a 2x2 twig atlas built from single scanned leaves with the stem base at the bottom centre of each cell (birch, oak, maple, lavender). `palm_frond` is a single frond.
+* Stand-ins:
+  * `birch` bark is a light, smooth bark scan (no true birch scan exists among the CC0 sources).
+  * `volcanic_ash` is a lunar regolith scan, darkened and desaturated.
+  * `burnt` bark is a pine bark scan charred by the script.
+  * The `lavender` florets are cut from a scanned flower and hue-shifted.

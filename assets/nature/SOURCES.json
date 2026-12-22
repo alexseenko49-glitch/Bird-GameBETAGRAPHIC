@@ -1,6 +1,73 @@
 {
  "license_note": "All sets are CC0-1.0 (public domain). Processed by tools/textures/fetch_nature.py.",
  "sets": {
+  "acacia": {
+   "kind": "foliage",
+   "source": "Poly Haven",
+   "asset": "tree_small_02",
+   "title": "Tree Small 02",
+   "url": "https://polyhaven.com/a/tree_small_02",
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    2.92,
+    4.29
+   ],
+   "files": [
+    "foliage/acacia_albedo.png",
+    "foliage/acacia_normal.png",
+    "foliage/acacia_trans.png"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.08,
+   "layout": "source UV layout of the Poly Haven model 'tree_small_02' (use with its glTF or cut cards from it)"
+  },
+  "autumn_leaves": {
+   "kind": "ground",
+   "source": "Poly Haven",
+   "asset": "dry_decay_leaves",
+   "title": "Dry Decay Leaves",
+   "url": "https://polyhaven.com/a/dry_decay_leaves",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    2.0,
+    2.0
+   ],
+   "files": [
+    "ground/autumn_leaves_albedo.jpg",
+    "ground/autumn_leaves_normal.jpg",
+    "ground/autumn_leaves_orm.jpg"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.12
+  },
+  "basalt": {
+   "kind": "rock",
+   "source": "Poly Haven",
+   "asset": "dark_rock_02",
+   "title": "Dark Rock 02",
+   "url": "https://polyhaven.com/a/dark_rock_02",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    2.0,
+    2.0
+   ],
+   "files": [
+    "rock/basalt_albedo.jpg",
+    "rock/basalt_normal.jpg",
+    "rock/basalt_orm.jpg"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.07
+  },
   "birch": {
    "kind": "bark",
    "source": "ambientCG",
@@ -44,6 +111,73 @@
    "resolution": 1024,
    "albedo_mean_linear": 0.085,
    "layout": "2x2 atlas of whole twigs (cells 512 px), stem base at the bottom centre of each cell, built from 6 single scanned leaves"
+  },
+  "burnt": {
+   "kind": "bark",
+   "source": "Poly Haven",
+   "asset": "knotted_pine_bark",
+   "title": "Knotted Pine Bark",
+   "url": "https://polyhaven.com/a/knotted_pine_bark",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    1.7,
+    1.7
+   ],
+   "files": [
+    "bark/burnt_albedo.jpg",
+    "bark/burnt_normal.jpg",
+    "bark/burnt_orm.jpg"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.03
+  },
+  "coral_sand": {
+   "kind": "ground",
+   "source": "Poly Haven",
+   "asset": "coral_gravel",
+   "title": "Coral Gravel",
+   "url": "https://polyhaven.com/a/coral_gravel",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    2.0,
+    2.0
+   ],
+   "files": [
+    "ground/coral_sand_albedo.jpg",
+    "ground/coral_sand_normal.jpg",
+    "ground/coral_sand_orm.jpg"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.5
+  },
+  "cracked_earth": {
+   "kind": "ground",
+   "source": "Poly Haven",
+   "asset": "mud_cracked_dry_03",
+   "title": "Mud Cracked Dry 03",
+   "url": "https://polyhaven.com/a/mud_cracked_dry_03",
+   "authors": [
+    "Dario Barresi",
+    "Dimitrios Savva"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    1.5,
+    1.5
+   ],
+   "files": [
+    "ground/cracked_earth_albedo.jpg",
+    "ground/cracked_earth_normal.jpg",
+    "ground/cracked_earth_orm.jpg"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.3
   },
   "dirt_path": {
    "kind": "ground",
@@ -136,6 +270,28 @@
    "resolution": 2048,
    "albedo_mean_linear": 0.085
   },
+  "fresh_snow": {
+   "kind": "ground",
+   "source": "Poly Haven",
+   "asset": "snow_02",
+   "title": "Snow 02",
+   "url": "https://polyhaven.com/a/snow_02",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    2.0,
+    2.0
+   ],
+   "files": [
+    "ground/fresh_snow_albedo.jpg",
+    "ground/fresh_snow_normal.jpg",
+    "ground/fresh_snow_orm.jpg"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.8
+  },
   "granite_cliff": {
    "kind": "rock",
    "source": "Poly Haven",
@@ -158,6 +314,53 @@
    ],
    "resolution": 2048,
    "albedo_mean_linear": 0.25
+  },
+  "grass_dune": {
+   "kind": "foliage",
+   "source": "Poly Haven",
+   "asset": "grass_medium_02",
+   "title": "Grass Medium 02",
+   "url": "https://polyhaven.com/a/grass_medium_02",
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    3.58,
+    1.41
+   ],
+   "files": [
+    "foliage/grass_dune_albedo.png",
+    "foliage/grass_dune_normal.png",
+    "foliage/grass_dune_trans.png"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.2,
+   "layout": "source UV layout of the Poly Haven model 'grass_medium_02' (use with its glTF or cut cards from it)"
+  },
+  "grass_golden": {
+   "kind": "foliage",
+   "source": "Poly Haven",
+   "asset": "grass_medium_01",
+   "title": "Grass Medium 01",
+   "url": "https://polyhaven.com/a/grass_medium_01",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    7.27,
+    1.26
+   ],
+   "files": [
+    "foliage/grass_golden_albedo.png",
+    "foliage/grass_golden_normal.png",
+    "foliage/grass_golden_trans.png"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.24,
+   "layout": "source UV layout of the Poly Haven model 'grass_medium_01' (use with its glTF or cut cards from it)"
   },
   "grass_green": {
    "kind": "foliage",
@@ -205,6 +408,81 @@
    "resolution": 1024,
    "albedo_mean_linear": 0.2
   },
+  "lava_rock": {
+   "kind": "ground",
+   "source": "Poly Haven",
+   "asset": "dark_rock",
+   "title": "Dark Rock",
+   "url": "https://polyhaven.com/a/dark_rock",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    2.42,
+    2.42
+   ],
+   "files": [
+    "ground/lava_rock_albedo.jpg",
+    "ground/lava_rock_normal.jpg",
+    "ground/lava_rock_orm.jpg"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.06
+  },
+  "lavender": {
+   "kind": "foliage",
+   "source": "ambientCG",
+   "asset": "LeafSet013",
+   "url": "https://ambientcg.com/view?id=LeafSet013",
+   "authors": [
+    "ambientCG (Lennart Demes)"
+   ],
+   "license": "CC0-1.0",
+   "also": [
+    {
+     "source": "Poly Haven",
+     "asset": "flower_heliophila",
+     "url": "https://polyhaven.com/a/flower_heliophila",
+     "authors": [
+      "Jenelle van Heerden"
+     ],
+     "license": "CC0-1.0",
+     "use": "floret colour/shape, hue shifted to lavender violet"
+    }
+   ],
+   "files": [
+    "foliage/lavender_albedo.png",
+    "foliage/lavender_normal.png",
+    "foliage/lavender_trans.png"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.12,
+   "layout": "2x2 atlas of lavender clumps (5 stalks each), base at the bottom centre; leaves scanned, florets cut from a scanned flower and hue shifted"
+  },
+  "limestone": {
+   "kind": "rock",
+   "source": "Poly Haven",
+   "asset": "rock_boulder_dry",
+   "title": "Rock Boulder Dry",
+   "url": "https://polyhaven.com/a/rock_boulder_dry",
+   "authors": [
+    "Dimitrios Savva",
+    "Rico Cilliers"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    1.8,
+    1.8
+   ],
+   "files": [
+    "rock/limestone_albedo.jpg",
+    "rock/limestone_normal.jpg",
+    "rock/limestone_orm.jpg"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.45
+  },
   "maple": {
    "kind": "bark",
    "source": "Poly Haven",
@@ -226,6 +504,33 @@
    ],
    "resolution": 1024,
    "albedo_mean_linear": 0.15
+  },
+  "maple_autumn": {
+   "kind": "foliage",
+   "source": "ambientCG",
+   "asset": "LeafSet028",
+   "url": "https://ambientcg.com/view?id=LeafSet028",
+   "authors": [
+    "ambientCG (Lennart Demes)"
+   ],
+   "license": "CC0-1.0",
+   "also": [
+    {
+     "source": "ambientCG",
+     "asset": "Bark004",
+     "url": "https://ambientcg.com/view?id=Bark004",
+     "license": "CC0-1.0",
+     "use": "twig bark colour"
+    }
+   ],
+   "files": [
+    "foliage/maple_autumn_albedo.png",
+    "foliage/maple_autumn_normal.png",
+    "foliage/maple_autumn_trans.png"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.12,
+   "layout": "2x2 atlas of whole twigs (cells 512 px), stem base at the bottom centre of each cell, built from 12 single scanned leaves"
   },
   "maple_green": {
    "kind": "foliage",
@@ -369,6 +674,68 @@
    "albedo_mean_linear": 0.075,
    "layout": "2x2 atlas of whole twigs (cells 512 px), stem base at the bottom centre of each cell, built from 6 single scanned leaves"
   },
+  "old_snow": {
+   "kind": "ground",
+   "source": "Poly Haven",
+   "asset": "snow_01",
+   "title": "Snow 01",
+   "url": "https://polyhaven.com/a/snow_01",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    2.0,
+    2.0
+   ],
+   "files": [
+    "ground/old_snow_albedo.jpg",
+    "ground/old_snow_normal.jpg",
+    "ground/old_snow_orm.jpg"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.65
+  },
+  "palm": {
+   "kind": "bark",
+   "source": "Poly Haven",
+   "asset": "palm_bark",
+   "title": "Palm Bark",
+   "url": "https://polyhaven.com/a/palm_bark",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    1.86,
+    1.86
+   ],
+   "files": [
+    "bark/palm_albedo.jpg",
+    "bark/palm_normal.jpg",
+    "bark/palm_orm.jpg"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.15
+  },
+  "palm_frond": {
+   "kind": "foliage",
+   "source": "ambientCG",
+   "asset": "LeafSet013",
+   "url": "https://ambientcg.com/view?id=LeafSet013",
+   "authors": [
+    "ambientCG (Lennart Demes)"
+   ],
+   "license": "CC0-1.0",
+   "files": [
+    "foliage/palm_frond_albedo.png",
+    "foliage/palm_frond_normal.png",
+    "foliage/palm_frond_trans.png"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.09,
+   "layout": "one pinnate palm frond: rachis base at the bottom centre, tip at the top; leaflets are single scanned narrow leaves"
+  },
   "pine": {
    "kind": "bark",
    "source": "Poly Haven",
@@ -414,6 +781,96 @@
    "resolution": 1024,
    "albedo_mean_linear": 0.065,
    "layout": "source UV layout of the Poly Haven model 'pine_tree_01' (use with its glTF or cut cards from it)"
+  },
+  "red_sand": {
+   "kind": "ground",
+   "source": "Poly Haven",
+   "asset": "red_sand",
+   "title": "Red Sand",
+   "url": "https://polyhaven.com/a/red_sand",
+   "authors": [
+    "Rohit Seervi"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    3.0,
+    3.0
+   ],
+   "files": [
+    "ground/red_sand_albedo.jpg",
+    "ground/red_sand_normal.jpg",
+    "ground/red_sand_orm.jpg"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.28
+  },
+  "red_sandstone": {
+   "kind": "rock",
+   "source": "Poly Haven",
+   "asset": "cliff_side",
+   "title": "Cliff Side",
+   "url": "https://polyhaven.com/a/cliff_side",
+   "authors": [
+    "Dario Barresi",
+    "James Ray Cock",
+    "Jenelle van Heerden"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    1.83,
+    1.83
+   ],
+   "files": [
+    "rock/red_sandstone_albedo.jpg",
+    "rock/red_sandstone_normal.jpg",
+    "rock/red_sandstone_orm.jpg"
+   ],
+   "resolution": 2048,
+   "albedo_mean_linear": 0.25
+  },
+  "sand_beach": {
+   "kind": "ground",
+   "source": "Poly Haven",
+   "asset": "coast_sand_01",
+   "title": "Coast Sand 01",
+   "url": "https://polyhaven.com/a/coast_sand_01",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    15.0,
+    15.0
+   ],
+   "files": [
+    "ground/sand_beach_albedo.jpg",
+    "ground/sand_beach_normal.jpg",
+    "ground/sand_beach_orm.jpg"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.35
+  },
+  "savanna_soil": {
+   "kind": "ground",
+   "source": "Poly Haven",
+   "asset": "red_laterite_soil_stones",
+   "title": "Red Laterite Soil Stones",
+   "url": "https://polyhaven.com/a/red_laterite_soil_stones",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    2.0,
+    2.0
+   ],
+   "files": [
+    "ground/savanna_soil_albedo.jpg",
+    "ground/savanna_soil_normal.jpg",
+    "ground/savanna_soil_orm.jpg"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.22
   },
   "short_grass": {
    "kind": "ground",
@@ -483,6 +940,53 @@
    "resolution": 1024,
    "albedo_mean_linear": 0.06,
    "layout": "source UV layout of the Poly Haven model 'fir_tree_01' (use with its glTF or cut cards from it)"
+  },
+  "volcanic_ash": {
+   "kind": "ground",
+   "source": "Poly Haven",
+   "asset": "moon_01",
+   "title": "Moon 01",
+   "url": "https://polyhaven.com/a/moon_01",
+   "authors": [
+    "Dario Barresi",
+    "Greg Zaal",
+    "Jenelle van Heerden",
+    "Rico Cilliers"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    3.1,
+    3.1
+   ],
+   "files": [
+    "ground/volcanic_ash_albedo.jpg",
+    "ground/volcanic_ash_normal.jpg",
+    "ground/volcanic_ash_orm.jpg"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.05
+  },
+  "wet_sand": {
+   "kind": "ground",
+   "source": "Poly Haven",
+   "asset": "damp_beach_sand",
+   "title": "Damp Beach Sand",
+   "url": "https://polyhaven.com/a/damp_beach_sand",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "license": "CC0-1.0",
+   "real_size_m": [
+    2.0,
+    2.0
+   ],
+   "files": [
+    "ground/wet_sand_albedo.jpg",
+    "ground/wet_sand_normal.jpg",
+    "ground/wet_sand_orm.jpg"
+   ],
+   "resolution": 1024,
+   "albedo_mean_linear": 0.18
   },
   "wild_flowers": {
    "kind": "foliage",

@@ -62,7 +62,7 @@ S = {
     'maple':               ('bark', 'ph', 'trident_maple_bark', 1024, 0.15, {}),
     # ---- other biomes
     'fresh_snow':          ('ground', 'ph', 'snow_02', 1024, 0.80, {'wb': 0.8}),
-    'old_snow':            ('ground', 'ph', 'snow_03', 1024, 0.60, {'wb': 0.5}),
+    'old_snow':            ('ground', 'ph', 'snow_01', 1024, 0.65, {'wb': 0.5}),
     'sand_beach':          ('ground', 'ph', 'coast_sand_01', 1024, 0.35, {}),
     'wet_sand':            ('ground', 'ph', 'damp_beach_sand', 1024, 0.18, {}),
     'red_sand':            ('ground', 'ph', 'red_sand', 1024, 0.28, {}),
