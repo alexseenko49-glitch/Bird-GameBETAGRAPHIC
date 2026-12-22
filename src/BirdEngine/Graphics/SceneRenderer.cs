@@ -799,6 +799,7 @@ namespace BirdEngine.Graphics
             s.Set("uHasSkyVis", _visThisFrame ? 1 : 0);
             if (_visThisFrame) { s.Set("uVisOrigin", _vis.Origin); s.Set("uVisExtent", SkyVisibility.Extent); }
             s.Set("uCameraPos", Camera.Position);
+            s.Set("uCamPosV", Camera.Position);
             s.Set("uCamForward", Camera.Forward);
             Vector3 sun = L.SunDirection.LengthSquared() > 1e-8f ? Vector3.Normalize(L.SunDirection) : Vector3.UnitY;
             s.Set("uSunDir", sun);

@@ -177,10 +177,10 @@ namespace BirdGame.Content.Environment
         }
 
         /// <summary>Draws every model once in rows (model viewer: --set view=nature, --set only=palm,cactus filters by name or tag).</summary>
-        public void DrawShowcase(SceneRenderer r, int lod, string only = "")
+        public void DrawShowcase(SceneRenderer r, int lod, string only = "", float half = 34f)
         {
             var want = only.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
-            float x = -34, z = 0, depth = 0;
+            float x = -half, z = 0, depth = 0;
             foreach (var kv in Catalog)
             {
                 bool show = want.Length == 0;
@@ -189,7 +189,7 @@ namespace BirdGame.Content.Environment
                 var p = Get(kv.Key);
                 if (p == null) continue;
                 float w = Math.Max(.6f, p.BoundRadius * 1.05f);
-                if (x + w * 2 > 34) { x = -34; z -= depth + 3f; depth = 0; }
+                if (x + w * 2 > half) { x = -half; z -= depth + 3f; depth = 0; }
                 foreach (var part in p.Lods[Math.Min(lod, p.Lods.Length - 1)].Parts) r.Draw(part.Mesh, part.Material, Matrix4x4.CreateTranslation(x + w, 0, z));
                 x += w * 2; depth = Math.Max(depth, w * 2);
             }

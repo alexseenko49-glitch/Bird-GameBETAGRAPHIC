@@ -189,6 +189,7 @@ float linearDepth(float d)
 uniform mat4 uView;
 uniform mat4 uProj;
 uniform float uWaves;          // sea: wave height in metres, 0 = lake
+uniform vec3 uSeaWind;
 uniform float uWaterLevel;     // mean height of this water
 uniform vec3 uWaterScatter;    // colour of deep water
 uniform float uWaterAbsorb;    // 1 = lake water, less = clearer
@@ -284,22 +285,62 @@ void main()
     {
         // ---- liquid water: lakes, and the sea when uWaves > 0 ----
         float deepK = uWaves > 0.0 ? clamp(vColor.r, 0.0, 1.0) : 1.0;       // sea: 0 at the beach, 1 in deep water
+        bool sea = uWaves > 0.0;
         vec2 uv = P.xz;
-        vec3 n1 = texture(uWaterNormal, uv * 0.045 + uTime * vec2(0.012, 0.007)).xyz * 2.0 - 1.0;
-        vec3 n2 = texture(uWaterNormal, uv * 0.13 + uTime * vec2(-0.016, 0.022)).xyz * 2.0 - 1.0;
-        vec3 n3 = texture(uWaterNormal, uv * 0.012 + uTime * vec2(0.003, -0.004)).xyz * 2.0 - 1.0;
-        vec2 slope = n1.xy + n2.xy * 0.7 + n3.xy * 0.9;
-        // open water is rougher than a pond between trees
-        float calm = uWaves > 0.0 ? 1.0 : 0.45;
-        float fadeN = mix(0.30, 0.10, smoothstep(20.0, 300.0, dist)) * calm;
-        vec3 Nw = uWaves > 0.0 ? normalize(vNormal) : vec3(0.0, 1.0, 0.0);
-        vec3 N = normalize(Nw + vec3(slope.x, 0.0, -slope.y) * fadeN);
+        float px = max(length(dFdx(uv)), length(dFdy(uv)));       // metres per pixel
+        // ripples: five rotated scales without a common period; each fades out before its waves get smaller than a pixel, and what is lost
+        // in slope comes back as roughness
+        vec2 slope = vec2(0.0);
+        float lost = 0.0, scale = 0.145, amp = 0.55;
+        vec2 q = uv;
+        int octaves = uDetail >= 2 ? 5 : 4;
+        for (int i = 0; i < 5; i++)
+        {
+            if (i >= octaves) break;
+            q = mat2(0.788, 0.616, -0.616, 0.788) * q + 17.3;
+            float keep = 1.0 - smoothstep(0.012, 0.05, px * scale);
+            if (keep > 0.0)
+            {
+                float dirn = (i == 1 || i == 3) ? -1.0 : 1.0;
+                vec2 s = texture(uWaterNormal, q * scale + uTime * vec2(0.021, 0.013) * dirn * (0.35 + 0.65 * scale * 7.0)).xy * 2.0 - 1.0;
+                // back into world directions
+                float an = float(i + 1) * -0.6634;
+                s = mat2(cos(an), sin(an), -sin(an), cos(an)) * vec2(s.x, -s.y);
+                slope += s * amp * keep;
+            }
+            lost += amp * (1.0 - keep);
+            scale *= 0.43; amp *= 0.92;
+        }
+        // open water is rougher than a pond; gusts darken and roughen patches of a few hundred metres
+        float gust = sea ? 0.6 + 0.8 * valueNoise(uv * 0.0043 + uTime * 0.008) * valueNoise(uv * 0.017 + 7.0 - uTime * 0.02) * 2.0 : 1.0;
+        float calm = (sea ? 0.26 : 0.13) * gust;
+        slope *= calm; lost *= calm;
+        if (sea)
+        {
+            // the big waves, the same sum as in the vertex shader, so their light does not depend on the mesh
+            vec2 wind = normalize(uSeaWind.xy + vec2(1e-4)), shore = vColor.r < 0.98 ? vColor.gb * 2.0 - 1.0 : vec2(0.0);
+            float wl = max(uWaves * 26.0, 6.0), h = uWaves * smoothstep(0.0, 0.45, deepK) * 0.5;
+            for (int i = 0; i < 5; i++)
+            {
+                float ang = (float(i) - 2.0) * 0.42 * (i == 1 || i == 3 ? -1.0 : 1.0);
+                vec2 d = mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * wind;
+                d = normalize(d + shore * (1.0 - deepK) * 3.0);
+                float k = 6.2831853 / wl, keep = 1.0 - smoothstep(0.08, 0.35, px / wl);
+                // crests are short and come in groups: without this the sea is a corrugated sheet from the air
+                float group = 0.35 + 1.3 * valueNoise(uv / wl * 0.31 + float(i) * 9.0 - d * uTime * 0.05);
+                slope += d * (h * k * group * keep * cos(k * dot(d, uv) - sqrt(9.81 * k) * uTime + float(i) * 1.7 + 2.0 * valueNoise(uv / wl * 0.17 + float(i) * 5.0)));
+                lost += h * k * (1.0 - keep) * 0.7;
+                wl *= 0.62; h *= 0.60;
+            }
+        }
+        vec3 N = normalize(vec3(-slope.x, 1.0, -slope.y));
         if (dot(N, V) < 0.02) N = normalize(N + V * (0.02 - dot(N, V)));
         float NoV = max(dot(N, V), 0.0);
-        float F = 0.02 + 0.98 * pow(1.0 - NoV, 5.0);
+        float F = 0.02 + 0.98 * pow(1.0 - NoV, 5.0) / (1.0 + lost * 6.0);     // a rough far sea mirrors less at the horizon
         loadSkyVis(P, vec3(0.0, 1.0, 0.0));
         vec3 R = reflect(-V, N);
-        R.y = abs(R.y);
+        R.y = abs(R.y) + lost * 0.35;
+        R = normalize(R);
         // the banks and trees around a lake: less sky, the colour of the leaves instead
         vec3 refl = skyFull(R, false) * skyVisible(normalize(R + vec3(0.0, 0.15, 0.0))) + gLeaf;
         if (uDetail >= 3 && uHasSceneCopy == 1 && dist < 420.0)
@@ -308,9 +349,10 @@ void main()
             refl = mix(refl, ssr.rgb, ssr.a * (1.0 - smoothstep(280.0, 420.0, dist)));
         }
         // sun: facets too small to see widen the highlight with distance
-        float rough = mix(0.05, 0.16, smoothstep(5.0, 250.0, dist)) * (uWaves > 0.0 ? 1.25 : 1.0);
+        float rough = sqrt(clamp(0.0025 + lost * lost * 0.5, 0.0, 0.12) ) ;
+        rough = sqrt(rough);
         vec3 H = normalize(uSunDir + V);
-        float a2 = pow(rough, 4.0), nh = max(dot(N, H), 0.0), dd = nh * nh * (a2 - 1.0) + 1.0;
+        float a2 = max(pow(rough, 4.0), 1e-5), nh = max(dot(N, H), 0.0), dd = nh * nh * (a2 - 1.0) + 1.0;
         float spec = min(a2 / (dd * dd) * 0.25 * (0.02 + 0.98 * pow(1.0 - max(dot(V, H), 0.0), 5.0)) * smoothstep(0.0, 0.1, dot(N, uSunDir)), 40.0);
 
         vec3 light = uAmbientSky * skyVisible(vec3(0.0, 1.0, 0.0)) + uSunColor * 0.5 * max(uSunDir.y, 0.0) * mix(0.3, 1.0, shadow);

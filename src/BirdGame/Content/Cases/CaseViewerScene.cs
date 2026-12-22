@@ -27,7 +27,7 @@ namespace BirdGame.Content.Cases
                 BirdGame.Common.Log.Info("Case " + id + ": " + s.Case.Model.TriangleCount + " triangles, " + s.Case.Model.Parts.Count + " parts"); _stages.Add(s);
             }
         }
-        public override void Update(float dt) { _t += dt; foreach (var s in _stages) s.Update(dt); }
+        public override void Update(float dt) { _t += dt; float ca = GameArgs.Current.GetFloat("closeat", 0f); if (ca > 0 && _t >= ca && _t - dt < ca) foreach (var q in _stages) q.Case.Play(CaseState.Close); foreach (var s in _stages) s.Update(dt); }
         public override void Render(float dt)
         {
             if (_icons != null)

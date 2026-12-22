@@ -25,12 +25,14 @@ uniform float uPrevTime;
 #ifdef WATER
 uniform float uWaves;
 uniform vec3 uSeaWind;
+uniform vec3 uCamPosV;
 // Gerstner waves around the wind direction. Vertex colour: r = depth (0 beach .. 1 deep), gb = direction to the beach (0.5 = none).
 // Towards the beach the waves turn to it, slow down and flatten out.
 vec3 seaWave(vec3 p, vec4 c, out vec3 n)
 {
     vec2 wind = normalize(uSeaWind.xy + vec2(1e-4)), shore = c.r < 0.98 ? c.gb * 2.0 - 1.0 : vec2(0.0);
-    float amp = uWaves * smoothstep(0.0, 0.45, c.r);
+    // far waves are drawn by the fragment shader alone, so meshes of different density meet without an edge
+    float amp = uWaves * smoothstep(0.0, 0.45, c.r) * (1.0 - smoothstep(140.0, 380.0, distance(p, uCamPosV)));
     vec3 o = p;
     vec2 sl = vec2(0.0);
     float len = max(uWaves * 26.0, 6.0), a = 0.5;

@@ -125,7 +125,7 @@ namespace BirdGame.Content.Cases
         /// <summary>Free surface P(u, v) with numeric normals; back = second skin at that distance behind it. e = edge wear along the rim.</summary>
         public HardSurface Surface(Func<float, float, Vector3> P, int nu, int nv, float back = 0f, float e = 0f)
         {
-            Func<float, float, Vector3> N = (u, v) => { const float d = 2e-3f; Vector3 n = Vector3.Cross(P(Math.Min(1, u + d), v) - P(Math.Max(0, u - d), v), P(u, Math.Min(1, v + d)) - P(u, Math.Max(0, v - d))); return n.LengthSquared() > 1e-18f ? Vector3.Normalize(n) : Vector3.UnitY; };
+            Func<float, float, Vector3> N = (u, v) => { const float d = 2e-3f; u = F.Clamp(u, 0.01f, 0.99f); /* off the poles */ Vector3 n = Vector3.Cross(P(Math.Min(1, u + d), v) - P(Math.Max(0, u - d), v), P(u, Math.Min(1, v + d)) - P(u, Math.Max(0, v - d))); return n.LengthSquared() > 1e-18f ? Vector3.Normalize(n) : Vector3.UnitY; };
             for (int s = 0; s < (back > 0 ? 2 : 1); s++)
             {
                 int k = s; Grid(nu + 1, nv + 1, (i, j) => { float u = (float)i / nu, v = (float)j / nv; Vector3 n = N(u, v); float rim = Math.Max(F.Abs(v * 2 - 1), F.Abs(u * 2 - 1)); return V(P(u, v) - n * (k * back * (1 - F.Pow(rim, 8f))), k == 0 ? n : -n, rim > 0.9f ? e : 0f); });

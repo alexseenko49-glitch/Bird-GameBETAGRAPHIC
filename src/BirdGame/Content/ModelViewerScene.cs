@@ -241,7 +241,7 @@ namespace BirdGame.Content
                 e.Inst.Draw(r, _birdMat, world, e.Anim);
             }
             if (_env != null) _env.DrawShowcase(r, _t);
-            if (_kit != null) _kit.DrawShowcase(r, (int)BirdGame.Core.GameArgs.Current.GetFloat("lod", 0), BirdGame.Core.GameArgs.Current.Get("only", ""));
+            if (_kit != null) _kit.DrawShowcase(r, (int)BirdGame.Core.GameArgs.Current.GetFloat("lod", 0), BirdGame.Core.GameArgs.Current.Get("only", ""), BirdGame.Core.GameArgs.Current.GetFloat("row", 34f));
             r.End();
 
             var ui = Engine.UI;

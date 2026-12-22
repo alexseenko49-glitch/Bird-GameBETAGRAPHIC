@@ -371,6 +371,13 @@ WASD move. Mouse orbits the camera and steers in flight. Wheel zooms.
 
 All keys except F1/F3 can be rebound in Settings › Controls.
 
+## Interface (0.5)
+
+* Look: `BirdEngine/UI/Theme.cs` holds every colour, the type scale and the surface / card helpers. Dark glass, hairlines, one accent colour (main action, selection, focus). `ButtonStyle.Green` / `Gold` = the main action, at most one per screen.
+* Layout: authored for 1280x720 and scaled by height; margins 40; BACK bottom left (`UiKit.Back`), main action bottom right, title top left, diamonds top right (`UiKit.Title`). Labels that are too long for a button or tab shrink; use `UiKit.Clamped` elsewhere.
+* Pictures: `MenuStage` (turning bird on a plinth), `CaseStage` and `IconRenderer` render the real models in a studio, independent of the graphics preset. Call `IconRenderer.Shared.Pump()` once per frame before `UI.Begin`.
+* Keyboard: arrows / Enter / Esc on main menu, map select, bird select and cases; Space or Enter skips a case opening.
+
 ## Automation flags (`--set key=value`, for screenshots and tests)
 
 | key | meaning |
@@ -398,6 +405,8 @@ All keys except F1/F3 can be rebound in Settings › Controls.
 | `interact=T` | Press E at T seconds |
 | `npcdemo=1` | Put one bird of each NPC species around the player |
 | `npcdemo=flock` | 40 NPCs of all species 4–34 m in front of the player (performance view) |
+| `matchrim=T` | Local match: put the player next to the arena boundary at T s |
+| `skip=T`, `drop=N` | Cases with `open=T`: skip to the reward, force the N-th drop (nothing is saved) |
 | `matchseed=N` | Repeatable birds and AI in a local match |
 | `perf=1` | Log one `PERF game` line and quit; `perfat=SECONDS` (default 1), `perfframes=N` (default 12). See `docs/BIRD_PERF.md` |
 | `mic=0.8` | Simulated microphone level (test only; marks the voice as active) |

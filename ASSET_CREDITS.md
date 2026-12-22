@@ -26,6 +26,7 @@ Quality note: the music is programmatic synthesis and should be considered demo 
 ## Fonts
 | File | Author | License |
 |---|---|---|
+| `assets/fonts/Inter-Medium.ttf`, `Inter-Bold.ttf` (all interface text; subset, converted to TrueType outlines) | [The Inter Project Authors](https://github.com/rsms/inter) | SIL Open Font License 1.1. Full text: `assets/fonts/INTER_LICENSE.txt` |
 | `assets/fonts/DejaVuSans.ttf`, `DejaVuSans-Bold.ttf` | DejaVu fonts team (based on Bitstream Vera) | Bitstream Vera license + public-domain DejaVu changes — free to use, embed and redistribute. Full text: `assets/fonts/DEJAVU_LICENSE.txt` |
 
 ## Third-party libraries (redistributed in the package)
@@ -94,3 +95,19 @@ Credit is not required under CC0; it is given with thanks.
 | rock/limestone | [Poly Haven rock_boulder_dry](https://polyhaven.com/a/rock_boulder_dry) | Dimitrios Savva, Rico Cilliers | CC0-1.0 |
 | rock/mossy_rock | [Poly Haven mossy_rock](https://polyhaven.com/a/mossy_rock) | Rob Tuytel | CC0-1.0 |
 | rock/red_sandstone | [Poly Haven cliff_side](https://polyhaven.com/a/cliff_side) | Dario Barresi, James Ray Cock, Jenelle van Heerden | CC0-1.0 |
+
+## Loot case and item icon materials (`assets/cases/`)
+
+Surface scans used by the 3D loot cases and item icons (list with processing: `assets/cases/SOURCES.json`). The models themselves are original, built in code (`src/BirdGame/Content/Cases/`).
+
+| File | Source | Author | Licence |
+| --- | --- | --- | --- |
+| cases/steel_worn | [ambientCG Metal062C](https://ambientcg.com/view?id=Metal062C) | ambientCG (Lennart Demes) | CC0-1.0 |
+| cases/paint_worn | [ambientCG PaintedMetal004](https://ambientcg.com/view?id=PaintedMetal004) | ambientCG (Lennart Demes) | CC0-1.0 |
+| cases/iron_black | [ambientCG Metal046B](https://ambientcg.com/view?id=Metal046B) | ambientCG (Lennart Demes) | CC0-1.0 |
+| cases/gold_aged | [ambientCG Metal048C](https://ambientcg.com/view?id=Metal048C) | ambientCG (Lennart Demes) | CC0-1.0 |
+| cases/leather_aged | [ambientCG Leather033A](https://ambientcg.com/view?id=Leather033A) | ambientCG (Lennart Demes) | CC0-1.0 |
+| cases/wood_dark | [ambientCG Wood051](https://ambientcg.com/view?id=Wood051) | ambientCG (Lennart Demes) | CC0-1.0 |
+| cases/wood_light | [ambientCG Wood092](https://ambientcg.com/view?id=Wood092) | ambientCG (Lennart Demes) | CC0-1.0 |
+| cases/fabric_weave | [ambientCG Fabric061](https://ambientcg.com/view?id=Fabric061) | ambientCG (Lennart Demes) | CC0-1.0 |
+| cases/fabric_velvet | [ambientCG Fabric030](https://ambientcg.com/view?id=Fabric030) | ambientCG (Lennart Demes) | CC0-1.0 |
