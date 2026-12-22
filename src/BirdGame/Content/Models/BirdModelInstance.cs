@@ -215,34 +215,14 @@ namespace BirdGame.Content.Models
     }
 
     /// <summary>
-    /// Bird materials. Expected look: Material { Kind = Lit, Albedo = birds/feather_detail.png (greyscale, multiplied with the
-    /// plumage vertex colors), Normal = birds/feather_normal.png, Roughness 0.7, Rim 0.5 }.
-    /// UV convention of the bird meshes: on feathers U runs along the feather (0 base -> 1 tip, one tile per feather), V across;
-    /// on the body U runs along the body (3 tiles) and V around (4 tiles).
-    /// Missing textures fall back to white (vertex colors only) instead of the checker.
+    /// Bird materials: MaterialKind.Bird draws every surface of a bird from the id in the vertex colour alpha (see BirdSurface).
+    /// Albedo stays null unless a skin brings a pattern texture.
     /// </summary>
     public static class BirdMaterials
     {
         public static Material Create(BirdEngine.Core.Engine engine)
         {
-            var a = engine.Assets;
-            return new Material
-            {
-                Kind = MaterialKind.Lit,
-                Albedo = Pick(a, "textures/birds/feather_detail_hi.png", "textures/birds/feather_detail.png"),
-                Normal = Pick(a, "textures/birds/feather_normal_hi.png", "textures/birds/feather_normal.png"),
-                Roughness = 0.7f,
-                NormalStrength = 0.45f,
-                Rim = 0.5f,
-                UVScale = 1f,
-            };
-        }
-
-        /// <summary>With <see cref="BirdModels.HighDetail"/> the 0.2 hi-res feather textures are used when present.</summary>
-        static Texture2D Pick(BirdEngine.Assets.AssetManager a, string hi, string normal)
-        {
-            if ((BirdModels.HighDetail || BirdModels.SuperDetail) && a.Exists(hi)) return a.OptionalTexture(hi, true, false);
-            return a.OptionalTexture(normal, true, false);
+            return new Material { Kind = MaterialKind.Bird, Roughness = 0.7f };
         }
 
         /// <summary>Parts that take the skin pattern texture (plumage); legs, beak, eyes-only parts and extras keep the base albedo.</summary>
@@ -253,6 +233,9 @@ namespace BirdGame.Content.Models
 
         /// <summary>UV scale of skin pattern textures (body ≈ 1.5 tiles along, one tile per ~3 feathers).</summary>
         public static float SkinUVScale = 0.4f;
+
+        /// <summary>Tiles per metre of skin patterns on realistic species (projected, so the pattern runs across the feather cards).</summary>
+        public static float SkinTilesPerMetre = 5f;
 
         static readonly Dictionary<string, Texture2D> SkinTex = new Dictionary<string, Texture2D>();
 
@@ -277,7 +260,7 @@ namespace BirdGame.Content.Models
             }
             if (tex == null && model.SkinGlow == Vector3.Zero && model.SkinOpacity >= 1f && model.SkinMetallic < 0f) return baseMat;
             var m = baseMat.Clone();
-            if (tex != null) { m.Albedo = tex; m.UVScale = baseMat.UVScale * SkinUVScale; }
+            if (tex != null) { m.Albedo = tex; m.UVScale = baseMat.UVScale * SkinUVScale; m.PatternScale = model.Realistic ? SkinTilesPerMetre : 0f; }
             m.Emissive = baseMat.Emissive + model.SkinGlow;
             if (model.SkinOpacity < 1f) { m.Opacity = Math.Min(baseMat.Opacity, model.SkinOpacity); m.CastShadows = false; }
             if (model.SkinMetallic >= 0f) { m.Metallic = model.SkinMetallic; m.Roughness = Math.Min(m.Roughness, 0.38f); }

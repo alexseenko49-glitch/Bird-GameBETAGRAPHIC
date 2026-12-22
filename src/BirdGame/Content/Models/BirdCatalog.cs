@@ -10,7 +10,7 @@ namespace BirdGame.Content.Models
     {
         static readonly Dictionary<string, Func<BirdSpec>> Factories = new Dictionary<string, Func<BirdSpec>>
         {
-            { "parrot", Parrot }, { "hummingbird", Hummingbird }, { "eagle", Eagle }, { "raven", Raven }, { "ostrich", Ostrich }, { "pigeon", Pigeon },
+            { "parrot", Parrot }, { "hummingbird", Hummingbird }, { "eagle", SpeciesModels.BaldEagle }, { "raven", Raven }, { "ostrich", Ostrich }, { "pigeon", Pigeon },
             { "blue_jay", BlueJay }, { "woodpecker", Woodpecker }, { "owl", Owl }, { "robin", Robin }, { "wild_goose", WildGoose }, { "magpie", Magpie },
             // 0.2
             { "falcon", Falcon }, { "snowy_owl", SnowyOwl }, { "penguin", Penguin }, { "toucan", Toucan },
@@ -168,8 +168,8 @@ namespace BirdGame.Content.Models
             return s;
         }
 
-        /// <summary>Bald eagle: dark brown body, white head and tail, big yellow hooked beak, broad fingered wings, yellow talons.</summary>
-        public static BirdSpec Eagle()
+        /// <summary>Older eagle parameters, still the template of hawk, falcon and phoenix (the eagle itself: SpeciesModels.BaldEagle). Dark brown body, white head and tail, big yellow hooked beak, broad fingered wings, yellow talons.</summary>
+        internal static BirdSpec EagleTemplate()
         {
             var s = new BirdSpec { Id = "eagle", Name = "Eagle", Playable = true, FlapHz = 2.1f, GlideTendency = 0.85f, Gait = GaitStyle.Walk, StrideLength = 0.16f };
             s.BodyLen = 0.46f; s.BodyW = 0.125f; s.BodyTop = 0.115f; s.BodyBot = 0.14f; s.GirthPos = 0.6f; s.Posture = 42f * F.Deg; s.CyFront = 0.02f;
@@ -531,7 +531,7 @@ namespace BirdGame.Content.Models
         /// <summary>Peregrine falcon: slate-blue back, dark "helmet" and moustache, barred cream underparts, long pointed wings, yellow cere/feet.</summary>
         public static BirdSpec Falcon()
         {
-            var s = Eagle();
+            var s = EagleTemplate();
             s.Id = "falcon"; s.Name = "Peregrine Falcon"; s.Playable = true; s.FlapHz = 4.6f; s.GlideTendency = 0.55f; s.StrideLength = 0.07f;
             Scale(s, 0.48f);
             s.BodyW *= 1.05f; s.Posture = 38f * F.Deg;
@@ -726,7 +726,7 @@ namespace BirdGame.Content.Models
         /// <summary>Red-tailed hawk: brown back, pale belly with a streaked belly band, rufous tail, broad wings. Predator.</summary>
         public static BirdSpec Hawk()
         {
-            var s = Eagle();
+            var s = EagleTemplate();
             s.Id = "hawk"; s.Name = "Hawk"; s.Playable = false; s.FlapHz = 3.2f; s.GlideTendency = 0.8f; s.StrideLength = 0.09f;
             Scale(s, 0.6f);
             s.HeadPitch = -0.05f; s.HeadLen *= 0.9f; s.HeadW *= 1.08f;
@@ -920,7 +920,7 @@ namespace BirdGame.Content.Models
         /// long flowing fiery tail streamers (BirdExtras adds the glowing flame tongues and streamers; the animator flickers them).</summary>
         public static BirdSpec Phoenix()
         {
-            var s = Eagle();
+            var s = EagleTemplate();
             s.Id = "phoenix"; s.Name = "Phoenix"; s.Playable = true; s.FlapHz = 2.4f; s.GlideTendency = 0.75f; s.StrideLength = 0.14f;
             Scale(s, 0.9f);
             s.Posture = 34f * F.Deg; s.BodyW *= 0.92f; s.BodyTop *= 0.95f;

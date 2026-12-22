@@ -159,6 +159,16 @@ namespace BirdGame.Content.Models
         /// <summary>Optional second neck control point (offset from NeckBase): cubic S-curved neck (flamingo).</summary>
         public Vector3? NeckBend2;
 
+        // ---- realistic builder (BirdBuilder.Real.cs): set both to convert a species; null = older parametric builder
+        /// <summary>Skull, face and bill of the species.</summary>
+        public BirdHeadProfile Head;
+        /// <summary>Extra upright pitch (radians) while perched, when the tail hangs free below the branch.</summary>
+        public float PerchPitch;
+        /// <summary>Legs in flight: foot below / behind the hip in tibia lengths, and how far the toes swing back (radians).</summary>
+        public float TuckY = 0.35f, TuckZ = 0.9f, TuckToes = 1.1f;
+        /// <summary>Body, neck and contour plumage.</summary>
+        public BirdBodyProfile Body;
+
         public BirdPalette Palette = new BirdPalette();
         public string[] PrimarySlots = { "back" };
         public string[] SecondarySlots = { "covert" };

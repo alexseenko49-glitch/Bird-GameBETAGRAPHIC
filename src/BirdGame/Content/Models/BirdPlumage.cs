@@ -25,7 +25,7 @@ namespace BirdGame.Content.Models
             if (s == null || density <= 0.01f || s.Fluff <= 0) return 0;
             float amount = density * s.Fluff;
             bool hair = s.HairyFluff;
-            int seed = (s.Id ?? "bird").GetHashCode() & 0x7fff;
+            int seed = BirdBuilder.StableSeed(s.Id) & 0x7fff;
             int total = 0;
             float fl = s.FluffLen;
 

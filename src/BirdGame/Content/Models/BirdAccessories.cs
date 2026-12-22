@@ -144,6 +144,7 @@ namespace BirdGame.Content.Models
                     }
                 default: return;
             }
+            BirdSurface.Set(m, BirdSurface.Plain);
             model.Parts.Add(new BirdPart { Name = id, Parent = parent, Pivot = Vector3.Zero, Mesh = m });
         }
 

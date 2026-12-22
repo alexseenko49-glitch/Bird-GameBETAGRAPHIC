@@ -116,7 +116,7 @@ Code: `Gameplay/Combat.cs` (pure logic, unit-tested), `Scenes/GameScene.Combat.c
 | Magpie, Owl | 35 / 45 | **Defensive**: fight back when attacked (6 / 7 dmg). |
 | Others (blue jay, woodpecker, robin, snow bunting) | 15–25 | Passive: flee when hit. |
 
-NPC density is ×1.45 of 0.1 (about 90–160 birds per map, × effects quality). Far NPCs are drawn with `BirdModelCache.DrawLod`; full models only for the nearest 12/20/32/44 within 40–60 m (effects Low…Super).
+NPC density is ×1.45 of 0.1 (about 90–160 birds per map, × effects quality). The detail level of each bird is chosen by `Rendering/BirdLod.cs` (see `docs/BIRD_PERF.md`).
 Maps limit species via `MapInfo.NpcSpecies` (e.g. snow buntings only on Snowy Fall).
 
 ### Region temperatures
@@ -374,6 +374,9 @@ All keys except F1/F3 can be rebound in Settings › Controls.
 | `call=T` | Press F at T seconds |
 | `interact=T` | Press E at T seconds |
 | `npcdemo=1` | Put one bird of each NPC species around the player |
+| `npcdemo=flock` | 40 NPCs of all species 4–34 m in front of the player (performance view) |
+| `matchseed=N` | Repeatable birds and AI in a local match |
+| `perf=1` | Log one `PERF game` line and quit; `perfat=SECONDS` (default 1), `perfframes=N` (default 12). See `docs/BIRD_PERF.md` |
 | `mic=0.8` | Simulated microphone level (test only; marks the voice as active) |
 | `continue=1` | With `--scene game`: load save slot 1 |
 | `tab=audio\|controls\|language` | Settings scene tab |

@@ -933,6 +933,22 @@ namespace BirdGame.Gameplay
 {
     public static class NpcManagerExtensions
     {
+        /// <summary>Performance test helper (--set npcdemo=flock): 40 birds of all species standing 4-34 m in front of the player.</summary>
+        public static void GatherFlock(this NpcManager m, Vector3 center, float yaw, Func<float, float, float> ground)
+        {
+            const int N = 40;
+            for (int k = 0; k < N && m.Birds.Count >= N; k++)
+            {
+                var b = m.Birds[k * m.Birds.Count / N];
+                float a = yaw + ((k * 7 % N) / (float)N - 0.5f) * 1.1f, r = 4f + 30f * k / N;
+                var p = center + new Vector3((float)Math.Sin(a) * r, 0, (float)Math.Cos(a) * r);
+                p.Y = ground(p.X, p.Z);
+                b.Position = p; b.Anchor = p; b.Target = p; b.Yaw = a + 2f;
+                b.State = NpcState.Foraging; b.StateTime = 0; b.StateDuration = 60f; b.SubTimer = 2f;
+                b.Flapping = false; b.Velocity = Vector3.Zero; b.ReactCooldown = 30f;
+            }
+        }
+
         /// <summary>Test/screenshot helper (--set npcdemo=1): places one bird of every species foraging around a point.</summary>
         public static void GatherNear(this NpcManager m, Vector3 center, Func<float, float, float> ground)
         {

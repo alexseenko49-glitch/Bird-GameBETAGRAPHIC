@@ -30,6 +30,8 @@ namespace BirdGame.Content.Models
         public int SurfaceTris;
         /// <summary>Vertices of the base surface (first SurfaceVerts of Mesh), and the vertex range [FluffFrom, FluffTo) of the fluff tufts.</summary>
         public int SurfaceVerts, FluffFrom = -1, FluffTo = -1;
+        /// <summary>Vertex range of the eyes in the head mesh (older builder).</summary>
+        public int EyeFrom, EyeTo;
         /// <summary>Additive emissive colour of this part (linear RGB; W unused). Zero = no glow. Drawn with a per-part material clone.</summary>
         public Vector3 Glow;
         /// <summary>0..1 flame flicker of the glow (pulse + noise) — phoenix.</summary>
@@ -68,6 +70,9 @@ namespace BirdGame.Content.Models
         public LoftShape Body;
         public LegRig LegL, LegR;
         public BirdAnchors Anchors;
+
+        /// <summary>Made by the realistic builder: feather cards and BirdSurface ids; false = older builder (plumage id everywhere).</summary>
+        public bool Realistic;
 
         // ---- 0.3 skins / plumage
         /// <summary>Applied skin id (null = none).</summary>

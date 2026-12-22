@@ -53,6 +53,15 @@ namespace BirdGame.Content.Models
                 if (appearance.PrimaryColor.HasValue) pal.Recolor(spec.PrimarySlots, appearance.PrimaryColor.Value);
                 if (appearance.SecondaryColor.HasValue) pal.Recolor(spec.SecondarySlots, appearance.SecondaryColor.Value);
             }
+            if (spec.Head != null && lod != 1)
+            {
+                var d = lod == MidLod ? BirdDetail.Mid : DetailLevel(spec.Playable, lod < 0);
+                var real = BirdBuilder.BuildReal(spec, pal, d);
+                if (skin != null) BirdSkins.ApplyModel(skin, real, lod == MidLod);
+                if (appearance != null)
+                    foreach (var acc in appearance.Accessories) BirdAccessories.Attach(real, acc, lod == MidLod);
+                return real;
+            }
             // lod -1 = the High/Super detail tier (also used for lod 0 when HighDetail is set)
             bool ultra = lod < 0 || (lod == 0 && (HighDetail || SuperDetail));
             if (lod < 0) lod = 0;
@@ -70,11 +79,53 @@ namespace BirdGame.Content.Models
             float fluff = FluffDensity(spec.Playable, lod, ultra);
             if (fluff > 0) BirdPlumage.AddFluff(model, fluff);
             BirdExtras.Apply(model, lod >= 1);
+            StampLegacy(model);
             if (skin != null) BirdSkins.ApplyModel(skin, model, lod >= 1);
             if (appearance != null)
                 foreach (var acc in appearance.Accessories)
                     BirdAccessories.Attach(model, acc, lod >= 1);
             return model;
+        }
+
+        /// <summary>lod argument of the middle-distance model of realistic species (same parts and pivots as the full one, about 3k triangles).</summary>
+        public const int MidLod = 2;
+
+        /// <summary>Forces a detail level of the realistic builder (tools/tests); null = by graphics preset.</summary>
+        public static BirdDetail DetailOverride;
+
+        /// <summary>Detail level by graphics preset. The anatomy is the same everywhere; NPC species drop one level.</summary>
+        public static BirdDetail DetailLevel(bool playable, bool forceHigh)
+        {
+            if (DetailOverride != null) return DetailOverride;
+            var e = BirdEngine.Core.Engine.Instance;
+            var g = e != null && e.Settings != null ? e.Settings.Graphics : null;
+            int l = forceHigh ? 2 : 1;
+            if (g != null)
+            {
+                switch (g.Preset)
+                {
+                    case BirdGame.Common.GraphicsPreset.Low: l = 0; break;
+                    case BirdGame.Common.GraphicsPreset.Medium: l = 1; break;
+                    case BirdGame.Common.GraphicsPreset.High: l = 2; break;
+                    case BirdGame.Common.GraphicsPreset.Custom: l = Math.Max(0, Math.Min(3, g.EffectsQuality)); break;
+                    default: l = 3; break;
+                }
+                if (forceHigh) l = Math.Max(l, 2);
+            }
+            if (!playable) l = Math.Max(0, l - 1);
+            return l == 0 ? BirdDetail.Low : l == 1 ? BirdDetail.Medium : l == 2 ? BirdDetail.High : BirdDetail.Top;
+        }
+
+        /// <summary>Surface ids for the older builder: plumage everywhere, except bills, feet and (non-feather) extras.</summary>
+        static void StampLegacy(BirdModelData model)
+        {
+            foreach (var p in model.Parts)
+            {
+                if (p.Name == "beak" || p.Name == "beak_lower") BirdSurface.Set(p.Mesh, BirdSurface.Plain);
+                else if (p.Name.StartsWith("toes") || p.Name.StartsWith("foot")) BirdSurface.Set(p.Mesh, BirdSurface.Skin);
+                else if (p.Name == "head" && p.EyeTo > p.EyeFrom) BirdSurface.Set(p.Mesh, BirdSurface.Plain, p.EyeFrom, p.EyeTo);
+                else if (p.Name.StartsWith("fx_") || p.Name.StartsWith("acc_")) BirdSurface.Set(p.Mesh, BirdSurface.Plain);
+            }
         }
 
         /// <summary>Overrides the fluff density (null = derive from the graphics preset). Tests/tools only.</summary>

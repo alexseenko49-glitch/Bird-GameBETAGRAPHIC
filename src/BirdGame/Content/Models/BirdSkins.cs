@@ -534,6 +534,7 @@ namespace BirdGame.Content.Models
         static void Add(BirdModelData model, string name, int parent, MeshData m, Vector3 glow, float flicker)
         {
             if (m.VertexCount == 0) return;
+            BirdSurface.Set(m, BirdSurface.Plain);
             model.Parts.Add(new BirdPart { Name = name, Parent = parent, Pivot = Vector3.Zero, Mesh = m, Glow = glow, GlowFlicker = flicker });
         }
 

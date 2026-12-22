@@ -102,7 +102,7 @@ namespace BirdGame.Content.Models
             _legL = model.IndexOf("leg_l"); _footL = model.IndexOf("foot_l"); _toesL = model.IndexOf("toes_l");
             _legR = model.IndexOf("leg_r"); _footR = model.IndexOf("foot_r"); _toesR = model.IndexOf("toes_r");
             _size = _spec != null ? Math.Max(0.02f, _spec.HipHeight + _spec.BodyTop + _spec.BodyBot) : 0.2f;
-            _rng = (uint)(model.SpeciesId != null ? model.SpeciesId.GetHashCode() : 7) | 1u;
+            _rng = (uint)(model.SpeciesId != null ? BirdBuilder.StableSeed(model.SpeciesId) : 7) | 1u;
             _w[(int)BirdLocomotion.Idle] = 1;
             Update(0, new BirdAnimParams { Mode = BirdLocomotion.Idle, FlapRate = 1 });
         }
@@ -262,7 +262,7 @@ namespace BirdGame.Content.Models
             float stride = s.StrideLength;
             // defaults: standing, wings folded
             o[POST] = 1; o[WFO] = 1; o[TUCK] = 0; o[TS] = 0;
-            o[TKY] = -s.Tibia * 0.35f; o[TKZL] = o[TKZR] = -s.Tibia * 0.9f;
+            o[TKY] = -s.Tibia * s.TuckY; o[TKZL] = o[TKZR] = -s.Tibia * s.TuckZ;
             float twoPi = F.TwoPi;
             float flapAmp = F.Lerp(52f, 42f, F.Clamp01((s.HalfSpan - 0.2f) / 0.8f)) * F.Deg;
             switch (m)
@@ -273,6 +273,7 @@ namespace BirdGame.Content.Models
                         bool perch = m == BirdLocomotion.Perched;
                         o[BY] = breathe - (perch ? s.HipHeight * 0.22f : 0);
                         o[HY] = _lookYaw; o[HP] = _lookPitch + (perch ? 0.1f : 0);
+                        if (perch) o[BP] = s.PerchPitch;
                         o[NP] = perch ? -0.12f : 0.02f * F.Sin(t * 0.7f);
                         o[TP] = _flick * 0.35f + (perch ? -0.15f : 0);
                         o[TYW] = _flick * 0.1f * F.Sin(t * 30f);
@@ -772,7 +773,7 @@ namespace BirdGame.Content.Models
             {
                 Matrix4x4 groundRot = Matrix4x4.CreateRotationX(curl * 0.9f);
                 Quaternion qa = Quaternion.CreateFromRotationMatrix(groundRot);
-                Quaternion qb = Quaternion.CreateFromRotationMatrix(Matrix4x4.CreateRotationX(1.1f + curl * 0.4f) * bodyRot);
+                Quaternion qb = Quaternion.CreateFromRotationMatrix(Matrix4x4.CreateRotationX(s.TuckToes + curl * 0.4f) * bodyRot);
                 Quaternion qq = Quaternion.Slerp(qa, qb, tk);
                 PartTransforms[toes] = Matrix4x4.CreateFromQuaternion(qq) * Matrix4x4.CreateTranslation(target);
             }

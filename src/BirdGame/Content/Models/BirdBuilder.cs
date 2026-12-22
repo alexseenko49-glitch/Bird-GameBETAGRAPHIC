@@ -262,12 +262,13 @@ namespace BirdGame.Content.Models
             anchors.HeadRadius = Math.Max(s.HeadW, Math.Max(s.HeadTop, s.HeadLen * 0.45f));
             if (s.FacialDisc > 0 && !q.FaceDetail) AddFacialDisc(headMesh, s, pal, head, q); // HD: the disc is carved into the head (SculptHead)
             // eyes
-            Vector3 eyeL, eyeR; AddEyes(headMesh, s, pal, head, headSurf, q, beakBase, out eyeL, out eyeR);
+            Vector3 eyeL, eyeR; int eyeFrom = headMesh.VertexCount; AddEyes(headMesh, s, pal, head, headSurf, q, beakBase, out eyeL, out eyeR);
+            int eyeTo = headMesh.VertexCount;
             anchors.EyeL = eyeL; anchors.EyeRt = eyeR; anchors.EyeRadius = s.EyeR;
             // crest / hackles
             if (s.CrestCount > 0) AddCrest(headMesh, s, pal, head, q, layer);
             if (s.HackleCount > 0) AddHackles(neckMesh, s, pal, q, layer, ne - nb);
-            model.Parts.Add(new BirdPart { Name = "head", Parent = neckIdx, Pivot = ne - nb, Mesh = headMesh, SurfaceTris = headSurfTris, SurfaceVerts = headSurfVerts });
+            model.Parts.Add(new BirdPart { Name = "head", Parent = neckIdx, Pivot = ne - nb, Mesh = headMesh, SurfaceTris = headSurfTris, SurfaceVerts = headSurfVerts, EyeFrom = eyeFrom, EyeTo = eyeTo });
             int headIdx = model.Parts.Count - 1;
 
             // ---------------- beak ----------------
@@ -466,7 +467,7 @@ namespace BirdGame.Content.Models
             Func<Vector2, float, Vector3> to3 = (p, n) => Sv * p.X + Cv * p.Y + Nv * n;
 
             var bufIn = new FeatherBuf(); var bufTip = new FeatherBuf();
-            int seed = s.Id.GetHashCode();
+            int seed = StableSeed(s.Id);
             float Ls = s.Chord * 0.68f;
             int ns = Math.Max(2, Math.Min(q.MaxSecondaries, (int)Math.Round(s.Secondaries * q.FeatherCount)));
             int np = Math.Max(2, Math.Min(q.MaxPrimaries, (int)Math.Round(s.Primaries * Math.Max(0.6f, q.FeatherCount))));
@@ -669,7 +670,7 @@ namespace BirdGame.Content.Models
             var fb = new FeatherBuf();
             int n = Math.Max(2, Math.Min(q.MaxTail, (int)Math.Round(s.TailCount * Math.Max(0.5f, q.FeatherCount))));
             if (q == BirdQuality.Low) n = 3;
-            int seed = s.Id.GetHashCode() ^ 77;
+            int seed = StableSeed(s.Id) ^ 77;
             float droop = s.TailDroop;
             float[] bands = s.FeatherBands != null && q.Bands ? s.FeatherBands(FeatherGroup.Tail) : null;
             for (int i = 0; i < n; i++)
