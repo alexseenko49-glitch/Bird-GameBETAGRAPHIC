@@ -47,16 +47,71 @@ vec3 cloudShade(vec3 rd, float dens)
     return mix(lit, uFogColor, 0.15);
 }
 
+uniform vec3 uMoonDir;
+uniform float uSkyTurn;      // rotation of the star sky (radians)
+
+float noise3(vec3 p)
+{
+    vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    vec2 o = vec2(0.0, 1.0);
+    vec4 z = mix(vec4(hash13(i), hash13(i + o.yxx), hash13(i + o.xyx), hash13(i + o.yyx)),
+                 vec4(hash13(i + o.xxy), hash13(i + o.yxy), hash13(i + o.xyy), hash13(i + 1.0)), f.z);
+    return mix(mix(z.x, z.y, f.x), mix(z.z, z.w, f.x), f.y);
+}
+
+// One layer of stars: at most one per cell of a cube grid; few bright ones, many faint ones, slightly different colours.
+vec3 starLayer(vec3 d, float scale, float amount, float gain)
+{
+    vec3 p = d * scale, cell = floor(p);
+    float h = hash13(cell);
+    if (h > amount) return vec3(0.0);
+    float m = hash13(cell + 17.0), k = hash13(cell + 41.0);
+    vec3 at = vec3(hash13(cell + 3.0), hash13(cell + 5.0), hash13(cell + 11.0)) * 0.6 + 0.2;
+    float r = length(p - cell - at);
+    float mag = pow(m, 7.0) + 0.05;
+    float tw = 0.85 + 0.15 * sin(uTime * (1.5 + k * 4.0) + h * 900.0);
+    return mix(vec3(1.0, 0.80, 0.62), vec3(0.72, 0.84, 1.0), k) * smoothstep(0.17 + 0.10 * m, 0.0, r) * mag * tw * gain;
+}
+
 vec3 starField(vec3 rd)
 {
     if (uStars <= 0.001 || rd.y <= 0.0) return vec3(0.0);
-    vec3 cell = floor(rd * 220.0);
-    float h = hash13(cell);
-    float star = step(0.9965, h);
-    float tw = 0.6 + 0.4 * sin(uTime * (2.0 + h * 5.0) + h * 40.0);
-    vec3 local = fract(rd * 220.0) - 0.5;
-    float core = smoothstep(0.32, 0.0, length(local));
-    return vec3(0.8, 0.85, 1.0) * star * core * tw * uStars * 2.5 * smoothstep(0.0, 0.2, rd.y);
+    // the sky turns around the celestial pole
+    const vec3 pole = vec3(0.0, 0.755, 0.656);
+    float cs = cos(uSkyTurn), sn = sin(uSkyTurn);
+    vec3 d = rd * cs + cross(pole, rd) * sn + pole * dot(pole, rd) * (1.0 - cs);
+    // Milky Way: an uneven band with dark dust in the middle, and more faint stars in it
+    float b = dot(d, vec3(0.62, 0.31, -0.72)), band = 0.0;
+    if (abs(b) < 0.45)
+    {
+        float n = noise3(d * 5.0) * 0.45 + noise3(d * 12.0 + 7.0) * 0.32 + noise3(d * 29.0) * 0.23;
+        float dust = exp(-pow((b + 0.02 + (n - 0.5) * 0.45) * 13.0, 2.0));
+        band = exp(-b * b * 34.0) * (0.15 + 1.7 * n * n) * (1.0 - 0.7 * dust);
+    }
+    vec3 col = starLayer(d, 150.0, 0.026, 2.6) + starLayer(d, 270.0, 0.03 + 0.16 * band, 1.1);
+    col += vec3(0.019, 0.021, 0.028) * band;
+    return col * uStars * smoothstep(0.02, 0.30, rd.y);
+}
+
+// 0.7 degrees across, waxing gibbous, with maria and a small halo.
+vec3 moonDisc(vec3 rd)
+{
+    float c = dot(rd, uMoonDir);
+    if (uNight <= 0.0 || c < 0.95) return vec3(0.0);
+    vec3 glow = vec3(0.50, 0.58, 0.72) * (0.10 * pow(c, 5000.0) + 0.013 * pow(c, 420.0));
+    const float R = 0.0062;
+    vec3 x = normalize(cross(vec3(0.0, 1.0, 0.0), uMoonDir)), y = cross(uMoonDir, x);
+    vec2 p = vec2(dot(rd, x), dot(rd, y)) / R;
+    float r2 = dot(p, p), aa = max(fwidth(length(p)), 0.02);
+    vec3 disc = vec3(0.0);
+    if (r2 < 1.5)
+    {
+        vec3 n = vec3(p, sqrt(max(1.0 - r2, 0.0)));
+        float lit = smoothstep(-0.02, 0.35, dot(n, normalize(vec3(0.62, 0.20, 0.62))));
+        float maria = smoothstep(0.42, 0.66, valueNoise(p * 1.7 + 4.0) * 0.7 + valueNoise(p * 4.1 + 9.0) * 0.3);
+        disc = vec3(1.0, 0.97, 0.90) * (0.03 + lit * (1.0 - 0.45 * maria)) * 0.55 * (1.0 - smoothstep(1.0 - aa, 1.0 + aa, sqrt(r2)));
+    }
+    return (glow + disc) * uNight;
 }
 
 vec4 cloudPicture(vec3 rd)
@@ -87,10 +142,7 @@ vec3 skyFull(vec3 rd, bool sunDisk)
             float low = clamp(1.0 - uSunDir.y * 3.0, 0.0, 1.0) * (1.0 - uNight);
             col += vec3(0.35, 0.12, 0.03) * low * exp(-max(rd.y, 0.0) * 9.0) * pow(max(dot(normalize(vec3(rd.x, 0.0, rd.z) + 1e-4), normalize(vec3(uSunDir.x, 0.0, uSunDir.z) + 1e-4)), 0.0), 3.0) * 0.6;
         }
-        vec3 moonDir = normalize(vec3(-uSunDir.x, abs(uSunDir.y) * 0.8 + 0.25, -uSunDir.z));
-        float md = dot(rd, moonDir);
-        col += vec3(0.75, 0.8, 0.9) * smoothstep(0.99935, 0.9997, md) * 1.6 * uNight;
-        col += vec3(0.2, 0.25, 0.35) * pow(max(md, 0.0), 300.0) * 0.4 * uNight;
+        col += moonDisc(rd);
     }
     if (uCloudDome == 1)
     {
@@ -122,7 +174,9 @@ vec3 skyFull(vec3 rd, bool sunDisk)
             float edge = (1.0 - dens) * pow(max(dot(rd, uSunDir), 0.0), 8.0);
             cs += uSunColor * edge * 1.4 * sunUp;
         }
-        col = mix(col, cs, dens);
+        // night: thin grey veils with soft edges instead of bright flat patches
+        cs *= 1.0 - 0.62 * uNight;
+        col = mix(col, cs, mix(dens, dens * dens * 0.85, uNight));
     }
     return mix(col, fogColorFor(rd), skyHaze(rd));
 }

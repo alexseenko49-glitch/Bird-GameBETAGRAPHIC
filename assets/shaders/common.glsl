@@ -130,7 +130,7 @@ vec3 farSea(vec3 rd)
     float down = max(-rd.y, 1e-4), d = max(uCameraPos.y - uFarSea.w, 1.0) / down;
     vec3 light = uAmbientSky + uSunColor * 0.5 * max(uSunDir.y, 0.0);
     float F = 0.02 + 0.98 * pow(1.0 - down, 5.0) / 4.6;
-    vec3 c = mix(uFarSea.rgb * light, skyGradient(normalize(vec3(rd.x, down + 0.21, rd.z))) * 1.08, F);
+    vec3 c = mix(mix(uFarSea.rgb, vec3(dot(uFarSea.rgb, vec3(0.2, 0.5, 0.3))), 0.6 * uNight) * light * (1.0 - 0.4 * uNight), skyGradient(normalize(vec3(rd.x, down + 0.21, rd.z))) * 1.08, F);
     float T = exp(-d * 0.00006);
     return mix(fogColorFor(rd), c, T);
 }

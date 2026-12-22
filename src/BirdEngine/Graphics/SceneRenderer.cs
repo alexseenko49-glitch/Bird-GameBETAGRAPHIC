@@ -266,7 +266,8 @@ namespace BirdEngine.Graphics
         ShaderProgram _airShader, _visShader;
         readonly Prog[] _cover = new Prog[4]; // coloured occluders for the sky visibility: opaque, inst, alpha, alpha inst
         bool _visThisFrame, _temporal;
-        float _phys, _lastTime;
+        float _phys, _lastTime, _night;
+        Vector3 _moonDir;
         Vector3 _sunLight, _sunTint, _ambUp, _ambSide, _ambGround;
         Matrix4x4 _curVP, _prevVP, _projJittered;
         bool _havePrevVP;
@@ -281,10 +282,16 @@ namespace BirdEngine.Graphics
         {
             var L = Lighting;
             Vector3 dir = L.SunDirection.LengthSquared() > 1e-8f ? Vector3.Normalize(L.SunDirection) : Vector3.UnitY;
-            Vector3 legacySun = L.SunColor * L.SunIntensity;
-            // at night the scenes put the moon into SunDirection: physical sky only while the time of day has the sun up
+            // The scenes put the moon into SunDirection as soon as the sun is 3 degrees below the horizon. The light must be out when that happens,
+            // or shadows and colours jump: the sun fades before, the moon rises in brightness after it.
             float e = (float)Math.Sin((L.TimeOfDay - 0.25) * Math.PI * 2.0);
-            _phys = Settings.EffectsQuality <= 0 ? 0f : 1f - Smooth(0.03f, -0.06f, e);
+            const float Switch = -0.05f;
+            bool moon = e < Switch;
+            float sunset = Smooth(Switch, 0.03f, e), moonrise = Smooth(Switch, -0.20f, e);
+            Vector3 legacySun = moon ? new Vector3(0.20f, 0.25f, 0.36f) * moonrise : L.SunColor * (L.SunIntensity * sunset);
+            _moonDir = moon ? dir : Vector3.Normalize(new Vector3(-dir.X, Math.Max(-dir.Y, 0.25f), -dir.Z + 0.2f));
+            _night = 1f - Smooth(-0.16f, -0.02f, e);
+            _phys = Settings.EffectsQuality <= 0 ? 0f : 1f - Smooth(0.03f, Switch, e);
             if (_phys > 0f)
             {
                 if (_atmo == null) _atmo = new Atmosphere(_gl);
@@ -296,14 +303,15 @@ namespace BirdEngine.Graphics
                 Vector3 white = new Vector3(0.96f, 1f, 1.04f) * (0.16f * _atmo.Sun.Y * Math.Max(dir.Y, 0.05f) * (L.CloudCoverage * 0.35f + cover));
                 Vector3 up = (_atmo.Up * gain * (1f - 0.5f * cover) + white) * L.HazeTint, side = (_atmo.Side * gain * (1f - 0.5f * cover) + white * 0.5f) * L.HazeTint;
                 Vector3 ground = _groundAlbedo * up;
-                _sunLight = Vector3.Lerp(legacySun, sun, _phys);
+                _sunLight = moon ? legacySun : sun * sunset;
                 _ambUp = Vector3.Lerp(L.AmbientSky, up, _phys);
                 _ambSide = Vector3.Lerp((L.AmbientSky + L.AmbientGround) * 0.5f, side + ground * 0.5f, _phys);
                 _ambGround = Vector3.Lerp(L.AmbientGround, ground, _phys);
             }
             else { _sunLight = legacySun; _ambUp = L.AmbientSky; _ambSide = (L.AmbientSky + L.AmbientGround) * 0.5f; _ambGround = L.AmbientGround; }
             float m = Math.Max(_sunLight.X, Math.Max(_sunLight.Y, _sunLight.Z));
-            _sunTint = _phys > 0f && m > 1e-3f ? Vector3.Lerp(L.SunColor, _sunLight / m, _phys) : L.SunColor;
+            Vector3 tint = moon ? new Vector3(0.05f, 0.06f, 0.08f) * moonrise : L.SunColor * sunset;
+            _sunTint = _phys > 0f && m > 1e-3f ? Vector3.Lerp(tint, _sunLight / m, _phys) : tint;
         }
 
         void UpdateFrameCamera()
@@ -326,9 +334,9 @@ namespace BirdEngine.Graphics
         void UpdateClouds()
         {
             _domeThisFrame = false;
-            if (_phys <= 0f || _cloudShader == null || !_postThisFrame || Settings.EffectsQuality < 1) return;
+            if (_cloudShader == null || !_postThisFrame || Settings.EffectsQuality < 1) return;
             if (_clouds3D == null) _clouds3D = new CloudDome(_gl);
-            _gl.ActiveTexture(TextureUnit.Texture0 + UnitSkyLut); _gl.BindTexture(TextureTarget.Texture2D, _atmo.Texture);
+            if (_atmo != null) { _gl.ActiveTexture(TextureUnit.Texture0 + UnitSkyLut); _gl.BindTexture(TextureTarget.Texture2D, _atmo.Texture); }
             int q = Settings.EffectsQuality;
             _clouds3D.Update(_cloudShader, _emptyVao, q >= 4 ? 1536 : q >= 3 ? 1024 : 768, q >= 4 ? 48 : q >= 3 ? 40 : 28,
                 Lighting.CloudCoverage * Math.Min(1f, Lighting.CloudOpacity), _cloudOffset * CloudDome.DriftScale, SetCommon);
@@ -720,6 +728,7 @@ namespace BirdEngine.Graphics
                     _gl.BindVertexArray(_emptyVao);
                     _gl.DrawArrays(PrimitiveType.Triangles, 0, 3);
                 }
+                _post.FixedGain = 1f + 1.6f * _night;
                 _post.Finish(Lighting, Width, Height, Camera, air, inv * _prevVP, _jitter, _frame, _dt);
                 DrawCalls += 3 + _post.BloomLevels * 2 + (_temporal ? 4 : 0);
             }
@@ -851,10 +860,10 @@ namespace BirdEngine.Graphics
             s.Set("uFogParams", AirParams());
             s.Set("uFarDistance", Camera.DrawFar); s.Set("uFadeDistance", Camera.Far); s.Set("uBackdrop", 1);
             s.Set("uTime", Time);
-            s.Set("uExposure", L.Exposure);
+            s.Set("uExposure", L.Exposure * (1f + 1.6f * _night));
             s.Set("uDirectOut", _postThisFrame && _post.Hdr ? 0 : 1);
-            s.Set("uNight", Smooth(0.06f, -0.12f, sun.Y));
-            s.Set("uStars", Smooth(0.02f, -0.16f, sun.Y));
+            s.Set("uNight", _night); s.Set("uMoonDir", _moonDir); s.Set("uSkyTurn", L.TimeOfDay * 6.2831853f);
+            s.Set("uStars", _night * _night);
             s.Set("uCloudParams", new Vector4(_cloudOffset, L.CloudCoverage, L.CloudOpacity));
             s.Set("uWindParams", new Vector3(L.WindDirection, L.WindStrength));
             s.Set("uCloudDome", _domeThisFrame ? 1 : 0);

@@ -383,7 +383,7 @@ void main()
         float spec = min(a2 / (dd * dd) * 0.25 * (0.02 + 0.98 * pow(1.0 - max(dot(V, H), 0.0), 5.0)) * smoothstep(0.0, 0.1, dot(N, uSunDir)), 40.0);
 
         vec3 light = uAmbientSky * skyVisible(vec3(0.0, 1.0, 0.0)) + uSunColor * 0.5 * max(uSunDir.y, 0.0) * mix(0.3, 1.0, shadow);
-        vec3 deep = uWaterScatter * light;
+        vec3 deep = mix(uWaterScatter, vec3(dot(uWaterScatter, vec3(0.2, 0.5, 0.3))), 0.6 * uNight) * light * (1.0 - 0.4 * uNight);   // the eye sees no turquoise by moonlight
         // light shining through the thin crest of a wave
         if (uWaves > 0.0) deep += uWaterScatter * uSunColor * pow(max(dot(-V, uSunDir), 0.0), 3.0) * clamp((P.y - uWaterLevel) / uWaves + 0.2, 0.0, 1.0) * 1.5;
         vec3 refr;

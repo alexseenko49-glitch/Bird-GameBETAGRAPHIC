@@ -189,6 +189,9 @@ namespace BirdGame.Gameplay
                     Velocity *= 0.4f;
                 }
             }
+            // the moves above are horizontal: on cliffs they would leave the bird inside the rock for a frame
+            float terrain = _world.TerrainHeight(Position.X, Position.Z);
+            if (Position.Y < terrain && State != MoveState.Swim) Position.Y = terrain;
         }
 
         // =================== Lava ===================
@@ -406,6 +409,14 @@ namespace BirdGame.Gameplay
                 _vy = 0;
             }
 
+            // climbing: the speed counts along the slope, so a cliff is slow work (never a wall: some birds cannot fly out of a canyon)
+            float climb = hv.Length();
+            if (climb > 0.1f && !swimming)
+            {
+                Vector3 d = hv / climb;
+                float rise = _world.TerrainHeight(Position.X + d.X * 0.6f, Position.Z + d.Z * 0.6f) - _world.TerrainHeight(Position.X, Position.Z);
+                if (rise > 0.36f) hv *= 1.166f / (float)Math.Sqrt(1f + rise * rise / 0.36f);
+            }
             Position += hv * dt;
             Velocity = new Vector3(hv.X, _vy, hv.Z);
 

@@ -151,6 +151,48 @@ namespace BirdGame.Tests
                 }
         }
 
+        /// <summary>Walks and flies a bird in eight directions on every map: never below the ground, out of the map or stuck near the spawn.</summary>
+        [Fact]
+        public void BirdsCanWalkAndFlyOnEveryMap()
+        {
+            var bad = new List<string>();
+            foreach (var info in MapCatalog.All)
+                using (var w = MapCatalog.Create(info.Id))
+                {
+                    int walkedFar = 0, swam = 0;
+                    foreach (bool fly in new[] { false, true })
+                        for (int d = 0; d < 8; d++)
+                        {
+                            var p = new PlayerController(BirdSpecies.Get("eagle"), new ValleyWorld(w), w.PlayerSpawn);
+                            var input = new PlayerInput { Move = new Vector2(0, 1), CameraYaw = d * 0.785f, SprintHeld = true };
+                            for (int i = 0; i < 30 * 60; i++)
+                            {
+                                input.FlyPressed = fly && i % 20 == 0; input.FlyHeld = fly && i % 60 < 40; input.DescendHeld = fly && i > 1200;
+                                p.Stats.Hp = p.Stats.MaxHp; p.Stats.Stamina = p.Stats.MaxStamina;
+                                p.Update(1f / 30, input);
+                                if (p.State == MoveState.Swim) swam++;
+                                Vector3 q = p.Position;
+                                if (float.IsNaN(q.X + q.Y + q.Z) || q.Y < w.GetHeight(q.X, q.Z) - 0.3f || Math.Abs(q.X) > w.HalfSizeX + 1 || Math.Abs(q.Z) > w.HalfSizeZ + 1)
+                                { bad.Add(info.Id + (fly ? " fly " : " walk ") + d + ": " + q + " ground " + w.GetHeight(q.X, q.Z)); break; }
+                            }
+                            if (!fly && Vector3.Distance(p.Position, w.PlayerSpawn) > 60f) walkedFar++;
+                        }
+                    if (walkedFar < 5) bad.Add(info.Id + ": only " + walkedFar + " of 8 ways out of the spawn on foot");
+                    // open sea: the bird floats on it, unharmed
+                    for (float x = -w.HalfSizeX + 60; x < w.HalfSizeX - 60; x += 97)
+                    {
+                        float wh; bool ice;
+                        if (!w.IsSaltWater(x, 40) || !w.GetWater(x, 40, out wh, out ice) || wh - w.GetHeight(x, 40) < 2f) continue;
+                        var p = new PlayerController(BirdSpecies.Get("eagle"), new ValleyWorld(w), new Vector3(x, wh + 2, 40));
+                        for (int i = 0; i < 300; i++) p.Update(1f / 30, default(PlayerInput));
+                        if (Math.Abs(p.Position.Y - wh) > 0.8f || p.Stats.Hp < p.Stats.MaxHp) bad.Add(info.Id + ": sea at " + x + " bird y " + p.Position.Y + " hp " + p.Stats.Hp);
+                        for (int i = 0; i < 150; i++) p.Update(1f / 30, new PlayerInput { FlyPressed = i % 20 == 0, FlyHeld = true, Move = new Vector2(0, 1) });
+                        if (p.Position.Y < wh + 1f) bad.Add(info.Id + ": cannot take off from the sea at " + x);
+                    }
+                }
+            Assert.True(bad.Count == 0, string.Join("\n", bad));
+        }
+
         [Fact]
         public void BurnTextsAreLocalised()
         {

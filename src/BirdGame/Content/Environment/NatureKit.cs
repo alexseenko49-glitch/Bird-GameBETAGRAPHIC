@@ -140,7 +140,8 @@ namespace BirdGame.Content.Environment
 
         Texture2D Tex(string p) { Texture2D t; return p.Length > 0 && _tex.TryGetValue(p, out t) ? t : null; }
 
-        /// <summary>Grass, herbs and ferns cast shadows on Super and Extreme only (they exist near the camera only).</summary>
+        /// <summary>Herbs, ferns and grass cards cast shadows on Super and Extreme only (they exist near the camera only). The blade geometry never
+        /// does: it would cost as many triangles again in every cascade for shadows a few pixels long.</summary>
         bool PlantShadows { get { return _e.Renderer != null && _e.Renderer.SuperDetail; } }
 
         Material MaterialOf(BgmModel.Mat t)
@@ -153,7 +154,7 @@ namespace BirdGame.Content.Environment
                 Kind = t.Foliage ? MaterialKind.Foliage : MaterialKind.Lit,
                 Albedo = Tex(t.Albedo), Normal = Tex(t.Normal), Orm = Tex(t.Orm), Parallax = t.Parallax,
                 AlphaCutoff = t.Cutoff, Wind = t.Wind, Roughness = t.Roughness, Translucency = t.Translucency,
-                Transmission = t.Foliage ? Tex(t.Albedo.Replace("_albedo", "_trans")) : null, DoubleSided = t.DoubleSided, CastShadows = (t.CastShadows && (PlantShadows || !t.Name.StartsWith("imp_", StringComparison.Ordinal))) || (PlantShadows && t.Foliage && !t.Name.StartsWith("litter", StringComparison.Ordinal)), Tint = new Vector4(t.Tint, 1f)
+                Transmission = t.Foliage ? Tex(t.Albedo.Replace("_albedo", "_trans")) : null, DoubleSided = t.DoubleSided, CastShadows = (t.CastShadows && (PlantShadows || !t.Name.StartsWith("imp_", StringComparison.Ordinal))) || (PlantShadows && t.Foliage && !t.Name.StartsWith("litter", StringComparison.Ordinal) && t.Name != "turf"), Tint = new Vector4(t.Tint, 1f)
             };
             _mats[key] = m;
             return m;

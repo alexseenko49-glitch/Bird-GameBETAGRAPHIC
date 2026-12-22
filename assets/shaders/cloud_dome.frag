@@ -79,7 +79,7 @@ void main()
             // single scattering + two broader, deeper octaves for the many bounces inside a cloud
             float sun = exp(-od) * ph0 + exp(-od * 0.30) * 0.60 * ph1 + (exp(-od * 0.08) * 0.42 + 0.10) * 0.0796;
             float powder = 1.0 - 0.45 * exp(-od * 2.0 - d * 2.0);
-            vec3 amb = mix(uAmbientGround * 0.7 + uAmbientSide * 0.9 + uBounce * 0.5, uAmbientSky * 1.25, clamp(hh * 1.2, 0.0, 1.0)) * (0.6 + 0.4 * exp(-d * 1.2));
+            vec3 amb = mix(uAmbientGround * 0.7 + uAmbientSide * 0.9 + uBounce * 0.5, uAmbientSky * 1.25, clamp(hh * 1.2, 0.0, 1.0)) * (0.6 + 0.4 * exp(-d * 1.2)) * (1.0 - 0.5 * uNight);
             vec3 S = E * sun * powder * 1.9 + amb;
             float a = 1.0 - exp(-d * SIGMA * dt);
             L += S * a * T; dist += t * a * T; wsum += a * T;
@@ -103,7 +103,8 @@ void main()
     // air between here and the cloud
     float far = wsum > 0.0 ? dist / wsum : tc;
     float air = exp(-far * 0.000042);
-    vec3 sky = skyLut(rd) * uHazeTint;
+    vec3 sky = skyGradient(rd);
+    L *= 1.0 - 0.70 * uNight;      // nothing below lights them at night: dark bodies, silver only towards the moon
     L = L * air + sky * (1.0 - T) * (1.0 - air);
     float hor = smoothstep(0.012, 0.05, rd.y);
     vec4 now = vec4(L * hor, mix(1.0, T, hor));

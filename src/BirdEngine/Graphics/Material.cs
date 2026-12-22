@@ -221,6 +221,13 @@ namespace BirdEngine.Graphics
             AmbientGround = Vector3.Lerp(new Vector3(0.03f, 0.03f, 0.035f), new Vector3(0.24f, 0.21f, 0.16f), day);
             FogColor = Vector3.Lerp(Vector3.Lerp(new Vector3(0.05f, 0.07f, 0.11f), new Vector3(0.68f, 0.76f, 0.84f), day), new Vector3(0.85f, 0.66f, 0.52f), twilight * 0.6f);
             Exposure = 1f + (1f - day) * 0.6f;
+            if (System.Math.Sin(ang) < -0.05)
+            {
+                // the moon stands opposite the sun (same rule as the world clock of the game)
+                SunDirection = Vector3.Normalize(new Vector3(-dir.X, System.Math.Max(-dir.Y, 0.25f), -dir.Z + 0.2f));
+                SunColor = new Vector3(0.55f, 0.65f, 1f);
+                SunIntensity = 0.35f;
+            }
         }
 
         static float Smooth(float e0, float e1, float x) { float k = (x - e0) / (e1 - e0); k = k < 0 ? 0 : k > 1 ? 1 : k; return k * k * (3 - 2 * k); }
