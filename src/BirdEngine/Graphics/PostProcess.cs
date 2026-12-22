@@ -184,7 +184,7 @@ namespace BirdEngine.Graphics
         void Fullscreen() { _gl.BindVertexArray(_vao); _gl.DrawArrays(PrimitiveType.Triangles, 0, 3); }
 
         /// <summary>Everything after the 3D scene: writes the final image into the default framebuffer.</summary>
-        public void Finish(Lighting L, int backW, int backH, Camera cam, bool air, Matrix4x4 reproject, long frame, float dt)
+        public void Finish(Lighting L, int backW, int backH, Camera cam, bool air, Matrix4x4 reproject, Vector2 jitter, long frame, float dt)
         {
             _gl.Disable(EnableCap.DepthTest);
             _gl.DepthMask(false);
@@ -224,6 +224,7 @@ namespace BirdEngine.Graphics
                 _taa.Set("uReproject", reproject);
                 _taa.Set("uHasHistory", _historyValid ? 1f : 0f);
                 _taa.Set("uExposure", 0.6f);
+                _taa.Set("uJitter", jitter);
                 Fullscreen();
                 _historyValid = true;
                 final = dst;

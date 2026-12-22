@@ -161,10 +161,12 @@ namespace BirdEngine.Graphics
             {
                 _airShader = ShaderLibrary.Create(_gl, _assets, "air", "shaders/post.vert", "shaders/air.frag");
                 _airShader.Use(); _airShader.Set("uSkyLut", UnitSkyLut); _airShader.Set("uShadowMap", UnitShadow); _airShader.Set("uShadowRaw", UnitShadowRaw); _airShader.Set("uDepth", 0);
+                _cloudShader = ShaderLibrary.Create(_gl, _assets, "cloud_dome", "shaders/post.vert", "shaders/cloud_dome.frag");
+                _cloudShader.Use(); _cloudShader.Set("uSkyLut", UnitSkyLut);
                 _visShader = ShaderLibrary.Create(_gl, _assets, "skyvis", "shaders/post.vert", "shaders/skyvis.frag");
                 for (int i = 0; i < 4; i++) _cover[i] = MakeShadow("cover" + i, (i & 1) != 0, (i & 2) != 0, false, true);
             }
-            catch (Exception ex) { Log.Error("Sky visibility / air shaders failed - Super extras reduced", ex); _airShader = null; _visShader = null; }
+            catch (Exception ex) { Log.Error("Sky visibility / air shaders failed - Super extras reduced", ex); _airShader = null; _visShader = null; _cloudShader = null; }
         }
 
         void Make(int id, string name, string v, string f, params string[] defines)
@@ -260,6 +262,10 @@ namespace BirdEngine.Graphics
         Vector3 _sunLight, _sunTint, _ambUp, _ambSide, _ambGround;
         Matrix4x4 _curVP, _prevVP, _projJittered;
         bool _havePrevVP;
+        Vector2 _jitter;
+        CloudDome _clouds3D;
+        ShaderProgram _cloudShader;
+        bool _domeThisFrame;
 
         static float Halton(long i, int b) { float f = 1f, r = 0f; for (; i > 0; i /= b) { f /= b; r += f * (i % b); } return r; }
 
@@ -301,9 +307,36 @@ namespace BirdEngine.Graphics
             if (_temporal)
             {
                 long k = _frame % 16 + 1;
-                _projJittered.M31 += (Halton(k, 2) - 0.5f) * 2f / Math.Max(1, Width);
-                _projJittered.M32 += (Halton(k, 3) - 0.5f) * 2f / Math.Max(1, Height);
+                // the picture moves by +d pixels (clip x = x M11 + z M31, w = -z), so a pixel shows the scene at -d from its centre
+                Vector2 d = new Vector2(Halton(k, 2) - 0.5f, Halton(k, 3) - 0.5f);
+                _projJittered.M31 -= d.X * 2f / Math.Max(1, Width);
+                _projJittered.M32 -= d.Y * 2f / Math.Max(1, Height);
+                _jitter = -d;
             }
+        }
+
+        void UpdateClouds()
+        {
+            _domeThisFrame = false;
+            if (_phys <= 0f || _cloudShader == null || !_postThisFrame || Settings.EffectsQuality < 1) return;
+            if (_clouds3D == null) _clouds3D = new CloudDome(_gl);
+            _gl.ActiveTexture(TextureUnit.Texture0 + UnitSkyLut); _gl.BindTexture(TextureTarget.Texture2D, _atmo.Texture);
+            int q = Settings.EffectsQuality;
+            _clouds3D.Update(_cloudShader, _emptyVao, q >= 4 ? 1536 : q >= 3 ? 1024 : q >= 2 ? 768 : 512, q >= 4 ? 48 : q >= 3 ? 36 : 22,
+                Lighting.CloudCoverage * Math.Min(1f, Lighting.CloudOpacity), _cloudOffset * CloudDome.DriftScale, SetCommon);
+            _domeThisFrame = _clouds3D.Ready;
+            _gl.Enable(EnableCap.DepthTest); _gl.DepthMask(true); _gl.Enable(EnableCap.CullFace);
+        }
+
+        /// <summary>Extinction of the air per metre and ground mist. Lighting.FogDensity 0.0025 = clear day, 35-40 km visibility; twice that = 9 km.</summary>
+        Vector4 AirParams()
+        {
+            var L = Lighting;
+            float k = L.FogDensity / 0.0025f, beta = Math.Max(6e-5f, 1.05e-4f * k * k);
+            // the default ground mist belongs to the morning; what a map adds on top stays all day
+            float t = L.TimeOfDay, mist = 0.03f + 0.97f * Smooth(0.19f, 0.25f, t) * (1f - Smooth(0.28f, 0.37f, t)) + 0.2f * Smooth(0.72f, 0.80f, t);
+            float h = Math.Max(0f, L.FogHeightDensity - 0.0012f) + Math.Min(L.FogHeightDensity, 0.0012f) * Math.Min(1f, mist);
+            return new Vector4(beta, h, L.FogHeightFalloff, L.FogBaseHeight);
         }
 
         /// <summary>Depth and colour of everything around the camera from sky directions -> SkyVisibility grid.</summary>
@@ -549,11 +582,13 @@ namespace BirdEngine.Graphics
             if (_shadowsThisFrame) RenderShadowPass();
             RenderSkyVisibility();
 
+            UpdateClouds();
+
             // bind global textures for this frame
             if (_shadowsThisFrame) _shadow.Bind(UnitShadow);
             else { _gl.ActiveTexture(TextureUnit.Texture0 + UnitShadow); _gl.BindTexture(TextureTarget.Texture2DArray, _dummyShadowTex); }
             BindRawShadow();
-            _clouds.Bind(UnitClouds);
+            if (_domeThisFrame) _clouds3D.Bind(UnitClouds); else _clouds.Bind(UnitClouds);
             _waterNormal.Bind(UnitWaterNormal);
             if (_visThisFrame) _vis.Bind(UnitSkyVis0, UnitSkyVis1);
             if (_atmo != null) { _gl.ActiveTexture(TextureUnit.Texture0 + UnitSkyLut); _gl.BindTexture(TextureTarget.Texture2D, _atmo.Texture); }
@@ -648,7 +683,7 @@ namespace BirdEngine.Graphics
                     _gl.BindVertexArray(_emptyVao);
                     _gl.DrawArrays(PrimitiveType.Triangles, 0, 3);
                 }
-                _post.Finish(Lighting, Width, Height, Camera, air, inv * _prevVP, _frame, _dt);
+                _post.Finish(Lighting, Width, Height, Camera, air, inv * _prevVP, _jitter, _frame, _dt);
                 DrawCalls += 3 + _post.BloomLevels * 2 + (_temporal ? 4 : 0);
             }
             _prevVP = _curVP; _lastTime = Time;
@@ -775,7 +810,7 @@ namespace BirdEngine.Graphics
             s.Set("uAmbientGround", _ambGround);
             s.Set("uBounce", _bounce);
             s.Set("uFogColor", ToLinear(L.FogColor));
-            s.Set("uFogParams", new Vector4(L.FogDensity, L.FogHeightDensity, L.FogHeightFalloff, L.FogBaseHeight));
+            s.Set("uFogParams", AirParams());
             s.Set("uFarDistance", Camera.Far);
             s.Set("uTime", Time);
             s.Set("uExposure", L.Exposure);
@@ -784,6 +819,9 @@ namespace BirdEngine.Graphics
             s.Set("uStars", Smooth(0.02f, -0.16f, sun.Y));
             s.Set("uCloudParams", new Vector4(_cloudOffset, L.CloudCoverage, L.CloudOpacity));
             s.Set("uWindParams", new Vector3(L.WindDirection, L.WindStrength));
+            s.Set("uCloudDome", _domeThisFrame ? 1 : 0);
+            if (_domeThisFrame) s.Set("uCloudShift", _clouds3D.Shift(_cloudOffset * CloudDome.DriftScale));
+            s.Set("uMipBias", _temporal ? -0.8f : 0f);
             s.Set("uCloudDetail", Settings.EffectsQuality >= 4 ? 2 : Settings.EffectsQuality >= 3 ? 1 : 0);
             s.Set("uDetail", Settings.EffectsQuality <= 0 ? 0 : Settings.EffectsQuality >= 4 ? 4 : Settings.EffectsQuality >= 3 ? 3 : Settings.EffectsQuality >= 2 || Settings.TextureQuality >= 2 ? 2 : 1);
             s.Set("uSoftParticles", _softDepthThisFrame ? 1 : 0);
@@ -986,6 +1024,8 @@ namespace BirdEngine.Graphics
             foreach (var p in _cover) if (p != null) p.S.Dispose();
             if (_atmo != null) _atmo.Dispose();
             if (_vis != null) _vis.Dispose();
+            if (_clouds3D != null) _clouds3D.Dispose();
+            if (_cloudShader != null) _cloudShader.Dispose();
             foreach (var p in _packed) p.Dispose();
             if (_particleShader != null) _particleShader.Dispose();
             if (_shadow != null) _shadow.Dispose();

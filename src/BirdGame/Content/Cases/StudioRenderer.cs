@@ -24,6 +24,8 @@ namespace BirdGame.Content.Cases
         public int Carve;
         /// <summary>Emissive follows the case's inner light (0..1 animated) instead of being constant.</summary>
         public bool Animated;
+        /// <summary>Emissive surface looks like glowing coals instead of an even sheet of light.</summary>
+        public bool Ember;
     }
 
     public struct StudioView
@@ -136,7 +138,7 @@ namespace BirdGame.Content.Cases
                 if (t != null) for (int i = 0; i < 3; i++) t[i].Bind(i);
                 _s.Set("uTextured", t != null ? 1 : 0); _s.Set("uVertexColor", m.VertexColor ? 1 : 0); _s.Set("uTint", m.Tint); _s.Set("uWearTint", m.WearTint);
                 _s.Set("uParams", new Vector4(m.Rough, m.Metal, m.Scale, m.Bump)); _s.Set("uWear", new Vector4(m.Wear, m.WearRough, m.WearMetal, m.Dirt));
-                _s.Set("uExtra", new Vector4(m.Coat, m.Sheen, m.Glitter, m.Saturation)); _s.Set("uEmissive", m.Emissive * it.Glow); _s.Set("uGlass", m.Glass); _s.Set("uCarve", m.Carve); _s.Set("uModel", it.World);
+                _s.Set("uExtra", new Vector4(m.Coat, m.Sheen, m.Ember ? -1f : m.Glitter, m.Saturation)); _s.Set("uEmissive", m.Emissive * it.Glow); _s.Set("uGlass", m.Glass); _s.Set("uCarve", m.Carve); _s.Set("uModel", it.World);
                 it.Mesh.Draw();
             }
             if (birds) DrawBirds(v, view, proj);

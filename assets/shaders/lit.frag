@@ -53,6 +53,7 @@ layout(location = 2) out vec4 GAlbedo;
 in vec4 vClip;
 in vec4 vClipPrev;
 uniform int uTemporal;
+uniform float uMipBias;
 uniform float uFrameIndex;
 
 void writeAux(vec3 albedo)
@@ -117,7 +118,7 @@ vec3 shadeSun(vec3 base, vec3 N, vec3 V, float rough, float metal, float shadow,
     vec3 spec = D * vis * F * nl * PI;
     vec3 kd = (1.0 - F) * (1.0 - metal);
     float diff = foliage > 0.5 ? max((NoL + 0.4) / 1.4, 0.0) : nl;
-    if (foliage > 0.5) spec *= 0.15;
+    if (foliage > 0.5) spec *= uHasOrm == 1 ? 0.8 : 0.15;     // measured roughness: waxy leaves may glint
     return (kd * base * diff + spec * gloss) * uSunColor * shadow;
 }
 
@@ -172,7 +173,7 @@ vec3 ambientLight(vec3 base, vec3 N, vec3 V, float rough, float metal, float ao)
     vec3 env = R.y > 0.0 ? skyGradient(R) * skyVisible(R) + gLeaf : (uAmbientGround + uBounce) * mix(0.3, 1.0, max(gVis.a, 0.0));
     env = mix(env, hemi, rough);
     vec3 diffuse = base * hemi * (1.0 - metal) * (1.0 - Fr);
-    vec3 spec = env * Fr * (1.0 - rough * 0.75) * (uFoliage == 1 ? 0.25 : 1.0);
+    vec3 spec = env * Fr * (1.0 - rough * 0.75) * (uFoliage == 1 && uHasOrm == 0 ? 0.25 : 1.0);
     return diffuse * ao + spec * specularOcclusion(NoV, ao, rough);
 }
 
@@ -468,8 +469,8 @@ void main()
     gloss = mix(0.15, 1.0, smoothstep(0.80, 0.45, rough));
 #else
     if (uHasOrm == 1 && uParallax > 0.0 && uDetail >= 3 && dist < 14.0) muv = parallaxUV(P, Ng, V, muv, dist);
-    vec4 tex = texture(uAlbedo, muv);
-    if (uHasOrm == 1) { vec3 orm = texture(uOrm, muv).rgb; ao *= orm.r; rough = orm.g; }
+    vec4 tex = texture(uAlbedo, muv, uMipBias);
+    if (uHasOrm == 1) { vec3 orm = texture(uOrm, muv, uMipBias).rgb; ao *= orm.r; rough = orm.g; }
     if (uVertexAO == 1) { albedo = vec4(tex.rgb * vColor.rgb, tex.a); ao *= vColor.a; }
     else albedo = tex * vColor;
 #endif
@@ -494,7 +495,7 @@ void main()
     {
         vec2 uv = muv;
         mat3 tbn = cotangentFrame(Ng, P, uv);
-        N = normalize(tbn * decodeNormal(texture(uNormalMap, uv), uNormalStrength));
+        N = normalize(tbn * decodeNormal(texture(uNormalMap, uv, uMipBias), uNormalStrength));
     }
 #endif
     float foliage = float(uFoliage);

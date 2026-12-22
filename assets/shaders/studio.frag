@@ -83,6 +83,12 @@ float shadow(vec3 P, vec3 N)
     }
     return r / 16.0;
 }
+float hash(vec3 p);
+float vnoise(vec3 p)
+{
+    vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
 float hash(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 vec3 lin(vec3 c) { return pow(max(c, 0.0), vec3(2.2)); }
 float lum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
@@ -159,6 +165,12 @@ void main()
     vec3 il = uInnerPos - vP; float d2 = dot(il, il); il /= sqrt(d2 + 1e-5);
     col += (base * (1.0 - metal) + f0 * 0.5) * uInner * max(dot(N, il) * 0.8 + 0.2, 0.0) / (0.06 + d2 * 2.4);
     float mask = uVertexColor == 1 ? 1.0 : vC.b;
-    col = col * uDim + uEmissive * mask;
+    vec3 em = uEmissive * mask;
+    if (uExtra.z < -0.5)     // embers: hot veins in dark coals
+    {
+        float e = 0.55 * vnoise(vP * 16.0) + 0.30 * vnoise(vP * 41.0) + 0.15 * vnoise(vP * 90.0), hot = smoothstep(0.36, 0.72, e);
+        em *= 0.10 + 1.5 * hot * hot; em.g += em.r * 0.16 * smoothstep(0.55, 0.95, hot);
+    }
+    col = col * uDim + em;
     FragColor = vec4(col, 1.0);
 }

@@ -41,7 +41,7 @@ namespace BirdGame.World
             float cx = x + 7f * _nWarp.Fbm(x / 26f, z / 26f, 3), d = z - CoastZ(cx), cl = Cliffy(x), rough = _nB.Fbm(x / 19f, z / 19f, 3);
             float slope = (CoastZ(cx + 4f) - CoastZ(cx - 4f)) / 8f; d /= Shapes.Lerp((float)Math.Sqrt(1f + Math.Min(4f, slope * slope)), 1f, S(30f, 150f, Math.Abs(d)));
             // buttresses, gullies and collapsed corners
-            d += cl * 9f * (_nC.Ridged(x / 41f, z / 41f, 3) - 0.5f) * S(70f, 25f, Math.Abs(d));
+            d += cl * 8f * (_nC.Ridged(x / 41f, z / 41f, 2) - 0.5f) * S(70f, 25f, Math.Abs(d));
             // sea floor
             float sea = -Shapes.Lerp(1.4f + 0.11f * Math.Max(0, -d), 0.8f + 0.05f * Math.Max(0, -d), 1 - cl); sea = Math.Max(sea, -24f) + 0.5f * rough;
             // beach below the cliffs only in the coves

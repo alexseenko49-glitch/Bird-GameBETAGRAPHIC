@@ -52,7 +52,7 @@ namespace BirdGame.World
             for (int i = 0; i < n; i++)
             {
                 Vector3 t = Vector3.Normalize(path[Math.Min(n - 1, i + 1)] - path[Math.Max(0, i - 1)]);
-                Vector3 side = Vector3.Cross(t, Math.Abs(t.Y) > 0.97f ? Vector3.UnitX : Vector3.UnitY); side = Vector3.Normalize(new Vector3(side.X, 0, side.Z)); Vector3 up = Vector3.Normalize(Vector3.Cross(side, t));
+                Vector3 side = ac, up = Vector3.Normalize(Vector3.Cross(ac, t));
                 float r = radius((float)i / (n - 1));
                 for (int j = 0; j <= sides; j++)
                 {
@@ -67,6 +67,19 @@ namespace BirdGame.World
             }
             for (int i = 0; i < n - 1; i++) for (int j = 0; j < sides; j++) { int a = i * (sides + 1) + j, b = a + sides + 1; m.AddTriangle(a, b + 1, b); m.AddTriangle(a, a + 1, b + 1); }
             Smooth(m, sides + 1);
+            return BoxMapped(m, 0.13f);
+        }
+
+        /// <summary>Splits the triangles and maps each along its dominant axis: level beds on walls, no stretching on top; smooth normals stay.</summary>
+        public static MeshData BoxMapped(MeshData s, float uv)
+        {
+            var m = new MeshData();
+            for (int i = 0; i < s.Indices.Count; i += 3)
+            {
+                int a = (int)s.Indices[i], b = (int)s.Indices[i + 1], c = (int)s.Indices[i + 2]; var f = Vector3.Cross(s.Positions[b] - s.Positions[a], s.Positions[c] - s.Positions[a]); float x = Math.Abs(f.X), y = Math.Abs(f.Y), z = Math.Abs(f.Z);
+                foreach (int k in new[] { a, b, c }) { Vector3 p = s.Positions[k]; m.AddVertex(p, s.Normals[k], (y > x && y > z ? new Vector2(p.X, p.Z) : x > z ? new Vector2(p.Z, -p.Y) : new Vector2(p.X, -p.Y)) * uv, s.Colors[k]); }
+                int v = m.VertexCount - 3; m.AddTriangle(v, v + 1, v + 2);
+            }
             return m;
         }
 
@@ -286,7 +299,7 @@ namespace BirdGame.World
                 Texture2D[] t;
                 if (!looks.TryGetValue(l.Look, out t))
                 {
-                    Func<string, Texture2D> tex = k => l.Look.Length > 0 && engine.Assets.Exists("nature/" + l.Look + k) ? engine.Assets.OptionalTexture("nature/" + l.Look + k, true, false) : k == "_albedo.jpg" ? engine.Assets.OptionalTexture("textures/__none.png", true, false) : null;
+                    Func<string, Texture2D> tex = k => l.Look.Length > 0 && engine.Assets.Exists("nature/" + l.Look + k) ? engine.Assets.OptionalTexture("nature/" + l.Look + k, true, false) : k == "_albedo.jpg" ? engine.Assets.White : null;
                     looks[l.Look] = t = new[] { tex("_albedo.jpg"), tex("_normal.jpg"), tex("_orm.jpg") };
                 }
                 _lmMesh.Add(new Mesh(gl, l.Build()));

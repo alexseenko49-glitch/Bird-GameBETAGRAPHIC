@@ -97,7 +97,7 @@ namespace BirdEngine.Graphics
             }
             for (int i = 0; i < W; i++)
             {
-                float az = (float)Math.PI * i / (W - 1);
+                float az = 2f * (float)Math.Asin(i / (W - 1f)); // must match skyLut()
                 float cos = y * sy + c * sc * (float)Math.Cos(az);
                 float pR = 3f / (16f * (float)Math.PI) * (1f + cos * cos);
                 float g2 = MieG * MieG;
@@ -134,8 +134,14 @@ namespace BirdEngine.Graphics
             {
                 float y0 = RowY(j), y1 = RowY(j + 1), y = (y0 + y1) * 0.5f, dy = y1 - y0, c = (float)Math.Sqrt(1f - y * y);
                 Vector3 mean = Vector3.Zero;
-                for (int i = 0; i < W; i++) { int o = (j * W + i) * 4; mean += new Vector3(_data[o], _data[o + 1], _data[o + 2]); }
-                mean /= W;
+                float sw = 0f;
+                for (int i = 0; i < W; i++)
+                {
+                    int o = (j * W + i) * 4;
+                    float w = 2f * (float)(Math.Asin(Math.Min(1f, (i + 0.5f) / (W - 1f))) - Math.Asin(Math.Max(0f, (i - 0.5f) / (W - 1f)))); // columns are not equally wide
+                    mean += new Vector3(_data[o], _data[o + 1], _data[o + 2]) * w; sw += w;
+                }
+                mean /= sw;
                 up += mean * (y * dy); wu += y * dy;
                 side += mean * (c * dy); ws += c * dy;
             }

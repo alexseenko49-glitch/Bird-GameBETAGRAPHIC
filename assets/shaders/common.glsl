@@ -9,12 +9,12 @@ uniform vec3 uSkyHorizon;
 uniform vec3 uAmbientSky;
 uniform vec3 uAmbientGround;
 uniform vec3 uAmbientSide;    // sky + ground light on a vertical surface
-uniform sampler2D uSkyLut;    // physical sky radiance: x = angle to the sun's azimuth, y = sqrt(sin elevation) (Atmosphere.cs)
+uniform sampler2D uSkyLut;    // physical sky radiance: x = sin(half the angle to the sun's azimuth), y = sqrt(sin elevation) (Atmosphere.cs)
 uniform float uPhysSky;       // 0 = colour gradient (Low, night) .. 1 = physical sky
 uniform vec3 uHazeTint;       // colour of the air of a map (ash, dust); white = clean
 uniform vec3 uBounce;         // sunlight returned by the ground around the camera (sun * height * ground albedo)
 uniform vec3 uFogColor;
-uniform vec4 uFogParams;     // x distance density, y height-fog density, z height falloff, w fog base height
+uniform vec4 uFogParams;     // x extinction per metre of the air, y height-fog density, z height falloff, w fog base height
 uniform float uFarDistance;
 uniform float uTime;
 uniform float uExposure;
@@ -59,7 +59,7 @@ float valueNoise(vec2 p)
 vec3 skyLut(vec3 rd)
 {
     vec2 a = normalize(rd.xz + vec2(1e-5, 0.0)), s = normalize(uSunDir.xz + vec2(1e-5, 0.0));
-    float az = acos(clamp(dot(a, s), -1.0, 1.0)) / PI;
+    float az = sqrt(clamp(0.5 - 0.5 * dot(a, s), 0.0, 1.0));       // sin(angle / 2)
     float y = sqrt(clamp(rd.y, 0.0, 1.0));
     return texture(uSkyLut, (vec2(az, y) * vec2(47.0, 31.0) + 0.5) / vec2(48.0, 32.0)).rgb;
 }
@@ -87,7 +87,7 @@ vec3 skyGradient(vec3 rd)
 // Optical depth of distance fog + exponential height fog along a ray of length dist.
 float fogDensityAlong(vec3 rd, float dist)
 {
-    float tau = pow(dist * uFogParams.x, 1.5);
+    float tau = dist * uFogParams.x;
     float b = max(uFogParams.z, 1e-4);
     float h0 = clamp(uCameraPos.y - uFogParams.w, -40.0, 4000.0);
     float k = clamp(b * rd.y * dist, -80.0, 80.0);
@@ -113,7 +113,8 @@ vec3 fogColorFor(vec3 rd)
 float skyHaze(vec3 rd)
 {
     float up = max(rd.y, 0.0);
-    float tau = pow(uFarDistance * uFogParams.x, 1.5) * exp(-up * 12.0);
+    if (uPhysSky >= 1.0) return 0.0;      // the sky table already contains the air
+    float tau = uFarDistance * uFogParams.x * 3.0 * exp(-up * 12.0);
     float b = max(uFogParams.z, 1e-4);
     float h0 = clamp(uCameraPos.y - uFogParams.w, -40.0, 4000.0);
     float k = clamp(b * max(rd.y, 0.002) * uFarDistance, 1e-3, 80.0);
@@ -148,6 +149,8 @@ vec3 applyFog(vec3 col, vec3 P)
         col = col * T + fogColorFor(rd) * (1.0 - T);
     }
     else col = mix(col, fogColorFor(rd), clamp(f, 0.0, 1.0));
-    float farFade = smoothstep(uFarDistance * 0.78, uFarDistance * 0.97, dist);
-    return mix(col, hazedSky(rd), farFade);
+    // hide the far plane: a long soft fade when it is near, the last few per cent when it is kilometres away
+    float start = mix(0.78, 0.93, smoothstep(700.0, 1300.0, uFarDistance));
+    if (dist < uFarDistance * start) return col;
+    return mix(col, hazedSky(rd), smoothstep(uFarDistance * start, uFarDistance * 0.985, dist));
 }

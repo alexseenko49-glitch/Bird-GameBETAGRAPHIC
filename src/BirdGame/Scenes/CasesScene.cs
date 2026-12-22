@@ -25,7 +25,7 @@ namespace BirdGame.Scenes
     /// in 3D above the case. Space / Enter / click / Esc skips to the reward. Odds and rules: Gameplay/Cases.cs.
     /// BIRDS - buy birds for diamonds. SKINS - equip the skins won from cases.
     /// Automation: --set tab=birds|skins, --set case=ID (select), --set open=T (open at T s), --set date=YYYY-MM-DD, --set drop=N (force the
-    /// N-th drop, screenshots only: nothing is saved).
+    /// N-th drop, screenshots only: nothing is saved), --set skip=T (skip to the reward T s after opening).
     /// </summary>
     public sealed class CasesScene : Scene
     {
@@ -142,6 +142,8 @@ namespace BirdGame.Scenes
             _stepTime += dt; _openTime += dt;
             var input = Engine.Input;
             bool skip = _openTime > 0.25f && (input.WasPressed(Key.Space) || input.WasPressed(Key.Enter) || input.ActionPressed("Pause") || (_step != Step.Reward && input.MousePressed(0)));
+            var args = GameArgs.Current;
+            if (args.Has("skip") && _step != Step.Reward && _openTime >= args.GetFloat("skip", 0f)) skip = true;
             var anim = _caseStage.Case;
             if (_step == Step.Case)
             {

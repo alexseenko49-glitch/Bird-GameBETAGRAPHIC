@@ -1,6 +1,8 @@
 // BIRD ENGINE - sky with clouds / stars / moon (used by sky.frag and water reflections). Needs common.glsl.
 uniform sampler2D uClouds;
 uniform vec4 uCloudParams;   // xy = scroll offset, z = coverage 0..1, w = opacity
+uniform int uCloudDome;     // 1 = uClouds is the ray-marched sky picture (cloud_dome.frag)
+uniform vec2 uCloudShift;   // metres the wind has moved it since it was made
 uniform float uStars;        // 0..1 star visibility
 uniform int uCloudDetail;    // 0 = two octaves, 1 = Super (extra octave, light march, cirrus layer)
 
@@ -57,6 +59,13 @@ vec3 starField(vec3 rd)
     return vec3(0.8, 0.85, 1.0) * star * core * tw * uStars * 2.5 * smoothstep(0.0, 0.2, rd.y);
 }
 
+vec4 cloudPicture(vec3 rd)
+{
+    vec2 h = rd.xz * (1700.0 / max(rd.y, 0.02)) + uCloudShift;
+    vec3 d = normalize(vec3(h.x, 1700.0, h.y));
+    return texture(uClouds, d.xz / (1.0 + d.y) * 0.5 + 0.5);
+}
+
 // Full sky for direction rd. sunDisk: draw the sun (and moon) disk.
 vec3 skyFull(vec3 rd, bool sunDisk)
 {
@@ -80,6 +89,11 @@ vec3 skyFull(vec3 rd, bool sunDisk)
         float md = dot(rd, moonDir);
         col += vec3(0.75, 0.8, 0.9) * smoothstep(0.99935, 0.9997, md) * 1.6 * uNight;
         col += vec3(0.2, 0.25, 0.35) * pow(max(md, 0.0), 300.0) * 0.4 * uNight;
+    }
+    if (uCloudDome == 1)
+    {
+        if (rd.y > 0.012) { vec4 c = cloudPicture(rd); col = col * c.a + c.rgb; }
+        return uPhysSky >= 1.0 ? col : mix(col, fogColorFor(rd), skyHaze(rd));
     }
     if (uCloudDetail >= 1 && rd.y > 0.0)
     {

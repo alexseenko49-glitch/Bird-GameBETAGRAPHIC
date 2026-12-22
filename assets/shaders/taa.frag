@@ -10,6 +10,7 @@ uniform vec2 uTexel;
 uniform mat4 uReproject;    // current clip -> previous clip (camera only)
 uniform float uHasHistory;
 uniform float uExposure;
+uniform vec2 uJitter;       // sample position in pixels relative to the pixel centre
 out vec4 FragColor;
 
 vec3 toY(vec3 c) { return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25))); }
@@ -34,12 +35,16 @@ void main()
     vec3 cur = texture(uScene, vUV).rgb;
     if (uHasHistory < 0.5) { FragColor = vec4(cur, 1.0); return; }
     vec3 m1 = vec3(0.0), m2 = vec3(0.0), c0 = toY(comp(cur));
+    vec3 rec = vec3(0.0); float recW = 0.0;      // this frame, resampled at the pixel centre (its samples sit at uJitter)
     float best = 1.0; vec2 bestUV = vUV;
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++)
     {
         vec2 uv = vUV + vec2(float(x), float(y)) * uTexel;
         vec3 s = toY(comp(texture(uScene, uv).rgb));
         m1 += s; m2 += s * s;
+        vec2 o = vec2(float(x), float(y)) + uJitter;
+        float rw = exp(-2.6 * dot(o, o));
+        rec += s * rw; recW += rw;
         float d = texture(uDepth, uv).r;
         if (d < best) { best = d; bestUV = uv; }
     }
@@ -53,9 +58,10 @@ void main()
     vec2 huv = vUV - vel;
     if (huv.x < 0.0 || huv.y < 0.0 || huv.x > 1.0 || huv.y > 1.0) { FragColor = vec4(cur, 1.0); return; }
     m1 /= 9.0;
+    c0 = rec / recW;
     vec3 sd = sqrt(max(m2 / 9.0 - m1 * m1, vec3(0.0)));
     vec3 h = toY(comp(historyAt(huv)));
-    vec3 lo = min(m1 - sd * 1.25, c0), hi = max(m1 + sd * 1.25, c0);
+    vec3 lo = min(m1 - sd, c0), hi = max(m1 + sd, c0);
     vec3 dir = h - m1, ext = max(hi - m1, m1 - lo) + 1e-4;
     vec3 k = abs(dir) / ext;
     float over = max(k.x, max(k.y, k.z));

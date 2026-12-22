@@ -74,7 +74,7 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
 
     vec2 dpx = dFdx(P.xz), dpy = dFdy(P.xz);
     vec3 Px = dFdx(P), Py = dFdy(P);
-    if (uTemporal == 1) { dpx *= 0.7; dpy *= 0.7; Px *= 0.7; Py *= 0.7; }    // the temporal pass resolves half a mip more
+    if (uTemporal == 1) { dpx *= 0.55; dpy *= 0.55; Px *= 0.55; Py *= 0.55; }    // the temporal pass resolves almost a mip more
     bool stochastic = uDetail >= 2 && dist < 70.0;
     vec2 p = P.xz;
 

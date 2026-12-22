@@ -99,7 +99,7 @@ namespace BirdGame.Content.Cases
             var c = new CaseModel { Radius = 0.84f, Height = 1.04f, UnlockTime = 1.6f, Clicks = new[] { 0.14f, 0.38f, 0.62f, 0.9f }, LightColor = new Vector3(1.7f, 0.30f, 0.09f), IdleLight = 0.42f };
             var iron = new StudioMaterial { Tex = "iron_black", Tint = new Vector3(0.42f, 0.40f, 0.40f), Metal = 1f, Scale = 1.3f, Rough = 1.35f, Bump = 1.3f, Wear = 0.72f, WearTint = new Vector3(0.26f, 0.25f, 0.25f), WearRough = 0.34f, Dirt = 1.1f };
             var steel = new StudioMaterial { Tex = "steel_worn", Tint = new Vector3(0.42f, 0.40f, 0.40f), Metal = 1f, Scale = 2f, Rough = 1.0f, Wear = 1.0f, WearTint = new Vector3(0.62f, 0.60f, 0.58f), WearRough = 0.25f };
-            var ember = new StudioMaterial { Emissive = new Vector3(3.2f, 0.085f, 0.012f), Animated = true, Tint = new Vector3(0.05f), Rough = 0.8f }; var gem = Gem(0xD01018);
+            var ember = new StudioMaterial { Emissive = new Vector3(3.6f, 0.05f, 0.008f), Animated = true, Ember = true, Tint = new Vector3(0.05f), Rough = 0.8f }; var gem = Gem(0xD01018);
             const float hx = 0.56f, hz = 0.37f, y0 = 0.09f, y1 = 0.47f, ry = 0.80f; float pitch = F.Atan2(ry - y1, hz);
             c.Part("body", Vector3.Zero); var b = c.On("body", iron); b.AoAt = BoxAo(hx - 0.05f, hz - 0.05f, y0, y1); Tray(b, hx, hz, y0, y1, 0.022f, 0.010f);
             b.Box(new Vector3(0, 0.050f, 0), new Vector3(hx + 0.050f, 0.040f, hz + 0.050f), 0.018f, 4, 4); b.Box(new Vector3(0, 0.098f, 0), new Vector3(hx + 0.026f, 0.014f, hz + 0.026f), 0.009f, 3, 3);

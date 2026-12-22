@@ -14,7 +14,8 @@ def noise(rng, shape, step, f, octaves=3):
     return out
 
 def mesh(d, step, org):
-    p, f, n, _ = marching_cubes(d, 0, spacing=(step,) * 3); p = p + org; f = f[:, ::-1] if np.einsum('ij,ij->i', np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]]), n[f[:, 0]]).sum() < 0 else f
+    p, f, n, _ = marching_cubes(d, 0, spacing=(step,) * 3); p = p + org; vol = np.einsum('ij,ij->i', p[f[:, 0]], np.cross(p[f[:, 1]], p[f[:, 2]])).sum(); f = f if vol > 0 else f[:, ::-1]
+    fn = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]]); n = np.zeros_like(p); [np.add.at(n, f[:, k], fn) for k in range(3)]
     return M(p, norm(n), None, None, f)
 
 def simplify(m, target):
