@@ -30,11 +30,11 @@ namespace BirdGame.Content.Models
             s.TailCount = 12; s.TailLen = 0.30f; s.TailW = 0.062f; s.TailSpread = 30f * F.Deg; s.TailShape = 0.14f; s.TailDroop = 1f * F.Deg;
             // legs: big feathered thighs, short bare tarsus, heavy feet
             s.HipHeight = 0.235f; s.HipX = 0.52f; s.HipY = -0.35f; s.HipZ = -0.07f; s.Tibia = 0.165f; s.Tarsus = 0.105f; s.LegR = 0.0125f; s.ThighR = 0.056f; s.ToeLen = 0.080f; s.ClawLen = 0.036f; s.TalonThick = 1.05f; s.FeatheredTarsus = 0.45f;
-            s.TuckY = 0.10f; s.TuckZ = 1.35f; s.TuckToes = 1.9f; // feet stretched back under the tail in flight
+            s.TuckY = -0.02f; s.TuckZ = 1.5f; s.TuckToes = 2.3f; // feet stretched back under the tail in flight
 
             var p = s.Palette;
             p.Set("back", 0x221A15).Set("belly", 0x1E1713).Set("head", 0xF3F0E9).Set("covert", 0x211914).Set("secondary", 0x1F1814).Set("tertial", 0x241B16).Set("primary", 0x171412).Set("primary_covert", 0x1E1713)
-             .Set("tail", 0xF1EEE6).Set("undertail", 0xEAE6DC).Set("rump", 0x221A15).Set("beak", 0xE9950F).Set("beak_lower", 0xE09212).Set("beak_tip", 0xDB9A38).Set("cere", 0xE8A316)
+             .Set("tail", 0xF1EEE6).Set("undertail", 0xEAE6DC).Set("rump", 0x221A15).Set("beak", 0xE9950F).Set("beak_tip", 0xDB9A38).Set("cere", 0xE8A316)
              .Set("legs", 0xE9B02C).Set("claw", 0x1B1816).Set("thigh", 0x1E1612).Set("underwing", 0x221A15);
             s.PrimarySlots = new[] { "back", "belly", "covert", "secondary", "thigh", "tertial" };
             s.SecondarySlots = new[] { "head", "tail" };
@@ -105,7 +105,7 @@ namespace BirdGame.Content.Models
                     float face = F.Smooth(0.55f, 0.15f, p.Y) * F.Smooth(-1.1f, -0.2f, p.Y) * F.Smooth(-1.1f, -0.1f, p.Z); // short velvet around the eye
                     float eye = F.Exp(-(p.Y * p.Y + p.Z * p.Z) / 0.32f) * F.Smooth(0.5f, 0.2f, p.Y);
                     len = F.Lerp(len, 0.22f, eye);
-                    float throat = F.Smooth(-0.95f, -1.4f, p.Y);
+                    float throat = F.Smooth(-0.95f, -1.4f, p.Y) * F.Smooth(-2.3f, -1.2f, p.Z);
                     return len * (1f - 0.4f * face) * (1f + 0.95f * throat);
                 },
                 FeatherAspect = p => F.Lerp(0.20f, 0.31f, F.Smooth(-0.6f, 0.4f, p.Y)),

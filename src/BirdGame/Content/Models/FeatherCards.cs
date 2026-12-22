@@ -48,7 +48,7 @@ namespace BirdGame.Content.Models
             int made = 0, row = 0;
             const int probes = 8;
             // bigger cards mostly get wider: long ones would change the silhouette from one detail level to the next
-            float lenK = F.Pow(size, 0.55f), widK = F.Pow(size, 1.45f), liftK = F.Pow(size, -0.8f);
+            float lenK = Math.Min(1.4f, F.Pow(size, 0.55f)), widK = size * size / lenK, liftK = F.Pow(size, -0.8f);
             Func<float, float> wrap = x => x - F.Floor(x);
             Func<float, float> clampU = x => F.Clamp(x, uMin, uMax);
             for (; row < 400 && (u1 - u) * dir > 0; row++)
@@ -100,6 +100,7 @@ namespace BirdGame.Content.Models
                     float tw = ((r3 - 0.5f) * 0.9f + c1 * 1.25f) * st.Twist;
                     Vector3 d = st.Flow - n * Vector3.Dot(st.Flow, n);
                     float dl = d.Length();
+                    if (dl < 0.3f * st.Flow.Length()) { extra = 0; share = 1; vv += 0.01f; continue; } // surface facing against the flow: feathers would splay
                     d = dl > 1e-5f ? d / dl : Vector3.Normalize(pu) * dir;
                     Vector3 sd = Vector3.Cross(n, d);
                     d = d * F.Cos(tw) + sd * F.Sin(tw);
@@ -133,7 +134,7 @@ namespace BirdGame.Content.Models
         static void Card(MeshData m, SurfaceFn P, float cu, float cv, float a, float b, float eu, float uMin, float uMax, float os, Vector3 p, Vector3 n, Vector3 d,
                          float len, float width, float lift, float roll, CardStyle st, int segs, int barbSeed, float tone)
         {
-            int prev = -1;
+            int prev = -1, v0 = m.VertexCount, t0 = m.Indices.Count;
             Vector3 q = p, nq = n, dq = d;
             float used = 0;
             Vector4 cb = F.Mul(st.Base, tone), ct = F.Mul(st.Tip, tone);
@@ -178,6 +179,14 @@ namespace BirdGame.Content.Models
                 int i1 = m.AddVertex(pos + side * w, nrm, new Vector2(t, barbSeed + 0.998f), c);
                 if (prev >= 0) { m.AddTriangle(prev, prev + 1, i1); m.AddTriangle(prev, i1, i0); }
                 prev = i0;
+            }
+            // a card that was bent far off its course by a fold in the surface would stick out like a twig
+            Vector3 run = q - p; float rl = run.Length();
+            if (rl > 1e-6f && Vector3.Dot(run / rl, d) < 0.55f)
+            {
+                int nv = m.VertexCount - v0;
+                m.Positions.RemoveRange(v0, nv); m.Normals.RemoveRange(v0, nv); m.UVs.RemoveRange(v0, nv); m.Colors.RemoveRange(v0, nv);
+                m.Indices.RemoveRange(t0, m.Indices.Count - t0);
             }
         }
     }

@@ -423,7 +423,7 @@ namespace BirdGame.Content.Models
                 case "skin_eagle_newyear":
                 case "skin_penguin_newyear":
                     SantaHat(model, seg, low);
-                    if (!low && neck >= 0) Garland(model, seg);
+                    if (!low && neck >= 0) Garland(model, seg); else EmptySlot(model, "fx_garland", neck);
                     break;
                 case "skin_eagle_pumpkin":
                     {
@@ -520,7 +520,8 @@ namespace BirdGame.Content.Models
                     var col = m.Colors;
                     for (int i = 0; i < col.Count; i++)
                     {
-                        bool on = whole || i < part.SurfaceVerts || (i >= part.FluffFrom && i < part.FluffTo);
+                        // realistic species: everything feathered, cards included
+                        bool on = model.Realistic ? col[i].W > 0.82f : whole || i < part.SurfaceVerts || (i >= part.FluffFrom && i < part.FluffTo);
                         if (!on) continue;
                         var c = col[i];
                         // keep a little of the light/dark structure (AO, tips, dark regions), drop most of the hue
@@ -529,6 +530,12 @@ namespace BirdGame.Content.Models
                     }
                 }
             }
+        }
+
+        /// <summary>The middle-distance model of a realistic species drops small extras but keeps their part slot (same part list as the full model).</summary>
+        static void EmptySlot(BirdModelData model, string name, int parent)
+        {
+            if (model.Realistic && parent >= 0) model.Parts.Add(new BirdPart { Name = name, Parent = parent, Pivot = Vector3.Zero });
         }
 
         static void Add(BirdModelData model, string name, int parent, MeshData m, Vector3 glow, float flicker)

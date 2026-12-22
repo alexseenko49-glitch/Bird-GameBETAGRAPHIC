@@ -57,6 +57,7 @@ namespace BirdGame.Content.Models
             {
                 var d = lod == MidLod ? BirdDetail.Mid : DetailLevel(spec.Playable, lod < 0);
                 var real = BirdBuilder.BuildReal(spec, pal, d);
+                if (lod == MidLod) MergeSmallParts(real, skin == null);
                 if (skin != null) BirdSkins.ApplyModel(skin, real, lod == MidLod);
                 if (appearance != null)
                     foreach (var acc in appearance.Accessories) BirdAccessories.Attach(real, acc, lod == MidLod);
@@ -89,6 +90,31 @@ namespace BirdGame.Content.Models
 
         /// <summary>lod argument of the middle-distance model of realistic species (same parts and pivots as the full one, about 3k triangles).</summary>
         public const int MidLod = 2;
+
+        /// <summary>
+        /// Middle distance: fewer draw calls. Small parts are baked into their parent in rest pose and keep an empty slot, so the part list, the
+        /// pivots and the wing variants still match the full model. Lost at this distance: bill opening, wing-tip flex, toe curl.
+        /// </summary>
+        static void MergeSmallParts(BirdModelData m, bool bill)
+        {
+            foreach (var name in bill ? new[] { "beak", "beak_lower", "toes_l", "toes_r" } : new[] { "toes_l", "toes_r" }) // skins texture the head part, not the bill
+            {
+                int i = m.IndexOf(name); if (i < 0) continue;
+                var p = m.Parts[i]; m.Parts[p.Parent].Mesh.Append(p.Mesh, System.Numerics.Matrix4x4.CreateTranslation(p.Pivot));
+                p.Mesh = null;
+            }
+            foreach (var name in new[] { "wing_l_tip", "wing_r_tip" })
+            {
+                int i = m.IndexOf(name); if (i < 0) continue;
+                var p = m.Parts[i]; var arm = m.Parts[p.Parent];
+                for (int v = 0; v < p.MeshVariants.Length; v++)
+                {
+                    arm.MeshVariants[v].Append(p.MeshVariants[v], System.Numerics.Matrix4x4.CreateTranslation(p.PivotVariants[v]));
+                    p.MeshVariants[v] = null;
+                }
+                p.Mesh = null; // arm.Mesh is its rest variant and already has the tip
+            }
+        }
 
         /// <summary>Forces a detail level of the realistic builder (tools/tests); null = by graphics preset.</summary>
         public static BirdDetail DetailOverride;

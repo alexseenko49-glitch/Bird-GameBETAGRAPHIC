@@ -108,7 +108,7 @@ namespace BirdGame.Content.Models
         {
             var c = s.BodyColor(pal, t, up, side, p);
             var tc = pal[up > 0 ? s.Body.UpperTailCovert : s.Body.UnderTailCovert];
-            return F.Mix(c, tc, F.Smooth(0.17f, 0.12f, t));
+            return F.Mix(c, tc, F.Smooth(0.155f, 0.115f, t));
         }
 
         static void BodyPlumage(MeshData m, BirdSpec s, BirdPalette pal, BirdDetail q, LoftShape body, int seed)
@@ -122,7 +122,7 @@ namespace BirdGame.Content.Models
                 float len = F.Lerp(lenBot, lenTop, F.Smooth(-0.2f, 0.5f, up));
                 len *= F.Lerp(1f, 0.62f, F.Smooth(0.74f, 0.92f, u));                                        // small feathers where the hackles begin
                 len *= 1f + 0.35f * F.Smooth(0.3f, 0.6f, up) * F.Smooth(0.85f, 0.6f, up) * F.Smooth(0.75f, 0.6f, u); // under the folded wing
-                len = F.Lerp(len, bp.TailCovert, F.Smooth(0.2f, 0.1f, u));
+                len = F.Lerp(len, bp.TailCovert, F.Smooth(0.16f, 0.1f, u));
                 st.Len = len; st.Width = len * bp.FeatherAspect;
                 st.Lift = bp.Lift * (up < -0.3f ? 1.35f : 1f) * F.Lerp(0.2f, 1f, F.Smooth(0.1f, 0.3f, u));
                 st.Taper = 0.78f; st.Twist = 0.20f; st.Roll = 0.25f;
@@ -133,7 +133,7 @@ namespace BirdGame.Content.Models
                 st.Base = F.Mul(c, 0.85f * tone); st.Tip = F.Mul(c, tone); st.Edge = PaleEdge(st.Tip, bp.EdgeLight * (0.5f + rnd)); st.Edge.W = 1;
                 return true;
             };
-            FeatherCards.Scatter(m, (u, v) => body.Eval(u, v), 0.975f, 0.115f, 0.10f, 0.996f, style, q.BodyCards, 0.40f, 0.60f, q.ContourSegs, seed);
+            FeatherCards.Scatter(m, (u, v) => body.Eval(u, v), 0.975f, 0.19f, 0.12f, 0.996f, style, q.BodyCards, 0.40f, 0.60f, q.ContourSegs, seed);
         }
 
         static MeshData BuildNeck(BirdSpec s, BirdPalette pal, BirdDetail q, int seed, out int surfTris, out int surfVerts)
@@ -181,7 +181,7 @@ namespace BirdGame.Content.Models
                 st.Base = F.Mul(c, 0.72f); st.Tip = c;
                 return true;
             };
-            FeatherCards.Scatter(m, P, 0.09f, (1f - bp.HackleEnd) / (1f + inside), 0f, 0.98f, style, q.FaceCards, 0.27f, 0.5f, q.HackleSegs, seed + 3);
+            FeatherCards.Scatter(m, P, 0.0f, (1f - bp.HackleEnd) / (1f + inside), 0f, 0.98f, style, q.FaceCards, 0.27f, 0.5f, q.HackleSegs, seed + 3);
             return m;
         }
 
@@ -200,6 +200,7 @@ namespace BirdGame.Content.Models
         {
             var m = fb.Mesh;
             float[] us = MeshKit.Samples(Math.Max(1, segs), bands);
+            if (us.Length == 2) pale *= 0.3f; // one segment: the margin colour would run over the whole feather
             float tone = info.Group == FeatherGroup.Tail ? 0.97f + 0.05f * F.Hash(info.Seed, info.Index, 3) : 0.84f + 0.30f * F.Hash(info.Seed, info.Index * 31 + (int)(len * 9000f), (int)info.Group);
             int barb = (int)(F.Hash(info.Seed + 5, info.Index, (int)info.Group) * 97f), prev = -1;
             for (int i = 0; i < us.Length; i++)
@@ -280,7 +281,7 @@ namespace BirdGame.Content.Models
             for (int r = 0; r < rows; r++)
             {
                 float fr = rows == 1 ? 0 : (float)r / (rows - 1);          // 0 greater coverts .. 1 marginal coverts
-                float len = Ls * F.Lerp(0.42f, 0.15f, F.Pow(fr, 0.75f)) * (r == 0 ? 1f : Math.Min(1.35f, 0.75f + 0.25f * cs));
+                float len = Ls * F.Lerp(0.42f, 0.15f, F.Pow(fr, 0.75f)) * (r == 0 ? 1f : Math.Min(1.35f, 0.75f + 0.25f * cs)) * Math.Max(1f, 4f / rows);
                 float off = Ls * F.Lerp(0.03f, 0.40f, fr) * F.Lerp(1f, 0.62f, g);
                 float wid = len * F.Lerp(0.42f, 0.70f, fr) * Math.Max(1f, cs * 0.9f);
                 int n = Math.Max(5, (int)(armLen / (wid * 0.52f)));
@@ -398,7 +399,7 @@ namespace BirdGame.Content.Models
             MeshKit.Grid(fb.Mesh, nu, nv, (u, v) =>
             {
                 float taper = F.Lerp(0.75f, 1f, F.Smooth(0f, 0.15f, u)) * F.Lerp(1f, 0.5f, F.Smooth(0.8f, 1f, u)), chord = F.Lerp(chordA, chordB, u) * taper;
-                float xi = (1 - F.Cos(v * F.TwoPi)) * 0.5f, side = F.Sin(v * F.TwoPi) >= 0 ? 0.22f : -0.8f; // nearly flat on top: the coverts give the upper side its shape
+                float xi = (1 - F.Cos(v * F.TwoPi)) * 0.5f, side = F.Sin(v * F.TwoPi) >= 0 ? 0.12f : -0.8f; // nearly flat on top: the coverts give the upper side its shape
                 return to3(a + seg * u - back * chord * 0.30f + back * chord * xi, layer * 0.2f + thick * taper * F.Sqrt(xi) * (1 - xi) * 2.2f * side);
             }, (u, v, p) =>
             {
@@ -422,8 +423,10 @@ namespace BirdGame.Content.Models
             for (int i = 0; i < n; i++)
             {
                 float x = (float)i / (n - 1) * 2 - 1, ax = F.Abs(x), ang = x * s.TailSpread * 0.5f;
+                droop = s.TailDroop + 0.07f * ax * ax; // shallow roof: the outer feathers hang lower
                 Vector3 dir = new Vector3(F.Sin(ang) * F.Cos(droop), -F.Sin(droop), -F.Cos(ang) * F.Cos(droop));
-                Vector3 side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, dir)), nrm = Vector3.Normalize(Vector3.Cross(dir, side));
+                Vector3 side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, dir)); side = Vector3.Normalize(side - Vector3.UnitY * 0.14f * x / Math.Max(0.1f, s.TailSpread * 0.5f) * Math.Sign(side.X));
+                Vector3 nrm = Vector3.Normalize(Vector3.Cross(dir, side));
                 if (nrm.Y < 0) nrm = -nrm;
                 float len = s.TailShape >= 0 ? s.TailLen * (1f - s.TailShape * F.Pow(ax, 1.6f)) : s.TailLen * (1f + s.TailShape * (1 - F.Pow(ax, 1.4f)));
                 len *= 0.98f + 0.04f * F.Hash(seed, i, 7);

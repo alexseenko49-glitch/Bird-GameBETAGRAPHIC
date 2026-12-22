@@ -18,6 +18,8 @@ namespace BirdGame.Content.Models
         public int PanelU = 9, PanelV = 8, LegSides = 6, ToeSegs = 3;
         public bool Claws = true;
         public int FoldLevels = 7;
+        /// <summary>Wings and tail as closed sheets (distant model), see BirdBuilder.Far.cs.</summary>
+        public bool SolidWings;
         /// <summary>Split feathers at colour bands (wing bars). Off for distant LODs.</summary>
         public bool Bands = true;
         /// <summary>High-detail face (Ultra): sculpted head, eyeballs with lids and brow, two-part modelled beak.</summary>
@@ -66,7 +68,7 @@ namespace BirdGame.Content.Models
         {
             BodyU = 7, BodyV = 8, HeadU = 5, HeadV = 6, NeckU = 2, NeckV = 5, BeakU = 2, BeakV = 4, EyeV = 4, EyeRings = false, Highlight = false,
             FeatherAlong = 1, CovertAlong = 1, FeatherCount = 0.35f, Median = false, Greater = false, PrimaryCoverts = false, Tertials = false, TailCoverts = false,
-            PanelU = 4, PanelV = 4, LegSides = 3, ToeSegs = 1, Claws = false, FoldLevels = 3, MaxPrimaries = 4, MaxSecondaries = 3, MaxTail = 4, Bands = false,
+            PanelU = 4, PanelV = 4, LegSides = 3, ToeSegs = 1, Claws = false, FoldLevels = 3, MaxPrimaries = 4, MaxSecondaries = 3, MaxTail = 4, Bands = false, SolidWings = true,
         };
     }
 
@@ -123,6 +125,8 @@ namespace BirdGame.Content.Models
     /// <summary>Anchor points used to fit accessories (head-local / neck-local).</summary>
     public sealed class BirdAnchors
     {
+        /// <summary>Direction the left eye looks at (realistic species).</summary>
+        public Vector3 EyeAxisL = Vector3.UnitX;
         public Vector3 HeadTop, HeadFront, HeadBack, EyeL, EyeRt, HeadCenter;
         public float HeadRadius, EyeRadius;
         public Vector3 NeckMid; public float NeckRadius; public Vector3 NeckDir;
@@ -456,6 +460,7 @@ namespace BirdGame.Content.Models
         static void BuildWing(BirdSpec s, BirdPalette pal, BirdQuality q, LoftShape body, Vector3 shoulder, float fold, float layer,
                               out MeshData inner, out MeshData tip, out Vector3 wrist3)
         {
+            if (q.SolidWings) { BuildWingFar(s, pal, q, body, shoulder, fold, layer, out inner, out tip, out wrist3); return; }
             float span = Math.Max(0.01f, s.HalfSpan - shoulder.X);
             float A = span * s.ArmFrac, h = A * 0.42f, f = A * 0.58f;
             float k = Math.Max(span * 0.12f, span - A - s.PrimaryLen * 0.93f);
@@ -471,7 +476,6 @@ namespace BirdGame.Content.Models
             float Ls = s.Chord * 0.68f;
             int ns = Math.Max(2, Math.Min(q.MaxSecondaries, (int)Math.Round(s.Secondaries * q.FeatherCount)));
             int np = Math.Max(2, Math.Min(q.MaxPrimaries, (int)Math.Round(s.Primaries * Math.Max(0.6f, q.FeatherCount))));
-            if (q == BirdQuality.Low) { ns = 3; np = 4; }
             float thick = layer * 0.35f;
             float[] bandsS = s.FeatherBands != null && q.Bands ? s.FeatherBands(FeatherGroup.Secondary) : null;
             float[] bandsP = s.FeatherBands != null && q.Bands ? s.FeatherBands(FeatherGroup.Primary) : null;
@@ -486,7 +490,7 @@ namespace BirdGame.Content.Models
                 float ang = F.Lerp(F.Lerp(98f, 84f, fr), F.Lerp(58f, 46f, fr), g);
                 Vector2 d2 = Dir2(ang);
                 float len = Ls * (1.04f - 0.08f * fr);
-                float wid = Math.Max(f / ns * 2.1f, len * 0.22f) * (q == BirdQuality.Low ? 1.15f : 1f);
+                float wid = Math.Max(f / ns * 2.1f, len * 0.22f);
                 float n = -layer * 0.12f * i;
                 var info = new FeatherInfo { Group = FeatherGroup.Secondary, Index = i, Count = ns, Frac = fr, Seed = seed };
                 Feather(bufIn, s, pal, info, to3(b2, n), to3(d2, 0), to3(new Vector2(-d2.Y, d2.X), 0), Nv, len, wid, q.FeatherAlong, n, thick, 0.12f, 0.03f * (1 - g), 0, 0.45f, soft, bandsS);
@@ -553,7 +557,7 @@ namespace BirdGame.Content.Models
                 float lf = F.Lerp(Ls * 1.05f / s.PrimaryLen, 1f, F.Smooth(0f, 0.7f, fr));
                 lf *= 1f - s.TipRound * 0.22f * F.Smooth(0.7f, 1f, fr);
                 float len = s.PrimaryLen * lf;
-                float wid = len * F.Lerp(0.22f, 0.16f, fr) * (q == BirdQuality.Low ? 1.6f : 1f);
+                float wid = len * F.Lerp(0.22f, 0.16f, fr);
                 float notch = fr > 0.4f ? s.Fingers : 0f;
                 float n = -layer * (0.12f * ns + 0.1f + 0.12f * j);
                 var info = new FeatherInfo { Group = FeatherGroup.Primary, Index = j, Count = np, Frac = fr, Seed = seed };
@@ -667,9 +671,9 @@ namespace BirdGame.Content.Models
 
         static MeshData BuildTail(BirdSpec s, BirdPalette pal, BirdQuality q, float layer)
         {
+            if (q.SolidWings) return BuildTailFar(s, pal, layer);
             var fb = new FeatherBuf();
             int n = Math.Max(2, Math.Min(q.MaxTail, (int)Math.Round(s.TailCount * Math.Max(0.5f, q.FeatherCount))));
-            if (q == BirdQuality.Low) n = 3;
             int seed = StableSeed(s.Id) ^ 77;
             float droop = s.TailDroop;
             float[] bands = s.FeatherBands != null && q.Bands ? s.FeatherBands(FeatherGroup.Tail) : null;
@@ -684,7 +688,7 @@ namespace BirdGame.Content.Models
                 float ax = F.Abs(x);
                 float len = s.TailLen * (1f - s.TailShape * F.Pow(ax, 1.4f));
                 if (s.TailShape < 0) len = s.TailLen * (1f + s.TailShape * (1 - F.Pow(ax, 1.4f)));
-                float wid = Math.Max(s.TailW, len * 0.12f) * (q == BirdQuality.Low ? 1.9f : 1f);
+                float wid = Math.Max(s.TailW, len * 0.12f);
                 float nOff = layer * (0.6f - 0.6f * ax) - layer * 0.02f * i;
                 Vector3 basePos = new Vector3(x * s.TailW * 0.5f * Math.Min(n, 6) * 0.3f, 0, 0) + nrm * nOff;
                 var info = new FeatherInfo { Group = FeatherGroup.Tail, Index = i, Count = n, Frac = ax, Seed = seed };
@@ -971,7 +975,7 @@ namespace BirdGame.Content.Models
                     radii.Add(F.Lerp(s.ThighR, s.LegR * 1.25f, F.Pow(t, 1.4f)));
                 }
                 path.Insert(0, -d * 0.12f); radii.Insert(0, s.ThighR * 0.8f);
-                float bare = s.Id == "ostrich" ? 0.0f : 0.75f;
+                float bare = s.Head != null ? 1.1f : s.Id == "ostrich" ? 0.0f : 0.75f; // realistic species: the distant leg is feathered to the heel
                 MeshKit.Tube(leg, path, radii, q.LegSides, (t, v) => t < bare ? Shade(thighC, 0.95f) : legC, true, true, Vector3.UnitZ, 1f, 8f);
                 // tarsus (foot part)
                 var foot = new MeshData();

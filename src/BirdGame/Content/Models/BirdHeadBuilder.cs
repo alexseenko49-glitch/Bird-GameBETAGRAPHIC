@@ -40,8 +40,9 @@ namespace BirdGame.Content.Models
             Vector3 eye = h.ToPart(new Vector3(h.EyeX - h.EyeballR * 0.6f, 0, 0));
             var a = r.Anchors;
             a.EyeL = eye; a.EyeRt = new Vector3(-eye.X, eye.Y, eye.Z); a.EyeRadius = h.IrisR * 1.35f * k;
+            a.EyeAxisL = new Vector3(F.Cos(h.EyeForward * F.Deg), 0, F.Sin(h.EyeForward * F.Deg));
             a.HeadCenter = h.ToPart(new Vector3(0, -0.1f, -0.7f));
-            a.HeadTop = h.ToPart(new Vector3(0, h.Crown.At(-0.5f) + 0.12f, -0.5f));
+            a.HeadTop = h.ToPart(new Vector3(0, h.Crown.At(-0.5f) - 0.03f, -0.5f));
             a.HeadFront = h.ToPart(new Vector3(0, h.Crown.At(h.ZBill - 0.15f), h.ZBill - 0.15f));
             a.HeadBack = h.ToPart(new Vector3(0, 0, h.ZBack));
             a.HeadRadius = k * 1.18f * h.HalfWidth.At(-1f);
@@ -474,6 +475,8 @@ namespace BirdGame.Content.Models
                 st.Taper = F.Lerp(0.30f, 0.62f, F.Smooth(-1.6f, 0f, p.Z)); // pointed hackles at the back of the head
                 st.Twist = 0.42f; st.Roll = 0.55f;
                 st.Flow = h.Flow(p);
+                // under the throat "down" has no meaning along the surface: only backwards, or the feathers would cross over to the other side
+                st.Flow.Y *= 1f - 0.85f * F.Smooth(-0.25f, -0.75f, n.Y);
                 Vector4 c = PlumageColor(s, pal, p);
                 if (rnd < 0.05f) return false; // a few gaps
                 st.Base = F.Mul(c, 0.66f); st.Tip = F.Mul(c, 0.90f + 0.12f * rnd);
