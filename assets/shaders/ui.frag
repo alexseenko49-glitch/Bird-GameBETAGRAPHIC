@@ -40,7 +40,7 @@ void main()
     float aa = 0.75;
     float a;
     if (vShape.w < 1.5) a = 1.0 - smoothstep(-aa, aa, d);              // filled
-    else if (vShape.w < 2.5) a = 1.0 - smoothstep(0.0, aa * 2.0, abs(d + 0.75) - 0.75);    // 1.5px outline
+    else if (vShape.w < 2.5) a = 1.0 - smoothstep(0.0, 1.0, abs(d + 0.6) - 0.35);    // thin outline just inside the edge
     else
     {
         // 3.x: diagonal sheen band inside the rounded rect; fract(w) = band position across the rect

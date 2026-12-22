@@ -76,7 +76,7 @@ namespace BirdEngine.UI
         SizedAtlas Bake(int pixelSize)
         {
             var a = new SizedAtlas { PixelSize = pixelSize };
-            a.Scale = StbTrueType.stbtt_ScaleForPixelHeight(_info, pixelSize);
+            a.Scale = StbTrueType.stbtt_ScaleForPixelHeight(_info, pixelSize) * 1.06f; // Inter has a tall line box: letters a little larger
             int asc, desc, gap;
             StbTrueType.stbtt_GetFontVMetrics(_info, &asc, &desc, &gap);
             a.Ascent = asc * a.Scale; a.Descent = desc * a.Scale; a.LineGap = gap * a.Scale;

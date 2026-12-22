@@ -10,7 +10,7 @@ class Spec:
     def __init__(s, **k):
         s.h, s.cb, s.cr, s.r, s.kind = 12, .3, 3.5, .2, 'broad'; s.flare = 1.0; s.wob = .25; s.tile = 1.0; s.n1 = 14; s.n2 = 7; s.card = .62; s.dens = 1.0; s.pitch = (1.2, .45); s.up = .5
         s.shape = lambda t: np.sqrt(max(0, 1 - (1.35 * t - .35) ** 2)); s.droop = 0; s.snow = False; s.leader = .85; s.dead = False; s.tags = ['tree']; s.variants = 3; s.tint = (1, 1, 1); s.wind = .3; s.lobes = 5
-        s.bark = s.twig = None; s.hvar = .08; s.stubs = 0; s.dist = (20, 48, 105); s.branch_tint = (1, 1, 1); s.upper = None; s.parallax = .03
+        s.bark = s.twig = None; s.hvar = .08; s.stubs = 0; s.dist = (17, 42, 90); s.branch_tint = (1, 1, 1); s.upper = None; s.parallax = .03
         s.__dict__.update(k)
 
 def tube(pts, rad, sides, tile, lobes=0, flare=0.0, tint=None, seed=0):
@@ -146,11 +146,11 @@ def build(s, seed):
     cs = g['cards']; order = np.random.default_rng(seed + 9).permutation(len(cs)); asp = .84
     W = lambda a, sc, seg, cw=asp: cards_mesh(a, ct, sc, seg, cw, .55 if con else .7, ao)
     if con:
-        l1 = [c for i, c in enumerate(c for c in cs if c.pr != 2 or c.l > .72) if c.pr == 0 or i % 2]; l2 = [c for i, c in enumerate(c for c in cs if c.pr == 0) if i % 2 == 0]
-        leaf = [W(cs, 1.0, 2), W(l1, 1.2, 1), W(l2, 1.55, 1, 1.0)]
+        l1 = [c for i, c in enumerate(cs) if c.pr == 0 or (i % 7 < 2 and c.l > .5)]; l2 = [c for i, c in enumerate(c for c in cs if c.pr == 0) if i % 3 == 0]
+        leaf = [W(cs, 1.0, 2), W(l1, 1.36, 1), W(l2, 2.0, 1, 1.0)]
     elif s.dead: leaf = [M(), M(), M()]
     else: leaf = [W(cs, 1.0, 1), W([cs[i] for i in order[:int(len(cs) * .42)]], 1.45, 1), W([cs[i] for i in order[:int(len(cs) * .13)]], 2.35, 1)]
-    wood = [merge([T(12, 1), B(g['L1'], 3 if con else 5, 2 if con else 1), B(g['L2'], 3, 1)]), merge([T(8, 2), B(g['L1'], 3, 2, .015 if H > 4 else 0)] + ([B(g['L2'], 3, 3, 0)] if s.dead else [])), merge([T(5, 4), B(g['L1'], 3, 6, .02)])]
+    wood = [merge([T(12, 1), B(g['L1'], 3 if con else 5, 2 if con else 1), B(g['L2'], 3, 1)]), merge([T(8, 2), B(g['L1'], 3, 3 if con else 2, (.024 if con else .015) if H > 4 else 0)] + ([B(g['L2'], 3, 3, 0)] if s.dead else [])), merge([T(5, 4)] + ([] if con else [B(g['L1'], 3, 6, .03)]))]
     return g, leaf, wood
 
 def impostors(s, tex, builds, out, name, cell=256):

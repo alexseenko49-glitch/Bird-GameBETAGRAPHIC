@@ -437,9 +437,9 @@ namespace BirdGame.World
         protected override void SetupKit(NatureKit kit, List<CoverLayer> cover)
         {
             string[] trees = { "spruce_a", "spruce_b", "pine_a", "pine_b", "spruce_young_a", "spruce_young_b" }, oaks = { "oak_a", "oak_b", "beech_a", "beech_b" }, birch = { "birch_a", "birch_b" };
-            string[] bushes = { "bush_a", "bush_b" }, berries = { "berry_a", "berry_b" }, rocks = { "rock_a", "rock_b", "rock_moss_b" }, mossy = { "rock_moss_a", "rock_moss_c", "rock_moss_d" }, boulders = { "boulder_a", "boulder_b", "boulder_d" };
-            string[] gs = { "grass_green_short_a", "grass_green_short_b" }, gt = { "grass_green_tall_a", "grass_green_tall_b" }, dt = { "grass_golden_tall_a", "grass_golden_tall_b" }, ds = { "grass_golden_short_a", "grass_golden_short_b" };
-            string[] litter = { "litter_a", "litter_b", "litter_c" }, ferns = { "fern_a", "fern_b", "fern_c" }, herbs = { "herb_a", "nettle_a", "dock_a", "periwinkle_a" }, flowers = { "celandine_a", "dandelion_a" }, stones = { "stone_a", "stone_b" }, sticks = { "branch_a", "branch_b", "branch_c" };
+            string[] bushes = { "bush_a", "bush_b" }, berries = { "berry_a", "berry_b" }, rocks = { "rock_a", "rock_b" }, mossy = { "rock_moss_a", "rock_moss_c" }, boulders = { "boulder_a", "boulder_b" };
+            string[] gs = { "grass_green_short_a" }, gt = { "grass_green_tall_a" }, dt = { "grass_golden_tall_a" }, ds = { "grass_golden_short_a" };
+            string[] litter = { "litter_a", "litter_b" }, ferns = { "fern_a", "fern_b" }, herbs = { "herb_a", "nettle_a", "dock_a", "periwinkle_a" }, flowers = { "celandine_a", "dandelion_a" }, stones = { "stone_a", "stone_b" }, sticks = { "branch_a", "branch_c" };
             var all = new List<string> { "stump_a", "stump_b", "log_a", "log_b", "dead_a", "dead_b", "spruce_snow_a", "spruce_snow_b", "bush_snow_a", "rock_snow_a", "rock_snow_b", "reeds_a", "reeds_b" };
             foreach (var a in new[] { trees, oaks, birch, bushes, berries, rocks, mossy, boulders, gs, gt, dt, ds, litter, ferns, herbs, flowers, stones, sticks }) all.AddRange(a);
             kit.Preload(all);

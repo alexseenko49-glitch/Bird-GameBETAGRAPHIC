@@ -140,7 +140,7 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
         vec4 wb = uWaterBody[i];
         if (distance(P.xz, wb.xy) > wb.z + 6.0) continue;
         float up = P.y - wb.w + (m2 - 0.5) * 0.12;
-        t.wet = max(t.wet, 1.0 - smoothstep(0.02, 0.38, up));
+        t.wet = max(t.wet, 1.0 - smoothstep(0.02, 0.24, up));
     }
     t.wet *= 1.0 - t.snow;
     if (t.wet > 0.0)

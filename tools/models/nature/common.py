@@ -208,6 +208,7 @@ def write_bgm(path, mats, lods, dist, info):
     lods: [[(material index, M)]], dist: metres per LOD, info: dict(tags, radius, height, col_r, col_h, sphere, perches, nests)."""
     b = bytearray(b'BGM1')
     def S(s): e = (s or '').encode('ascii'); b.extend(struct.pack('<H', len(e))); b.extend(e)
+    def T(s): S('' if not s or '_None_' in s else os.path.splitext(s)[0].replace('nature/bark/', 'nature/models/tex/bark_'))
     def V(a): b.extend(struct.pack('<%df' % len(a), *[float(x) for x in a]))
     S(','.join(info['tags'])); V([info['radius'], info['height'], info.get('col_r', 0), info.get('col_h', 0)]); b.append(1 if info.get('sphere') else 0)
     for k in ('perches', 'nests'):
@@ -216,7 +217,7 @@ def write_bgm(path, mats, lods, dist, info):
     b.append(len(mats))
     for m in mats:
         S(m['name']); b.append(1 if m.get('kind') == 'foliage' else 0)
-        for k in ('albedo', 'normal', 'orm'): S(m.get(k))
+        for k in ('albedo', 'normal', 'orm'): T(m.get(k))
         V([m.get('cutoff', 0), m.get('wind', 0), m.get('rough', 0.85), m.get('transl', 0.6)] + [m.get('parallax', 0)] + list(m.get('tint', (1, 1, 1))))
         b.append((1 if m.get('double') else 0) | (2 if m.get('shadow', True) else 0))
     b.append(len(lods)); V(dist)

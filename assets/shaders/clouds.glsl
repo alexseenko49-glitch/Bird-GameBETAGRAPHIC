@@ -17,7 +17,7 @@ float cloudField(vec2 uv)
         d += (texture(uClouds, uv * 31.7 + vec2(0.83, 0.42)).r - 0.5) * 0.045;
     }
     float cov = clamp(uCloudParams.z, 0.0, 1.0);
-    return smoothstep(1.0 - cov - 0.05, 1.0 - cov + 0.32, d);
+    return smoothstep(1.0 - cov - 0.07, 1.0 - cov + 0.42, d);
 }
 
 vec2 cloudUV(vec3 rd) { return rd.xz / (rd.y + 0.12) * 0.16 + uCloudParams.xy; }
@@ -33,6 +33,13 @@ vec3 cloudShade(vec3 rd, float dens)
     float sd = max(dot(rd, uSunDir), 0.0);
     float sunUp = clamp(uSunDir.y * 3.0 + 0.4, 0.0, 1.0);
     vec3 lit = uAmbientSky * 1.05 + uSunColor * (0.28 + pow(sd, 6.0) * 0.55) * sunUp;
+    if (uPhysSky > 0.0)
+    {
+        // thick water clouds send back most of the sunlight; thin rims glow around the sun
+        lit = mix(lit, uAmbientSky * 1.3 + uSunColor * (0.34 + 0.9 * pow(sd, 10.0)), uPhysSky);
+        lit *= mix(1.12, 0.70, smoothstep(0.35, 1.0, dens));
+        return mix(lit, skyLut(vec3(rd.x, max(rd.y, 0.02), rd.z)), 0.18 * uPhysSky);
+    }
     // thicker parts are darker underneath, edges catch the light
     lit *= mix(1.15, 0.62, smoothstep(0.25, 1.0, dens));
     return mix(lit, uFogColor, 0.15);

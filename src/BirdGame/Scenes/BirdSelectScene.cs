@@ -114,6 +114,7 @@ namespace BirdGame.Scenes
                 bool sel = i == _index, owned = BirdEconomy.Owns(prof, id), hov = _gui.Hovered(r);
                 _hover[i] += ((hov ? 1f : 0f) - _hover[i]) * Math.Min(1f, dt * 12f);
                 ui.FillRoundedRect(r, Theme.Radius * s, new Vector4(0.043f, 0.052f, 0.062f, 0.72f));
+                ui.FillRoundedRect(new RectF(r.X, r.Y, r.W, 82 * s), Theme.Radius * s, new Vector4(0.62f, 0.68f, 0.74f, 0.20f), new Vector4(0.62f, 0.68f, 0.74f, 0.05f));
                 Theme.Card(ui, r, _hover[i], sel ? 1f : 0f);
                 var icon = IconRenderer.Shared.Get(id, 160);
                 float k = (76 + 4 * _hover[i]) * s;

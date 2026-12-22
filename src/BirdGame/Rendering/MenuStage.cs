@@ -66,7 +66,7 @@ namespace BirdGame.Rendering
             if (_plinth == null)
             {
                 var hs = new HardSurface();
-                hs.Lathe(new[] { new Vector2(0.001f, 0f), new Vector2(0.60f, 0f), new Vector2(0.632f, -0.008f), new Vector2(0.645f, -0.028f), new Vector2(0.645f, -0.16f), new Vector2(0.632f, -0.18f), new Vector2(0.71f, -0.20f), new Vector2(0.725f, -0.22f), new Vector2(0.725f, -0.5f), new Vector2(0.5f, -0.52f) }, 96);
+                hs.Lathe(new[] { new Vector2(0.001f, 0f), new Vector2(0.445f, 0f), new Vector2(0.47f, -0.007f), new Vector2(0.48f, -0.022f), new Vector2(0.48f, -0.6f), new Vector2(0.4f, -0.62f) }, 96);
                 _plinth = new Mesh(_engine.GL, hs.M);
             }
             // every bird is shown at about the same size

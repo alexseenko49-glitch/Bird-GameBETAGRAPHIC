@@ -83,9 +83,9 @@ mat3 cotangentFrame(vec3 N, vec3 p, vec2 uv)
 // Normal map sample -> tangent space. Images are uploaded top row first, so +Y (OpenGL convention) maps to -v.
 vec3 decodeNormal(vec4 t, float strength)
 {
-    vec3 n = t.xyz * 2.0 - 1.0;
-    n.y = -n.y;
-    n.xy *= strength;
+    vec3 n;
+    n.xy = (t.xy * 2.0 - 1.0) * vec2(strength, -strength);
+    n.z = sqrt(max(1.0 - dot(n.xy, n.xy), 0.04));     // compressed normal maps carry x and y only
     return normalize(n);
 }
 
@@ -346,10 +346,10 @@ void main()
         {
             float w = deepK * 3.2 + uTime * 0.13 + valueNoise(P.xz * 0.05) * 0.35;
             float f = fract(w);
-            float front = smoothstep(0.0, 0.05, f) * (1.0 - smoothstep(0.06, 0.55, f));      // sharp edge towards the beach, wash behind
-            float zone = 1.0 - smoothstep(0.35, 0.75, deepK);
-            foam = max(foam, front * zone * smoothstep(0.55 - front * 0.45, 0.85 - front * 0.3, lace + 0.15));
-            float crest = smoothstep(0.55, 0.95, (P.y - uWaterLevel) / uWaves);
+            float front = smoothstep(0.0, 0.05, f) * (1.0 - smoothstep(0.05, 0.30, f));      // sharp edge towards the beach, wash behind
+            float zone = (1.0 - smoothstep(0.22, 0.50, deepK)) * smoothstep(0.30, 0.60, valueNoise(P.xz * 0.06 + vec2(0.0, uTime * 0.05)) + 0.25 * lace);
+            foam = max(foam, front * zone * smoothstep(0.75 - front * 0.55, 0.95 - front * 0.35, lace + 0.12));
+            float crest = smoothstep(0.75, 1.15, (P.y - uWaterLevel) / uWaves);
             foam = max(foam, crest * smoothstep(0.62, 0.82, lace) * 0.8);
         }
         vec3 foamCol = vec3(0.78, 0.80, 0.80) * (uSunColor * max(uSunDir.y, 0.05) * shadow + uAmbientSky);
@@ -386,12 +386,12 @@ void main()
     vec3 V = toCam / max(dist, 1e-4), N = normalize(vNormal);
     vec2 p = vUV * uUVScale;
     p.y -= uTime * uFlow;
-    p += (vec2(valueNoise(p * 0.7), valueNoise(p * 0.7 + 31.0)) - 0.5) * 1.6;
+    p += (vec2(valueNoise(p * 0.7), valueNoise(p * 0.7 + 31.0)) - 0.5) * 1.6 + (vec2(valueNoise(p * 2.9), valueNoise(p * 2.9 + 11.0)) - 0.5) * 0.7 + (vec2(valueNoise(p * 8.0), valueNoise(p * 8.0 + 5.0)) - 0.5) * 0.18;
     float k = crust(p * 0.55), k2 = crust(p * 1.9 + 7.0);
     float heat = valueNoise(p * 0.16 + 3.0) * 0.6 + valueNoise(p * 0.45 - uTime * 0.02) * 0.4;
-    float open = smoothstep(0.35, 0.75, heat);
-    float t = max(1.0 - smoothstep(0.0, 0.10 + open * 0.55, k), (1.0 - smoothstep(0.0, 0.06 + open * 0.2, k2)) * 0.65);
-    t = clamp(t * (0.55 + 0.6 * heat) + open * 0.25, 0.0, 1.0);
+    float open = smoothstep(0.52, 0.82, heat);
+    float t = max((1.0 - smoothstep(0.0, 0.05 + open * 0.5, k)) * (0.45 + 0.75 * open), (1.0 - smoothstep(0.0, 0.05 + open * 0.15, k2)) * open * 0.6);
+    t = clamp(t * (0.4 + 0.8 * heat) + open * open * 0.35, 0.0, 1.0) * (0.75 + 0.25 * valueNoise(p * 3.7));
     t *= 0.93 + 0.07 * sin(uTime * 1.7 + p.x * 2.0 + p.y);
     vec3 rock = vec3(0.022, 0.020, 0.020) * (0.6 + 0.8 * valueNoise(p * 6.0));
     vec3 bump = vec3(valueNoise(p * 5.0 + 0.3) - valueNoise(p * 5.0), 0.0, valueNoise(p * 5.0 + vec2(0.0, 0.3)) - valueNoise(p * 5.0));

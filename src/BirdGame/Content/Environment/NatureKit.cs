@@ -81,8 +81,6 @@ namespace BirdGame.Content.Environment
             return l.ToArray();
         }
 
-        sealed class Image { public string Path; public byte[] Data; public int W, H; }
-
         /// <summary>Loads several models at once. Missing files give a warning and a null prefab.</summary>
         public void Preload(IEnumerable<string> names)
         {
@@ -112,45 +110,30 @@ namespace BirdGame.Content.Environment
 
         void LoadTextures(List<string> paths)
         {
-            int max = MaxTexture, batch = IntPtr.Size == 4 ? 3 : 12; // decoded images are large: bounded batches keep 32-bit processes safe
+            int max = MaxTexture, batch = IntPtr.Size == 4 ? 6 : 24;
+            bool gpu = GLDevice.HasS3tc;
             for (int b = 0; b < paths.Count; b += batch)
             {
                 int n = Math.Min(batch, paths.Count - b), b0 = b;
-                var im = new Image[n];
+                var im = new BtxImage[n];
                 Parallel.For(0, n, i =>
                 {
-                    string f = _e.Assets.FullPath(paths[b0 + i]);
-                    try
-                    {
-                        if (!File.Exists(f)) return;
-                        int w, h; var d = ImageIO.LoadRgba(f, out w, out h);
-                        while (w > max || h > max) d = Half(d, ref w, ref h);
-                        im[i] = new Image { Data = d, W = w, H = h };
-                    }
+                    string f = _e.Assets.FullPath(paths[b0 + i] + ".btx");
+                    try { if (File.Exists(f)) im[i] = BtxImage.Load(f, max, !gpu); }
                     catch (Exception ex) { BirdGame.Common.Log.Error("Bad texture " + paths[b0 + i], ex); }
                 });
                 for (int i = 0; i < n; i++)
                 {
                     if (im[i] == null) { BirdGame.Common.Log.Warn("Nature texture missing: " + paths[b0 + i]); _tex[paths[b0 + i]] = null; continue; }
-                    _tex[paths[b0 + i]] = new Texture2D(_e.GL, im[i].W, im[i].H, im[i].Data, true, true);
+                    _tex[paths[b0 + i]] = im[i].Upload(_e.GL);
+                    TextureBytes += im[i].Bytes;
                     im[i] = null;
                 }
             }
         }
 
-        static byte[] Half(byte[] s, ref int w, ref int h)
-        {
-            int nw = Math.Max(1, w / 2), nh = Math.Max(1, h / 2);
-            var d = new byte[nw * nh * 4];
-            for (int y = 0; y < nh; y++)
-                for (int x = 0; x < nw; x++)
-                {
-                    int a = (y * 2 * w + x * 2) * 4, b = a + (w > 1 ? 4 : 0), c = a + (h > 1 ? w * 4 : 0), e = c + (w > 1 ? 4 : 0), o = (y * nw + x) * 4;
-                    for (int k = 0; k < 4; k++) d[o + k] = (byte)((s[a + k] + s[b + k] + s[c + k] + s[e + k] + 2) >> 2);
-                }
-            w = nw; h = nh;
-            return d;
-        }
+        /// <summary>Video memory of the kit textures.</summary>
+        public long TextureBytes { get; private set; }
 
         Texture2D Tex(string p) { Texture2D t; return p.Length > 0 && _tex.TryGetValue(p, out t) ? t : null; }
 

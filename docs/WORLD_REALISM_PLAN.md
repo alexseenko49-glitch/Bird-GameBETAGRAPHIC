@@ -41,3 +41,14 @@ in photo/menu views). Other presets get the new assets and the same tone curve, 
 ## Stages
 1. Kit + renderer + cases + UI/arena (parallel). 2. Forest Valley converted = reference, Lead review against forest photos. 3. Other two old
 maps + 7 new maps. 4. Performance, previews, before/after sheets, build.
+
+## Usage notes for map builders (from the Graphic Agent and 3D Agent A)
+- **NatureKit**: override `SetupKit(kit, cover)`: `KitSets[(int)PT.X] = kit.Set(...)` (empty array hides the type), add `CoverLayers` (render-only
+  ground cover). Terrain: `NatureTerrain.Create(engine, snowLayer, "ground set", "rock:set", ...)`. Example: end of `World/ForestValley.cs`.
+- **Sea**: `Kind = Water`, `Material.Waves` = wave height m (0.4 lagoon, 1.0 coast). Vertex R = depth (0 beach .. 1 from ~6 m), G/B = direction to
+  the beach * 0.5 + 0.5. Cells 2-3 m near the player. `WaterScatter`/`WaterAbsorb`: lagoon (0.02, 0.16, 0.17)/0.25, cold ocean (0.006, 0.035,
+  0.05)/1. Foam and wet sand are automatic; collision uses the mean height.
+- **Lava**: `Kind = Lava`, UV in metres, v = flow direction, `FlowSpeed` m/s, `Emissive = Vector3.One`, no shadow.
+- **Heat haze**: `Kind = HeatHaze`, `CastShadows = false`, vertical quads, vertex alpha = strength (0 at the edges); invisible on Low.
+- **Air**: `Lighting.HazeTint` (ash (1, .85, .7), desert (1.05, .95, .82)), `FogDensity`, `LightShafts` 0-1, `CloudCoverage` > 0.75 = overcast,
+  `ExposureBias` per map. By day from Medium up sun/sky/ambient colours come from the sun direction (the colour fields act at night and on Low).

@@ -74,7 +74,7 @@ namespace BirdGame.UI
         public static void IconTile(UIRenderer ui, RectF r, Texture2D icon, Vector4 rarity, float s, float alpha = 1f, float hover = 0f)
         {
             float rad = Theme.Radius * s;
-            ui.FillRoundedRect(r, rad, new Vector4(0.075f, 0.086f, 0.100f, 0.96f * alpha), new Vector4(0.075f + rarity.X * 0.17f, 0.086f + rarity.Y * 0.17f, 0.100f + rarity.Z * 0.17f, 0.96f * alpha));
+            ui.FillRoundedRect(r, rad, new Vector4(0.150f, 0.166f, 0.184f, 0.96f * alpha), new Vector4(0.075f + rarity.X * 0.20f, 0.083f + rarity.Y * 0.20f, 0.092f + rarity.Z * 0.20f, 0.96f * alpha));
             float k = Math.Min(r.W, r.H) * (0.94f + 0.05f * hover);
             if (icon != null) ui.DrawTexture(icon, RectF.Centered(r.Center - new Vector2(0, 1 * s), k, k), new Vector4(1, 1, 1, alpha));
             else ui.FillCircle(r.Center, Math.Min(r.W, r.H) * 0.06f, new Vector4(1, 1, 1, 0.12f * alpha));
