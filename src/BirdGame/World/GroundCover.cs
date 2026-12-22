@@ -24,6 +24,10 @@ namespace BirdGame.World
         public bool Thin = true;
         /// <summary>Kept away from the spawn, nests and the arena floor (anything taller than a few centimetres).</summary>
         public bool KeepClear = true;
+        /// <summary>With KeepClear = false: scale used around the spawn, nests and on the arena floor (short grass instead of none).</summary>
+        public float ClearScale = 1f;
+        /// <summary>Grass geometry: the finest LOD is kept for High and up.</summary>
+        public bool Lush = false;
     }
 
     /// <summary>
@@ -89,6 +93,7 @@ namespace BirdGame.World
                         if (U(h, 2) >= L.Density(x, z) || (L.KeepClear && _blocked(x, z))) continue;
                         float s = L.ScaleMin + (L.ScaleMax - L.ScaleMin) * U(h, 3), y = _height(x, z);
                         var up = Vector3.Normalize(Vector3.Lerp(Vector3.UnitY, _normal(x, z), L.Align));
+                        if (!L.KeepClear && L.ClearScale != 1f && _blocked(x, z)) s *= L.ClearScale;
                         float a = U(h, 4) * 6.2831853f;
                         var fw = new Vector3((float)Math.Sin(a), 0, (float)Math.Cos(a));
                         var rt = Vector3.Normalize(Vector3.Cross(up, fw)); fw = Vector3.Cross(rt, up);
@@ -166,6 +171,7 @@ namespace BirdGame.World
                 var pf = _prefabs[t.Items[i].Prefab];
                 int lod = pf.Lods.Length - 1;
                 for (int k = 0; k < pf.Lods.Length - 1; k++) if (d < pf.LodDistances[k] * lodScale) { lod = k; break; }
+                if (L.Lush && density < 1f && lod == 0) lod = Math.Min(density < .5f ? 2 : 1, pf.Lods.Length - 1);
                 int b = t.Items[i].Prefab * 4 + Math.Min(3, lod);
                 var a = _buf[b];
                 if (a == null) _buf[b] = a = new Matrix4x4[256];

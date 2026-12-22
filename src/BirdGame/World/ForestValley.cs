@@ -393,7 +393,7 @@ namespace BirdGame.World
         protected override Material CreateTerrainMaterial(EnvironmentModels env)
         {
             if (!ExtraLayers) return env.Mat.Terrain;
-            return NatureTerrain.Create(_engineRef, 1, "kit:meadow", "kit:snow", "rock:granite_cliff", "kit:litter", "kit:undergrowth", "dry_grass");
+            return NatureTerrain.Create(_engineRef, 1, "kit:meadow", "kit:snow", "rock:granite_cliff", "kit:litter", "kit:undergrowth", "dirt_path");
         }
 
         BirdEngine.Core.Engine _engineRef;
@@ -417,7 +417,11 @@ namespace BirdGame.World
             // forest ground: moss with needle litter, leaf litter gathers in patches under the densest canopy
             float leaves = litter * S(-0.05f, 0.45f, _nC.Sample(x / 19f, z / 19f) + 0.25f * _nB.Sample(x / 4f, z / 4f)) * 0.75f;
             w.X = g * (1f - litter - dry); w.W = d + g * leaves;
-            return new Vector2(g * (litter - leaves), g * dry);
+            float under = g * (litter - leaves), soil = g * dry * .35f; w.X += g * dry * .65f;
+            SlopeGreen(x, z, h, n, ref w, ref under);
+            float trail = (wf + wp) * TrailAt(x, z, 1.7f) * (1f - w.Y);
+            w *= 1f - trail; under *= 1f - trail; soil = soil * (1f - trail) + trail;
+            return new Vector2(under, soil);
         }
 
         protected override int KitVariant(Inst it, int count)
@@ -437,6 +441,7 @@ namespace BirdGame.World
 
         protected override void SetupKit(NatureKit kit, List<CoverLayer> cover)
         {
+            SlopeTrees = new[] { "spruce_a", "spruce_b" };
             string[] trees = { "spruce_a", "spruce_b", "pine_a", "spruce_young_a" }, oaks = { "oak_a", "oak_b", "beech_a" }, birch = { "birch_a" };
             string[] bushes = { "bush_a" }, berries = { "berry_a" }, rocks = { "rock_a" }, mossy = { "rock_moss_a" }, boulders = { "boulder_b" };
             var all = new List<string> { "stump_a", "log_a", "dead_a", "spruce_snow_a", "spruce_snow_b", "bush_snow_a", "rock_snow_a", "rock_snow_b", "reeds_a" };

@@ -28,10 +28,10 @@ uniform float uWaves;
 uniform vec3 uSeaWind;
 uniform vec3 uCamPosV;
 // Gerstner waves around the wind direction. Vertex colour: r = depth (0 beach .. 1 deep), gb = direction to the beach (0.5 = none).
-// Towards the beach the waves turn to it, slow down and flatten out.
+// Towards the beach the waves flatten out; the breakers there are foam bands along the depth (lit.frag).
 vec3 seaWave(vec3 p, vec4 c, out vec3 n)
 {
-    vec2 wind = normalize(uSeaWind.xy + vec2(1e-4)), shore = c.r < 0.98 ? c.gb * 2.0 - 1.0 : vec2(0.0);
+    vec2 wind = normalize(uSeaWind.xy + vec2(1e-4));
     // far waves are drawn by the fragment shader alone, so meshes of different density meet without an edge
     float amp = uWaves * smoothstep(0.0, 0.45, c.r) * (1.0 - smoothstep(140.0, 380.0, distance(p, uCamPosV)));
     vec3 o = p;
@@ -41,7 +41,6 @@ vec3 seaWave(vec3 p, vec4 c, out vec3 n)
     {
         float ang = (float(i) - 2.0) * 0.55 * (i == 1 || i == 3 ? -1.0 : 1.0);
         vec2 d = mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * wind;
-        d = normalize(d + shore * (1.0 - c.r) * 3.0);
         float k = 6.2831853 / len, w = sqrt(9.81 * k), ph = k * dot(d, p.xz) - w * uTime + float(i) * 1.7;
         float h = amp * a;
         o.y += h * sin(ph);

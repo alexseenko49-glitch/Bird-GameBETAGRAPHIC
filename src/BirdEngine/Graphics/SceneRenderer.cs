@@ -245,7 +245,7 @@ namespace BirdEngine.Graphics
             camera.Far = Math.Max(camera.Far, 50f);
             camera.UpdateFrustum();
             _opaque.Clear(); _transparent.Clear();
-            _groundSum = Vector3.Zero; _groundWeight = 0f; _waterBodies = 0;
+            _groundSum = Vector3.Zero; _groundWeight = 0f; _waterBodies = 0; _sea = false;
             DrawCalls = 0; Triangles = 0; ShadowDrawCalls = 0;
             _shadowsThisFrame = _shadow.Valid && Lighting.SunDirection.Y > 0.02f && Lighting.SunIntensity > 0.05f;
             _cloudOffset += Lighting.CloudSpeed * dt;
@@ -409,6 +409,8 @@ namespace BirdEngine.Graphics
         readonly Vector4[] _waterBody = new Vector4[4];
         readonly float[] _waterDist = new float[4];
         int _waterBodies;
+        bool _sea;
+        Vector4 _farSea;
         ShaderProgram _packShader;
         readonly List<TerrainTextures> _packed = new List<TerrainTextures>();
 
@@ -538,6 +540,7 @@ namespace BirdEngine.Graphics
             {
                 // lakes and seas; a stream falls along its bed, one height would wet the whole valley
                 Vector3 e = (mesh.BoundsMax - mesh.BoundsMin) * MaxScale(ref world);
+                if (mat.Waves > 0f) { _sea = true; _farSea = new Vector4(mat.WaterScatter, c.Y); }
                 if (e.Y < 0.5f) AddWaterBody(c, Math.Max(e.X, e.Z) * (mat.Waves > 0f ? 1f : 0.5f), mat.Waves);
             }
             float d2 = Vector3.DistanceSquared(c, Camera.Position);
@@ -829,6 +832,7 @@ namespace BirdEngine.Graphics
             s.Set("uWindParams", new Vector3(L.WindDirection, L.WindStrength));
             s.Set("uCloudDome", _domeThisFrame ? 1 : 0);
             if (_domeThisFrame) s.Set("uCloudShift", _clouds3D.Shift(_cloudOffset * CloudDome.DriftScale));
+            s.Set("uHasSea", _sea ? 1 : 0); s.Set("uFarSea", _farSea);
             s.Set("uMipBias", _temporal ? -0.8f : 0f);
             s.Set("uCloudDetail", Settings.EffectsQuality >= 4 ? 2 : Settings.EffectsQuality >= 3 ? 1 : 0);
             s.Set("uDetail", Settings.EffectsQuality <= 0 ? 0 : Settings.EffectsQuality >= 4 ? 4 : Settings.EffectsQuality >= 3 ? 3 : Settings.EffectsQuality >= 2 || Settings.TextureQuality >= 2 ? 2 : 1);

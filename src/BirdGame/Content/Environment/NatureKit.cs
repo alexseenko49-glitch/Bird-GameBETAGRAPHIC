@@ -140,6 +140,9 @@ namespace BirdGame.Content.Environment
 
         Texture2D Tex(string p) { Texture2D t; return p.Length > 0 && _tex.TryGetValue(p, out t) ? t : null; }
 
+        /// <summary>Grass, herbs and ferns cast shadows on Super and Extreme only (they exist near the camera only).</summary>
+        bool PlantShadows { get { return _e.Renderer != null && _e.Renderer.SuperDetail; } }
+
         Material MaterialOf(BgmModel.Mat t)
         {
             string key = t.Name + "|" + t.Wind + "|" + t.Tint + "|" + t.CastShadows;
@@ -150,7 +153,7 @@ namespace BirdGame.Content.Environment
                 Kind = t.Foliage ? MaterialKind.Foliage : MaterialKind.Lit,
                 Albedo = Tex(t.Albedo), Normal = Tex(t.Normal), Orm = Tex(t.Orm), Parallax = t.Parallax,
                 AlphaCutoff = t.Cutoff, Wind = t.Wind, Roughness = t.Roughness, Translucency = t.Translucency,
-                Transmission = t.Foliage ? Tex(t.Albedo.Replace("_albedo", "_trans")) : null, DoubleSided = t.DoubleSided, CastShadows = t.CastShadows, Tint = new Vector4(t.Tint, 1f)
+                Transmission = t.Foliage ? Tex(t.Albedo.Replace("_albedo", "_trans")) : null, DoubleSided = t.DoubleSided, CastShadows = t.CastShadows || (PlantShadows && t.Foliage && !t.Name.StartsWith("litter", StringComparison.Ordinal)), Tint = new Vector4(t.Tint, 1f)
             };
             _mats[key] = m;
             return m;

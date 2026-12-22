@@ -318,14 +318,13 @@ void main()
         if (sea)
         {
             // the big waves, the same sum as in the vertex shader, so their light does not depend on the mesh
-            vec2 wind = normalize(uSeaWind.xy + vec2(1e-4)), shore = vColor.r < 0.98 ? vColor.gb * 2.0 - 1.0 : vec2(0.0);
+            vec2 wind = normalize(uSeaWind.xy + vec2(1e-4));
             float wl = max(uWaves * 26.0, 6.0), h = uWaves * smoothstep(0.0, 0.45, deepK) * 0.5;
             for (int i = 0; i < 5; i++)
             {
                 float ang = (float(i) - 2.0) * 0.55 * (i == 1 || i == 3 ? -1.0 : 1.0);
                 vec2 d = mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * wind;
-                d = normalize(d + shore * (1.0 - deepK) * 3.0);
-                float k = 6.2831853 / wl, keep = 1.0 - smoothstep(0.08, 0.35, px / wl);
+                float k = 6.2831853 / wl, keep = (1.0 - smoothstep(0.03, 0.14, px / wl)) * (1.0 - smoothstep(150.0, 600.0, dist));
                 // crests are short and come in groups: without this the sea is a corrugated sheet from the air
                 float group = 0.15 + 1.6 * valueNoise(uv / wl * 0.31 + float(i) * 9.0 - d * uTime * 0.05);
                 slope += d * (h * k * group * keep * cos(k * dot(d, uv) - sqrt(9.81 * k) * uTime + float(i) * 1.7 + mix(1.0, 5.0, smoothstep(40.0, 200.0, dist)) * valueNoise(uv / wl * 0.23 + float(i) * 5.0)));

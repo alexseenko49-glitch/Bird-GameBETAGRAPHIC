@@ -361,7 +361,11 @@ namespace BirdGame.World
         {
             float g = w.X, mw = MeadowW(x, z), moss = (1f - mw) * S(0.05f, 0.75f, DeepW(x, z) * 0.8f + 0.5f * _nB.Sample(x / 9f, z / 9f));
             w.X = g * (1f - mw - moss * (1f - mw));
-            return new Vector2(g * moss * (1f - mw), g * mw);
+            float under = w.X; // slot 0 is the undergrowth here
+            SlopeGreen(x, z, h, n, ref w, ref under);
+            float trail = TrailAt(x, z, 1.7f) * (1f - w.Y), keep = 1f - trail;
+            w.X = under * keep; w.Y *= keep; w.Z *= keep; w.W = w.W * keep + trail;
+            return new Vector2(g * moss * (1f - mw), g * mw) * keep;
         }
 
         protected override int KitVariant(Inst it, int count)
@@ -374,6 +378,7 @@ namespace BirdGame.World
 
         protected override void SetupKit(NatureKit kit, List<CoverLayer> cover)
         {
+            SlopeTrees = new[] { "spruce_a" };
             var all = new List<string> { "giant_oak_a", "giant_beech_a", "giant_spruce_a", "spruce_a", "oak_a", "beech_forest_a", "birch_a", "dead_a", "berry_a", "giant_log_a", "log_a", "stump_a", "rock_moss_a", "rock_moss_c", "boulder_b", "reeds_a" };
             all.AddRange(TemperateCoverModels);
             kit.Preload(all);

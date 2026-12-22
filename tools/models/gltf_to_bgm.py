@@ -129,8 +129,8 @@ def floor(raw, A):
     lv = Sheet(leafset(raw, '012', 1) + leafset(raw, '011')[:6], 256)
     for v in range(2):   # leaves blown together against roots and logs
         r = np.random.default_rng(820 + v); ms, l1 = [], []
-        for i in range(150):
-            o = r.normal(0, 1, 2) * np.array([.34, .24]); h = .09 * np.exp(-(o[0] / .4) ** 2 - (o[1] / .28) ** 2); a = r.uniform(0, 6.28); d = norm(np.array([np.cos(a), r.normal(0, .35), np.sin(a)])); sd = norm(np.cross(d, (r.normal(0, .4), 1, r.normal(0, .4)))); q = lv.quad(r.integers(lv.k), np.array([o[0], .004 + h * r.uniform(.3, 1.1), o[1]]), d, sd, r.uniform(.06, .105), r.uniform(-.25, .3), 1); q.f = np.array([(0, 2, 11), (0, 11, 9)]); q.n[q.n[:, 1] < 0] *= -1; q.c *= r.uniform(.5, 1.0) * (.6 + .4 * h / .09); q = compact(q); q.p[:, 1] = np.maximum(q.p[:, 1], .003); ms.append(q); l1 += [q] if i % 3 == 0 else []
+        for i in range(170):
+            o = r.normal(0, 1, 2) * np.array([.30, .20]); h = .09 * np.exp(-(o[0] / .4) ** 2 - (o[1] / .28) ** 2); a = r.uniform(0, 6.28); d = norm(np.array([np.cos(a), r.normal(0, .35), np.sin(a)])); sd = norm(np.cross(d, (r.normal(0, .4), 1, r.normal(0, .4)))); q = lv.quad(r.integers(lv.k), np.array([o[0], .004 + h * r.uniform(.3, 1.1), o[1]]), d, sd, r.uniform(.036, .062), r.uniform(-.25, .3), 1); q.f = np.array([(0, 2, 11), (0, 11, 9)]); q.n[q.n[:, 1] < 0] *= -1; q.c *= r.uniform(.42, .8) * (.6 + .4 * h / .09); q = compact(q); q.p[:, 1] = np.maximum(q.p[:, 1], .003); ms.append(q); l1 += [q] if i % 3 == 0 else []
         bed = dome(r, 0, 0, .55, .38, .07, 2, 1.6, .15); bed.c *= .8; write_bgm('%s/nature/models/leaf_drift_%s.bgm' % (A, 'ab'[v]), [dict(fol('litter', .4, 0, .8, .15)), dict(name='drift_bed', albedo=P + 'litter_ground_albedo.jpg', normal=P + 'litter_ground_normal.jpg', orm=P + 'litter_ground_orm.jpg', shadow=False)], [[(0, merge(ms)), (1, bed)], [(0, merge(l1)), (1, bed)]], (9, 30), dict(tags=['litter', 'drift'], radius=.8, height=.12))
     r = np.random.default_rng(830); PP, C, N, F = [], [], [], []   # spruce / pine cones: spiral scales
     for c in range(5):
@@ -220,14 +220,45 @@ def snowrock(raw, A):
         m = merge([q for _, q in g[kk]]); m.p *= 1.9 / np.ptp(m.p, axis=0).max(); lo, hi = m.p.min(0), m.p.max(0); m.p -= ((lo[0] + hi[0]) / 2, lo[1] + (hi[1] - lo[1]) * .15, (lo[2] + hi[2]) / 2); hi = m.p.max(0); r = np.sort(np.hypot(m.p[:, 0], m.p[:, 2]))[int(len(m.p) * .8)]
         write_bgm('%s/nature/models/rock_snow_%s.bgm' % (A, 'abc'[i]), [dict(name='rock_snow', albedo=P + 'rock_snow_albedo.jpg', normal=P + 'rock_snow_normal.jpg', orm=P + 'rock_snow_orm.jpg')], [[(0, decimate(m, t_))] for t_ in (2400, 700, 180)], (18, 45, 180), dict(tags=['rock', 'snow'], radius=1.2, height=hi[1], col_r=r, col_h=hi[1], perches=[(0, hi[1], 0)]))
 
+def turf(raw, A):
+    """Real grass geometry: 1 m patches of bent, tapered blades (4-25 cm) in tufts, mixed with straw and clover; colours follow the meadow
+    ground texture so the patch fades into it. LOD0 every blade, LOD1 / LOD2 fewer and wider ones."""
+    save('%s/%swhite_albedo.jpg' % (A, P), np.ones((8, 8, 3))); mat = dict(name='turf', kind='foliage', albedo=P + 'white_albedo.jpg', wind=1.0, rough=.72, double=True, transl=.45, shadow=False)
+    for nm, base, tip, straw, hs in (('green', (.20, .25, .105), (.42, .50, .22), .10, 1.0), ('dry', (.30, .27, .15), (.66, .57, .35), .45, 1.5)):
+        for v in range(2):
+            r = np.random.default_rng(860 + v); tufts = [(r.uniform(-.5, .5, 2), r.uniform(.5, 1.25), r.uniform(0, 1)) for _ in range(34)]; blades = []
+            for i in range(430):
+                c, q, sp = tufts[r.integers(34)] if r.random() < .8 else (r.uniform(-.5, .5, 2), .7, r.uniform(0, 1)); o = c + r.normal(0, .035, 2); a = r.uniform(0, 6.28); L = np.clip(.115 * q * r.lognormal(0, .38), .035, .25) * hs; w = (.0016 if sp < .55 else .0030) * r.uniform(.8, 1.3); st = r.random() < straw
+                k = r.uniform(.78, 1.15) * np.array([r.uniform(.88, 1.18), 1, r.uniform(.85, 1.1)]); cb, ct = np.array(base) * k, np.array(tip) * k
+                if st: cb, ct = np.array([.36, .30, .19]) * k, np.array([.62, .53, .35]) * k
+                blades.append((o, a, L, w, r.uniform(.25, 1.0), cb, ct, r.uniform(-.5, .5)))
+            lods = []
+            for n, seg, fat in ((430, 3, 1.0), (150, 2, 2.1), (62, 1, 3.6)):
+                PP, N, C, F = [], [], [], []
+                for o, a, L, w, bend, cb, ct, tw in blades[:n]:
+                    d = np.array([np.cos(a), 0, np.sin(a)]); s = np.array([-np.sin(a + tw), 0, np.cos(a + tw)]); b = len(PP); L2 = L * (1.0 if seg > 1 else 1.1)
+                    for j in range(seg + 1):
+                        t = j / seg; p = np.array([o[0], -.012, o[1]]) + d * L2 * bend * .75 * t * t + np.array([0, 1, 0]) * L2 * t * (1 - .28 * bend * t); hw = w * fat * (1 - t ** 1.6) + .0003; nn = norm(np.array([0, .9, 0]) - d * .35 * t); c = cb + (ct - cb) * t ** .8
+                        if j < seg: PP += [p - s * hw, p + s * hw]; N += [norm(nn - s * .35), norm(nn + s * .35)]; C += [c, c]
+                        else: PP.append(p); N.append(nn); C.append(c)
+                    for j in range(seg - 1): e = b + j * 2; F += [(e, e + 1, e + 3), (e, e + 3, e + 2)]
+                    e = b + (seg - 1) * 2; F.append((e, e + 1, e + 2))
+                if nm == 'green':
+                    r2 = np.random.default_rng(880 + v); cc = r2.uniform(-.42, .42, (3, 2))   # clover
+                    for i in range({3: 34, 2: 14, 1: 0}[seg]):
+                        o = cc[r2.integers(3)] + r2.normal(0, .06, 2); h = r2.uniform(.025, .06); a0 = r2.uniform(0, 6.28); k = r2.uniform(.8, 1.1)
+                        for e in range(3): a = a0 + e * 2.094; d = np.array([np.cos(a), .12, np.sin(a)]); s = np.array([-np.sin(a), 0, np.cos(a)]); b = len(PP); c0 = np.array([o[0], h, o[1]]); z = r2.uniform(.008, .013); PP += [c0, c0 + d * z - s * z * .65, c0 + d * z * 1.7, c0 + d * z + s * z * .65]; N += [np.array([0, 1, 0])] * 4; C += [np.array([.24, .35, .15]) * k, np.array([.30, .42, .19]) * k, np.array([.33, .45, .21]) * k, np.array([.30, .42, .19]) * k]; F += [(b, b + 1, b + 2), (b, b + 2, b + 3)]
+                lods.append([(0, M(PP, N, np.zeros((len(PP), 2)), C, F))])
+            write_bgm('%s/nature/models/turf_%s_%s.bgm' % (A, nm, 'ab'[v]), [mat], lods, (5.5, 11, 40), dict(tags=['grass', 'turf', nm], radius=.75, height=.2))
+
 def litter(raw, A):
     """Fallen leaves lying at all angles on the forest floor, 1.2 m tiles."""
     lv = Sheet(leafset(raw, '012', 1) + leafset(raw, '011')[:6], 256); save('%s/%slitter_albedo.png' % (A, P), lv.t); save('%s/%slitter_normal.jpg' % (A, P), lv.n, 88)
     for v in range(3):
-        r = np.random.default_rng(70 + v); ms, l1 = [], []
-        for i in range(56):
-            a = r.uniform(0, 6.28); d = np.array([np.cos(a), r.uniform(-.1, .35), np.sin(a)]); d = norm(d); sd = norm(np.cross(d, (r.normal(0, .3), 1, r.normal(0, .3)))); L = r.uniform(.06, .105); k = r.integers(lv.k); q = lv.quad(k, np.array([r.uniform(-.62, .62), r.uniform(.004, .02), r.uniform(-.62, .62)]), d, sd, L, r.uniform(-.25, .3), 1)
-            q.f = np.array([(0, 2, 8), (0, 8, 6), (6, 8, 11), (6, 11, 9)]); q.n[q.n[:, 1] < 0] *= -1; q.c *= r.uniform(.55, 1.05); q = compact(q); q.p[:, 1] = np.maximum(q.p[:, 1], .003); ms.append(q)
+        r = np.random.default_rng(70 + v); ms, l1 = [], []; cl = r.uniform(-.45, .45, (3, 2))
+        for i in range(15):
+            a = r.uniform(0, 6.28); d = np.array([np.cos(a), r.uniform(-.1, .35), np.sin(a)]); d = norm(d); sd = norm(np.cross(d, (r.normal(0, .3), 1, r.normal(0, .3)))); L = r.uniform(.034, .055); k = r.integers(lv.k); o = cl[r.integers(3)] + r.normal(0, .09, 2); q = lv.quad(k, np.array([o[0], r.uniform(-.006, .008), o[1]]), d, sd, L, r.uniform(-.25, .3), 1)
+            q.f = np.array([(0, 2, 8), (0, 8, 6), (6, 8, 11), (6, 11, 9)]); q.n[q.n[:, 1] < 0] *= -1; q.c *= r.uniform(.38, .75) * np.array([.92, .95, .95]); q = compact(q); ms.append(q)
             if i % 3 == 0: q = transform(q, None, (0, 0, 0)); l1.append(q)
         write_bgm('%s/nature/models/litter_%s.bgm' % (A, 'abc'[v]), [dict(fol('litter', .4, 0, .8, .15))], [[(0, merge(ms))], [(0, merge(l1))]], (8, 20), dict(tags=['litter'], radius=.8, height=.05))
 
@@ -260,6 +291,7 @@ def main(raw, A, only):
             try: plant(raw, A, n, s, list(parts(raw, s))[:3], 1600, (14, 40), 1.0, ('plant', 'tropical'), .3, .34, count=1)
             except Exception as e: print('!!', n, repr(e))
     if go('grass'): grass(raw, A)
+    if go('turf'): turf(raw, A)
     if go('litter'): litter(raw, A)
     if go('meadow'): meadow(raw, A)
     if go('snow') or go('floor'): snow(raw, A)

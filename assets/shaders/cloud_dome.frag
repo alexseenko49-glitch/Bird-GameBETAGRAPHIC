@@ -91,10 +91,12 @@ void main()
     // cirrus: long ice fibres at 8 km
     float tc = hitShell(rd.y, 8000.0);
     vec2 c = rd.xz * tc + uDrift * 1.6;
-    vec2 warp = vec2(texture(uNoise, vec3(c / 26000.0, 0.2)).r, texture(uNoise, vec3(c / 26000.0, 0.6)).r) - 0.5;
-    c += warp * 4200.0;
-    float f = texture(uNoise, vec3(c.x / 34000.0, c.y / 5200.0, 0.45)).r * 0.6 + texture(uNoise, vec3(c.x / 12000.0, c.y / 1700.0, 0.8)).g * 0.4;
-    float ci = smoothstep(0.36, 0.80, f) * smoothstep(0.38, 0.62, texture(uNoise, vec3(c / 60000.0, 0.1)).r + uCoverage * 0.10) * 0.45;
+    // straight along the high wind, only slightly bent; soft veils carry finer streaks
+    c = mat2(0.86, 0.51, -0.51, 0.86) * c;
+    c.y += (texture(uNoise, vec3(c / 90000.0, 0.2)).r - 0.45) * 6000.0;
+    float veil = smoothstep(0.42, 0.66, texture(uNoise, vec3(c.x / 95000.0, c.y / 42000.0, 0.1)).r + uCoverage * 0.06);
+    float f = texture(uNoise, vec3(c.x / 120000.0, c.y / 9000.0, 0.45)).r * 0.65 + texture(uNoise, vec3(c.x / 60000.0, c.y / 3600.0, 0.8)).g * 0.35;
+    float ci = veil * (0.35 + 0.65 * smoothstep(0.30, 0.75, f)) * 0.16;
     vec3 ciL = E * (hg(cosT, 0.6) * 0.6 + 0.05) + uAmbientSky * 0.6;
     L += ciL * ci * T;
     T *= 1.0 - ci * 0.8;

@@ -140,6 +140,8 @@ def build(raw, out, only=None):
         sh = Sheet(leafset(raw, '024')); atlas(out, 'twig_beech', lambda i: broadleaf_twig(R(20 + i), sh, .6, .085, 9, .034, .8, tilt=.5, bark=(.33, .30, .27)), .66, (88, 113, 52), .95)
     if go('berry'):
         sh = Sheet(leafset(raw, '014')); atlas(out, 'twig_berry', lambda i: berries(R(35 + i), broadleaf_twig(R(35 + i), sh, .6, .052, 10, .030, .85, tilt=.7, bark=(.28, .20, .15))), .66, (84, 106, 50), .95)
+    if go('bramble'):
+        sh = Sheet(leafset(raw, '014')); atlas(out, 'twig_bramble', lambda i: broadleaf_twig(R(38 + i), sh, .6, .078, 6, .036, .9, tilt=.55, bark=(.34, .20, .17), droop=.25), .66, (78, 100, 52), .85)
     if go('birch'):
         sh = Sheet(leafset(raw, '014')); atlas(out, 'twig_birch', lambda i: broadleaf_twig(R(30 + i), sh, .6, .058, 11, .026, .85, tilt=.8, bark=(.25, .17, .13), droop=.1, petiole=.35), .66, (102, 121, 58), .95)
     if go('maple'):

@@ -58,6 +58,90 @@ namespace BirdGame.World
         /// <summary>Weights of terrain layers 4 and 5; w holds layers 0-3 and must be reduced so that all six add up to 1.</summary>
         protected virtual Vector2 SplatExtra(float x, float z, float h, Vector3 n, ref Vector4 w) { return Vector2.Zero; }
 
+        /// <summary>Kit trees for the mountain sides that are too steep for the world's own trees (render only, never collide; outside the playable
+        /// rectangle). Set in SetupKit.</summary>
+        protected string[] SlopeTrees;
+        /// <summary>Height (m) where the slope forest ends.</summary>
+        protected float TreeLine = 135f;
+        sealed class SlopeCell { public Vector3 Min, Max; public Matrix4x4[] M; public Vector3[] P; public byte[] V; }
+        readonly List<SlopeCell> _slope = new List<SlopeCell>();
+        Prefab[] _slopePrefabs;
+        Matrix4x4[][] _slopeBuf; int[] _slopeCnt;
+
+        /// <summary>Moves bare rock below the tree line into undergrowth and scree; cliffs stay rock.</summary>
+        protected void SlopeGreen(float x, float z, float h, Vector3 n, ref Vector4 w, ref float under)
+        {
+            float line = TreeLine + 28f * _nB.Sample(x / 70f + 3f, z / 70f);
+            float green = S(line + 25f, line - 25f, h) * S(.42f, .62f, n.Y + .10f * _nB.Sample(x / 17f, z / 17f)) * .92f, rock = w.Z * green;
+            if (rock <= 0f) return;
+            float scree = .28f * S(-.1f, .4f, _nC.Sample(x / 31f, z / 31f));
+            w.Z -= rock; under += rock * (1f - scree); w.W += rock * scree;
+        }
+
+        void BuildSlopeForest()
+        {
+            if (SlopeTrees == null || _kit == null) return;
+            _slopePrefabs = _kit.Set(SlopeTrees);
+            if (_slopePrefabs.Length == 0) return;
+            const float ext = 1500f, cell = 150f, step = 8.5f;
+            int nc = (int)(2 * ext / cell);
+            var cells = new SlopeCell[nc * nc];
+            Parallel.For(0, nc * nc, c =>
+            {
+                float x0 = -ext + (c % nc) * cell, z0 = -ext + (c / nc) * cell;
+                if (Math.Abs(x0 + cell * .5f) < HalfSizeX - cell && Math.Abs(z0 + cell * .5f) < HalfSizeZ - cell) return;
+                var m = new List<Matrix4x4>(); var p = new List<Vector3>(); var v = new List<byte>();
+                float mn = float.MaxValue, mx = float.MinValue; int k = (int)(cell / step);
+                for (int j = 0; j < k; j++)
+                    for (int i = 0; i < k; i++)
+                    {
+                        uint q = Hash(c, j * k + i, 4711 + Seed);
+                        float x = x0 + (i + U(q, 0)) * step, z = z0 + (j + U(q, 1)) * step;
+                        if (Math.Abs(x) < HalfSizeX + 12f && Math.Abs(z) < HalfSizeZ + 12f) continue;
+                        bool field = x > GX0 + 4 && x < GX1 - 4 && z > GZ0 + 4 && z < GZ1 - 4;
+                        float h = field ? GetHeight(x, z) : BaseHeight(x, z);
+                        float line = TreeLine + 28f * _nB.Sample(x / 70f + 3f, z / 70f);
+                        float d = S(line + 12f, line - 40f, h) * .85f * C01(.75f + .9f * _nTree.Sample(x / 55f, z / 55f));
+                        if (U(q, 2) > d) continue;
+                        float e = 6f, hx = (field ? GetHeight(x + e, z) : BaseHeight(x + e, z)) - h, hz = (field ? GetHeight(x, z + e) : BaseHeight(x, z + e)) - h;
+                        float ny = e / (float)Math.Sqrt(e * e + hx * hx + hz * hz);
+                        if (ny < .44f) continue;
+                        float s = (.55f + .6f * U(q, 3)) * (.55f + .45f * S(line, line - 60f, h));
+                        m.Add(Matrix4x4.CreateScale(s) * Matrix4x4.CreateRotationY(U(q, 4) * 6.283f) * Matrix4x4.CreateTranslation(x, h - .4f, z)); p.Add(new Vector3(x, h, z)); v.Add((byte)(q % (uint)_slopePrefabs.Length));
+                        mn = Math.Min(mn, h); mx = Math.Max(mx, h);
+                    }
+                if (m.Count > 0) cells[c] = new SlopeCell { Min = new Vector3(x0, mn, z0), Max = new Vector3(x0 + cell, mx + 18f, z0 + cell), M = m.ToArray(), P = p.ToArray(), V = v.ToArray() };
+            });
+            foreach (var c in cells) if (c != null) _slope.Add(c);
+            _slopeBuf = new Matrix4x4[_slopePrefabs.Length * 4][]; _slopeCnt = new int[_slopeBuf.Length];
+        }
+
+        void RenderSlopeForest(SceneRenderer r, Vector3 cp, float far, float kitLod, ref int tris, ref int draws)
+        {
+            if (_slopeCnt == null) return;
+            Array.Clear(_slopeCnt, 0, _slopeCnt.Length);
+            foreach (var c in _slope)
+            {
+                if (BoxDist(cp, c.Min, c.Max) > far || !r.IsVisible((c.Min + c.Max) * .5f, (c.Max - c.Min).Length() * .5f)) continue;
+                for (int i = 0; i < c.M.Length; i++)
+                {
+                    float d = Vector3.Distance(cp, c.P[i]);
+                    if (d > far) continue;
+                    var pf = _slopePrefabs[c.V[i]];
+                    int lod = pf.Lods.Length - 1;
+                    for (int k = 1; k < pf.Lods.Length - 1; k++) if (d < pf.LodDistances[k] * kitLod) { lod = k; break; }
+                    int b = c.V[i] * 4 + lod;
+                    var a = _slopeBuf[b];
+                    if (a == null) _slopeBuf[b] = a = new Matrix4x4[256];
+                    if (_slopeCnt[b] == a.Length) { Array.Resize(ref a, a.Length * 2); _slopeBuf[b] = a; }
+                    a[_slopeCnt[b]++] = c.M[i];
+                }
+            }
+            for (int b = 0; b < _slopeCnt.Length; b++)
+                if (_slopeCnt[b] > 0)
+                    foreach (var part in _slopePrefabs[b / 4].Lods[b % 4].Parts) { r.DrawInstanced(part.Mesh, part.Material, _slopeBuf[b], _slopeCnt[b]); tris += part.Mesh.IndexCount / 3 * _slopeCnt[b]; draws++; }
+        }
+
         /// <summary>Terrain splat weights (layer0, snow, rock, layer3) at a heightfield vertex.</summary>
         protected abstract Vector4 Splat(float x, float z, float h, Vector3 n);
 
@@ -217,6 +301,7 @@ namespace BirdGame.World
             _buf = new Matrix4x4[keys * 4][];
             _cnt = new int[keys * 4];
 
+            BuildSlopeForest();
             // ---------------- nests
             _nestPrefab = _env.NestPrefab;
             _nestMats = new Matrix4x4[Nests.Count];
@@ -519,6 +604,7 @@ namespace BirdGame.World
             }
             if (_nestPrefab != null && _nestMats.Length > 0)
                 foreach (var part in _nestPrefab.Lods[0].Parts) r.DrawInstanced(part.Mesh, part.Material, _nestMats, _nestMats.Length);
+            RenderSlopeForest(r, cp, far, kitLod, ref tris, ref draws);
             if (_cover != null) { _cover.Render(r, camera); tris += _cover.LastTriangles; draws += _cover.LastDraws; total += _cover.LastInstances; }
             LastPropInstances = total;
             LastTriangles = tris; LastDraws = draws;

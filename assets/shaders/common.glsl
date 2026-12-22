@@ -122,9 +122,23 @@ float skyHaze(vec3 rd)
     return 1.0 - exp(-tau);
 }
 
+// The open sea beyond the far plane (maps with a sea): same colours as the water shader far away, so the drawn sea has no visible end.
+uniform int uHasSea;
+uniform vec4 uFarSea;        // scatter colour, height
+vec3 farSea(vec3 rd)
+{
+    float down = max(-rd.y, 1e-4), d = max(uCameraPos.y - uFarSea.w, 1.0) / down;
+    vec3 light = uAmbientSky + uSunColor * 0.5 * max(uSunDir.y, 0.0);
+    float F = 0.02 + 0.98 * pow(1.0 - down, 5.0) / 4.6;
+    vec3 c = mix(uFarSea.rgb * light, skyGradient(normalize(vec3(rd.x, down + 0.21, rd.z))) * 1.08, F);
+    float T = exp(-d * 0.00006);
+    return mix(fogColorFor(rd), c, T);
+}
+
 // What the sky looks like near the horizon after haze (target of the far-plane fade).
 vec3 hazedSky(vec3 rd)
 {
+    if (uHasSea == 1 && rd.y < 0.0) return farSea(rd);
     return mix(skyGradient(rd), fogColorFor(rd), skyHaze(rd));
 }
 
