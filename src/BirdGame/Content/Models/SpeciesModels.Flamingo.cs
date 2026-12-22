@@ -18,6 +18,7 @@ namespace BirdGame.Content.Models
             var s = new BirdSpec { Id = "flamingo", Name = "Flamingo", Playable = true, FlapHz = 3f, GlideTendency = 0.45f, Gait = GaitStyle.Walk, StrideLength = 0.32f };
             s.BodyLen = 0.40f; s.BodyW = 0.095f; s.BodyTop = 0.10f; s.BodyBot = 0.105f; s.BodySuper = 2.05f; s.Posture = 14f * F.Deg;
             NeckPath(s, new Vector2(0.115f, -0.030f), new Vector2(0.385f, 0.010f), new Vector2(0.020f, 0.26f), new Vector2(0.150f, 0.375f));
+            s.FlyNeck = 1.25f;
             s.Iris = L(0xF0D44A);
             s.HalfSpan = 0.75f; s.ArmFrac = 0.48f; s.Chord = 0.21f; s.PrimaryLen = 0.29f; s.TipRound = 0.45f; s.Fingers = 0.25f; s.Secondaries = 14; s.Primaries = 10;
             s.ShoulderX = 0.62f; s.ShoulderY = 0.35f; s.ShoulderZ = 0.20f;

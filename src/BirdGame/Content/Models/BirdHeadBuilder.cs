@@ -526,7 +526,7 @@ namespace BirdGame.Content.Models
                 st.Base = F.Mul(c, 0.66f); st.Tip = F.Mul(c, 0.90f + 0.12f * rnd);
                 return true;
             };
-            FeatherCards.Scatter(m, P, -(h.ZBill - 0.03f), -(h.ZBack + (h.FrontEyes ? 0.5f : h.RoundBack ? 0.08f : 0.6f)), -h.ZBill, -(h.ZBack + (h.RoundBack ? 0.02f : 0.2f)), style, q.FaceCards, 0.36f, 0.56f, q.HackleSegs, 11);
+            FeatherCards.Scatter(m, P, -(h.ZBill - 0.03f), -(h.ZBack + (h.FrontEyes ? 0.5f : h.RoundBack ? 0.08f : 0.6f)), -h.ZBill, -(h.ZBack + (h.RoundBack ? 0.02f : 0.2f)), style, q.FaceCards * h.CardScale, 0.36f, 0.56f, q.HackleSegs, 11);
         }
 
         /// <summary>Fine hairs around the gape (flycatching songbirds, nightjars...).</summary>

@@ -50,8 +50,8 @@ namespace BirdGame.Content.Models
                 Bottom = new ProfileCurve(0, 0.014f, 0.05f, 0.050f, 0.16f, 0.080f, 0.34f, 0.098f, 0.52f, 0.100f, 0.70f, 0.088f, 0.86f, 0.064f, 0.95f, 0.040f, 1f, 0.004f),
                 Axis = new ProfileCurve(0, 0.0f, 0.5f, 0.004f, 1f, 0.002f),
                 NeckRadius = new ProfileCurve(0, 0.056f, 0.4f, 0.044f, 0.75f, 0.034f, 1f, 0.027f), NeckOval = 1.05f,
-                BreastFeather = 0.050f, BellyFeather = 0.062f, BackFeather = 0.064f, TailCovert = 0.055f, FeatherAspect = 0.3f, Lift = 0.12f,
-                HackleHead = 0.026f, HackleBase = 0.044f, HackleAspect = 0.16f, HackleLift = 0.16f, HackleEnd = 0.05f,
+                BreastFeather = 0.053f, BellyFeather = 0.066f, BackFeather = 0.068f, TailCovert = 0.055f, FeatherAspect = 0.3f, Lift = 0.12f,
+                HackleHead = 0.026f, HackleBase = 0.044f, HackleAspect = 0.18f, HackleLift = 0.16f, HackleEnd = 0.05f,
                 EdgeLight = 0f, ThighFeather = 0.060f, ThighEnd = 0.92f, Mark = hair, ThighMark = hair, UnderTailCovert = "undertail", ClawCurve = 45f,
             };
             s.Finish = (m, pl, q) =>

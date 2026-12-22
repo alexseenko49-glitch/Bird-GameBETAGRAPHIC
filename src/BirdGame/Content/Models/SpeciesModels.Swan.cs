@@ -18,6 +18,7 @@ namespace BirdGame.Content.Models
             var s = new BirdSpec { Id = "mute_swan", Name = "Mute Swan", Playable = false, Swims = true, FlapHz = 2.4f, GlideTendency = 0.15f, Gait = GaitStyle.Waddle, StrideLength = 0.20f };
             s.BodyLen = 0.76f; s.BodySuper = 2.1f; s.Posture = 7f * F.Deg;
             NeckPath(s, new Vector2(0.255f, 0.010f), new Vector2(0.440f, 0.120f), new Vector2(0.060f, 0.42f), new Vector2(0.268f, 0.530f));
+            s.FlyNeck = 1.2f;
             s.Iris = L(0x2A1B12);
             s.HalfSpan = 1.10f; s.ArmFrac = 0.52f; s.Chord = 0.37f; s.PrimaryLen = 0.45f; s.TipRound = 0.35f; s.Fingers = 0.45f; s.Secondaries = 20; s.Primaries = 10;
             s.ShoulderX = 0.66f; s.ShoulderY = 0.45f; s.ShoulderZ = 0.22f;
@@ -39,7 +40,7 @@ namespace BirdGame.Content.Models
             {
                 Axis = new ProfileCurve(0, 0.050f, 0.4f, 0.006f, 1f, -0.02f), NeckRadius = new ProfileCurve(0, 0.104f, 0.12f, 0.090f, 0.28f, 0.066f, 0.5f, 0.050f, 0.8f, 0.0425f, 1f, 0.037f), NeckOval = 1.05f,
                 BreastFeather = 0.060f, BellyFeather = 0.072f, BackFeather = 0.075f, TailCovert = 0.12f, FeatherAspect = 0.70f, Lift = 0.06f,
-                HackleHead = 0.036f, HackleBase = 0.062f, HackleAspect = 0.42f, HackleLift = 0.06f, HackleEnd = 0.04f, EdgeLight = 0.08f, UpperTailCovert = "back", UnderTailCovert = "belly", ThighFeather = 0.055f, FoldedSecondary = 70f, ClawCurve = 25f,
+                HackleHead = 0.036f, HackleBase = 0.062f, HackleAspect = 0.52f, HackleLift = 0.06f, HackleEnd = 0.04f, EdgeLight = 0.08f, UpperTailCovert = "back", UnderTailCovert = "belly", ThighFeather = 0.055f, FoldedSecondary = 70f, ClawCurve = 25f,
             };
             Egg(s.Body, 0.172f, 0.158f, 0.178f, 0.56f, 0.72f);
             s.BodyW = 0.172f; s.BodyTop = 0.158f; s.BodyBot = 0.178f; s.HipX = 0.46f; HipAt(s, -0.005f, -0.105f, 0.245f);
@@ -75,7 +76,7 @@ namespace BirdGame.Content.Models
                 },
                 LowerColor = (u, d) => L(0x231E1F),
                 Nostril = new Vector2(0.47f, 0.60f), NostrilLen = 0.22f, NostrilWid = 0.06f, NostrilSlant = 8f,
-                FeatherLen = p => F.Lerp(0.40f, 0.95f, F.Smooth(1.4f, -2.2f, p.Z)) * (1f - 0.3f * F.Exp(-(p.Y * p.Y + p.Z * p.Z) / 0.3f)), FeatherAspect = p => 0.24f, FeatherLift = p => 0.06f,
+                FeatherLen = p => F.Lerp(0.40f, 0.95f, F.Smooth(1.4f, -2.2f, p.Z)) * (1f - 0.3f * F.Exp(-(p.Y * p.Y + p.Z * p.Z) / 0.3f)), FeatherAspect = p => 0.28f, FeatherLift = p => 0.06f,
                 Flow = p => new Vector3(0, -0.15f - 0.55f * F.Smooth(0.5f, -1.2f, p.Y) - 0.8f * F.Smooth(-1.6f, -3.0f, p.Z), -1f),
                 Plumage = (pl, p) => F.Mix(F.Mix(pl["head"], pl["stain"], 0.75f * F.Smooth(0.5f, 1.3f, p.Y) * F.Smooth(-3f, 0.5f, p.Z)), pl["cere"], F.Smooth(2.06f, 2.10f, p.Z)),
             };

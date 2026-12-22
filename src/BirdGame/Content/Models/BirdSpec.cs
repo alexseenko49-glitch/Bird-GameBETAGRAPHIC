@@ -176,6 +176,8 @@ namespace BirdGame.Content.Models
         /// <summary>Body, neck and contour plumage.</summary>
         public BirdBodyProfile Body;
 
+        /// <summary>Long necks: how far (radians) the neck is laid forward in the air, the head staying level. 0 = carried as on the ground.</summary>
+        public float FlyNeck;
         /// <summary>Species geometry the shared builder does not know (flippers, trains, plumes): called on the finished parts before the
         /// metrics are taken; the detail level is null for the distant model.</summary>
         public Action<BirdModelData, BirdPalette, BirdDetail> Finish;

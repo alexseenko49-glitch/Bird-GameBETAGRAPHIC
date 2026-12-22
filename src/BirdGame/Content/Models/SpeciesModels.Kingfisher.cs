@@ -84,7 +84,8 @@ namespace BirdGame.Content.Models
                 return F.Mix(c, pl["white"], white);
             });
             s.Head = h; DeriveFar(s);
-            s.Finish = (m, pal, q) => { NeckSkirt(m, s, pal, q, 0.75f, 0.24f); Silky(m, 0.40f, "head", "neck", "body"); EyeFeathers(m, s, pal, q, default(Vector4)); BillFringe(m, s, pal, q, 46, 4f, 178f, a => a < 60 ? 0.26f : a < 120 ? 0.18f : 0.24f, 0.26f); Iridescent(m, "body"); };
+            FrontBib(s);
+            s.Finish = (m, pal, q) => { BreastCap(m, s, pal, q, 0.0085f, 0.42f); NeckSkirt(m, s, pal, q, 0.75f, 0.24f); Silky(m, 0.40f, "head", "neck", "body"); EyeFeathers(m, s, pal, q, default(Vector4)); BillFringe(m, s, pal, q, 46, 4f, 178f, a => a < 60 ? 0.26f : a < 120 ? 0.18f : 0.24f, 0.26f); Iridescent(m, "body"); };
             return s;
         }
     }

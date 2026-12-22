@@ -59,7 +59,7 @@ namespace BirdGame.Content.Models
                     new BirdTuft { From = new Vector2(0.0f, 22f), To = new Vector2(-1.8f, 24f), Mirror = true, Count = 16, LenFrom = 0.75f, LenTo = 1.45f, Aspect = 0.30f, Taper = 0.25f, Dir = new Vector3(-0.24f, 0.60f, -1f), Bend = new Vector3(0, -0.12f, 0), Spread = 0.03f },
                 },
             };
-            RoundEye(h, 0.275f, 0.52f, 0x2A1412, 0x0A0606, 0x4A1210);
+            RoundEye(h, 0.268f, 0.52f, 0x2A1412, 0x0A0606, 0x4A1210);
             HeadFeathers(h, 0.26f, 0.26f, 0.57f, 1.04f, 0.48f, 0.64f, 0.27f, 0.09f, 0.40f);
             HeadMap(s, h, (pl, q) =>
             {
@@ -69,7 +69,8 @@ namespace BirdGame.Content.Models
                 return F.Mix(F.Mix(pl["head"], pl["crest"], F.Smooth(0.6f, 1.1f, q.Y)), pl["mask"], mask);
             });
             s.Head = h; DeriveFar(s);
-            s.Finish = (m, pal, q) => { NeckSkirt(m, s, pal, q, 0.9f, 0.2f); Silky(m, 0.40f, "head", "neck", "body"); EyeFeathers(m, s, pal, q, default(Vector4)); BillFringe(m, s, pal, q, 60, 4f, 178f, a => a < 80 ? 0.26f : a < 120 ? 0.14f : 0.24f, 0.26f); };
+            FrontBib(s);
+            s.Finish = (m, pal, q) => { BreastCap(m, s, pal, q, 0.0115f, 0.34f); NeckSkirt(m, s, pal, q, 0.9f, 0.2f); Silky(m, 0.40f, "head", "neck", "body"); EyeFeathers(m, s, pal, q, default(Vector4)); BillFringe(m, s, pal, q, 60, 4f, 178f, a => a < 80 ? 0.26f : a < 120 ? 0.14f : 0.24f, 0.26f); };
             return s;
         }
     }

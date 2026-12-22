@@ -53,7 +53,8 @@ namespace BirdGame.Content.Models
             RoundEye(h, 0.27f, 0.52f, 0xA87408, 0x1A1208, 0x0E0E10);
             HeadFeathers(h, 0.27f, 0.22f, 0.38f, 0.80f, 0.46f, 0.56f, 0.26f, 0.08f, 0.3f);
             s.Head = h; DeriveFar(s);
-            s.Finish = (m, pal, q) => { NeckSkirt(m, s, pal, q, 0.85f, 0.22f); Silky(m, 0.25f, "head", "neck", "body"); SkinRing(m, s, q, 0.27f, 0.35f, pal["ring"]); EyeFeathers(m, s, pal, q, default(Vector4)); BillFringe(m, s, pal, q, 46, 4f, 178f, a => a < 60 ? 0.24f : a < 120 ? 0.10f : 0.24f, 0.26f); };
+            FrontBib(s);
+            s.Finish = (m, pal, q) => { BreastCap(m, s, pal, q, 0.0125f, 0.38f); NeckSkirt(m, s, pal, q, 0.85f, 0.22f); Silky(m, 0.25f, "head", "neck", "body"); SkinRing(m, s, q, 0.27f, 0.35f, pal["ring"]); EyeFeathers(m, s, pal, q, default(Vector4)); BillFringe(m, s, pal, q, 46, 4f, 178f, a => a < 60 ? 0.24f : a < 120 ? 0.10f : 0.24f, 0.26f); };
             return s;
         }
     }

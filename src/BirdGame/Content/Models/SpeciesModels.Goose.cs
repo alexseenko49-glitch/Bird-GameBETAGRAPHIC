@@ -18,6 +18,7 @@ namespace BirdGame.Content.Models
             var s = new BirdSpec { Id = "wild_goose", Name = "Wild Goose", Playable = false, Swims = true, FlapHz = 3.2f, GlideTendency = 0.35f, Gait = GaitStyle.Waddle, StrideLength = 0.14f };
             s.BodyLen = 0.58f; s.BodyW = 0.132f; s.BodyTop = 0.115f; s.BodyBot = 0.13f; s.BodySuper = 2.15f; s.Posture = 10f * F.Deg;
             NeckPath(s, new Vector2(0.190f, 0.035f), new Vector2(0.285f, 0.10f), new Vector2(0.150f, 0.225f), new Vector2(0.212f, 0.292f));
+            s.FlyNeck = 1.2f;
             s.Iris = L(0x1E1410);
             s.HalfSpan = 0.80f; s.ArmFrac = 0.46f; s.Chord = 0.25f; s.PrimaryLen = 0.37f; s.TipRound = 0.25f; s.Fingers = 0.3f; s.Secondaries = 16; s.Primaries = 10;
             s.ShoulderX = 0.66f; s.ShoulderY = 0.42f; s.ShoulderZ = 0.24f;

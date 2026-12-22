@@ -173,6 +173,8 @@ namespace BirdGame.Content.Models
         // ---- plumage of the head
         /// <summary>The back of the head stands free above the neck (owls, falcons, small birds): feather it all the way round. Flow must point down there.</summary>
         public bool RoundBack;
+        /// <summary>Card size on the head: above 1 = fewer, larger cards (big fluffy heads, to stay within the triangle budget).</summary>
+        public float CardScale = 1f;
         /// <summary>Card length (head units) at a point of the head surface; width / length; tip lift (radians-ish).</summary>
         public Func<Vector3, float> FeatherLen, FeatherAspect, FeatherLift;
         /// <summary>Direction the feathers point at (head units, need not be tangent or normalised).</summary>

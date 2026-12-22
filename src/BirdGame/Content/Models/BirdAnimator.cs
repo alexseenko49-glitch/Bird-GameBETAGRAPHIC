@@ -150,6 +150,11 @@ namespace BirdGame.Content.Models
                 float w = _w[i] / sum;
                 for (int c = 0; c < NCH; c++) _pose[c] += _tmp[c] * w;
             }
+            if (_spec.FlyNeck != 0)
+            {
+                float air = (_w[(int)BirdLocomotion.Fly] + _w[(int)BirdLocomotion.Glide] + _w[(int)BirdLocomotion.Dive] + 0.6f * _w[(int)BirdLocomotion.TakeOff] + 0.4f * _w[(int)BirdLocomotion.Land] + 0.5f * _w[(int)BirdLocomotion.Hover]) / sum;
+                _pose[NP] -= _spec.FlyNeck * air; _pose[HP] += _spec.FlyNeck * air;
+            }
             // direct params
             if (_spec.FlightNeck != 0) { float air = 1f - F.Clamp01(_pose[POST]); _pose[NP] -= _spec.FlightNeck * air; _pose[HP] += _spec.FlightNeck * air; }
             _pose[TP] += _spec.TailRaise * F.Clamp01(_pose[POST]);
@@ -186,6 +191,7 @@ namespace BirdGame.Content.Models
             _undGlide = 0; _lookYaw = 0; _lookPitch = 0; _flick = 0; _ruffle = 0; Time = 0;
             Array.Clear(_pose, 0, NCH);
             ModePose(m, new BirdAnimParams { Mode = m, FlapRate = 1, Speed = _smoothSpeed }, _pose);
+            if (_spec.FlyNeck != 0 && (m == BirdLocomotion.Glide || m == BirdLocomotion.Fly || m == BirdLocomotion.Dive)) { _pose[NP] -= _spec.FlyNeck; _pose[HP] += _spec.FlyNeck; }
             if (_spec.FlightNeck != 0) { float air = 1f - F.Clamp01(_pose[POST]); _pose[NP] -= _spec.FlightNeck * air; _pose[HP] += _spec.FlightNeck * air; }
             _pose[TP] += _spec.TailRaise * F.Clamp01(_pose[POST]);
             Apply();

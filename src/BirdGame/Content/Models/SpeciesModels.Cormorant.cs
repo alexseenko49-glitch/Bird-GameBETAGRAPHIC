@@ -18,6 +18,7 @@ namespace BirdGame.Content.Models
             var s = new BirdSpec { Id = "cormorant", Name = "Cormorant", Playable = false, Swims = true, FlapHz = 3.8f, GlideTendency = 0.25f, Gait = GaitStyle.Waddle, StrideLength = 0.10f };
             s.BodyLen = 0.41f; s.BodySuper = 2.05f; s.Posture = 66f * F.Deg;
             NeckPath(s, new Vector2(0.040f, 0.150f), new Vector2(0.062f, 0.275f), new Vector2(-0.030f, 0.320f), new Vector2(0.040f, 0.405f));
+            s.FlyNeck = 0.75f;
             s.Iris = new Vector4(0.02f, 0.30f, 0.20f, 1);
             s.HalfSpan = 0.70f; s.ArmFrac = 0.50f; s.Chord = 0.205f; s.PrimaryLen = 0.285f; s.TipRound = 0.45f; s.Fingers = 0.35f; s.Secondaries = 16; s.Primaries = 10;
             s.ShoulderX = 0.66f; s.ShoulderY = 0.42f; s.ShoulderZ = 0.27f;

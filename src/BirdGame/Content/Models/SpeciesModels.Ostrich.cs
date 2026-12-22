@@ -25,7 +25,7 @@ namespace BirdGame.Content.Models
             s.HipHeight = 1.02f; s.HipX = 0.52f; s.HipY = -0.30f; s.HipZ = 0.02f; s.Tibia = 0.55f; s.Tarsus = 0.50f; s.LegR = 0.030f; s.ThighR = 0.10f; s.ToeLen = 0.19f; s.ClawLen = 0.05f; s.TalonThick = 1.15f; s.Toes = ToeLayout.Didactyl;
 
             var p = s.Palette;
-            p.Set("back", L(0x17140F)).Set("belly", L(0x1A1713)).Set("rump", L(0x1A1712)).Set("undertail", L(0x231E18)).Set("covert", L(0x1A1713)).Set("secondary", L(0xE9E3D6)).Set("primary", L(0xF0EBE0)).Set("tertial", L(0x1A1713)).Set("tail", L(0xE2D8C2))
+            p.Set("back", L(0x0E0C0A)).Set("belly", L(0x100E0C)).Set("rump", L(0x100E0B)).Set("undertail", L(0x231E18)).Set("covert", L(0x100E0C)).Set("secondary", L(0xE9E3D6)).Set("primary", L(0xF0EBE0)).Set("tertial", L(0x1A1713)).Set("tail", L(0xE2D8C2))
              .Set("head", L(0xC49A8C)).Set("neck", L(0xCF9F98)).Set("down", L(0xD9CFC2)).Set("beak", L(0xDDA597)).Set("beak_lower", L(0xDDA597)).Set("beak_tip", L(0x9C8E8C)).Set("cere", L(0xD98F84)).Set("legs", L(0xC99286)).Set("thigh", L(0xCF9B93)).Set("claw", L(0x4A4038)).Set("underwing", L(0xE4DED0));
             s.PrimarySlots = new[] { "back", "belly", "rump", "covert", "undertail", "tertial" };
             s.SecondarySlots = new[] { "secondary", "primary", "tail" };
@@ -56,6 +56,7 @@ namespace BirdGame.Content.Models
             // ---- head: skin with sparse hairs instead of closed plumage
             Vector3 org = new Vector3(0, h.NeckJoint.Y, h.NeckJoint.X);
             SkinUnder(model, "head", p => { var u = p / h.Scale + org; return F.Mix(F.Mul(pal["head"], 0.92f), pal["cere"], F.Smooth(0.6f, 2.2f, u.Z) * 0.6f); });
+            NapeRows(model, pal, q, 1.1f, 0.22f);
             // ---- neck: black plumage up to the bend, then bare pink skin under short pale hairs
             var ns = NeckSurface(s); var neck = new MeshData(); const float bare = 0.31f; int vn = q.NeckV + 4;
             MeshKit.Grid(neck, Math.Max(3, q.NeckU), vn, (u, v) => ns(F.Lerp(bare + 0.03f, -0.30f, u), v), (u, v, p) => BirdSurface.With(pal["back"], BirdSurface.Plumage), new Vector2(14, 20));
@@ -72,14 +73,14 @@ namespace BirdGame.Content.Models
                 {
                     st = new CardStyle(); float t = 1f - u; bool skin = t > bare + 0.05f * (rnd - 0.5f);
                     if (skin && rnd < 0.35f) return false;
-                    st.Len = skin ? 0.018f : F.Lerp(0.11f, 0.05f, F.Smooth(0f, bare, t)); st.Width = skin ? 0.0024f : st.Len * 0.45f; st.Lift = skin ? 0.30f : 0.10f; st.Taper = skin ? 0.3f : 0.6f; st.Twist = skin ? 0.5f : 0.35f; st.Roll = 0.8f;
+                    st.Len = skin ? 0.018f : F.Lerp(0.15f, 0.07f, F.Smooth(0f, bare, t)); st.Width = skin ? 0.0024f : st.Len * 0.45f; st.Lift = skin ? 0.30f : 0.10f; st.Taper = skin ? 0.3f : 0.6f; st.Twist = skin ? 0.5f : 0.35f; st.Roll = 0.8f;
                     st.Flow = ns(t - 0.03f, v) - ns(t + 0.03f, v);
                     // a frill of white feathers closes the black plumage off
                     Vector4 c = skin ? F.Mix(pal["neck"], pal["down"], 0.75f) : F.Mix(pal["back"], pal["primary"], F.Smooth(bare - 0.045f, bare - 0.02f, t));
                     st.Base = F.Mul(c, 0.8f); st.Tip = F.Mul(c, 0.9f + 0.4f * rnd);
                     return true;
                 };
-                FeatherCards.Scatter(neck, (u, v) => ns(1f - u, v), 0.02f, 1.0f - bare, 0f, 1.25f, style, Math.Max(1f, q.FaceCards), 0.7f, 1.6f, 1, 71);
+                FeatherCards.Scatter(neck, (u, v) => ns(1f - u, v), 0.02f, 1.0f - bare, 0f, 1.25f, style, Math.Max(1.15f, q.FaceCards), 0.85f, 1.7f, 1, 71);
                 FeatherCards.Scatter(neck, (u, v) => ns(1f - u, v), 1.0f - bare - 0.02f, 1.02f, 0f, 1.25f, style, q.FaceCards, 0.30f, 0.6f, q.HackleSegs, 72);
             }
             var np = model.Parts[model.IndexOf("neck")]; np.Mesh = neck; np.SurfaceTris = st0; np.SurfaceVerts = sv0;
@@ -158,8 +159,8 @@ namespace BirdGame.Content.Models
                 LowerColor = (u, d) => F.Mix(L(0xDFA898), L(0xC9A596), u),
                 Nostril = new Vector2(0.24f, 0.55f), NostrilLen = 0.17f, NostrilWid = 0.075f, NostrilSlant = -12f, LowerHingeZ = 0.2f,
                 Bristles = 0,
-                FeatherLen = p => F.Lerp(0.40f, 1.15f, F.Smooth(1.6f, -0.6f, p.Z)) * F.Lerp(0.6f, 1f, F.Smooth(0.0f, 1.0f, F.Abs(p.Y + 0.1f))),
-                FeatherAspect = p => 0.15f, FeatherLift = p => 0.30f + 0.35f * F.Smooth(0.4f, 1.1f, p.Y),
+                FeatherLen = p => F.Lerp(0.46f, 1.35f, F.Smooth(1.4f, -0.8f, p.Z)) * (1f - 0.55f * F.Exp(-(p.Y * p.Y + (p.Z - 0.35f) * (p.Z - 0.35f)) / 0.7f)) * F.Lerp(0.6f, 1f, F.Smooth(0.0f, 1.0f, F.Abs(p.Y + 0.1f))),
+                FeatherAspect = p => 0.18f, FeatherLift = p => 0.30f + 0.35f * F.Smooth(0.4f, 1.1f, p.Y),
                 Flow = p => new Vector3(0, 0.55f * F.Smooth(0.5f, 1.1f, p.Y) - 0.75f * F.Smooth(0.3f, -0.8f, p.Y), -1f),
                 Tint = p => { float d = F.Smooth(0.6f, 0.0f, p.Z) * 0.25f + 0.85f; return new Vector4(d, d * 0.97f, d * 0.93f, 1); },
                 // eyelashes on the edge of the upper lid

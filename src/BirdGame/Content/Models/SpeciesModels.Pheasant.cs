@@ -18,6 +18,7 @@ namespace BirdGame.Content.Models
             var s = new BirdSpec { Id = "pheasant", Name = "Pheasant", Playable = false, FlapHz = 6f, GlideTendency = 0.35f, Gait = GaitStyle.Walk, HeadBob = true, StrideLength = 0.13f };
             s.BodyLen = 0.345f; s.BodySuper = 2.1f; s.Posture = 11f * F.Deg;
             NeckPath(s, new Vector2(0.115f, 0.040f), new Vector2(0.175f, 0.085f), new Vector2(0.105f, 0.120f), new Vector2(0.128f, 0.168f));
+            s.FlyNeck = 0.75f;
             s.Iris = L(0xE08A2A);
             s.HalfSpan = 0.39f; s.ArmFrac = 0.46f; s.Chord = 0.17f; s.PrimaryLen = 0.18f; s.TipRound = 0.75f; s.Fingers = 0.5f; s.Secondaries = 14; s.Primaries = 10;
             s.ShoulderX = 0.66f; s.ShoulderY = 0.42f; s.ShoulderZ = 0.22f;

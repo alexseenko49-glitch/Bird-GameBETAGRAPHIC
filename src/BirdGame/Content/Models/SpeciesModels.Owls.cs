@@ -155,7 +155,7 @@ namespace BirdGame.Content.Models
             };
             var f0 = new OwlFace { Radius = 2.05f, Tall = 0.98f, CentreY = -0.30f, Heart = 0.18f, Dish = 0.34f, Rim = 0.10f, Ridge = 0.24f, EyeX = 0.82f };
             var h = s.Head = OwlHead(f0, 0.0228f, 2.15f, 2.5f, 0.36f);
-            h.Tufts = OwlFringe(0.42f, 0.95f);
+            h.Tufts = OwlFringe(0.42f, 0.95f); h.CardScale = 1.16f;
             h.LidColor = C(0x8A6E62); h.UpperLid = 0.86f; h.LidSlant = 0.05f;
             h.ColorAt = (pl, q) =>
             {
@@ -220,7 +220,7 @@ namespace BirdGame.Content.Models
             h.CulmenZ = new ProfileCurve(false, 0, 1.70f, 0.2f, 1.90f, 0.45f, 2.06f, 0.7f, 2.13f, 0.88f, 2.09f, 1f, 2.0f); h.TomiumZ = new ProfileCurve(0, 1.68f, 0.4f, 1.78f, 0.7f, 1.88f, 1f, 1.98f); h.LowerTopZ = new ProfileCurve(0, 1.62f, 1f, 1.86f); h.NostrilLen = 0;
             h.HalfWidth = new ProfileCurve(-2.6f, 0.08f, -2.3f, 1.12f, -1.5f, 1.98f, -0.4f, 2.42f, 0.5f, 2.40f, 1.0f, 2.14f, 1.35f, 1.66f, 1.6f, 1.08f, 1.8f, 0.50f, 1.95f, 0.17f);
             h.WidestY = new ProfileCurve(-2.6f, -0.7f, -0.5f, -0.2f, 0.5f, 0.05f, 1.4f, 0.0f, 1.95f, -0.8f); h.SquareBottom = new ProfileCurve(-2f, 2f, 0.2f, 1.85f, 1.2f, 1.6f, 1.9f, 1.9f);
-            h.Tufts = OwlFringe(0.72f, 0.85f);
+            h.Tufts = OwlFringe(0.72f, 0.85f); h.CardScale = 1.38f;
             h.EyeFrontZ = 1.47f; h.UpperLid = 0.62f; h.LidSlant = 0.42f; h.LowerLid = 0.80f; h.LidColor = C(0x6E5646); h.LoreColorEye = C(0x9A7C62);
             h.ColorAt = (pl, q) =>
             {
@@ -269,6 +269,7 @@ namespace BirdGame.Content.Models
             var h = s.Head = OwlHead(f0, 0.0285f, 1.62f, 2.5f, 0.42f);  // broad, flat, cat-like
             h.EyeFrontZ = 1.60f; h.UpperLid = 0.60f; h.LidSlant = 0.34f; h.LidColor = C(0x2A211B);
             h.BillWidth = new ProfileCurve(0, 0.30f, 0.4f, 0.27f, 0.7f, 0.18f, 0.9f, 0.09f, 1f, 0.012f);
+            h.CardScale = 1.20f;
             h.Tufts = OwlFringe(0.40f, 1.05f,
                 new BirdTuft { From = new Vector2(1.0f, 44f), To = new Vector2(0.10f, 60f), Count = 9, LenFrom = 1.4f, LenTo = 2.2f, Aspect = 0.50f, Taper = 0.35f, Dir = new Vector3(0.50f, 1f, -0.16f), Bend = new Vector3(0.10f, 0, -0.10f), Spread = 0.10f, BaseSlot = "dark", TipSlot = "dark" },
                 new BirdTuft { From = new Vector2(1.1f, 36f), To = new Vector2(0.6f, 50f), Count = 6, LenFrom = 0.9f, LenTo = 1.6f, Aspect = 0.42f, Taper = 0.35f, Dir = new Vector3(0.40f, 1f, 0.02f), Bend = new Vector3(0.08f, 0, -0.10f), Spread = 0.12f, BaseSlot = "face", TipSlot = "face" });
@@ -322,7 +323,7 @@ namespace BirdGame.Content.Models
             };
             var f0 = new OwlFace { Radius = 1.95f, Tall = 1.0f, CentreY = -0.45f, Heart = 0f, Dish = 0.16f, Rim = 0f, Ridge = 0.34f, EyeX = 0.92f, Brow = 0.26f };
             var h = s.Head = OwlHead(f0, 0.0272f, 1.98f, 2.38f, 0.33f);
-            h.Tufts = OwlFringe(0.55f, 1.0f);
+            h.Tufts = OwlFringe(0.55f, 1.0f); h.CardScale = 1.14f;
             h.EyeFrontZ = 1.70f; h.EyeForward = 68f; h.UpperLid = 0.42f; h.LidSlant = 0.22f; h.LowerLid = 0.66f; h.LidColor = C(0x1C1816); h.LidEdgeColor = C(0x0C0A09); h.LoreColorEye = C(0x8F887E); // half-closed slits rimmed with black
             h.FeatherLen = q => f0.Inside(q) ? F.Lerp(0.45f, 0.75f, F.Smooth(0.3f, 0.95f, f0.R(q))) : F.Lerp(0.6f, 1.05f, F.Smooth(1.0f, -1.8f, q.Z)); h.FeatherAspect = q => f0.Inside(q) ? 0.17f : 0.36f;
             h.ColorAt = (pl, q) => F.Mix(f0.Inside(q) ? pl["face"] : pl["head"], pl["dark"], !f0.Inside(q) && Cell(q, 5.5f) > 0.80f && q.Y > 0.4f ? 0.6f : 0f);

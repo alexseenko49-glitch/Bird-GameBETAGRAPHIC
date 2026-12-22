@@ -21,7 +21,7 @@ namespace BirdGame.Content.Models
             s.HipHeight = 0.0385f; s.Tibia = 0.026f; s.Tarsus = 0.022f; s.LegR = 0.0019f; s.ThighR = 0.0085f; s.ToeLen = 0.021f; s.ClawLen = 0.0090f; s.Toes = ToeLayout.Zygodactyl;
             var p = s.Palette;
             p.Set("back", 0x0C0E13).Set("white", 0xD4D3CF).Set("belly", 0x7F7668).Set("breast", 0x796D5D).Set("head", 0x0C0E13).Set("face", 0xD5D3CD).Set("buff", 0x7C6C52).Set("throat", 0x7F7564).Set("crown", 0x720D11)
-             .Set("covert", 0x0D0F14).Set("secondary", 0x0F1115).Set("tertial", 0x0E1014).Set("primary", 0x101215).Set("tail", 0x0C0D11).Set("rump", 0x0C0E13).Set("beak", 0x2E3035).Set("beak_lower", 0x35383C).Set("beak_tip", 0x2E3034).Set("cere", 0x3A3C40)
+             .Set("covert", 0x0D0F14).Set("secondary", 0x0F1115).Set("tertial", 0x0E1014).Set("primary", 0x101215).Set("tail", 0x0C0D11).Set("rump", 0x0C0E13).Set("beak", 0x1B1D20).Set("beak_lower", 0x191A1D).Set("beak_tip", 0x141518).Set("cere", 0x3A3C40)
              .Set("legs", 0x3E403E).Set("claw", 0x2A2A2C).Set("undertail", 0x761317).Set("underwing", 0x585857).Set("thigh", 0x776E5F);
             s.PrimarySlots = new[] { "back", "head", "covert", "secondary", "tertial", "primary", "tail", "rump" };
             s.SecondarySlots = new[] { "crown", "undertail" };
@@ -93,7 +93,8 @@ namespace BirdGame.Content.Models
                 return F.Mix(F.Mix(c, pl["head"], F.Clamp01(cap + mous + bar + skin)), pl["crown"], nape);
             });
             s.Head = h; DeriveFar(s);
-            s.Finish = (m, pal, q) => { NeckSkirt(m, s, pal, q, 0.75f, 0.22f); Silky(m, 0.40f, "head", "neck", "body"); NasalBristles(m, s, pal, q, 0.24f, 0.45f, 26, 0.07f); EyeFeathers(m, s, pal, q, default); BillFringe(m, s, pal, q, 50, 4f, 178f, a => a < 80 ? 0.26f : a < 120 ? 0.18f : 0.30f, 0.24f); Pupil(m, 0.55f); };
+            FrontBib(s);
+            s.Finish = (m, pal, q) => { BreastCap(m, s, pal, q, 0.012f, 0.4f); NeckSkirt(m, s, pal, q, 0.75f, 0.22f); Silky(m, 0.40f, "head", "neck", "body"); NasalBristles(m, s, pal, q, 0.24f, 0.45f, 26, 0.07f); EyeFeathers(m, s, pal, q, default); BillFringe(m, s, pal, q, 50, 4f, 178f, a => a < 80 ? 0.26f : a < 120 ? 0.18f : 0.30f, 0.24f); Pupil(m, 0.55f); };
             return s;
         }
     }

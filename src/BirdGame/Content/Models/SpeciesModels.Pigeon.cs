@@ -85,10 +85,11 @@ namespace BirdGame.Content.Models
                 CereTop = 0.34f, CereSide = 0.16f, CereEdge = 0f,
                 Nostril = new Vector2(0.36f, 0.42f), NostrilLen = 0.11f, NostrilWid = 0.022f, NostrilSlant = 12f,
             };
-            RoundEye(h, 0.285f, 0.52f, 0x8C8583, 0x3A2A28, 0x50555F, 14f);
+            RoundEye(h, 0.255f, 0.52f, 0x8C8583, 0x3A2A28, 0x50555F, 14f);
             HeadFeathers(h, 0.24f, 0.19f, 0.33f, 1.04f, 0.46f, 0.68f, 0.51f, 0.06f, 0.20f);
             s.Head = h;
-            s.Finish = (m, pal, q) => { NeckSkirt(m, s, pal, q, 0.6f, 0.32f); Silky(m, 0.25f, "head", "neck", "body"); SkinRing(m, s, q, 0.285f, 0.345f, C(0x4C4746)); EyeFeathers(m, s, pal, q, default); BillFringe(m, s, pal, q, 44, 5f, 178f, a => a < 60 ? 0.18f : 0.20f, 0.35f); Iridescent(m, "neck"); Pupil(m, 0.42f); };
+            FrontBib(s);
+            s.Finish = (m, pal, q) => { BreastCap(m, s, pal, q, 0.017f, 0.72f); NeckSkirt(m, s, pal, q, 0.6f, 0.32f); Silky(m, 0.25f, "head", "neck", "body"); SkinRing(m, s, q, 0.258f, 0.315f, C(0x4C4746)); EyeFeathers(m, s, pal, q, default); BillFringe(m, s, pal, q, 44, 5f, 178f, a => a < 60 ? 0.18f : 0.20f, 0.35f); Iridescent(m, "neck"); Pupil(m, 0.42f); };
             return s;
         }
     }

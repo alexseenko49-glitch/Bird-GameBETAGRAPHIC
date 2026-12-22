@@ -18,6 +18,7 @@ namespace BirdGame.Content.Models
             var s = new BirdSpec { Id = "mallard", Name = "Mallard", Playable = false, Swims = true, FlapHz = 5.5f, GlideTendency = 0.1f, Gait = GaitStyle.Waddle, StrideLength = 0.09f };
             s.BodyLen = 0.355f; s.BodySuper = 2.15f; s.Posture = 12f * F.Deg;
             NeckPath(s, new Vector2(0.126f, 0.034f), new Vector2(0.162f, 0.072f), new Vector2(0.112f, 0.098f), new Vector2(0.128f, 0.130f));
+            s.FlyNeck = 0.85f;
             s.Iris = L(0x2A1B12);
             s.HalfSpan = 0.45f; s.ArmFrac = 0.45f; s.Chord = 0.145f; s.PrimaryLen = 0.21f; s.TipRound = 0.15f; s.Secondaries = 13; s.Primaries = 10;
             s.ShoulderX = 0.68f; s.ShoulderY = 0.42f; s.ShoulderZ = 0.22f;

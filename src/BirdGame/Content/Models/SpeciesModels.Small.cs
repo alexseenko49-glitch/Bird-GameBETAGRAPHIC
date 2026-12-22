@@ -178,7 +178,7 @@ namespace BirdGame.Content.Models
             s.BodyLen = len; s.BodyW = w; s.BodyTop = top; s.BodyBot = bot; s.Posture = posture * F.Deg;
             s.NeckBase = new Vector3(0, top * 0.25f, len * 0.27f); s.NeckEnd = new Vector3(0, up - top * 0.25f, fwd - len * 0.27f); s.NeckBend = s.NeckEnd * 0.5f + new Vector3(0, 0, len * 0.03f);
             s.ShoulderX = 0.72f; s.ShoulderY = 0.42f; s.ShoulderZ = 0.24f;
-            s.HipX = 0.45f; s.HipY = -0.45f; s.HipZ = -0.04f; s.TuckY = 0f; s.TuckZ = 1.4f; s.TuckToes = 2.2f;
+            s.HipX = 0.45f; s.HipY = -0.45f; s.HipZ = -0.04f; s.TuckY = -0.15f; s.TuckZ = 1.5f; s.TuckToes = 2.2f;
         }
 
         /// <summary>
@@ -207,6 +207,44 @@ namespace BirdGame.Content.Models
                         Vector4 c = PlumageAt(s, pal, p), nc = s.NeckColor(pal, 0.86f, up, side * F.Sqrt(Math.Max(0f, 1f - up * up)), Vector3.Zero); float tone = 0.88f + 0.2f * r1;
                         HeadCard(m, h, p - nn * 0.02f, d, nr, l, l * aspect * wide, -outw * 0.10f, 0.35f, F.Mul(c, 0.85f * tone), F.Mul(F.Mix(c, nc, 0.75f), tone), Math.Max(2, q.HackleSegs), (int)(r0 * 97), side);
                     }
+        }
+
+        /// <summary>The upper breast is one colour field round the front of the body: without this the back colour would run over the front end of the loft below the throat.</summary>
+        static void FrontBib(BirdSpec s)
+        {
+            var f = s.BodyColor; s.BodyColor = (pl, t, up, side, pos) => f(pl, t, Math.Max(-1f, up - 1.7f * F.Smooth(0.86f, 0.965f, t)), side, pos);
+        }
+
+        /// <summary>
+        /// Feathers over the front end of the body, where the rows of the loft run together in a point: they fall straight down from the throat.
+        /// len = feather length in metres.
+        /// </summary>
+        static void BreastCap(BirdModelData model, BirdSpec s, BirdPalette pal, BirdDetail q, float len, float aspect)
+        {
+            if (q == null || !q.Cards) return;
+            var m = model.Parts[model.IndexOf("body")].Mesh; var lf = model.Body;
+            float k = Math.Max(1f, q.BodyCards), w0 = len * aspect * k * 1.3f; Vector3 down = new Vector3(0, -F.Cos(s.Posture), -F.Sin(s.Posture));
+            Vector3 hub = lf.Eval(0.995f, 0.25f); hub.X = 0;
+            for (int ring = 0; ring < 9; ring++)
+            {
+                float u = 1f - 0.17f * F.Pow((ring + 0.5f) / 9f, 1.7f); Vector3 c = lf.Eval(u, 0.25f), top = lf.Eval(u, 0f); float r = Math.Max(F.Abs(c.X), F.Abs(top.Y - hub.Y));
+                int n = Math.Max(3, (int)(F.TwoPi * r / (w0 * 0.55f)));
+                for (int i = 0; i < n; i++)
+                {
+                    float r0 = F.Hash(i, ring, 5), r1 = F.Hash(i, ring, 6), v = (i + r0) / n; Vector3 p = lf.Eval(u, v), nn = Vector3.Normalize(p - new Vector3(0, hub.Y, hub.Z - s.BodyW * 1.1f));
+                    Vector3 d = down - nn * Vector3.Dot(down, nn); if (d.LengthSquared() < 0.02f) continue; d = Vector3.Normalize(d);
+                    Vector3 sd = Vector3.Normalize(Vector3.Cross(nn, d)); d = Vector3.Normalize(d + sd * (r1 - 0.5f) * 0.4f); sd = Vector3.Normalize(Vector3.Cross(nn, d));
+                    float l = len * (0.8f + 0.4f * r1); Vector4 col = s.BodyColor(pal, u, F.Cos(v * F.TwoPi), F.Sin(v * F.TwoPi), p); float tone = 0.9f + 0.18f * r0; int prev = -1, barb = (int)(r0 * 97);
+                    for (int j = 0; j <= 2; j++)
+                    {
+                        float t = j / 2f, w = w0 * 0.5f * (j == 0 ? 0.7f : j == 1 ? 1f : 0.55f); Vector3 x = p + d * (l * t) + nn * (len * (0.06f + 0.10f * t - 0.26f * t * t) + len * 0.06f * r1);
+                        var cc = F.Mul(col, tone * F.Lerp(0.82f, 1f, t)); cc.W = BirdSurface.Feather;
+                        int a = m.AddVertex(x - sd * w, nn, new Vector2(t, barb + 0.002f), cc), b = m.AddVertex(x + sd * w, nn, new Vector2(t, barb + 0.998f), cc);
+                        if (prev >= 0) { m.AddTriangle(prev, prev + 1, b); m.AddTriangle(prev, b, a); }
+                        prev = a;
+                    }
+                }
+            }
         }
 
         /// <summary>Evens out the light-dark step between feather base and tip: the hair-like, silky plumage of small birds.</summary>

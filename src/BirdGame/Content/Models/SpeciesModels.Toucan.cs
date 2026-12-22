@@ -88,7 +88,8 @@ namespace BirdGame.Content.Models
             };
             h.LowerColor = (u, v) => F.Mix(F.Mix(cur["beak_lower"], cur["beak_ridge"], F.Smooth(0.25f, 0.9f, u) * 0.75f), cur["beak_tip"], F.Smooth(0.02f, -0.02f, u - 0.05f - 0.17f * v * v));
             s.Head = h; DeriveFar(s);
-            s.Finish = (m, pal, q) => { NeckSkirt(m, s, pal, q, 0.85f, 0.24f); Silky(m, 0.25f, "head", "neck", "body"); SkinRing(m, s, q, 0.265f, 0.47f, pal["eyering"]);
+            FrontBib(s);
+            s.Finish = (m, pal, q) => { BreastCap(m, s, pal, q, 0.02f, 0.48f); NeckSkirt(m, s, pal, q, 0.85f, 0.24f); Silky(m, 0.25f, "head", "neck", "body"); SkinRing(m, s, q, 0.265f, 0.47f, pal["eyering"]);
                 var rim = new Vector2[15]; for (int i = 0; i < rim.Length; i++) { float a = F.Lerp(75f, 285f, i / 14f) * F.Deg; rim[i] = new Vector2(0.15f + 0.90f * F.Cos(a), 0.92f * F.Sin(a)); }
                 SkinEdge(m, s, pal, q, rim, v => Vector3.Normalize(new Vector3(0, v.Y * 0.7f, v.Z - 0.15f)) + new Vector3(0, 0, -0.5f), 40, 0.30f, 0.30f); BillFringe(m, s, pal, q, 60, 2f, 52f, a => 0.22f, 0.3f); BillFringe(m, s, pal, q, 40, 128f, 178f, a => 0.24f, 0.3f); };
             return s;

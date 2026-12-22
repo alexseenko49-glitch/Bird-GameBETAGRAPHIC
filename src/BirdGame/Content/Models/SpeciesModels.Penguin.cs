@@ -52,7 +52,7 @@ namespace BirdGame.Content.Models
                 SleekPlumage(m, pl, q, 0.014f, 0.03f);
                 Flippers(m, pl, q, 0.43f, 0.115f, 0.022f);
                 // the coloured plate of the lower mandible runs back along the cheek to the gape
-                SidePlate(m, q, 1.32f, 2.56f, new ProfileCurve(1.3f, -0.20f, 1.8f, -0.14f, 2.6f, -0.10f), new ProfileCurve(1.3f, -0.21f, 1.7f, -0.29f, 2.2f, -0.38f, 2.6f, -0.37f), 0.05f, z => F.Mix(C(0xDE7FA8), C(0xE070A0), F.Smooth(1.4f, 2.4f, z)));
+                if (q != null) SidePlate(m, q, 1.32f, 2.56f, new ProfileCurve(1.3f, -0.20f, 1.8f, -0.14f, 2.6f, -0.10f), new ProfileCurve(1.3f, -0.21f, 1.7f, -0.29f, 2.2f, -0.38f, 2.6f, -0.37f), 0.05f * Math.Max(1f, q.FaceCards), z => F.Mix(C(0xDE7FA8), C(0xE070A0), F.Smooth(1.4f, 2.4f, z)));
             };
             DeriveFar(s);
             return s;

@@ -18,6 +18,7 @@ namespace BirdGame.Content.Models
             var s = new BirdSpec { Id = "puffin", Name = "Puffin", Playable = false, Swims = true, FlapHz = 7f, GlideTendency = 0.05f, Gait = GaitStyle.Waddle, StrideLength = 0.05f };
             s.BodyLen = 0.150f; s.BodySuper = 2.1f; s.Posture = 44f * F.Deg;
             NeckPath(s, new Vector2(0.036f, 0.034f), new Vector2(0.046f, 0.052f), new Vector2(0.040f, 0.070f), new Vector2(0.041f, 0.086f));
+            s.FlyNeck = 0.3f;
             s.Iris = L(0x4A3A34);
             s.HalfSpan = 0.275f; s.ArmFrac = 0.44f; s.Chord = 0.064f; s.PrimaryLen = 0.125f; s.TipRound = 0.1f; s.Secondaries = 14; s.Primaries = 10;
             s.ShoulderX = 0.66f; s.ShoulderY = 0.40f; s.ShoulderZ = 0.24f;

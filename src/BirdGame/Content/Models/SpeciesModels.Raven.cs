@@ -62,8 +62,9 @@ namespace BirdGame.Content.Models
                 new BirdTuft { From = new Vector2(0.7f, 150f), To = new Vector2(-1.3f, 138f), Count = 8, LenFrom = 0.7f, LenTo = 1.8f, Aspect = 0.15f, Taper = 0.2f, Dir = new Vector3(0.22f, -1f, -0.45f), Bend = new Vector3(-0.1f, -0.10f, -0.15f), Spread = 0.16f },
             };
             s.Head = h;
+            FrontBib(s);
             s.Finish = (m, pal, q) =>
-            { NeckSkirt(m, s, pal, q, 1.3f, 0.17f); Silky(m, 0.25f, "head", "neck", "body"); 
+            { BreastCap(m, s, pal, q, 0.03f, 0.56f); NeckSkirt(m, s, pal, q, 1.3f, 0.17f); Silky(m, 0.25f, "head", "neck", "body"); 
                 NasalBristles(m, s, pal, q, 0.56f, 0.38f, 110, 0.105f);
                 EyeFeathers(m, s, pal, q, default); BillFringe(m, s, pal, q, 80, 3f, 178f, a => a < 80 ? 0.6f : a < 125 ? 0.32f : 0.7f, 0.20f);
                 Iridescent(m, "body", "wing_l", "wing_l_tip", "wing_r", "wing_r_tip", "tail");
