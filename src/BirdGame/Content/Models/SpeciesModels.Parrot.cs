@@ -19,14 +19,14 @@ namespace BirdGame.Content.Models
             s.Iris = C(0xD8CF8A);
             s.HalfSpan = 0.52f; s.ArmFrac = 0.42f; s.Chord = 0.220f; s.PrimaryLen = 0.300f; s.Fingers = 0.35f; s.TipRound = 0.4f; s.Primaries = 10; s.Secondaries = 12;
             s.ShoulderX = 0.70f; s.ShoulderY = 0.45f; s.ShoulderZ = 0.25f;
-            s.TailCount = 12; s.TailLen = 0.56f; s.TailW = 0.034f; s.TailSpread = 8f * F.Deg; s.TailShape = 0.78f; s.TailDroop = -12f * F.Deg;
+            s.TailCount = 12; s.TailLen = 0.56f; s.TailW = 0.034f; s.TailSpread = 8f * F.Deg; s.TailShape = 0.78f; s.TailDroop = 1f * F.Deg; s.TailRaise = 17f * F.Deg;
             s.HipHeight = 0.094f; s.HipX = 0.46f; s.HipY = -0.42f; s.HipZ = -0.04f; s.Tibia = 0.062f; s.Tarsus = 0.036f; s.LegR = 0.0076f; s.ThighR = 0.0220f; s.ToeLen = 0.044f; s.ClawLen = 0.018f; s.Toes = ToeLayout.Zygodactyl; s.TalonThick = 1.2f;
             s.TuckY = 0f; s.TuckZ = 1.4f; s.TuckToes = 2.2f;
             var p = s.Palette;
-            p.Set("back", 0x7C0A02).Set("belly", 0x860B03).Set("breast", 0x8C0D03).Set("head", 0x8A0A03).Set("face", 0x9C8A80).Set("orange", 0xA03404).Set("greater", 0x10347E).Set("rump", 0x3E74A6).Set("undertail", 0x3A6C9E)
-             .Set("covert", 0xCC9A06).Set("covert_green", 0x4E7418).Set("lesser", 0x800A02).Set("secondary", 0x0E2C78).Set("primary", 0x0C2468).Set("primary_covert", 0x10327E).Set("tertial", 0x12397E)
-             .Set("tail", 0x860C04).Set("tail_tip", 0x1A4688).Set("beak", 0xA89A82).Set("beak_lower", 0x101012).Set("beak_tip", 0x151415).Set("cere", 0x8A7A72).Set("legs", 0x302E30).Set("claw", 0x17161A)
-             .Set("underwing", 0x7A1A0C).Set("thigh", 0x7C0A02);
+            p.Set("back", 0x861202).Set("belly", 0x921302).Set("breast", 0x981502).Set("head", 0x961202).Set("face", 0x948074).Set("orange", 0xAA4204).Set("greater", 0x10347E).Set("rump", 0x3E74A6).Set("undertail", 0x3A6C9E)
+             .Set("covert", 0xCC9A06).Set("covert_green", 0x4E7418).Set("lesser", 0x8A1202).Set("secondary", 0x0E2C78).Set("primary", 0x0C2468).Set("primary_covert", 0x10327E).Set("tertial", 0x12397E)
+             .Set("tail", 0x901402).Set("tail_tip", 0x1A4688).Set("beak", 0xA89A82).Set("beak_lower", 0x17171A).Set("beak_tip", 0x151415).Set("cere", 0x8A7A72).Set("legs", 0x302E30).Set("claw", 0x17161A)
+             .Set("underwing", 0x7A1A0C).Set("thigh", 0x861202);
             s.PrimarySlots = new[] { "back", "belly", "breast", "head", "orange", "lesser", "tail", "thigh" };
             s.SecondarySlots = new[] { "secondary", "greater", "primary", "tertial", "rump", "undertail", "tail_tip", "primary_covert" };
             s.BodyColor = (pl, t, up, side, pos) =>
@@ -42,9 +42,9 @@ namespace BirdGame.Content.Models
                 {
                     // red shoulder, then the broad yellow band (its lowest row ends green), then blue greater coverts over the blue flight feathers
                     case FeatherGroup.MedianCovert:
-                        if (f.Index < 0 || f.Count >= 22) return pl["lesser"];
+                        if (f.Index < 0 || f.Count >= 22 && f.Frac < 0.38f) return pl["lesser"];
                         return F.Mix(F.Mix(F.Mul(pl["covert"], 0.82f), pl["covert"], F.Smooth(0.1f, 0.6f, u)), pl["covert_green"], f.Count <= 16 ? F.Smooth(0.72f, 0.92f, u) * 0.85f : 0f);
-                    case FeatherGroup.GreaterCovert: return F.Mix(pl["covert_green"], pl["greater"], F.Smooth(0.30f, 0.50f, u));
+                    case FeatherGroup.GreaterCovert: return F.Mix(F.Mix(pl["covert"], pl["covert_green"], F.Smooth(0.30f, 0.48f, u)), pl["greater"], F.Smooth(0.46f, 0.60f, u));
                     case FeatherGroup.Tail: return F.Mix(F.Mix(pl["tail"], pl["orange"], 0.35f * F.Smooth(0.1f, 0.5f, F.Abs(sv))), pl["tail_tip"], F.Clamp01(F.Smooth(0.60f, 0.80f, f.Frac) + F.Smooth(0.90f, 1f, u) * 0.6f * F.Smooth(0.1f, 0.3f, f.Frac)));
                     case FeatherGroup.Plume: return pl["rump"];
                     default: return BirdSpec.DefaultFeather(pl, f, u, sv);
@@ -78,12 +78,12 @@ namespace BirdGame.Content.Models
                 MouthY = new ProfileCurve(-3.2f, -1.4f, 0f, -1.15f, 0.9f, -1.02f, 1.55f, -0.90f),
                 GapeZ = 0.95f, LipBack = 0f, OrbitDepth = 0f, LoreDepth = 0f, CheekOut = 0.12f,
                 CulmenZ = new ProfileCurve(false, 0, 1.36f, 0.10f, 1.70f, 0.22f, 2.10f, 0.36f, 2.52f, 0.50f, 2.82f, 0.64f, 2.93f, 0.78f, 2.82f, 0.90f, 2.60f, 1f, 2.36f),
-                CulmenY = new ProfileCurve(false, 0, 0.62f, 0.10f, 0.62f, 0.22f, 0.50f, 0.36f, 0.19f, 0.50f, -0.32f, 0.64f, -0.92f, 0.78f, -1.55f, 0.90f, -2.08f, 1f, -2.52f),
+                CulmenY = new ProfileCurve(false, 0, 0.62f, 0.10f, 0.62f, 0.22f, 0.50f, 0.36f, 0.19f, 0.50f, -0.32f, 0.64f, -0.90f, 0.78f, -1.47f, 0.90f, -1.94f, 1f, -2.32f),
                 TomiumZ = new ProfileCurve(0, 1.36f, 0.20f, 1.66f, 0.40f, 1.98f, 0.55f, 2.14f, 0.70f, 2.21f, 0.85f, 2.27f, 1f, 2.35f),
-                TomiumY = new ProfileCurve(0, -0.92f, 0.20f, -0.88f, 0.40f, -0.93f, 0.55f, -1.14f, 0.70f, -1.52f, 0.85f, -2.02f, 1f, -2.53f),
-                BillWidth = new ProfileCurve(0, 0.74f, 0.12f, 0.72f, 0.30f, 0.64f, 0.50f, 0.51f, 0.68f, 0.37f, 0.83f, 0.23f, 0.94f, 0.10f, 1f, 0.012f), BillSquare = 1.72f,
-                LowerTopZ = new ProfileCurve(0, 0.72f, 1f, 2.10f), LowerTopY = new ProfileCurve(0, -0.98f, 0.5f, -0.92f, 0.8f, -1.00f, 1f, -1.16f),
-                LowerBottomY = new ProfileCurve(0, -2.02f, 0.25f, -2.20f, 0.5f, -2.18f, 0.75f, -1.92f, 0.92f, -1.52f, 1f, -1.24f), LowerWidth = new ProfileCurve(0, 1.02f, 0.3f, 0.93f, 0.6f, 0.70f, 0.85f, 0.46f, 1f, 0.24f),
+                TomiumY = new ProfileCurve(0, -0.92f, 0.20f, -0.88f, 0.40f, -0.93f, 0.55f, -1.14f, 0.70f, -1.52f, 0.85f, -1.90f, 1f, -2.33f),
+                BillWidth = new ProfileCurve(0, 0.72f, 0.12f, 0.68f, 0.30f, 0.59f, 0.50f, 0.46f, 0.68f, 0.33f, 0.83f, 0.23f, 0.94f, 0.10f, 1f, 0.012f), BillSquare = 1.72f,
+                LowerTopZ = new ProfileCurve(0, 0.72f, 1f, 2.19f), LowerTopY = new ProfileCurve(0, -0.94f, 0.5f, -0.86f, 0.8f, -0.92f, 1f, -1.08f),
+                LowerBottomY = new ProfileCurve(0, -2.02f, 0.25f, -2.20f, 0.5f, -2.18f, 0.75f, -1.92f, 0.92f, -1.52f, 1f, -1.24f), LowerWidth = new ProfileCurve(0, 0.80f, 0.12f, 0.90f, 0.35f, 0.88f, 0.6f, 0.66f, 0.85f, 0.42f, 1f, 0.22f),
                 CereTop = 0.085f, CereSide = 0.055f, CereEdge = 0f, Nostril = new Vector2(0.075f, 0.80f), NostrilLen = 0.075f, NostrilWid = 0.05f, NostrilSlant = 50f,
             };
             RoundEye(h, 0.205f, 0.46f, 0x9A857C, 0x2A1F1C, 0x9C8A80, 20f);
@@ -92,10 +92,10 @@ namespace BirdGame.Content.Models
             var rear = new ProfileCurve(-2.35f, 0.45f, -2.0f, -0.05f, -1.5f, -0.50f, -0.8f, -0.78f, -0.1f, -0.74f, 0.35f, -0.50f, 0.62f, 0.05f, 0.80f, 0.70f);
             Func<float, float> edgeZ = y => rear.At(y) + 0.05f * F.Sin(y * 9f) + 0.03f * F.Sin(y * 23f);
             var cur = s.Palette; // the palette of the bird being built (colour overrides): bill and skin follow it
-            h.BareSkin = q => q.Y < 0.84f && q.Y > -2.33f && q.Z > edgeZ(q.Y) && q.Z < 1.56f && F.Abs(q.X) > 0.30f;
+            h.BareSkin = q => q.Y < 0.72f && q.Y > -2.33f && q.Z > edgeZ(q.Y) && q.Z < 1.56f && F.Abs(q.X) > 0.30f;
             h.BareColor = q =>
             {
-                float edge = Math.Max(F.Smooth(0.16f, 0.0f, q.Z - edgeZ(q.Y)), F.Smooth(0.68f, 0.82f, q.Y)), pink = 0.25f + 0.45f * F.Smooth(-0.5f, -1.8f, q.Y) + 0.25f * F.Smooth(0.9f, 1.5f, q.Z);
+                float edge = Math.Max(F.Smooth(0.20f, 0.05f, q.Z - edgeZ(q.Y)), F.Smooth(0.48f, 0.58f, q.Y)), pink = 0.25f + 0.45f * F.Smooth(-0.5f, -1.8f, q.Y) + 0.25f * F.Smooth(0.9f, 1.5f, q.Z);
                 float mott = 0.90f + 0.18f * F.Hash((int)(q.Y * 9f + 40f), (int)(q.Z * 9f + 40f), 3);
                 return F.Mix(F.Mul(F.Mix(cur["face"], new Vector4(0.55f, 0.36f, 0.30f, 1), pink * 0.55f), mott), F.Mul(cur["head"], 0.6f), edge);
             };
@@ -121,8 +121,8 @@ namespace BirdGame.Content.Models
                 Pupil(m, 0.40f);
                 if (q == null) return;
                 MacawFace(m, s, pal, q, edgeZ);
-                BillFringe(m, s, pal, q, 60, 2f, 58f, a => F.Lerp(0.42f, 0.20f, F.Smooth(20f, 58f, a)), 0.36f);
-                var rim = new Vector2[20]; for (int i = 0; i < rim.Length; i++) { float y = F.Lerp(-2.15f, 0.70f, i / 14f); rim[i] = i < 15 ? new Vector2(edgeZ(y) + 0.08f, y) : new Vector2(0.55f + 0.22f * (i - 14), 0.74f - 0.05f * (i - 14)); }
+                BillFringe(m, s, pal, q, 60, 2f, 50f, a => F.Lerp(0.42f, 0.16f, F.Smooth(15f, 50f, a)), 0.36f);
+                var rim = new Vector2[20]; for (int i = 0; i < rim.Length; i++) { float y = F.Lerp(-2.15f, 0.62f, i / 14f); rim[i] = i < 15 ? new Vector2(edgeZ(y) + 0.08f, y) : new Vector2(0.55f + 0.22f * (i - 14), 0.64f - 0.02f * (i - 14)); }
                 SkinEdge(m, s, pal, q, rim, v => v.Z > 0.35f && v.Y > 0.3f ? new Vector3(0, 0.55f, -0.8f) : new Vector3(0, -0.25f, -1f), 60, 0.34f, 0.34f);
             };
             return s;
@@ -146,20 +146,20 @@ namespace BirdGame.Content.Models
                         float t = (float)i / segs, k = F.Sin(F.Pi * F.Lerp(0.04f, 0.96f, t)); Vector2 a = path(t), d = Vector2.Normalize(path(Math.Min(1f, t + 0.03f)) - path(Math.Max(0f, t - 0.03f))), o = new Vector2(-d.Y, d.X) * width * (0.45f + 0.55f * k);
                         for (int j = -1; j <= 1; j++)
                         {
-                            Vector2 g = a + o * j; Vector3 nn = N(g.X, g.Y), off = new Vector3(0, o.Y, o.X); var c = F.Mul(skin, j == 0 ? 1.12f : 0.74f); c.W = BirdSurface.Skin;
-                            m.AddVertex(h.ToPart((S(g.X, g.Y) + nn * (j == 0 ? high * k + 0.012f : 0.004f)) * mir), Vector3.Normalize(nn + (off.LengthSquared() > 0 ? Vector3.Normalize(off) * j * 0.9f : off)) * mir, new Vector2(t * 6f, j), c);
+                            Vector2 g = a + o * j; Vector3 nn = N(g.X, g.Y), off = new Vector3(0, o.Y, o.X); var c = F.Mul(skin, j == 0 ? 1.0f : 0.80f); c.W = BirdSurface.Skin;
+                            m.AddVertex(h.ToPart((S(g.X, g.Y) + nn * (j == 0 ? high * k + 0.010f : 0.003f)) * mir), Vector3.Normalize(nn + (off.LengthSquared() > 0 ? Vector3.Normalize(off) * j * 0.9f : off)) * mir, new Vector2(t * 6f, j), c);
                         }
                     }
                     for (int i = 0; i < segs; i++) for (int j = 0; j < 2; j++) { int a = start + i * 3 + j; m.AddTriangle(a, a + 3, a + 4); m.AddTriangle(a, a + 4, a + 1); }
                 };
-                int rings = fine ? 3 : 1, sg = fine ? 16 : 8;
-                for (int r = 0; r < rings; r++) { float rr = h.IrisR * (1.22f + 0.34f * r); ridge(t => new Vector2(rr * (1.08f + 0.03f * r) * F.Cos(t * F.TwoPi), rr * F.Sin(t * F.TwoPi) * (1f - 0.04f * r)), 0.034f, 0.035f - 0.008f * r, sg); }
+                int rings = fine ? 2 : 1, sg = fine ? 16 : 8;
+                for (int r = 0; r < rings; r++) { float rr = h.IrisR * (1.22f + 0.34f * r); ridge(t => new Vector2(rr * (1.08f + 0.03f * r) * F.Cos(t * F.TwoPi), rr * F.Sin(t * F.TwoPi) * (1f - 0.04f * r) + 0.02f * r * F.Sin(t * 19f)), 0.030f, 0.026f - 0.014f * r, sg); }
                 if (!fine) continue;
                 // folds sweep from the gape round the cheek towards the ear
-                for (int i = 0; i < 9; i++)
+                for (int i = 0; i < 17; i++)
                 {
-                    float y0 = -0.42f - 0.17f * i, w0 = F.Hash(i, 3), w1 = F.Hash(i, 5);
-                    ridge(t => { float z = F.Lerp(1.30f - 0.10f * w0, edgeZ(y0) + 0.20f + 0.15f * w1, t); return new Vector2(z, y0 + 0.10f * F.Sin(t * F.Pi) * (i < 4 ? -1f : 0.6f) + 0.025f * F.Sin(t * 11f + i * 2f) + 0.16f * (t - 0.5f)); }, 0.036f, 0.028f, 9);
+                    float y0 = -0.40f - 0.092f * i, w0 = F.Hash(i, 3), w1 = F.Hash(i, 5);
+                    ridge(t => { float z = F.Lerp(1.25f - 0.75f * w0, edgeZ(y0) + 0.20f + 0.60f * w1 * (1f - w0), t); return new Vector2(z, y0 + 0.10f * F.Sin(t * F.Pi) * (i < 8 ? -1f : 0.6f) + 0.030f * F.Sin(t * 11f + i * 2f) + 0.16f * (t - 0.5f)); }, 0.020f, 0.010f, 7);
                 }
                 // feather dashes between the folds
                 for (int row = 0; row < 6; row++)

@@ -212,14 +212,14 @@ namespace BirdGame.Content.Models
         /// <summary>Extra contour feathers over a part of the body the shared rows leave to the tail (birds without a covering tail), u = body t.</summary>
         static void BodyRows(BirdModelData model, BirdPalette pal, BirdDetail q, float from, float to, float len, float width, FeatherMark mark, int seed)
         {
-            if (q == null || !q.Cards) return;
+            if (q == null || !q.Cards || q == BirdDetail.Mid && from > 0.9f) return;
             var s = model.Spec; var body = model.Body;
             CardStyleFn style = (float u, float v, Vector3 p, Vector3 n, float rnd, out CardStyle st) =>
             {
                 float phi = v * F.TwoPi, up = F.Cos(phi); Vector4 c = s.BodyColor(pal, u, up, F.Sin(phi), p);
-                if (from > 0.9f && up > 0.1f) { st = new CardStyle(); return false; } // the neck stands there
                 st = new CardStyle { Len = len, Width = len * width, Lift = 0.1f, Taper = 0.7f, Twist = 0.3f, Roll = 0.3f, Flow = new Vector3(0, -0.3f, -1f), Base = F.Mul(c, 0.8f), Tip = c, Edge = new Vector4(c.X, c.Y, c.Z, 0) };
                 if (mark != null) mark(ref st, u, up, rnd);
+                if (from > 0.9f && up > 0.1f) { st.Len = len * 0.7f; st.Lift = 0.01f; st.Roll = 0; st.Edge.W = 0; } // flat: the standing neck covers these
                 st.Flow.Z = 0.35f * st.Flow.Z; // the surface turns away from the flow here: hang down instead
                 return true;
             };
@@ -233,7 +233,7 @@ namespace BirdGame.Content.Models
         static void Cloak(BirdModelData model, BirdDetail q, float from, float to, float reach, float len, float width, float taper, Func<float, float, float, float, Vector4> color, float id = BirdSurface.Feather)
         {
             if (q == null) return;
-            var s = model.Spec; var lf = model.Body; var m = model.Parts[0].Mesh; float size = q.Cards ? Math.Max(1f, q.BodyCards) : 2.2f, layer = 0.0035f * F.Pow(F.Clamp(s.HalfSpan / 0.3f, 0.12f, 3f), 0.85f);
+            var s = model.Spec; var lf = model.Body; var m = model.Parts[0].Mesh; float size = q.Cards ? F.Clamp(q.BodyCards, 1f, 2.2f) : 2.2f, layer = 0.0035f * F.Pow(F.Clamp(s.HalfSpan / 0.3f, 0.12f, 3f), 0.85f);
             float w = width * size, around = F.Pi * (lf.W(0.6f) + lf.Ht(0.6f)); int rows = Math.Max(3, (int)((from - to) * s.BodyLen / (len * 0.30f * F.Sqrt(size)))), cols = Math.Max(3, (int)(reach * around / (w * 0.62f))), segs = q.Cards ? Math.Max(3, q.FlightSegs) : 2;
             for (int r = 0; r <= rows; r++)
                 for (int side = 1; side >= -1; side -= 2)

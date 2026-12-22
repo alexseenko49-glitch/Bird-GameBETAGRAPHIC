@@ -98,7 +98,7 @@ namespace BirdGame.Content.Models
             }
             else
             {
-                int n = !q.Cards ? 24 : q.BodyCards > 1.7f ? 34 : q.BodyCards > 1.4f ? 46 : q.BodyCards > 1.1f ? 54 : 66, segs = q.Cards ? Math.Max(5, q.FlightSegs + 2) : 4; float wide = F.Sqrt(110f / n);
+                int n = !q.Cards || q.BodyCards > 3f ? 20 : q.BodyCards > 1.7f ? 34 : q.BodyCards > 1.4f ? 46 : q.BodyCards > 1.1f ? 54 : 66, segs = q.Cards ? Math.Max(5, q.FlightSegs + 2) : 4; float wide = F.Sqrt(110f / n);
                 for (int i = 0; i < n; i++)
                 {
                     float f = (float)i / (n - 1), r0 = F.Hash(i, 71), r1 = F.Hash(i, 72), r2 = F.Hash(i, 73); // long feathers first (below), short ones on top
@@ -148,7 +148,7 @@ namespace BirdGame.Content.Models
                 BillWidth = new ProfileCurve(0, 0.30f, 0.25f, 0.22f, 0.5f, 0.17f, 0.75f, 0.12f, 0.92f, 0.065f, 1f, 0.012f), BillSquare = 1.95f, LowerWidth = new ProfileCurve(0, 0.28f, 0.3f, 0.20f, 0.7f, 0.12f, 1f, 0.02f), LowerHingeZ = 0.3f,
                 BillColor = (u, d) => F.Mix(L(0x6E675F), L(0xA79D92), F.Smooth(0.75f, 0.3f, d)), LowerColor = (u, d) => L(0xA79C90),
                 Nostril = new Vector2(0.20f, 0.60f), NostrilLen = 0.13f, NostrilWid = 0.03f, NostrilSlant = -16f,
-                FeatherLen = p => F.Lerp(0.28f, 0.58f, F.Smooth(0.5f, -1.4f, p.Z)), FeatherAspect = p => 0.40f, FeatherLift = p => 0.05f,
+                FeatherLen = p => F.Lerp(0.28f, 0.58f, F.Smooth(0.5f, -1.4f, p.Z)) * (1f - 0.45f * F.Exp(-(p.Y * p.Y + p.Z * p.Z) / 0.25f)), FeatherAspect = p => 0.40f, FeatherLift = p => 0.05f,
                 Flow = p => new Vector3(0, -0.2f - 0.6f * F.Smooth(0.2f, -0.8f, p.Y) - 0.8f * F.Smooth(-0.8f, -1.8f, p.Z), -1f),
             };
             t.Bill(h, new float[] { 654, 202, 690, 211, 730, 236, 752, 255, 761, 272 }, new float[] { 654, 240, 700, 246, 735, 257, 760, 272 }, new float[] { 650, 241, 700, 248, 742, 262 }, new float[] { 652, 263, 700, 262, 744, 266 });

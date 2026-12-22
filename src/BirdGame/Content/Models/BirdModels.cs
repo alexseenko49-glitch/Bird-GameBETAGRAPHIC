@@ -22,7 +22,8 @@ namespace BirdGame.Content.Models
         /// <summary>Models that no gameplay table uses yet.</summary>
         public static readonly string[] ModelOnly = { "golden_eagle", "barn_owl", "great_horned_owl", "kingfisher", "cardinal", "goldfinch", "blackbird", "blue_tit", "jay" };
         /// <summary>NPC species. crow and woodpecker are playable since 0.3 but NPCs keep using the same models.</summary>
-        public static readonly string[] Npc = { "blue_jay", "woodpecker", "owl", "robin", "wild_goose", "magpie", "hawk", "crow", "snow_bunting" };
+        public static readonly string[] Npc = { "blue_jay", "woodpecker", "owl", "robin", "wild_goose", "magpie", "hawk", "crow", "snow_bunting",
+                                                "grey_heron", "mute_swan", "puffin", "peafowl", "mallard", "cormorant", "pheasant" };
         public static readonly string[] AccessoryIds = { "acc_top_hat", "acc_crown", "acc_scarf", "acc_sunglasses", "acc_bow_tie", "acc_flower", "acc_headphones", "acc_party_hat" };
 
         /// <summary>

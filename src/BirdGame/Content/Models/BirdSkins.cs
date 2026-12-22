@@ -612,7 +612,7 @@ namespace BirdGame.Content.Models
             int neck = model.IndexOf("neck");
             var m = new MeshData();
             Vector3 nd = a.NeckDir;
-            Vector3 center = a.NeckMid * 0.5f;
+            Vector3 center = a.NeckMid * (model.SpeciesId == "penguin" ? 1f : 0.5f);
             Vector3 u = Vector3.Normalize(Vector3.Cross(nd, Vector3.UnitX)), v = Vector3.Cross(nd, u);
             float rr = a.NeckRadius * 1.08f;
             var wire = new List<Vector3>(); var wr = new List<float>();

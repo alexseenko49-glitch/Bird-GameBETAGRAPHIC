@@ -91,6 +91,12 @@ namespace BirdGame.Content.Models
             an.NeckMid = 0.5f * nc + 0.25f * s.NeckEnd;
             an.NeckRadius = bp.NeckRadius.At(0.5f) * 1.12f;
             an.NeckDir = Vector3.Normalize(s.NeckEnd - nc * 0.5f);
+            if (s.NeckBend2.HasValue)
+            {
+                // S-shaped neck: the middle of the real curve, so scarves sit on it
+                Func<float, Vector3> way = t => 3 * (1 - t) * (1 - t) * t * s.NeckBend + 3 * (1 - t) * t * t * s.NeckBend2.Value + t * t * t * s.NeckEnd;
+                an.NeckMid = way(0.55f); an.NeckDir = Vector3.Normalize(way(0.60f) - way(0.50f)); an.NeckRadius = bp.NeckRadius.At(0.55f) * bp.NeckOval * 1.12f;
+            }
             an.ChestFront = body.Eval(0.86f, 0.5f);
             model.Anchors = an;
             float reach = 0;

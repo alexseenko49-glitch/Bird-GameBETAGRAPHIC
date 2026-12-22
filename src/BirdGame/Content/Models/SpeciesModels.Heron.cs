@@ -19,7 +19,7 @@ namespace BirdGame.Content.Models
             var s = new BirdSpec { Id = "grey_heron", Name = "Grey Heron", Playable = false, FlapHz = 2.0f, GlideTendency = 0.3f, Gait = GaitStyle.Walk, StrideLength = 0.26f };
             s.BodyLen = 0.41f; s.BodySuper = 2.05f; s.Posture = 33f * F.Deg;
             NeckPath(s, new Vector2(0.135f, 0.085f), new Vector2(0.330f, 0.215f), new Vector2(0.185f, 0.36f), new Vector2(0.262f, 0.480f));
-            s.FlyNeck = 1.05f;
+            s.FlyNeck = 0.85f;
             s.Iris = L(0xF2CC3C);
             s.HalfSpan = 0.88f; s.ArmFrac = 0.50f; s.Chord = 0.29f; s.PrimaryLen = 0.35f; s.TipRound = 0.55f; s.Fingers = 0.6f; s.Secondaries = 17; s.Primaries = 10;
             s.ShoulderX = 0.62f; s.ShoulderY = 0.40f; s.ShoulderZ = 0.27f;

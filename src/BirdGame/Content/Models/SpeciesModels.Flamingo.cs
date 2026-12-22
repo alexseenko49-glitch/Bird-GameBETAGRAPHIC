@@ -18,7 +18,7 @@ namespace BirdGame.Content.Models
             var s = new BirdSpec { Id = "flamingo", Name = "Flamingo", Playable = true, FlapHz = 3f, GlideTendency = 0.45f, Gait = GaitStyle.Walk, StrideLength = 0.32f };
             s.BodyLen = 0.40f; s.BodyW = 0.095f; s.BodyTop = 0.10f; s.BodyBot = 0.105f; s.BodySuper = 2.05f; s.Posture = 14f * F.Deg;
             NeckPath(s, new Vector2(0.115f, -0.030f), new Vector2(0.385f, 0.010f), new Vector2(0.020f, 0.26f), new Vector2(0.150f, 0.375f));
-            s.FlyNeck = 1.25f;
+            s.FlyNeck = 0.95f;
             s.Iris = L(0xF0D44A);
             s.HalfSpan = 0.75f; s.ArmFrac = 0.48f; s.Chord = 0.21f; s.PrimaryLen = 0.29f; s.TipRound = 0.45f; s.Fingers = 0.25f; s.Secondaries = 14; s.Primaries = 10;
             s.ShoulderX = 0.62f; s.ShoulderY = 0.35f; s.ShoulderZ = 0.20f;
@@ -60,7 +60,7 @@ namespace BirdGame.Content.Models
                 HackleHead = 0.021f, HackleBase = 0.040f, HackleAspect = 0.42f, HackleLift = 0.05f, HackleEnd = 0.05f,
                 EdgeLight = 0.12f, ThighFeather = 0.030f, ThighEnd = 0.28f, FoldedSecondary = 74f, ClawCurve = 30f,
             };
-            s.Finish = (m, pl, q) => { if (q == null) return; SkinEdge(m, 0.2f); NapeRows(m, pl, q, 0.55f, 0.32f); Cloak(m, q, 0.80f, 0.24f, 0.17f, 0.095f, 0.034f, 0.75f, (t, v, u, r) => F.Mul(F.Mix(pl["back"], pl["covert"], 0.45f * v * r), F.Lerp(0.88f, 1.02f, u))); Pupil(m, 0.30f); };
+            s.Finish = (m, pl, q) => { if (q == null) return; SkinEdge(m, 0.2f); BodyRows(m, pl, q, 0.99f, 0.95f, 0.028f, 0.6f, null, 92); NapeRows(m, pl, q, 0.55f, 0.32f); Cloak(m, q, 0.80f, 0.24f, 0.17f, 0.095f, 0.034f, 0.75f, (t, v, u, r) => F.Mul(F.Mix(pl["back"], pl["covert"], 0.45f * v * r), F.Lerp(0.88f, 1.02f, u))); Pupil(m, 0.30f); };
             DeriveFar(s);
             return s;
         }
