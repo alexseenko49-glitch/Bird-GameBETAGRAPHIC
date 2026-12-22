@@ -35,6 +35,15 @@ namespace BirdGame.Common
             { "bird.toucan", new[] { "Toucan", "Тукан", "Тукан" } },
             { "npc.hawk", new[] { "Hawk", "Ястреб", "Яструб" } },
             { "npc.crow", new[] { "Crow", "Ворона", "Ворона" } },
+            { "npc.golden_eagle", new[] { "Golden Eagle", "Беркут", "Беркут" } },
+            { "npc.great_horned_owl", new[] { "Great Horned Owl", "Виргинский филин", "Віргінський пугач" } },
+            { "npc.barn_owl", new[] { "Barn Owl", "Сипуха", "Сипуха" } },
+            { "npc.jay", new[] { "Eurasian Jay", "Сойка", "Сойка" } },
+            { "npc.blackbird", new[] { "Blackbird", "Чёрный дрозд", "Чорний дрізд" } },
+            { "npc.cardinal", new[] { "Northern Cardinal", "Красный кардинал", "Червоний кардинал" } },
+            { "npc.goldfinch", new[] { "Goldfinch", "Щегол", "Щиголь" } },
+            { "npc.blue_tit", new[] { "Blue Tit", "Лазоревка", "Блакитна синиця" } },
+            { "npc.kingfisher", new[] { "Kingfisher", "Зимородок", "Рибалочка" } },
             { "npc.snow_bunting", new[] { "Snow Bunting", "Пуночка", "Пуночка" } },
         }; }
     }

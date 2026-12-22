@@ -80,7 +80,7 @@ players to 10 (5x5) or 2 (Duel). The server list shows a mode tag on each match 
 * Elo: each game applies its own Elo change (+30…80 / −10…86) when the match ends. Elo is shown in the player list
   (with team and rank) and sent in `Hello` so everyone sees everyone's rank.
 
-## Wire protocol (version 4)
+## Wire protocol (version 5)
 
 * **TCP 47777.** Each frame is an `int32` little-endian length (of type + payload), then a 1-byte `MsgType`, then the payload. Frames are at most 512 KB.
 * The first client frame is `Hello`: magic `0x504D4742` ("BGMP"), protocol version, name, bird, cosmetics. The server answers in one of two ways:
@@ -88,7 +88,7 @@ players to 10 (5x5) or 2 (Duel). The server list shows a mode tag on each match 
   * `Reject`: one of `version`, `full` or `protocol`. Duplicate names get a "#2" suffix.
 * Message types: Hello, Welcome, Reject, PlayerJoined, PlayerLeft, PlayerState, PlayerSnapshot, NpcSnapshot, Chat, Attack, Hit, PickupRequest, PickupGranted, ItemState, Shutdown, Ping/Pong (RTT shown in the player list), Goodbye, Respawn, MatchState (mode, phase, round, score, round/match winner, round serial, phase time, round-end reason, arena centre/radius/ceiling, roster). Player info carries Elo.
 * **UDP 47778 discovery.** The client broadcasts `BGDISCOVER` + version to 255.255.255.255 and to loopback. Hosts answer `BGSERVER` with: name, map, players, max, PvP, version, TCP port, host name, the server ID and the match mode.
-  Version 4 (match modes, Elo) cannot talk to version 3 or older; older servers are listed as incompatible.
+  Version 5 (more NPC species; version 4 added match modes and Elo) cannot talk to older versions; older servers are listed as incompatible.
 * Threading: one blocking reader thread per socket. Messages queue into a `ConcurrentQueue` and are applied on the main thread in `GameServer.Tick` / `GameClient.Poll`, so the game state is never touched from another thread.
 
 ## Automation flags (`--set key=value`)
