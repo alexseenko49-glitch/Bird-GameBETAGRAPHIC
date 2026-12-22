@@ -36,15 +36,24 @@ namespace BirdGame.Tests
         }
 
         [Fact]
-        public void RarityFollowsTheChanceAndHasAColourAndAName()
+        public void RarityBelongsToTheReward()
         {
+            Assert.Equal(4, RewardRarity.Of("phoenix"));
+            Assert.Equal(4, RewardRarity.Of("hummingbird"));
+            Assert.Equal(4, RewardRarity.Of("diamonds:1000"));
+            Assert.True(RewardRarity.Of("pigeon") < RewardRarity.Of("eagle"));
+            var rng = new Random(1);
             foreach (var c in CaseCatalog.All)
-                foreach (var a in c.Drops)
+                foreach (var d in c.Drops)
                 {
-                    int t = CasesScene.Tier(c, a);
-                    Assert.InRange(t, 0, BirdEngine.UI.Theme.Rarity.Length - 1);
+                    Assert.InRange(RewardRarity.Of(CasesScene.IconOf(d)), 0, BirdEngine.UI.Theme.Rarity.Length - 1);
+                    var r = CaseService.Grant(new BirdGame.Common.PlayerProfile(), d, rng);
+                    int t = RewardRarity.Of(r);
                     Assert.True(BirdGame.Common.Localization.HasKey("case.rarity_" + t));
-                    foreach (var b in c.Drops) if (a.Weight < b.Weight) Assert.True(t >= CasesScene.Tier(c, b), c.Id);
+                    // what the card promised is what the reward shows, unless the card stands for "something random"
+                    if (d.Kind == CaseDropKind.Bird || d.Kind == CaseDropKind.Skin || d.Kind == CaseDropKind.Diamonds || d.Kind == CaseDropKind.BirdAndSkin)
+                        Assert.Equal(RewardRarity.Of(CasesScene.IconOf(d)), t);
+                    if (d.Bird == "hummingbird" || d.Bird == "phoenix") Assert.Equal(4, t);
                 }
         }
 

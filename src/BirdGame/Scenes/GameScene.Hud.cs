@@ -291,7 +291,7 @@ namespace BirdGame.Scenes
             Theme.Surface(ui, r, 0.7f, 15f);
             ui.PushClip(r.Inflate(-6 * s));
             float heading = -_tpc.Yaw * MathX.Rad2Deg; // clockwise degrees, 0 = north (+Z)
-            string[] names = { T("hud.n"), "NE", T("hud.e"), "SE", T("hud.s"), "SW", T("hud.w"), "NW" };
+            string[] names = { T("hud.n"), T("hud.ne"), T("hud.e"), T("hud.se"), T("hud.s"), T("hud.sw"), T("hud.w"), T("hud.nw") };
             for (int i = 0; i < 8; i++)
             {
                 float deg = i * 45f;
@@ -329,6 +329,9 @@ namespace BirdGame.Scenes
         {
             var pp = _player.Position;
             int shown = 0;
+            // no markers under the minimap and the line below it, nor on the bars and buttons at the bottom
+            var mm = MinimapRect(s, W);
+            var keepOut = new RectF(mm.X - 20 * s, 0, mm.W > 0 ? mm.W + 40 * s : 0, mm.Bottom + 76 * s);
             foreach (var pt in _items.Points)
             {
                 if (!pt.Active) continue;
@@ -336,6 +339,7 @@ namespace BirdGame.Scenes
                 if (d > 60f || d < 4f) continue;
                 Vector2 sc;
                 if (!Project(pt.Spawn.Position + Vector3.UnitY * 0.6f, W, H, out sc)) continue;
+                if (keepOut.Contains(sc) || sc.Y < 60 * s || (sc.Y > H - 220 * s && (sc.X < 310 * s || sc.X > W - 270 * s))) continue;
                 var r = RectF.Centered(sc, 30 * s, 30 * s);
                 ui.FillRoundedRect(r.Inflate(3 * s), 18 * s, new Vector4(1f, 0.85f, 0.3f, 0.75f));
                 ui.FillRoundedRect(r, 15 * s, Theme.GlassStrong);

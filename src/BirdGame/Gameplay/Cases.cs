@@ -73,6 +73,40 @@ namespace BirdGame.Gameplay
         public static int RollWinDiamonds(Random rng) { return rng.Next(5, 51); }
     }
 
+    /// <summary>
+    /// Rarity shown for a reward (label, colour, light): 0 common, 1 uncommon, 2 rare, 3 epic, 4 legendary. It belongs to the thing itself and is
+    /// the same in every case; the chance is always shown as a number next to it.
+    /// </summary>
+    public static class RewardRarity
+    {
+        static readonly Dictionary<string, int> Fixed = new Dictionary<string, int>
+        {
+            { "pigeon", 1 }, { "penguin", 2 }, { "eagle", 3 }, { "toucan", 3 },
+            { "skin_eagle_acid", 2 }, { "skin_eagle_newyear", 2 }, { "skin_penguin_newyear", 2 }, { "skin_pigeon_ghost", 2 },
+            { "skin_crow_zombie", 3 }, { "skin_woodpecker_robot", 3 }, { "skin_eagle_pumpkin", 3 },
+        };
+
+        /// <param name="id">Bird, skin, colour or accessory id, "diamonds:N", "random_bird" or "random_skin".</param>
+        public static int Of(string id)
+        {
+            int t;
+            if (Fixed.TryGetValue(id, out t)) return t;
+            if (id == "random_skin") return 0;
+            if (id == "random_bird") return 2;
+            if (id.StartsWith("diamonds")) { int n; return id.Length > 9 && int.TryParse(id.Substring(9), out n) && n >= 1000 ? 4 : 2; }
+            if (BirdEconomy.IsRare(id)) return 4;
+            var it = ShopCatalog.Get(id);
+            if (it != null)
+            {
+                if (it.Category == ShopCategory.Skin) return BirdEconomy.IsRare(it.Bird) ? 4 : 3;
+                return it.Price >= 60 ? 4 : it.Price >= 45 ? 3 : it.Price >= 30 ? 2 : 0;
+            }
+            return BirdEconomy.PriceOf(id) >= 250 ? 2 : BirdEconomy.IsFree(id) ? 0 : 1;
+        }
+
+        public static int Of(CaseReward r) { return Of(r.ItemId ?? r.Bird ?? "diamonds:" + r.Drop.Diamonds); }
+    }
+
     public enum CaseDropKind { RandomCosmetic, Skin, Bird, Diamonds, RandomBird, BirdAndSkin, SkinChoice }
 
     public sealed class CaseDrop

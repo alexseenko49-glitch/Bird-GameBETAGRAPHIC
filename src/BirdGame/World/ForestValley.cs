@@ -438,7 +438,7 @@ namespace BirdGame.World
         protected override void SetupKit(NatureKit kit, List<CoverLayer> cover)
         {
             string[] trees = { "spruce_a", "spruce_b", "pine_a", "pine_b", "spruce_young_a" }, oaks = { "oak_a", "oak_b", "beech_a" }, birch = { "birch_a" };
-            string[] bushes = { "bush_a", "bush_b" }, berries = { "berry_a", "berry_b" }, rocks = { "rock_a", "rock_b" }, mossy = { "rock_moss_a", "rock_moss_c" }, boulders = { "boulder_a", "boulder_b" };
+            string[] bushes = { "bush_a" }, berries = { "berry_a" }, rocks = { "rock_a" }, mossy = { "rock_moss_a" }, boulders = { "boulder_a", "boulder_b" };
             var all = new List<string> { "stump_a", "stump_b", "log_a", "log_b", "dead_a", "spruce_snow_a", "spruce_snow_b", "bush_snow_a", "rock_snow_a", "rock_snow_b", "reeds_a", "reeds_b" };
             foreach (var a in new[] { trees, oaks, birch, bushes, berries, rocks, mossy, boulders }) all.AddRange(a);
             all.AddRange(TemperateCoverModels);

@@ -105,7 +105,7 @@ def dune(raw, A):
     g = parts(raw, 'grass_medium_02'); t = img(A + '/nature/foliage/grass_dune_albedo.png', 'RGBA'); n = tx(raw, 'grass_medium_02', 'nor_gl'); rng = np.random.default_rng(31); keys = list(g); C, Al, N = [], [], []
     for i in range(4):
         ms = []
-        for j in range(26): q = upnormals(merge([m for _, m in g[keys[rng.integers(len(keys))]]]), .35); s = .95 * rng.uniform(.5, 1) / q.p[:, 1].max(); q.p = q.p * np.array([min(s, 1.7), s, min(s, 1.7)]); q.c *= rng.uniform(.65, 1.1); ms.append(transform(q, rot_y(rng.uniform(0, 6.28)), (rng.normal(0, .09), 0, rng.normal(0, .09))))
+        for j in range(26): q = upnormals(merge([m for _, m in g[keys[rng.integers(len(keys))]]]), .35); s = .95 * rng.uniform(.4, 1) / q.p[:, 1].max(); q.p = q.p * np.array([min(s, 1.15), s, min(s, 1.15)]); q.c *= rng.uniform(.65, 1.1); ms.append(transform(q, rot_y(rng.uniform(0, 6.28)), (rng.normal(0, .07), 0, rng.normal(0, .07))))
         m = merge(ms); m.c *= np.clip(.55 + .45 * m.p[:, 1:2] / .4, .5, 1); c, a, nn, _ = bake([(m, t, n)], np.eye(3), -.5, .5, 0, 1, 512, 512, 3, .4); C.append(c); Al.append(a); N.append(nn)
     save(A + '/' + P + 'dune_grass_albedo.png', np.dstack([np.hstack(C), np.clip(np.hstack(Al) * 1.5, 0, 1)])); save(A + '/' + P + 'dune_grass_normal.jpg', resize(np.hstack(N), 1024, 256), 88)
     for v in range(2):

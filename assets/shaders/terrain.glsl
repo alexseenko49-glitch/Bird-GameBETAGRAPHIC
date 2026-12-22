@@ -169,7 +169,7 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
     t.ao = nrm.w;
 
     vec2 n2 = (nrm.xy * 2.0 - 1.0) * vec2(1.0, -1.0);     // image up = -v
-    n2 *= 1.0 - smoothstep(30.0, 180.0, dist) * 0.6;
+    n2 *= 1.0 - smoothstep(30.0, 180.0, dist) * 0.6 - smoothstep(180.0, 600.0, dist) * 0.4;
     vec3 off = vec3(n2.x, 0.0, n2.y);
     vec3 offS = alongX ? vec3(0.0, -n2.y, n2.x) : vec3(n2.x, -n2.y, 0.0);
     t.N = normalize(Ng + mix(off - Ng * dot(off, Ng), offS - Ng * dot(offS, Ng), side));
@@ -180,9 +180,10 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
     {
         if (i >= uWaterCount) break;
         vec4 wb = uWaterBody[i];
-        if (distance(P.xz, wb.xy) > wb.z + 6.0) continue;
+        float outside = distance(P.xz, wb.xy) - wb.z;
+        if (outside > 5.0) continue;
         float up = P.y - wb.w + (m2 - 0.5) * 0.12;
-        t.wet = max(t.wet, 1.0 - smoothstep(0.02, 0.24, up));
+        t.wet = max(t.wet, (1.0 - smoothstep(0.02, 0.24, up)) * (1.0 - smoothstep(1.0, 5.0, outside)));
     }
     t.wet *= 1.0 - t.snow;
     if (t.wet > 0.0)

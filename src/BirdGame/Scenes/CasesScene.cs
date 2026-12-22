@@ -162,8 +162,7 @@ namespace BirdGame.Scenes
         {
             _step = st; _stepTime = 0f;
             if (st != Step.Reward) return;
-            var c = CaseCatalog.Get(_selCase);
-            int tier = Tier(c, _reward.Drop);
+            int tier = RewardRarity.Of(_reward);
             _caseStage.Accent = Glow(tier);
             Engine.Audio.PlayUI(_reward.Duplicate ? "ui/open" : "ui/purchase");
             if (tier >= 3) Engine.Audio.Play("sfx/hit_critical", AudioBus.UI, 0.45f, 0.7f);
@@ -226,8 +225,8 @@ namespace BirdGame.Scenes
                 return;
             }
             if (_rewardBird.Model == null) return;
-            float s = _rewardBird.FitScale(0.74f) * k;
-            _rewardBird.Draw(r, Matrix4x4.CreateScale(s) * Matrix4x4.CreateRotationY(-0.5f) * Matrix4x4.CreateTranslation(0, -0.30f, 0) * world);
+            float s = _rewardBird.FitScale(0.60f) * k;
+            _rewardBird.Draw(r, Matrix4x4.CreateScale(s) * Matrix4x4.CreateRotationY(-0.5f) * Matrix4x4.CreateTranslation(0, -0.33f, 0) * world);
         }
 
         void CloseOpening()
@@ -248,13 +247,6 @@ namespace BirdGame.Scenes
         }
 
         void Toast(string m) { _message = m; _messageTime = 2.5f; }
-
-        /// <summary>Rarity tier of a drop from its chance: 0 common .. 4 legendary.</summary>
-        public static int Tier(CaseDef c, CaseDrop d)
-        {
-            float p = c.Percent(d);
-            return p >= 20f ? 0 : p >= 5f ? 1 : p > 1.001f ? 2 : p >= 0.3f ? 3 : 4;
-        }
 
         static Vector3 Glow(int tier)
         {
@@ -336,7 +328,7 @@ namespace BirdGame.Scenes
             if (_tab != Tab.Cases) _birdStage.Draw(ui);
             else if (_caseStage.Texture != null)
             {
-                float lift = !_opening ? 62 * s : _step == Step.Reward ? 80 * s * MathX.SmoothStep(0f, 1f, _stepTime / 0.6f) : 0f; // room for the strip of cases / the name
+                float lift = !_opening ? 62 * s : _step == Step.Reward ? 64 * s * MathX.SmoothStep(0f, 1f, _stepTime / 0.6f) : 0f; // room for the strip of cases / the name
                 ui.DrawTexture(_caseStage.Texture, new RectF(0, -lift, stageW, H), Vector4.One);
                 if (!_opening)
                 {
@@ -414,7 +406,7 @@ namespace BirdGame.Scenes
             for (int i = 0; i < drops.Count; i++)
             {
                 var d = drops[i];
-                int tier = Tier(cd, d);
+                int tier = RewardRarity.Of(IconOf(d));
                 var tc = Theme.Rarity[tier];
                 var r = new RectF(x + (i % cols) * (tw + g), y + (i / cols) * (th + g), tw, th);
                 float h = Hover("d" + i, _gui.Hovered(r), dt);
@@ -483,7 +475,7 @@ namespace BirdGame.Scenes
                 bool hov = _gui.Hovered(pick);
                 ui.FillRoundedRect(r, Theme.Radius * s, new Vector4(0.043f, 0.052f, 0.062f, 0.78f));
                 Theme.Card(ui, r, Hover("s" + it.Id, hov, dt), sel ? 1f : 0f);
-                UiKit.IconTile(ui, new RectF(r.X + 7 * s, r.Y + 7 * s, 68 * s, 68 * s), Icons.Get(it.Id, 160), Theme.Rarity[3], s);
+                UiKit.IconTile(ui, new RectF(r.X + 7 * s, r.Y + 7 * s, 68 * s, 68 * s), Icons.Get(it.Id, 160), Theme.Rarity[RewardRarity.Of(it.Id)], s);
                 UiKit.Clamped(ui, T(it.NameKey), new Vector2(r.X + 90 * s, r.Y + 17 * s), 16 * s, r.W - 270 * s, 1, Theme.Text, TextAlign.Left, true);
                 ui.DrawText(T("bird." + it.Bird) + (BirdEconomy.Owns(Profile, it.Bird) ? "" : "  •  " + T("case.skin_needs_bird")), new Vector2(r.X + 90 * s, r.Y + 43 * s), 13 * s, Theme.Dim);
                 if (_gui.Button(new RectF(r.Right - 156 * s, r.Y + 20 * s, 142 * s, 42 * s), T(eq ? "shop.unequip" : "shop.equip"), eq ? ButtonStyle.Grey : ButtonStyle.Green, true, 14))
@@ -513,7 +505,7 @@ namespace BirdGame.Scenes
                 return;
             }
             float a = MathX.Clamp01((_stepTime - 0.25f) / 0.45f), up = MathX.Clamp01(_stepTime / 0.2f);
-            int tier = Tier(c, _reward.Drop);
+            int tier = RewardRarity.Of(_reward);
             Theme.Scrim(ui, new RectF(0, H - 330 * s, W, 210 * s), 0f, up);
             ui.FillRect(new RectF(0, H - 120 * s - 1, W, 120 * s + 1), new Vector4(0.02f, 0.025f, 0.03f, up)); // hides the lower edge of the lifted picture
             float y = H - 200 * s + (1f - a) * 14 * s;
@@ -543,9 +535,8 @@ namespace BirdGame.Scenes
             {
                 float x = x0 + i * step;
                 if (x + tile < 0 || x > W) continue;
-                var d = _reel[i];
                 float edge = 1f - 0.65f * MathX.Clamp01(Math.Abs(x + tile / 2 - W / 2) / (W * 0.5f)); // fades towards the sides
-                UiKit.IconTile(ui, new RectF(x, strip.Y + 12 * s, tile, tile), Icons.Get(_reelIcons[i], 256), Theme.Rarity[Tier(c, d)], s, a * edge);
+                UiKit.IconTile(ui, new RectF(x, strip.Y + 12 * s, tile, tile), Icons.Get(_reelIcons[i], 256), Theme.Rarity[RewardRarity.Of(_reelIcons[i])], s, a * edge);
             }
             ui.FillRect(new RectF(W / 2 - 1.5f * s, strip.Y - 10 * s, 3 * s, strip.H + 20 * s), Theme.Alpha(Theme.Accent, a));
             int passed = (int)(offset / step);

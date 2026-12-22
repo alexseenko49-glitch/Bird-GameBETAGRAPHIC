@@ -248,12 +248,12 @@ namespace BirdGame.UI
             // frame
             ui.StrokeRoundedRect(new RectF(c.X - inner, c.Y - inner, inner * 2, inner * 2), inner, new Vector4(1, 1, 1, 0.30f));
             // cardinal letters (N highlighted); they orbit the rim when rotating
-            DrawCardinal(ui, b, c, R * 0.95f, "N", 0f, 1f, 13f * s, true);
+            DrawCardinal(ui, b, c, R * 0.95f, BirdGame.Common.Localization.T("hud.n"), 0f, 1f, 13f * s, true);
             if (rotate)
             {
-                DrawCardinal(ui, b, c, R * 0.95f, "E", -1f, 0f, 10f * s, false);
-                DrawCardinal(ui, b, c, R * 0.95f, "S", 0f, -1f, 10f * s, false);
-                DrawCardinal(ui, b, c, R * 0.95f, "W", 1f, 0f, 10f * s, false);
+                DrawCardinal(ui, b, c, R * 0.95f, BirdGame.Common.Localization.T("hud.e"), -1f, 0f, 10f * s, false);
+                DrawCardinal(ui, b, c, R * 0.95f, BirdGame.Common.Localization.T("hud.s"), 0f, -1f, 10f * s, false);
+                DrawCardinal(ui, b, c, R * 0.95f, BirdGame.Common.Localization.T("hud.w"), 1f, 0f, 10f * s, false);
             }
         }
 
@@ -336,7 +336,7 @@ namespace BirdGame.UI
             Vector2 cp = new Vector2(area.Right - 34f * s, area.Y + 34f * s);
             ui.FillCircle(cp, 22f * s, new Vector4(0.05f, 0.08f, 0.16f, 0.85f));
             DrawArrow(ui, cp + new Vector2(0, -3f * s), 22f * s, 0f, new Vector4(0.9f, 0.2f, 0.15f, 1f), null);
-            ui.DrawText("N", new Vector2(cp.X, cp.Y + 6f * s), 12f * s, new Vector4(1, 1, 1, 1), TextAlign.Center, true);
+            ui.DrawText(BirdGame.Common.Localization.T("hud.n"), new Vector2(cp.X, cp.Y + 6f * s), 12f * s, new Vector4(1, 1, 1, 1), TextAlign.Center, true);
 
             // legend
             float lx = area.Right + 34f * s, ly = area.Y + 4f * s;

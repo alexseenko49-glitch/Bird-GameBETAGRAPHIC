@@ -11,8 +11,8 @@ namespace BirdGame.World
         /// <summary>Models used by <see cref="TemperateCover"/>, for Preload.</summary>
         protected static readonly string[] TemperateCoverModels =
         {
-            "grass_green_short_a", "grass_green_tall_a", "grass_golden_tall_a", "litter_a", "leaf_drift_a", "leaf_drift_b", "moss_a", "moss_b", "cones_a", "seedling_a", "seedling_b", "roots_a",
-            "fern_a", "fern_b", "herb_a", "nettle_a", "dock_a", "celandine_a", "stone_a", "stone_b", "branch_a", "spruce_young_a", "bush_a"
+            "grass_green_short_a", "grass_green_tall_a", "grass_golden_tall_a", "litter_a", "leaf_drift_a", "moss_a", "cones_a", "seedling_a", "seedling_b", "roots_a",
+            "fern_a", "fern_b", "herb_a", "nettle_a", "dock_a", "celandine_a", "stone_a", "branch_a", "spruce_young_a", "bush_a"
         };
 
         /// <summary>1 at a tree trunk, 0 `reach` metres away: leaves, moss, snow and ferns gather at the roots.</summary>
@@ -25,8 +25,8 @@ namespace BirdGame.World
             Func<float, float, float, float> patch = (x, z, size) => _nB.Sample(x / size + size, z / size - size);
             Func<float, float, float, float, float, float> mix = (x, z, forest, plains, o) => { var w = weights(x, z); return o * (w.X * forest + w.Y * plains); };
             string[] gs = { "grass_green_short_a" }, gt = { "grass_green_tall_a" }, dt = { "grass_golden_tall_a" };
-            string[] litter = { "litter_a" }, fernSet = { "fern_a", "fern_b" }, herbs = { "herb_a", "nettle_a", "dock_a" }, flowers = { "celandine_a" }, stones = { "stone_a", "stone_b" }, sticks = { "branch_a" };
-            string[] drifts = { "leaf_drift_a", "leaf_drift_b" }, moss = { "moss_a", "moss_b" };
+            string[] litter = { "litter_a" }, fernSet = { "fern_a", "fern_b" }, herbs = { "herb_a", "nettle_a", "dock_a" }, flowers = { "celandine_a" }, stones = { "stone_a" }, sticks = { "branch_a" };
+            string[] drifts = { "leaf_drift_a" }, moss = { "moss_a" };
             cover.Add(new CoverLayer { Prefabs = kit.Set(litter), Spacing = 1.05f, Distance = 20f, ScaleMin = .9f, ScaleMax = 1.2f, KeepClear = false, Density = (x, z) => mix(x, z, S(.3f, .7f, shade(x, z) + .5f * patch(x, z, 4.5f)) * .75f, 0f, open(x, z)) });
             cover.Add(new CoverLayer { Prefabs = kit.Set(drifts), Spacing = 1.25f, Distance = 30f, ScaleMin = .8f, ScaleMax = 1.6f, KeepClear = false, Density = (x, z) => mix(x, z, C01(.9f * Foot(x, z, 1.5f) + .5f * S(.35f, .6f, patch(x, z, 5.5f)) * shade(x, z)), .4f * Foot(x, z, 1.2f), open(x, z)) });
             cover.Add(new CoverLayer { Prefabs = kit.Set(moss), Spacing = 1.15f, Distance = 26f, ScaleMin = .7f, ScaleMax = 1.5f, KeepClear = false, Density = (x, z) => mix(x, z, C01(.75f * Foot(x, z, 1.1f) + .75f * mossy * S(.05f, .45f, patch(x, z, 7f)) * shade(x, z)), .05f, open(x, z)) });

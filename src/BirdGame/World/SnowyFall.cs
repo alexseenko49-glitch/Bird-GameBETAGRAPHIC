@@ -335,7 +335,7 @@ namespace BirdGame.World
         /// <summary>Layer 4 = old wind-packed snow between the fresh drifts.</summary>
         protected override Vector2 SplatExtra(float x, float z, float h, Vector3 n, ref Vector4 w)
         {
-            float old = w.Y * 0.8f * S(-0.1f, 0.5f, _nB.Fbm(x / 23f - 5f, z / 14f, 3) + 0.35f * PlainsW(x, z));
+            float old = w.Y * 0.5f * S(0.05f, 0.6f, _nB.Fbm(x / 23f - 5f, z / 14f, 3) + 0.35f * PlainsW(x, z));
             w.Y -= old;
             return new Vector2(old, 0f);
         }
@@ -351,7 +351,7 @@ namespace BirdGame.World
             Func<float, float, float> open = (x, z) => { int li; if (LakeQ(x, z, out li) < 1.05f || StreamDist(x, z) < 0.6f || GetNormal(x, z).Y < 0.8f) return 0f; return 1f; };
             Func<float, float, float, float> patch = (x, z, size) => _nB.Sample(x / size + size, z / size - size);
             // drifts pile up against trunks and in the wind shadow of the clearings; frosted grass pokes through in patches
-            cover.Add(new CoverLayer { Prefabs = kit.Set("snow_drift_a", "snow_drift_b"), Spacing = 3.1f, Distance = 80f, ScaleMin = .7f, ScaleMax = 1.9f, Sink = .05f, KeepClear = false, Thin = false, Density = (x, z) => open(x, z) * C01(.8f * Foot(x, z, 2.2f) + .55f * S(-.1f, .4f, patch(x, z, 21f))) });
+            cover.Add(new CoverLayer { Prefabs = kit.Set("snow_drift_a", "snow_drift_b"), Spacing = 3.1f, Distance = 80f, ScaleMin = .6f, ScaleMax = 1.5f, Sink = .07f, Thin = false, Density = (x, z) => open(x, z) * C01(.8f * Foot(x, z, 2.2f) + .55f * S(-.1f, .4f, patch(x, z, 21f))) });
             cover.Add(new CoverLayer { Prefabs = kit.Set(grass), Spacing = 1.15f, Distance = 55f, ScaleMin = .7f, ScaleMax = 1.25f, Sink = .06f, Density = (x, z) => open(x, z) * C01(PlainsW(x, z) * (.45f + .9f * patch(x, z, 16f)) + .55f * S(.2f, .55f, patch(x, z, 12f))) });
             cover.Add(new CoverLayer { Prefabs = kit.Set("branch_a"), Spacing = 3f, Distance = 30f, KeepClear = false, Density = (x, z) => open(x, z) * .35f * (1f - PlainsW(x, z)) });
             cover.Add(new CoverLayer { Prefabs = kit.Set("rock_snow_a", "rock_snow_b"), Spacing = 4.2f, Distance = 60f, ScaleMin = .12f, ScaleMax = .42f, Sink = .1f, Density = (x, z) => open(x, z) * .22f });

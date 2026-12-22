@@ -323,7 +323,7 @@ namespace BirdGame.World
         }
 
         // ---------------------------------------------------------------- graphics
-        protected override Material CreateTerrainMaterial(EnvironmentModels env) { return ExtraLayers ? NatureTerrain.Create(_engineRef, 1, "kit:undergrowth", "old_snow", "rock:mossy_rock", "kit:litter", "mossy_ground", "kit:meadow") : env.Mat.TerrainWith("moss", "snow", "rock", "leaf_litter"); }
+        protected override Material CreateTerrainMaterial(EnvironmentModels env) { return ExtraLayers ? NatureTerrain.Create(_engineRef, 1, "kit:undergrowth", "old_snow", "rock:mossy_rock", "kit:litter", "kit:moss_floor", "kit:meadow") : env.Mat.TerrainWith("moss", "snow", "rock", "leaf_litter"); }
 
         /// <summary>Distant ring: green/mossy lower slopes, rock above, snow only on the highest peaks.</summary>
         protected override Vector4 RingSplat(float x, float z, float h, Vector3 nn)

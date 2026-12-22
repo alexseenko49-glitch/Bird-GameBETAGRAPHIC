@@ -532,7 +532,12 @@ namespace BirdEngine.Graphics
                 if (mat.Packed == null) PackTerrain(mat);
                 if (inst == null) AddGround(mesh, mat, c, r);
             }
-            else if (mat.Kind == MaterialKind.Water && inst == null && mat.Frozen < 0.5f) AddWaterBody(c, mat.Waves > 0f ? r * 2f : r, mat.Waves);
+            else if (mat.Kind == MaterialKind.Water && inst == null && mat.Frozen < 0.5f)
+            {
+                // lakes and seas; a stream falls along its bed, one height would wet the whole valley
+                Vector3 e = (mesh.BoundsMax - mesh.BoundsMin) * MaxScale(ref world);
+                if (e.Y < 0.5f) AddWaterBody(c, Math.Max(e.X, e.Z) * (mat.Waves > 0f ? 1f : 0.5f), mat.Waves);
+            }
             float d2 = Vector3.DistanceSquared(c, Camera.Position);
             float maxD = Camera.Far + r;
             if (d2 > maxD * maxD) return;

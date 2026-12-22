@@ -151,8 +151,8 @@ def meadow(raw, A):
     ground keeps the colour of the grass where the 3D ground cover ends."""
     g = parts(raw, 'grass_medium_01'); t = img('%s/nature/foliage/grass_green_albedo.png' % A, 'RGBA'); t[..., :3] = lift(t, .36); n = tx(raw, 'grass_medium_01', 'nor_gl'); rng = np.random.default_rng(21); Rm = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float); N = 1024
     f2 = parts(raw, 'weed_plant_02'); w = parts(raw, 'celandine_01'); wt, wn = rgba(raw, 'celandine_01'); wt[..., :3] = lift(wt, .30)
-    for name, base, cnt, wc, tall in (('meadow', 'short_grass', 3400, 30, 1.0), ('undergrowth', 'mossy_ground', 900, 60, .8), ('litter', 'forest_floor', 0, 0, 1)):
-        if not cnt: d = flatten(resize(img('%s/nature/ground/%s_albedo.jpg' % (A, base)), N)); save('%s/nature/models/ground/%s_albedo.jpg' % (A, name), d, 90); [save('%s/nature/models/ground/%s_%s.jpg' % (A, name, k), resize(img('%s/nature/ground/%s_%s.jpg' % (A, base, k)), N), 88) for k in ('normal', 'orm')]; [save('%s/%s%s_ground_%s.jpg' % (A, P, name, k), resize(img('%s/nature/models/ground/%s_%s.jpg' % (A, name, k)), 512), 88) for k in ('albedo', 'normal', 'orm')]; continue
+    for name, base, cnt, wc, tall in (('meadow', 'short_grass', 3400, 30, 1.0), ('undergrowth', 'mossy_ground', 900, 60, .8), ('litter', 'forest_floor', 0, 0, 1), ('moss_floor', 'mossy_ground', 0, 0, 1)):
+        if not cnt: d = flatten(resize(img('%s/nature/ground/%s_albedo.jpg' % (A, base)), N)); save('%s/nature/models/ground/%s_albedo.jpg' % (A, name), d, 90); [save('%s/nature/models/ground/%s_%s.jpg' % (A, name, k), (lambda q: np.dstack([q[..., 0], np.clip(q[..., 1], .88, 1), q[..., 2]]) if k == 'orm' else q)(resize(img('%s/nature/ground/%s_%s.jpg' % (A, base, k)), N)), 88) for k in ('normal', 'orm')]; [save('%s/%s%s_ground_%s.jpg' % (A, P, name, k), resize(img('%s/nature/models/ground/%s_%s.jpg' % (A, name, k)), 512), 88) for k in ('albedo', 'normal', 'orm')]; continue
         ms, ws = [], []; keys = ['large_a', 'large_b', 'mid_a', 'mid_b', 'mid_c', 'small_a', 'small_b']; src = {k: decimate(merge([m for _, m in g['grass_medium_01_%s_LOD0' % k]]), 420) for k in keys}; wk = [decimate(merge([m for _, m in v]), 400) for v in w.values()]
         def put(lst, m, s):
             x, z = rng.uniform(-1, 1, 2); f = rng.uniform(.75, 1.25) * np.array([rng.uniform(.9, 1.2), 1, .9]); q = transform(m, rot_y(rng.uniform(0, 6.28)), (x, 0, z), s); q.c = np.clip(.45 + .55 * q.p[:, 1:2] / .12, .4, 1) * f
@@ -164,7 +164,7 @@ def meadow(raw, A):
         c, a, nn, dep = bake([(merge(ms), t, n), (merge(ws), wt, wn)], Rm, -1, 1, -1, 1, N, N, 2, .4); d = dep.reshape(N, 2, N, 2).mean((1, 3)); h = np.clip(d / (N * .5) / .16, 0, 1); a = a[..., None]
         b = lambda k: resize(img('%s/nature/ground/%s_%s.jpg' % (A, base, k)), N); o = b('orm'); H = .45 * o[..., 2] * (1 - a[..., 0]) + (.4 + .6 * h) * a[..., 0]
         save('%s/nature/models/ground/%s_albedo.jpg' % (A, name), flatten(b('albedo')) * (1 - a) + flatten(c, 60) * a, 90); save('%s/nature/models/ground/%s_normal.jpg' % (A, name), norm((b('normal') * 2 - 1) * (1 - a) + (nn * 2 - 1) * a) * .5 + .5, 88)
-        save('%s/nature/models/ground/%s_orm.jpg' % (A, name), np.dstack([np.clip(.45 + .7 * H, 0, 1), np.full((N, N), .85), H]), 85); print('ground', name, 'cover %.2f' % a.mean())
+        save('%s/nature/models/ground/%s_orm.jpg' % (A, name), np.dstack([np.clip(.45 + .7 * H, 0, 1), np.full((N, N), .92), H]), 85); print('ground', name, 'cover %.2f' % a.mean())
 
 def reeds(raw, A):
     """Lake shore reeds: scanned long blades stretched to 1.9 m, dry and green mixed."""
@@ -172,7 +172,7 @@ def reeds(raw, A):
     for i in range(4):
         ms = []
         for j in range(13):
-            q = upnormals(merge([m for _, m in g[keys[rng.integers(len(keys))]]]), .3); h = q.p[:, 1].max(); s = 1.8 * rng.uniform(.5, 1) / h; q.p = q.p * np.array([min(s, 1.6), s, min(s, 1.6)]); q.c *= np.array([rng.uniform(.8, 1.05), 1, .9]) * rng.uniform(.55, 1.0); ms.append(transform(q, rot_y(rng.uniform(0, 6.28)), (rng.uniform(-.3, .3), 0, rng.uniform(-.25, .25))))
+            q = upnormals(merge([m for _, m in g[keys[rng.integers(len(keys))]]]), .3); h = q.p[:, 1].max(); s = 1.8 * rng.uniform(.38, 1) ** .8 / h; q.p = q.p * np.array([min(s, 1.0), s, min(s, 1.0)]); q.c *= np.array([rng.uniform(.8, 1.05), 1, .9]) * rng.uniform(.55, 1.0); ms.append(transform(q, rot_y(rng.uniform(0, 6.28)), (np.clip(rng.normal(0, .13), -.27, .27), 0, np.clip(rng.normal(0, .12), -.25, .25))))
         m = merge(ms); m.c *= np.clip(.4 + .6 * m.p[:, 1:2] / .8, .4, 1); rgb, al, nn, _ = bake([(m, t, n)], np.eye(3), -.5, .5, 0, 1.9, 512, 1000, 2, .4); C.append(rgb); Al.append(al); N.append(nn)
     save('%s/%sreeds_albedo.png' % (A, P), np.dstack([np.hstack(C), np.clip(np.hstack(Al) * 1.4, 0, 1)])); save('%s/%sreeds_normal.jpg' % (A, P), resize(np.hstack(N), 1024, 500), 88)
     for v in range(2):
