@@ -88,3 +88,4 @@ jobs:
         run: |
           Write-Host "Smoke test outcome: ${{ steps.smoke.outcome }}"
           if (Test-Path ci-screenshots/smoke_log.txt) { Get-Content ci-screenshots/smoke_log.txt }
+          if ((Test-Path ci-screenshots/smoke_log.txt) -and (Select-String -Path ci-screenshots/smoke_log.txt -Pattern "WORLD DETERMINISM: FAIL" -Quiet)) { Write-Host "::error::Worlds differ between the x64 and x86 builds"; exit 1 }

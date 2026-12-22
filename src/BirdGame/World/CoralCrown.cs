@@ -119,7 +119,7 @@ namespace BirdGame.World
         {
             Func<float, float, float> pad = (x, z) => S(82f, 100f, Shapes.Dist(x, z, Home.X, Home.Y)), hgt = GetHeight, jungle = (x, z) => Main(x, z) * S(3f, 5f, GetHeight(x, z)) * pad(x, z);
             Scatter(PT.Pine, 7.5f, 1, 2.2f, 0.75f, 1.25f, 0.15f, 0.80f, (x, z) => { float h = hgt(x, z); return S(1.4f, 2.4f, h) * (0.62f * S(9f, 5f, h) + 0.14f) * C01(0.75f + 0.9f * _nTree.Fbm(x / 45f, z / 45f, 2)) * (0.16f + 0.84f * pad(x, z)); });   // palms
-            Scatter(PT.Oak, 5.4f, 2, 2.6f, 0.7f, 1.25f, 0.15f, 0.48f, (x, z) => 0.95f * jungle(x, z)); Scatter(PT.Bush, 5f, 3, 0f, 0.7f, 1.5f, 0.05f, 0.45f, (x, z) => 0.20f * S(2f, 3f, hgt(x, z)) + 0.45f * jungle(x, z));
+            Scatter(PT.Oak, 5.4f, 2, 2.6f, 0.7f, 1.25f, 0.15f, 0.48f, (x, z) => 0.95f * jungle(x, z)); Scatter(PT.Bush, 5f, 3, 0f, 0.7f, 1.5f, 0.05f, 0.45f, (x, z) => (x - PlayerSpawn.X) * (x - PlayerSpawn.X) + (z - PlayerSpawn.Z) * (z - PlayerSpawn.Z) < 15f * 15f ? 0f : 0.20f * S(2f, 3f, hgt(x, z)) + 0.45f * jungle(x, z)); // no young palm in front of the camera at the start
             Scatter(PT.SnowRock, 17f, 4, 5f, 0.5f, 1.3f, 1.2f, 0.04f, (x, z) => 0.85f * CliffFoot(x, z) * S(3f, 8f, hgt(x, z))); Scatter(PT.MossyRock, 9f, 5, 1.2f, 0.5f, 1.5f, 0.15f, 0.5f, (x, z) => 0.14f * jungle(x, z) + 0.05f * S(2.5f, 0.8f, hgt(x, z)));
             Scatter(PT.Log, 26f, 6, 2.5f, 0.5f, 0.9f, 0.1f, 0.88f, (x, z) => 0.30f * S(3f, 1.5f, hgt(x, z))); Scatter(PT.Berry, 19f, 7, 1f, 0.8f, 1.1f, 0.05f, 0.8f, (x, z) => 0.4f * S(2.5f, 4f, hgt(x, z)));
         }
