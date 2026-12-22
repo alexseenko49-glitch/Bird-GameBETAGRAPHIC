@@ -10,7 +10,7 @@ class Spec:
     def __init__(s, **k):
         s.h, s.cb, s.cr, s.r, s.kind = 12, .3, 3.5, .2, 'broad'; s.flare = 1.0; s.wob = .25; s.tile = 1.0; s.n1 = 14; s.n2 = 7; s.card = .62; s.dens = 1.0; s.pitch = (1.2, .45); s.up = .5
         s.shape = lambda t: np.sqrt(max(0, 1 - (1.35 * t - .35) ** 2)); s.droop = 0; s.snow = False; s.leader = .85; s.dead = False; s.tags = ['tree']; s.variants = 3; s.tint = (1, 1, 1); s.wind = .3; s.lobes = 5
-        s.bark = s.twig = None; s.hvar = .08; s.stubs = 0; s.dist = (15, 36, 78); s.branch_tint = (1, 1, 1); s.upper = None; s.parallax = .03; s.el = 0.0
+        s.bark = s.twig = None; s.hvar = .08; s.stubs = 0; s.dist = (15, 36, 78); s.branch_tint = (1, 1, 1); s.upper = None; s.parallax = .03; s.el = 0.0; s.ivy = 0
         s.__dict__.update(k)
 
 def tube(pts, rad, sides, tile, lobes=0, flare=0.0, tint=None, seed=0):
@@ -151,6 +151,11 @@ def build(s, seed):
     elif s.dead: leaf = [M(), M(), M()]
     else: leaf = [W(cs, 1.0, 1), W([cs[i] for i in order[:int(len(cs) * .42)]], 1.45, 1), W([cs[i] for i in order[:int(len(cs) * .13)]], 2.35, 1)]
     wood = [merge([T(12, 1), B(g['L1'], 3 if con else 5, 2 if con else 1), B(g['L2'], 3, 1)]), merge([T(8, 2), B(g['L1'], 3, 3 if con else 2, (.024 if con else .015) if H > 4 else 0)] + ([B(g['L2'], 3, 3, 0)] if s.dead else [])), merge([T(5, 4)] + ([] if con else [B(g['L1'], 3, 6, .03)]))]
+    if s.ivy:   # ivy climbs the shaded side of the trunk
+        r = np.random.default_rng(seed + 33); iv = []
+        for i in range(s.ivy):
+            t = r.uniform(0, 1) ** 1.2; y = .1 + H * .62 * t; a = r.normal(1.0, 1.5 - .8 * t); q = np.array([np.cos(a), 0, np.sin(a)]); b = on(y) + q * (rt(y) * (1 + s.flare * np.exp(-y / .38) * .7) + .03); d = norm(np.array([-q[2] * r.uniform(-.6, .6), 1, q[0] * r.uniform(-.6, .6)]) + q * .10); iv.append(Card(b, d, norm(np.cross(d, q) + r.normal(0, .12, 3)), .62 * r.uniform(.7, 1.2), r.integers(4), -.02, 0))
+        g['ivy'] = [cards_mesh(iv, ct * np.array([1, 0, 1]) + (0, H * .3, 0), 1, 1, asp, .9, lambda p: .85), cards_mesh(iv[::3], ct * np.array([1, 0, 1]) + (0, H * .3, 0), 1.6, 1, asp, .9, lambda p: .85), M()]
     return g, leaf, wood
 
 def impostors(s, tex, builds, out, name, cell=256):
@@ -195,6 +200,11 @@ SPECS = {
     'burnt': Spec(h=11, cb=.32, cr=1.9, r=.21, bark='burnt', dead=True, wob=.35, flare=.8, n1=8, n2=3, pitch=(1.25, .6), up=.25, leader=.96, tags=['tree', 'dead', 'burnt'], variants=3, wind=0),
     'dry_shrub': Spec(h=1.2, cb=.04, cr=.95, r=.022, bark='acacia', twig='dry', wob=.5, flare=.2, lobes=3, n1=15, n2=4, card=.6, dens=.75, pitch=(1.2, .35), up=.5, leader=.8, wind=.35, parallax=0, tags=['bush', 'dry', 'desert'], dist=(10, 26, 60), variants=2),
     'coast_shrub': Spec(h=1.0, cb=.03, cr=1.35, r=.026, bark='acacia', twig='coast', wob=.6, flare=.2, lobes=3, n1=18, n2=5, card=.52, dens=.85, pitch=(1.35, .4), up=.4, leader=.8, wind=.4, parallax=0, tags=['bush', 'coast'], dist=(10, 26, 60), variants=2),
+    'pine_snow': Spec(kind='pine', h=15, cb=.5, cr=2.8, r=.2, bark='pine', twig='pine_snow', shape=pine_shape, wob=.15, flare=.6, n1=21, n2=7, card=.85, dens=.7, pitch=(1.45, .85), up=.35, stubs=9, wind=.07, upper=(1.25, .92, .68), tags=['tree', 'conifer', 'snow'], variants=2),
+    'giant_beech': Spec(h=27, cb=.30, cr=8.6, r=.95, bark='beech', twig='beech', wob=.5, flare=1.5, lobes=6, tile=1.8, n1=26, n2=12, card=1.05, dens=.52, pitch=(1.25, .3), up=.45, leader=.88, wind=.12, parallax=0, tags=['tree', 'broadleaf', 'giant'], variants=2, dist=(26, 62, 140)),
+    'giant_oak': Spec(h=23, cb=.24, cr=10, r=1.25, bark='oak', twig='oak', wob=.9, flare=1.3, lobes=7, tile=2.2, n1=26, n2=13, card=1.1, dens=.52, pitch=(1.4, .4), up=.35, leader=.85, wind=.12, ivy=170, tags=['tree', 'broadleaf', 'giant'], variants=2, dist=(26, 62, 140)),
+    'giant_spruce': Spec(kind='spruce', h=34, cb=.24, cr=4.6, r=.62, bark='spruce', twig='spruce', shape=spruce_shape, wob=.08, flare=1.2, tile=1.6, dens=.62, wind=.08, tags=['tree', 'conifer', 'giant'], variants=1, dist=(24, 58, 130)),
+    'ivy_oak': Spec(h=14, cb=.28, cr=4.6, r=.34, bark='oak', twig='oak', wob=.45, flare=1.0, n1=18, n2=8, card=.76, dens=.78, pitch=(1.25, .35), up=.45, leader=.86, wind=.2, ivy=110, tags=['tree', 'broadleaf', 'ivy'], variants=1, tile=1.4),
     'dead': Spec(h=10, cb=.35, cr=2.6, r=.2, bark='oak', dead=True, wob=.4, flare=.9, n1=11, n2=5, pitch=(1.3, .5), up=.3, leader=.95, tags=['tree', 'dead', 'temperate'], variants=2, wind=0),
 }
 def bark_path(assets, b):
@@ -210,8 +220,9 @@ def main(assets, names):
         mats = [dict(name='bark_' + s.bark, albedo=bp + 'albedo.jpg', normal=bp + 'normal.jpg', orm=bp + 'orm.jpg', rough=.9, tint=s.tint, parallax=s.parallax),
                 dict(name='twig_%s' % s.twig, kind='foliage', albedo=P + 'twig_%s_albedo.png' % s.twig, normal=P + 'twig_%s_normal.jpg' % s.twig, cutoff=.36, wind=s.wind, rough=.62, double=True, transl=.55),
                 dict(name='imp_' + nm, kind='foliage', albedo=P + 'imp_%s_albedo.png' % nm, normal=P + 'imp_%s_normal.jpg' % nm, cutoff=.33, wind=0, rough=.85, double=True, transl=.25)]
+        if s.ivy: mats.append(dict(mats[1], name='twig_ivy', albedo=P + 'twig_ivy_albedo.png', normal=P + 'twig_ivy_normal.jpg', wind=.03))
         for i, (g, leaf, wood) in enumerate(builds):
-            lods = [[(0, wood[k])] + ([(1, leaf[k])] if leaf[k].tris else []) for k in range(3)] + [[(2, imp[i])]]
+            lods = [[(0, wood[k])] + ([(3, g['ivy'][k])] if s.ivy and g['ivy'][k].tris else []) + ([(1, leaf[k])] if leaf[k].tris else []) for k in range(3)] + [[(2, imp[i])]]
             write_bgm('%s/%s_%s.bgm' % (out, nm, 'abcd'[i]), mats, lods, list(s.dist) + [9999], dict(tags=s.tags, radius=s.cr * 1.2, height=g['H'], col_r=s.r * 1.15, col_h=g['H'] * .92, perches=g['perches'][:12], nests=g['nests'][:6]))
 
 if __name__ == '__main__': main(sys.argv[1], sys.argv[2:])

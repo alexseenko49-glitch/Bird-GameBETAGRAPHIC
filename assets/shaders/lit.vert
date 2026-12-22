@@ -38,7 +38,7 @@ vec3 seaWave(vec3 p, vec4 c, out vec3 n)
     float len = max(uWaves * 26.0, 6.0), a = 0.5;
     for (int i = 0; i < 5; i++)
     {
-        float ang = (float(i) - 2.0) * 0.42 * (i == 1 || i == 3 ? -1.0 : 1.0);
+        float ang = (float(i) - 2.0) * 0.55 * (i == 1 || i == 3 ? -1.0 : 1.0);
         vec2 d = mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * wind;
         d = normalize(d + shore * (1.0 - c.r) * 3.0);
         float k = 6.2831853 / len, w = sqrt(9.81 * k), ph = k * dot(d, p.xz) - w * uTime + float(i) * 1.7;

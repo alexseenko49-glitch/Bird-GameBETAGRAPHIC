@@ -107,7 +107,7 @@ namespace BirdGame.World
         public void Render(SceneRenderer r, Camera cam)
         {
             _frame++;
-            float q = Math.Max(.45f, Math.Min(2f, r.DetailDistance / 110f)), density = Math.Max(.15f, Math.Min(1f, r.DetailDensity)), lodScale = Math.Max(.6f, Math.Min(2f, r.LodDistanceScale));
+            float q = Math.Max(.45f, Math.Min(2f, r.DetailDistance / 110f)), density = Math.Max(.15f, Math.Min(1f, r.DetailDensity)), lodScale = Math.Max(.6f, Math.Min(1.7f, r.LodDistanceScale));
             float maxD = 0;
             for (int l = 0; l < _layers.Count; l++) maxD = Math.Max(maxD, _layers[l].Distance * q);
             Vector3 cp = cam.Position;

@@ -442,6 +442,7 @@ namespace BirdGame.World
             float q = Math.Max(0.65f, Math.Min(r.ViewDistance > 1400f ? 3f : 1.8f, r.ViewDistance / 400f)); // Extreme (2400 m) reaches further; Low-Super unchanged
             float lodScale = Math.Max(0.25f, Math.Min(4f, r.LodDistanceScale)); // Super 1.6, High 1.25, Low 0.75
 
+            float kitLod = Math.Min(2.3f, q * lodScale); // scans hold up closer than the old props: Extreme would draw 24 M triangles otherwise
             int tris = 0, draws = 0;
             // terrain
             int ncz = _chunks.GetLength(0), ncx = _chunks.GetLength(1);
@@ -482,6 +483,7 @@ namespace BirdGame.World
                     if (pf == null) continue;
                     int n = g.Detail ? Math.Min(g.M.Length, (int)(g.M.Length * density + 0.5f)) : g.M.Length;
                     float md2 = md * md;
+                    bool kitGroup = KitSets[(int)t] != null;
                     var ld = pf.LodDistances;
                     int nl = pf.Lods.Length;
                     for (int i = 0; i < n; i++)
@@ -492,7 +494,7 @@ namespace BirdGame.World
                         if (ld != null)
                         {
                             lod = -1;
-                            for (int k = 0; k < ld.Length && k < nl; k++) { float L = ld[k] * q * lodScale; if (d2 < L * L) { lod = k; break; } }
+                            for (int k = 0; k < ld.Length && k < nl; k++) { float L = ld[k] * (kitGroup ? kitLod : q * lodScale); if (d2 < L * L) { lod = k; break; } }
                             if (lod < 0) { if (IsTree(t) || t == PT.Boulder || t == PT.BigLog) lod = nl - 1; else continue; }
                         }
                         int bi = g.Key * 4 + lod;

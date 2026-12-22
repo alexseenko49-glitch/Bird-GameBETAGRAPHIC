@@ -151,7 +151,7 @@ float skyVisible(vec3 N)
 // from below and from the sunlit side of whatever faces the sun, i.e. from the direction opposite to it.
 vec3 hemiAmbient(vec3 N)
 {
-    vec3 bounce = uBounce * (0.55 - 0.40 * N.y - 0.20 * dot(N, vec3(uSunDir.x, 0.0, uSunDir.z)));
+    vec3 bounce = uBounce * max(0.5 - 0.5 * N.y - 0.15 * dot(N, vec3(uSunDir.x, 0.0, uSunDir.z)), 0.0);
     vec3 a = N.y > 0.0 ? mix(uAmbientSide, uAmbientSky, N.y) : mix(uAmbientSide, uAmbientGround, -N.y);
     if (gVis.a < 0.0) return a + bounce;
     // under a canopy: less sky, leaf-coloured light instead, and less sun on the ground around
@@ -322,13 +322,13 @@ void main()
             float wl = max(uWaves * 26.0, 6.0), h = uWaves * smoothstep(0.0, 0.45, deepK) * 0.5;
             for (int i = 0; i < 5; i++)
             {
-                float ang = (float(i) - 2.0) * 0.42 * (i == 1 || i == 3 ? -1.0 : 1.0);
+                float ang = (float(i) - 2.0) * 0.55 * (i == 1 || i == 3 ? -1.0 : 1.0);
                 vec2 d = mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * wind;
                 d = normalize(d + shore * (1.0 - deepK) * 3.0);
                 float k = 6.2831853 / wl, keep = 1.0 - smoothstep(0.08, 0.35, px / wl);
                 // crests are short and come in groups: without this the sea is a corrugated sheet from the air
-                float group = 0.35 + 1.3 * valueNoise(uv / wl * 0.31 + float(i) * 9.0 - d * uTime * 0.05);
-                slope += d * (h * k * group * keep * cos(k * dot(d, uv) - sqrt(9.81 * k) * uTime + float(i) * 1.7 + 2.0 * valueNoise(uv / wl * 0.17 + float(i) * 5.0)));
+                float group = 0.15 + 1.6 * valueNoise(uv / wl * 0.31 + float(i) * 9.0 - d * uTime * 0.05);
+                slope += d * (h * k * group * keep * cos(k * dot(d, uv) - sqrt(9.81 * k) * uTime + float(i) * 1.7 + mix(1.0, 5.0, smoothstep(40.0, 200.0, dist)) * valueNoise(uv / wl * 0.23 + float(i) * 5.0)));
                 lost += h * k * (1.0 - keep) * 0.7;
                 wl *= 0.62; h *= 0.60;
             }
@@ -342,7 +342,7 @@ void main()
         R.y = abs(R.y) + lost * 0.35;
         R = normalize(R);
         // the banks and trees around a lake: less sky, the colour of the leaves instead
-        vec3 refl = skyFull(R, false) * skyVisible(normalize(R + vec3(0.0, 0.15, 0.0))) + gLeaf;
+        vec3 refl = mix(skyFull(R, false), skyGradient(R) * 1.08, clamp(lost * 3.5, 0.0, 0.9)) * skyVisible(normalize(R + vec3(0.0, 0.15, 0.0))) + gLeaf;
         if (uDetail >= 3 && uHasSceneCopy == 1 && dist < 420.0)
         {
             vec4 ssr = traceSSR(P, normalize(R + vec3(N.x, 0.0, N.z) * 0.1), dist);
@@ -557,14 +557,15 @@ void main()
     {
         // a leaf lets through about as much light as it reflects, so blades lit from behind glow instead of going dark
         float NoLt = -dot(N, uSunDir);
-        float back = max((NoLt + 0.35) / 1.35, 0.0) * 1.1;
+        float back = max((NoLt + 0.25) / 1.25, 0.0) * 0.95;
         float fwd = pow(max(dot(-V, uSunDir), 0.0), 6.0) * max(NoLt + 0.3, 0.0);
         vec3 leaf = uHasTrans == 1 ? toLinear(texture(uTransMap, muv).rgb) : base * vec3(0.9, 1.0, 0.55);
         vec3 trans = leaf * uSunColor * (back + fwd * 0.45) * uTranslucency;
         color += trans * shadow;
         // and the sky on the other side of it
-        ambient += leaf * hemiAmbient(-N) * ao * 0.5 * uTranslucency;
-        color += leaf * hemiAmbient(-N) * ao * 0.5 * uTranslucency;
+        vec3 through = leaf * hemiAmbient(-N) * ao * 0.3 * uTranslucency;
+        ambient += through;
+        color += through;
     }
     if (uRim > 0.0)
     {

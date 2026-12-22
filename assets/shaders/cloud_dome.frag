@@ -17,18 +17,18 @@ float density(vec3 p, float h, bool fine)
     vec3 q = p + vec3(uDrift.x, 0.0, uDrift.y);
     // where clouds are: large patches with clear lanes
     float w = texture(uNoise, vec3(q.x / 23000.0, 0.37, q.z / 23000.0)).r * 0.55 + texture(uNoise, vec3(q.z / 9000.0, 0.71, q.x / 9000.0)).r * 0.45;
-    float cov = clamp((w - (0.82 - uCoverage * 0.75)) * 2.4, 0.0, 1.0);
+    float cov = clamp((w - mix(0.62, 0.28, uCoverage)) * 5.0, 0.0, 1.0);        // the noise runs from 0.34 to 0.57 (10 % .. 90 %)
     if (cov <= 0.0) return 0.0;
     // flat base, round top; strong patches grow taller
     float top = 0.35 + 0.65 * cov;
     float shape = smoothstep(0.0, 0.10, h) * (1.0 - smoothstep(top * 0.45, top, h));
-    float b = texture(uNoise, q / vec3(4200.0, 3000.0, 4200.0)).r;
-    float d = b * shape - (1.0 - cov) * 0.72 - 0.10;
+    float b = clamp((texture(uNoise, q / vec3(5200.0, 3600.0, 5200.0)).r - 0.26) * 2.6, 0.0, 1.0);
+    float d = b * shape - (1.0 - cov) * 0.55 - 0.16;
     if (d <= 0.0) return 0.0;
     if (fine)
     {
         float e = texture(uNoise, q / vec3(1050.0, 900.0, 1050.0)).g * 0.65 + texture(uNoise, q / vec3(330.0, 300.0, 330.0)).g * 0.35;
-        d -= (1.0 - e) * 0.34 * (1.0 - smoothstep(0.0, 0.5, d));
+        d -= clamp((0.72 - e) * 1.6, 0.0, 1.0) * 0.26 * (1.0 - smoothstep(0.0, 0.5, d));
     }
     return clamp(d * 3.2, 0.0, 1.0);
 }

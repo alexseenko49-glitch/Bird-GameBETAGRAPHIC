@@ -63,7 +63,9 @@ vec4 cloudPicture(vec3 rd)
 {
     vec2 h = rd.xz * (1700.0 / max(rd.y, 0.02)) + uCloudShift;
     vec3 d = normalize(vec3(h.x, 1700.0, h.y));
-    return texture(uClouds, d.xz / (1.0 + d.y) * 0.5 + 0.5);
+    // the picture is noisy at the scale of its texels (jittered march): average a small neighbourhood
+    vec2 uv = d.xz / (1.0 + d.y) * 0.5 + 0.5, t = 0.85 / vec2(textureSize(uClouds, 0));
+    return (texture(uClouds, uv + t * vec2(1.0, 0.4)) + texture(uClouds, uv + t * vec2(-0.4, 1.0)) + texture(uClouds, uv + t * vec2(-1.0, -0.4)) + texture(uClouds, uv + t * vec2(0.4, -1.0))) * 0.25;
 }
 
 // Full sky for direction rd. sunDisk: draw the sun (and moon) disk.

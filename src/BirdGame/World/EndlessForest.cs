@@ -323,7 +323,7 @@ namespace BirdGame.World
         }
 
         // ---------------------------------------------------------------- graphics
-        protected override Material CreateTerrainMaterial(EnvironmentModels env) { return env.Mat.TerrainWith("moss", "snow", "rock", "leaf_litter"); }
+        protected override Material CreateTerrainMaterial(EnvironmentModels env) { return ExtraLayers ? NatureTerrain.Create(_engineRef, 1, "kit:undergrowth", "old_snow", "rock:mossy_rock", "kit:litter", "mossy_ground", "kit:meadow") : env.Mat.TerrainWith("moss", "snow", "rock", "leaf_litter"); }
 
         /// <summary>Distant ring: green/mossy lower slopes, rock above, snow only on the highest peaks.</summary>
         protected override Vector4 RingSplat(float x, float z, float h, Vector3 nn)
@@ -350,6 +350,41 @@ namespace BirdGame.World
             var w = new Vector4(ground, snow, rock, litter);
             float sum = w.X + w.Y + w.Z + w.W;
             return sum > 1e-4f ? w / sum : new Vector4(1, 0, 0, 0);
+        }
+
+        // ---------------------------------------------------------------- scanned nature
+        BirdEngine.Core.Engine _engineRef;
+        public override void LoadGraphics(BirdEngine.Core.Engine engine) { _engineRef = engine; ExtraLayers = NatureTerrain.Available(engine); base.LoadGraphics(engine); }
+
+        /// <summary>Layers 4 / 5: deep moss of the ancient groves, meadow grass.</summary>
+        protected override Vector2 SplatExtra(float x, float z, float h, Vector3 n, ref Vector4 w)
+        {
+            float g = w.X, mw = MeadowW(x, z), moss = (1f - mw) * S(0.05f, 0.75f, DeepW(x, z) * 0.8f + 0.5f * _nB.Sample(x / 9f, z / 9f));
+            w.X = g * (1f - mw - moss * (1f - mw));
+            return new Vector2(g * moss * (1f - mw), g * mw);
+        }
+
+        protected override int KitVariant(Inst it, int count)
+        {
+            uint r = Mix(it.Hash ^ 0x5bd1e995u);
+            if ((PT)it.Type != PT.Pine || count != 4) return (int)(r % (uint)count);
+            float u = (r >> 8 & 0xFFFF) / 65535f; // 0-1 spruce, 2 pine, 3 young spruce
+            return u < 0.18f ? 3 : u < 0.4f ? 2 : (int)(r & 1);
+        }
+
+        protected override void SetupKit(NatureKit kit, List<CoverLayer> cover)
+        {
+            var all = new List<string> { "giant_oak_a", "giant_oak_b", "giant_beech_a", "giant_beech_b", "giant_spruce_a", "ivy_oak_a", "spruce_a", "spruce_b", "pine_a", "oak_a", "beech_a", "birch_a", "dead_a", "berry_a", "giant_log_a", "log_a", "log_b", "stump_a", "stump_b", "rock_moss_a", "rock_moss_c", "rock_a", "boulder_b", "boulder_d", "reeds_a", "reeds_b" };
+            all.AddRange(TemperateCoverModels);
+            kit.Preload(all);
+            KitSets[(int)PT.GiantOak] = kit.Set("giant_oak_a", "giant_beech_a", "giant_oak_b", "giant_beech_b"); KitSets[(int)PT.GiantPine] = kit.Set("giant_spruce_a"); KitSets[(int)PT.IvyTree] = kit.Set("ivy_oak_a");
+            KitSets[(int)PT.Pine] = kit.Set("spruce_a", "spruce_b", "pine_a", "spruce_young_a"); KitSets[(int)PT.Oak] = kit.Set("oak_a", "beech_a"); KitSets[(int)PT.Birch] = kit.Set("birch_a"); KitSets[(int)PT.Dead] = kit.Set("dead_a");
+            KitSets[(int)PT.BigLog] = kit.Set("giant_log_a"); KitSets[(int)PT.MossyLog] = kit.Set("log_a", "log_b"); KitSets[(int)PT.Stump] = kit.Set("stump_a", "stump_b");
+            KitSets[(int)PT.MossyRock] = kit.Set("rock_moss_a", "rock_moss_c"); KitSets[(int)PT.Rock] = kit.Set("rock_a"); KitSets[(int)PT.Boulder] = kit.Set("boulder_b", "boulder_d");
+            KitSets[(int)PT.Bush] = kit.Set("bush_a"); KitSets[(int)PT.Berry] = kit.Set("berry_a"); KitSets[(int)PT.Reeds] = kit.Set("reeds_a", "reeds_b");
+            foreach (var t in new[] { PT.Grass, PT.TallGrass, PT.Flowers, PT.Mushrooms, PT.Fern, PT.MossMound }) KitSets[(int)t] = new Prefab[0]; // replaced by the ground cover
+            Func<float, float, float> open = (x, z) => { int li; if (LakeQ(x, z, out li) < 1.07f || StreamDist(x, z) < 0.5f || GetNormal(x, z).Y < 0.76f) return 0f; return 1f - GetSnowAmount(x, z); };
+            TemperateCover(kit, cover, (x, z) => { float mw = MeadowW(x, z); return new Vector2(1f - mw, mw); }, (x, z) => C01(.62f + .3f * DeepW(x, z) + .45f * _nTree.Fbm(x / 60f, z / 60f, 3)), open, 1.7f, 1.6f);
         }
     }
 }

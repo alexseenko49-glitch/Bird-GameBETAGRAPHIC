@@ -302,7 +302,7 @@ namespace BirdGame.World
         }
 
         // ---------------------------------------------------------------- graphics
-        protected override Material CreateTerrainMaterial(EnvironmentModels env) { return env.Mat.TerrainWith("grass", "snow_fresh", "rock", "frozen_dirt"); }
+        protected override Material CreateTerrainMaterial(EnvironmentModels env) { return ExtraLayers ? NatureTerrain.Create(_engineRef, 1, "dry_grass", "fresh_snow", "rock:granite_cliff", "kit:litter", "old_snow") : env.Mat.TerrainWith("grass", "snow_fresh", "rock", "frozen_dirt"); }
 
         /// <summary>Snowy Fall uses snow-laden pines (snowy needle cards + thin clumps) instead of Forest Valley's tiered snow pines.</summary>
         protected override string SetName(int type) { return type == (int)PT.SnowPine ? "snow_pine_laden" : base.SetName(type); }
@@ -326,6 +326,37 @@ namespace BirdGame.World
         {
             float rock = S(0.8f, 0.55f, nn.Y) * 0.6f;
             return new Vector4(0, 1f - rock, rock, 0);
+        }
+
+        // ---------------------------------------------------------------- scanned nature
+        BirdEngine.Core.Engine _engineRef;
+        public override void LoadGraphics(BirdEngine.Core.Engine engine) { _engineRef = engine; ExtraLayers = NatureTerrain.Available(engine); base.LoadGraphics(engine); }
+
+        /// <summary>Layer 4 = old wind-packed snow between the fresh drifts.</summary>
+        protected override Vector2 SplatExtra(float x, float z, float h, Vector3 n, ref Vector4 w)
+        {
+            float old = w.Y * 0.8f * S(-0.1f, 0.5f, _nB.Fbm(x / 23f - 5f, z / 14f, 3) + 0.35f * PlainsW(x, z));
+            w.Y -= old;
+            return new Vector2(old, 0f);
+        }
+
+        protected override void SetupKit(NatureKit kit, List<CoverLayer> cover)
+        {
+            string[] grass = { "grass_frost_short_a", "grass_frost_tall_a" };
+            kit.Preload(new[] { "pine_snow_a", "pine_snow_b", "spruce_snow_a", "spruce_snow_b", "spruce_snow_c", "spruce_a", "dead_a", "rock_snow_a", "rock_snow_b", "rock_a", "log_snow_a", "stump_snow_a", "bush_snow_a", "bush_snow_b", "berry_a", "reeds_a", "reeds_b", "snow_drift_a", "snow_drift_b", "branch_a", "boulder_snow_a", grass[0], grass[1] });
+            KitSets[(int)PT.SnowPine] = kit.Set("pine_snow_a", "pine_snow_b", "spruce_snow_c"); KitSets[(int)PT.SnowSpruce] = kit.Set("spruce_snow_a", "spruce_snow_b"); KitSets[(int)PT.FrostPine] = kit.Set("spruce_snow_c", "spruce_a");
+            KitSets[(int)PT.Dead] = kit.Set("dead_a"); KitSets[(int)PT.SnowRock] = kit.Set("rock_snow_a", "rock_snow_b", "boulder_snow_a"); KitSets[(int)PT.Rock] = kit.Set("rock_a");
+            KitSets[(int)PT.SnowLog] = kit.Set("log_snow_a"); KitSets[(int)PT.Stump] = kit.Set("stump_snow_a"); KitSets[(int)PT.SnowBush] = kit.Set("bush_snow_a", "bush_snow_b"); KitSets[(int)PT.Berry] = kit.Set("berry_a");
+            KitSets[(int)PT.FrozenReeds] = kit.Set("reeds_a", "reeds_b"); KitSets[(int)PT.SnowGrass] = new Prefab[0];
+            Func<float, float, float> open = (x, z) => { int li; if (LakeQ(x, z, out li) < 1.05f || StreamDist(x, z) < 0.6f || GetNormal(x, z).Y < 0.8f) return 0f; return 1f; };
+            Func<float, float, float, float> patch = (x, z, size) => _nB.Sample(x / size + size, z / size - size);
+            // drifts pile up against trunks and in the wind shadow of the clearings; frosted grass pokes through in patches
+            cover.Add(new CoverLayer { Prefabs = kit.Set("snow_drift_a", "snow_drift_b"), Spacing = 3.1f, Distance = 80f, ScaleMin = .7f, ScaleMax = 1.9f, Sink = .05f, KeepClear = false, Thin = false, Density = (x, z) => open(x, z) * C01(.8f * Foot(x, z, 2.2f) + .55f * S(-.1f, .4f, patch(x, z, 21f))) });
+            cover.Add(new CoverLayer { Prefabs = kit.Set(grass), Spacing = 1.15f, Distance = 55f, ScaleMin = .7f, ScaleMax = 1.25f, Sink = .06f, Density = (x, z) => open(x, z) * C01(PlainsW(x, z) * (.45f + .9f * patch(x, z, 16f)) + .55f * S(.2f, .55f, patch(x, z, 12f))) });
+            cover.Add(new CoverLayer { Prefabs = kit.Set("branch_a"), Spacing = 3f, Distance = 30f, KeepClear = false, Density = (x, z) => open(x, z) * .35f * (1f - PlainsW(x, z)) });
+            cover.Add(new CoverLayer { Prefabs = kit.Set("rock_snow_a", "rock_snow_b"), Spacing = 4.2f, Distance = 60f, ScaleMin = .12f, ScaleMax = .42f, Sink = .1f, Density = (x, z) => open(x, z) * .22f });
+            // young spruces bent under the snow
+            cover.Add(new CoverLayer { Prefabs = kit.Set("spruce_snow_b", "bush_snow_a"), Spacing = 6.2f, Distance = 170f, Thin = false, Align = 0f, ScaleMin = .14f, ScaleMax = .42f, Density = (x, z) => open(x, z) * (1f - .85f * PlainsW(x, z)) * (.12f + .6f * S(-.05f, .4f, patch(x, z, 31f))) });
         }
     }
 }

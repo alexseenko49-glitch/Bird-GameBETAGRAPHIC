@@ -171,7 +171,7 @@ namespace BirdGame.Common
             { "shop.equip", new[] { "EQUIP", "НАДЕТЬ", "ОДЯГНУТИ" } },
             { "shop.equipped", new[] { "EQUIPPED", "НАДЕТО", "ОДЯГНЕНО" } },
             { "shop.unequip", new[] { "UNEQUIP", "СНЯТЬ", "ЗНЯТИ" } },
-            { "shop.confirm", new[] { "Buy {0} for {1} diamonds?", "Купить {0} за {1} алмазов?", "Купити {0} за {1} діамантів?" } },
+            { "shop.confirm", new[] { "Buy {0} for {1} diamonds?", "Купить «{0}» за {1} алмазов?", "Купити «{0}» за {1} діамантів?" } },
             { "shop.not_enough", new[] { "Not enough diamonds.", "Недостаточно алмазов.", "Недостатньо діамантів." } },
             { "shop.cosmetic_only", new[] { "Cosmetic items only. No real-money purchases in the beta.", "Только косметика. В бете нет покупок за реальные деньги.", "Лише косметика. У беті немає покупок за реальні гроші." } },
             { "shop.cat_colors", new[] { "Feather colors", "Цвета перьев", "Кольори пір'я" } },

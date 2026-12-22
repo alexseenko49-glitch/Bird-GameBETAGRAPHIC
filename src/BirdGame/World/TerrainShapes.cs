@@ -33,6 +33,25 @@ namespace BirdGame.World
             return k[k.Length - 1];
         }
 
+        /// <summary>
+        /// Rock mass with a broken outline: metres inside the outline (positive) become a height 0..1. Joints cut the plan into blocks of different size, every
+        /// block has its own set-back and top, so stacks, columns and buttresses never repeat. cell = block size in metres.
+        /// </summary>
+        public static float Crag(float inside, float x, float z, float cell, int seed, out float block)
+        {
+            // nearest two block centres on a jittered grid
+            float gx = x / cell, gz = z / cell; int ix = (int)Math.Floor(gx), iz = (int)Math.Floor(gz); float d1 = 9, d2 = 9; int bi = 0, bj = 0;
+            for (int j = iz - 1; j <= iz + 1; j++) for (int i = ix - 1; i <= ix + 1; i++)
+            {
+                float px = i + 0.15f + 0.7f * H(i * 7 + seed, j * 13), pz = j + 0.15f + 0.7f * H(j * 17 + seed, i * 11), d = (gx - px) * (gx - px) + (gz - pz) * (gz - pz);
+                if (d < d1) { d2 = d1; d1 = d; bi = i; bj = j; } else if (d < d2) d2 = d;
+            }
+            block = H(bi * 31 + seed, bj * 37); float joint = S(0.16f, 0.02f, (float)Math.Sqrt(d2) - (float)Math.Sqrt(d1)), back = (block - 0.35f) * cell * 0.9f, t = inside - back - joint * cell * 0.22f;
+            float low = 0.34f + 0.22f * H(bj, bi + seed), wall = 0.85f + 0.3f * H(bi + 5, bj + seed);
+            return low * S(0f, 2.2f, t) + (1f - low) * S(cell * 0.35f * wall, cell * 0.35f * wall + 2.4f, t) - 0.05f * joint;
+        }
+        public static float Crag(float inside, float x, float z, float cell, int seed) { float b; return Crag(inside, x, z, cell, seed, out b); }
+
         /// <summary>Dune ridge profile across the wind: long windward slope, short slip face. p = position in wave lengths, 0..1 out.</summary>
         public static float Dune(float p) { p -= (float)Math.Floor(p); return p < 0.72f ? S(0f, 0.72f, p) : 1f - S(0.72f, 1f, p); }
 
@@ -148,7 +167,7 @@ namespace BirdGame.World
         protected Region MainRegion;
 
         // ------------------------------------------------------------------ landmarks
-        protected sealed class Landmark { public Func<MeshData> Build; public string Look; public Vector4 Tint = Vector4.One; public float Rough = 0.9f; public Vector3 Glow; public bool TwoSided; }
+        protected sealed class Landmark { public Func<MeshData> Build; public string Look; public Vector4 Tint = Vector4.One; public float Rough = 0.9f; public Vector3 Glow; public bool TwoSided; public Material Mat; }
         /// <summary>Meshes built on load; Look = texture set, e.g. "rock/red_sandstone" or "bark/oak" ("" = plain colour).</summary>
         protected readonly List<Landmark> Landmarks = new List<Landmark>();
         struct Ball { public Vector3 C; public float R; }
@@ -284,9 +303,12 @@ namespace BirdGame.World
         /// <summary>Terrain layers (4 to 6 names for NatureTerrain.Create).</summary>
         protected abstract string[] Layers { get; }
 
+        /// <summary>Per-map layer scales: the same rock twice at two scales hides the tile.</summary>
+        protected virtual void TuneTerrain(Material m) { }
+
         protected override Material CreateTerrainMaterial(EnvironmentModels env)
         {
-            LakeWater = env.Mat.Water; LakeWater.WaterScatter = PondScatter; LakeWater.WaterAbsorb = PondAbsorb; return NatureTerrain.Create(Engine, -1, Layers);
+            LakeWater = env.Mat.Water; LakeWater.WaterScatter = PondScatter; LakeWater.WaterAbsorb = PondAbsorb; var m = NatureTerrain.Create(Engine, -1, Layers); TuneTerrain(m); return m;
         }
 
         public override void LoadGraphics(BirdEngine.Core.Engine engine)
@@ -303,6 +325,7 @@ namespace BirdGame.World
                     looks[l.Look] = t = new[] { tex("_albedo.jpg"), tex("_normal.jpg"), tex("_orm.jpg") };
                 }
                 _lmMesh.Add(new Mesh(gl, l.Build()));
+                if (l.Mat != null) { _lmMat.Add(l.Mat); continue; }
                 _lmMat.Add(new Material { Kind = MaterialKind.Lit, Albedo = t[0], Normal = t[1], Orm = t[2], Tint = l.Tint, Roughness = l.Rough, Emissive = l.Glow, DoubleSided = l.TwoSided });
             }
             if (HasSea) BuildSea(gl);
@@ -372,6 +395,12 @@ namespace BirdGame.World
             if (_seaNear != null) { foreach (var m in _seaNear) m.Dispose(); foreach (var m in _seaFar) m.Dispose(); _seaNear = null; }
             if (_seaRing != null) { _seaRing.Dispose(); _seaRing = null; }
             base.Dispose();
+        }
+
+        /// <summary>Puts one prop at an exact place (walls, lanes, buildings).</summary>
+        protected void Place(PT type, float x, float z, float yaw, float scale, float sink, uint hash)
+        {
+            _inst.Add(new Inst { Type = (byte)type, Var = (byte)(Mix(hash + 5u) % (uint)TypeVariants[(int)type]), X = x, Z = z, Y = GetHeight(x, z) - sink * scale, Yaw = yaw, S = scale, Hash = hash });
         }
 
         /// <summary>First set that exists in the kit; later ones are placeholders until the real models are delivered.</summary>

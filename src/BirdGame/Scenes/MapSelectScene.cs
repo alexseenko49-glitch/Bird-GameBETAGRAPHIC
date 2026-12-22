@@ -138,7 +138,7 @@ namespace BirdGame.Scenes
             ui.DrawImage(_preview[_sel], full, 0, sw, _isMinimap[_sel] ? 0.6f : 1f, zoom, _isMinimap[_sel]);
             Theme.Scrim(ui, new RectF(0, H * 0.30f, W, H * 0.70f), 0f, 0.93f);
             UiKit.Title(ui, Localization.T("mapselect.title"), W, s);
-            ui.DrawText(Localization.T(_next == "host" ? "mapselect.subtitle_host" : "mapselect.subtitle"), new Vector2(40 * s, 60 * s), Theme.Body * s, Theme.Dim);
+            ui.DrawTextShadow(Localization.T(_next == "host" ? "mapselect.subtitle_host" : "mapselect.subtitle"), new Vector2(40 * s, 60 * s), Theme.Body * s, Theme.Text);
 
             // name, tags, description
             var info = _maps[_sel];

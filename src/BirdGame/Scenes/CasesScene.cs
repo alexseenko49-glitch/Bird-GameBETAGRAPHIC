@@ -253,7 +253,7 @@ namespace BirdGame.Scenes
         public static int Tier(CaseDef c, CaseDrop d)
         {
             float p = c.Percent(d);
-            return p >= 20f ? 0 : p >= 5f ? 1 : p >= 1f ? 2 : p >= 0.3f ? 3 : 4;
+            return p >= 20f ? 0 : p >= 5f ? 1 : p > 1.001f ? 2 : p >= 0.3f ? 3 : 4;
         }
 
         static Vector3 Glow(int tier)
@@ -512,10 +512,10 @@ namespace BirdGame.Scenes
                 ui.DrawText(T("case.skip"), new Vector2(W / 2, H - 40 * s), 13 * s, Theme.Faint, TextAlign.Center);
                 return;
             }
-            float a = MathX.Clamp01((_stepTime - 0.25f) / 0.45f);
+            float a = MathX.Clamp01((_stepTime - 0.25f) / 0.45f), up = MathX.Clamp01(_stepTime / 0.2f);
             int tier = Tier(c, _reward.Drop);
-            Theme.Scrim(ui, new RectF(0, H - 330 * s, W, 210 * s), 0f, 0.96f * a);
-            ui.FillRect(new RectF(0, H - 120 * s, W, 120 * s), new Vector4(0.02f, 0.025f, 0.03f, 0.96f * a));
+            Theme.Scrim(ui, new RectF(0, H - 330 * s, W, 210 * s), 0f, up);
+            ui.FillRect(new RectF(0, H - 120 * s - 1, W, 120 * s + 1), new Vector4(0.02f, 0.025f, 0.03f, up)); // hides the lower edge of the lifted picture
             float y = H - 200 * s + (1f - a) * 14 * s;
             ui.DrawText(T("case.rarity_" + tier).ToUpperInvariant(), new Vector2(W / 2, y), 14 * s, Theme.Alpha(Theme.Rarity[tier], a), TextAlign.Center, true);
             ui.DrawTextShadow(Describe(_reward), new Vector2(W / 2, y + 20 * s), 36 * s, Theme.Alpha(Theme.Text, a), TextAlign.Center, true);

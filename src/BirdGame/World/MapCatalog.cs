@@ -60,7 +60,11 @@ namespace BirdGame.World
             },
             Info(AmberCanyon.Id, 5150, AmberCanyon.HalfX, AmberCanyon.HalfZ, new[] { Region.Canyon }, "canyon", "desert", "arches"),
             Info(GullCoast.Id, 7007, GullCoast.HalfX, GullCoast.HalfZ, new[] { Region.Coast, Region.Plains }, "sea", "cliffs", "dunes"),
+            Info(AshenPeak.Id, 6061, AshenPeak.HalfX, AshenPeak.HalfZ, new[] { Region.Volcanic, Region.Forest }, "volcano", "lava", "basalt"),
+            Info(LavenderHills.Id, 3303, LavenderHills.HalfX, LavenderHills.HalfZ, new[] { Region.Lavender, Region.Plains }, "lavender", "hills", "fields"),
+            Info(CoralCrown.Id, 8228, CoralCrown.HalfX, CoralCrown.HalfZ, new[] { Region.Tropics, Region.Coast }, "tropics", "islands", "waterfalls"),
             Info(RubyAutumn.Id, 9110, RubyAutumn.HalfX, RubyAutumn.HalfZ, new[] { Region.Autumn }, "autumn", "lakes", "mist"),
+            Info(SunfireSavanna.Id, 4747, SunfireSavanna.HalfX, SunfireSavanna.HalfZ, new[] { Region.Savanna }, "savanna", "kopjes", "water_holes"),
         };
 
         static MapInfo Info(string id, int seed, float hx, float hz, Region[] regions, params string[] tags)
@@ -89,6 +93,10 @@ namespace BirdGame.World
                 case EndlessForest.Id: return new EndlessForest(seed);
                 case AmberCanyon.Id: return new AmberCanyon(seed);
                 case GullCoast.Id: return new GullCoast(seed);
+                case AshenPeak.Id: return new AshenPeak(seed);
+                case LavenderHills.Id: return new LavenderHills(seed);
+                case CoralCrown.Id: return new CoralCrown(seed);
+                case SunfireSavanna.Id: return new SunfireSavanna(seed);
                 case RubyAutumn.Id: return new RubyAutumn(seed);
                 default: return new ForestValley(seed);
             }

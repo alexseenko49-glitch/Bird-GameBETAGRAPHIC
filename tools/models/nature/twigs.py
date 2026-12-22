@@ -153,10 +153,12 @@ def build(raw, out, only=None):
         mk = lambda i: sprig_branch(R(60 + i), sh, 1.0, 13, .46, .85)
         if go('spruce'): atlas(out, 'twig_spruce', mk, 1.06, (64, 80, 50), 1.0)
         if go('spruce_snow'): atlas(out, 'twig_spruce_snow', mk, 1.06, None, 1.0, snow=True)
-    if go('pine'):
+    if go('pine') or go('pine_snow'):
         d = img(raw + '/m/pine_tree_01/2k/pine_tree_01_twig_diff_2k.jpg'); a = img(raw + '/alpha/pine_tree_01_twig_alpha.png', 'L'); n = img(raw + '/m/pine_tree_01/2k/pine_tree_01_twig_nor_gl_2k.jpg')
         s1 = sprites(d, a, n, 0, boxes=[(60, 90, 430, 905)]); s2 = sprites(d, a, n, 1, boxes=[(660, 130, 1080, 720)])
-        sh = Sheet(s1 + s2, 640); atlas(out, 'twig_pine', lambda i: sprig_branch(R(70 + i), sh, .72, 9, .24, 1.0, fan=True, z=.03), .96, (78, 92, 54), 1.0)
+        sh = Sheet(s1 + s2, 640); mk = lambda i: sprig_branch(R(70 + i), sh, .72, 9, .24, 1.0, fan=True, z=.03)
+        if go('pine'): atlas(out, 'twig_pine', mk, .96, (78, 92, 54), 1.0)
+        if go('pine_snow'): atlas(out, 'twig_pine_snow', mk, .96, None, 1.0, snow=True)
     if go('birch_autumn'):
         sh = Sheet(leafset(raw, '014')); atlas(out, 'twig_birch_autumn', lambda i: broadleaf_twig(R(33 + i), sh, .6, .058, 11, .028, .85, tilt=.8, bark=(.25, .17, .13), droop=.1, petiole=.35), .66, (196, 152, 52), .85)
     if go('coast'):
@@ -169,6 +171,8 @@ def build(raw, out, only=None):
     if go('acacia'):
         d = img(raw + '/m/jacaranda_tree/2k/jacaranda_tree_leaves_diff_2k.jpg'); a = img(raw + '/alpha/jacaranda_tree_leaves_alpha.png', 'L'); n = img(raw + '/m/jacaranda_tree/2k/jacaranda_tree_leaves_nor_gl_2k.jpg'); sp = sprites(d, a, n, 1, 20000); sp.sort(key=lambda q: -q[0][..., 3].sum())
         sh = Sheet(sp[:1], 768); atlas(out, 'twig_acacia', lambda i: broadleaf_twig(R(95 + i), sh, .6, .16, 7, .038, .9, tilt=.5, bark=(.34, .28, .22), droop=.2, petiole=0), .7, (98, 112, 62), .9)
+    if go('ivy'):
+        sh = Sheet(leafset(raw, '017')); atlas(out, 'twig_ivy', lambda i: broadleaf_twig(R(98 + i), sh, .6, .075, 8, .036, .8, tilt=.35, bark=(.24, .19, .14), droop=.1, petiole=.2), .66, (64, 84, 46), .9)
     if go('jacaranda'):
         d = img(raw + '/m/jacaranda_tree/2k/jacaranda_tree_leaves_diff_2k.jpg'); a = img(raw + '/alpha/jacaranda_tree_leaves_alpha.png', 'L'); n = img(raw + '/m/jacaranda_tree/2k/jacaranda_tree_leaves_nor_gl_2k.jpg')
         save(out + '/_jac.png', np.dstack([d, a]))

@@ -15,7 +15,7 @@ a, o, nr = img(G + 'meadow_albedo.jpg'), img(G + 'meadow_orm.jpg'), img(G + 'mea
 pur = np.array([.40, .30, .62]) * (.45 + 2.0 * L) * (.85 + .3 * noise(n, 9, rng)[..., None]); gr = a * np.array([.80, .84, .85]); save(G + 'lavender_albedo.jpg', gr * (1 - v) + pur * v, 90); save(G + 'lavender_normal.jpg', nr, 88); save(G + 'lavender_orm.jpg', o, 85)
 # autumn canopy: ~150 tree crowns
 N = 1024; H = np.zeros((N, N)); C = np.zeros((N, N, 3)); y, x = np.mgrid[0:N, 0:N]; pal = np.array([[.62, .16, .07], [.74, .30, .08], [.80, .48, .12], [.78, .62, .20], [.36, .38, .14], [.16, .24, .12], [.52, .10, .08]]); lob = noise(N, 64, rng) * .5 + noise(N, 150, rng) * .5
-for k in range(260):
-    cx, cy = rng.random(2) * N; r = rng.uniform(34, 66); dx = (x - cx + N / 2) % N - N / 2; dy = (y - cy + N / 2) % N - N / 2; q = np.sqrt(dx * dx + dy * dy) / r * (.80 + .45 * lob); hh = np.sqrt(np.clip(1 - q * q, 0, 1)) * rng.uniform(.65, 1); m = hh > H; H[m] = hh[m]; C[m] = pal[rng.choice(7, p=[.18, .22, .17, .13, .10, .12, .08])] * rng.uniform(.8, 1.15)
-d = np.clip(H + .35 * (lob - .5), 0, 1); C = np.where(C.sum(2, keepdims=True) == 0, np.array([.20, .14, .07]), C) * (.30 + .85 * d)[..., None] * (.75 + .5 * noise(N, 230, rng))[..., None]
+for k in range(900):
+    cx, cy = rng.random(2) * N; r = rng.uniform(20, 44); dx = (x - cx + N / 2) % N - N / 2; dy = (y - cy + N / 2) % N - N / 2; q = np.sqrt(dx * dx + dy * dy) / r * (.80 + .45 * lob); hh = np.sqrt(np.clip(1 - q * q, 0, 1)) * rng.uniform(.65, 1); m = hh > H; H[m] = hh[m]; C[m] = (pal[rng.choice(7, p=[.17, .22, .17, .12, .10, .14, .08])] * .85 + .05) * rng.uniform(.8, 1.15)
+d = np.clip(H + .35 * (lob - .5), 0, 1); C = np.where(C.sum(2, keepdims=True) == 0, np.array([.30, .20, .11]), C) * (.30 + .85 * d)[..., None] * (.75 + .5 * noise(N, 230, rng))[..., None]
 save(G + 'canopy_autumn_albedo.jpg', C, 90); save(G + 'canopy_autumn_normal.jpg', normal(d, 9), 88); save(G + 'canopy_autumn_orm.jpg', np.dstack([.35 + .65 * d, np.full((N, N), .9), d]), 85)

@@ -393,7 +393,7 @@ namespace BirdGame.World
         protected override Material CreateTerrainMaterial(EnvironmentModels env)
         {
             if (!ExtraLayers) return env.Mat.Terrain;
-            return NatureTerrain.Create(_engineRef, 1, "kit:meadow", "old_snow", "rock:granite_cliff", "forest_floor", "kit:undergrowth", "dry_grass");
+            return NatureTerrain.Create(_engineRef, 1, "kit:meadow", "old_snow", "rock:granite_cliff", "kit:litter", "kit:undergrowth", "dry_grass");
         }
 
         BirdEngine.Core.Engine _engineRef;
@@ -439,10 +439,9 @@ namespace BirdGame.World
         {
             string[] trees = { "spruce_a", "spruce_b", "pine_a", "pine_b", "spruce_young_a" }, oaks = { "oak_a", "oak_b", "beech_a" }, birch = { "birch_a" };
             string[] bushes = { "bush_a", "bush_b" }, berries = { "berry_a", "berry_b" }, rocks = { "rock_a", "rock_b" }, mossy = { "rock_moss_a", "rock_moss_c" }, boulders = { "boulder_a", "boulder_b" };
-            string[] gs = { "grass_green_short_a" }, gt = { "grass_green_tall_a" }, dt = { "grass_golden_tall_a" }, ds = { "grass_golden_short_a" };
-            string[] litter = { "litter_a", "litter_b" }, ferns = { "fern_a", "fern_b" }, herbs = { "herb_a", "nettle_a", "dock_a", "periwinkle_a" }, flowers = { "dandelion_a", "celandine_a" }, stones = { "stone_a", "stone_b" }, sticks = { "branch_a", "branch_c" };
             var all = new List<string> { "stump_a", "stump_b", "log_a", "log_b", "dead_a", "spruce_snow_a", "spruce_snow_b", "bush_snow_a", "rock_snow_a", "rock_snow_b", "reeds_a", "reeds_b" };
-            foreach (var a in new[] { trees, oaks, birch, bushes, berries, rocks, mossy, boulders, gs, gt, dt, ds, litter, ferns, herbs, flowers, stones, sticks }) all.AddRange(a);
+            foreach (var a in new[] { trees, oaks, birch, bushes, berries, rocks, mossy, boulders }) all.AddRange(a);
+            all.AddRange(TemperateCoverModels);
             kit.Preload(all);
             KitSets[(int)PT.Pine] = kit.Set(trees); KitSets[(int)PT.Oak] = kit.Set(oaks); KitSets[(int)PT.Birch] = kit.Set(birch); KitSets[(int)PT.Dead] = kit.Set("dead_a");
             KitSets[(int)PT.SnowPine] = kit.Set("spruce_snow_a", "spruce_snow_b"); KitSets[(int)PT.SnowBush] = kit.Set("bush_snow_a");
@@ -458,20 +457,7 @@ namespace BirdGame.World
                 if (GetNormal(x, z).Y < 0.78f) return 0f;
                 return 1f - S(0.15f, 0.45f, GetSnowAmount(x, z));
             };
-            Func<float, float, float, float> patch = (x, z, size) => _nB.Sample(x / size + size, z / size - size);
-            Func<float, float, float, float, float, float> mix = (x, z, forest, plains, o) => { float wf, ww, wp; RegionWeights(x, z, out wf, out ww, out wp); return o * (wf * forest + wp * plains + ww * 0.25f * plains); };
-            cover.Add(new CoverLayer { Prefabs = kit.Set(litter), Spacing = 1.05f, Distance = 20f, ScaleMin = .9f, ScaleMax = 1.2f, KeepClear = false, Density = (x, z) => mix(x, z, S(.25f, .6f, Canopy(x, z)) * .95f, 0f, open(x, z)) });
-            cover.Add(new CoverLayer { Prefabs = kit.Set(gs), Spacing = .92f, Distance = 48f, ScaleMin = .8f, ScaleMax = 1.35f, Density = (x, z) => mix(x, z, C01(1.05f - .95f * S(.3f, .8f, Canopy(x, z)) + .7f * patch(x, z, 5f)), C01(.8f - .4f * patch(x, z, 9f)), open(x, z)) });
-            cover.Add(new CoverLayer { Prefabs = kit.Set(gt), Spacing = 1.2f, Distance = 60f, ScaleMin = .8f, ScaleMax = 1.3f, Density = (x, z) => mix(x, z, C01(.75f - 1.2f * Canopy(x, z) + .8f * patch(x, z, 8f)), C01(.5f + .6f * patch(x, z, 14f)), open(x, z)) });
-            cover.Add(new CoverLayer { Prefabs = kit.Set(dt), Spacing = 1.15f, Distance = 65f, ScaleMin = .8f, ScaleMax = 1.35f, Density = (x, z) => mix(x, z, .02f, C01(.35f + 1.1f * _nG.Fbm(x / 50f, z / 50f, 2)), open(x, z)) });
-            cover.Add(new CoverLayer { Prefabs = kit.Set(ds), Spacing = 1.1f, Distance = 40f, Density = (x, z) => mix(x, z, .05f, C01(.4f + .5f * patch(x, z, 9f)), open(x, z)) });
-            cover.Add(new CoverLayer { Prefabs = kit.Set(ferns), Spacing = 1.5f, Distance = 48f, ScaleMin = .7f, ScaleMax = 1.35f, Align = .4f, Density = (x, z) => mix(x, z, S(-.02f, .35f, patch(x, z, 13f)) * .9f * S(.15f, .45f, Canopy(x, z)), 0f, open(x, z)) });
-            cover.Add(new CoverLayer { Prefabs = kit.Set(herbs), Spacing = 1.9f, Distance = 30f, Align = .4f, ScaleMin = .75f, ScaleMax = 1.3f, Density = (x, z) => mix(x, z, .12f + .6f * S(-.05f, .4f, patch(x, z, 6f)), .02f, open(x, z)) });
-            cover.Add(new CoverLayer { Prefabs = kit.Set(flowers), Spacing = 1.7f, Distance = 28f, Align = .6f, Density = (x, z) => mix(x, z, .45f * S(.2f, .5f, patch(x, z, 11f)) * (1f - Canopy(x, z)), .16f * S(.15f, .5f, patch(x, z, 17f)), open(x, z)) });
-            // understorey: young spruces and hazel between the trunks (visual only, like the bushes of the world data nothing collides)
-            cover.Add(new CoverLayer { Prefabs = kit.Set(trees[4], bushes[0], bushes[1]), Spacing = 5.2f, Distance = 170f, Thin = false, Align = 0f, ScaleMin = .3f, ScaleMax = .85f, Density = (x, z) => mix(x, z, .10f + .7f * S(-.05f, .4f, patch(x, z, 31f)), .015f, open(x, z)) });
-            cover.Add(new CoverLayer { Prefabs = kit.Set(stones), Spacing = 2.4f, Distance = 38f, KeepClear = false, Thin = false, ScaleMin = .35f, ScaleMax = 1.3f, Density = (x, z) => { int li; float q = LakeQ(x, z, out li); return q < .95f ? 0f : q < 1.25f ? .55f : mix(x, z, .16f, .10f, open(x, z)); } });
-            cover.Add(new CoverLayer { Prefabs = kit.Set(sticks), Spacing = 2.6f, Distance = 32f, KeepClear = false, ScaleMin = .6f, ScaleMax = 1.2f, Density = (x, z) => mix(x, z, .42f * S(.25f, .6f, Canopy(x, z)), .01f, open(x, z)) });
+            TemperateCover(kit, cover, (x, z) => { float wf, ww, wp; RegionWeights(x, z, out wf, out ww, out wp); return new Vector2(wf, wp + ww * 0.25f); }, Canopy, open, 1f, 1f);
         }
     }
 }

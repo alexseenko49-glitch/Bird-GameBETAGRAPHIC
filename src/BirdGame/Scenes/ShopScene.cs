@@ -265,7 +265,8 @@ namespace BirdGame.Scenes
         void DrawItemPanel(float W, float H, float s)
         {
             var ui = Engine.UI;
-            var side = new RectF(W - 420 * s, H - 252 * s, 380 * s, 212 * s);
+            float ph = (_tab == Tab.Challenges ? 74 : 212) * s;
+            var side = new RectF(W - 420 * s, H - 40 * s - ph, 380 * s, ph);
             Theme.Surface(ui, side);
             float x = side.X + 20 * s, w = side.W - 40 * s;
             _birdIndex = _gui.Selector(new RectF(x, side.Y + 16 * s, w, 42 * s), T("shop.for_bird"), _birdIndex, BirdNames());

@@ -29,7 +29,7 @@ vec3 toLinear(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
 
 vec4 outputColor(vec3 col, float a)
 {
-    if (uDirectOut == 1) col = toneMap(col * uExposure * 1.25);
+    if (uDirectOut == 1) col = toneMap(col * uExposure * 0.98);
     return vec4(col, a);
 }
 

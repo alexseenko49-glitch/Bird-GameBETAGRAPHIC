@@ -134,6 +134,15 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
             // far away a second, larger scale keeps structure where the fine texture has averaged out
             vec4 f = textureGrad(uTerrainA, vec3((side > 0.5 ? sp : p) * s * 0.17 + 0.31, float(i)), dpx * s * 0.17, dpy * s * 0.17);
             a.rgb = mix(a.rgb, f.rgb, farT * 0.6);
+            // mountains: neither scale may show its repeat there; a third one, turned, over the mean colour of the others
+            float vf = smoothstep(220.0, 700.0, dist);
+            if (vf > 0.0)
+            {
+                vec2 q = mat2(0.829, 0.559, -0.559, 0.829) * (side > 0.5 ? sp : p) * s * 0.029;
+                vec3 g = textureGrad(uTerrainA, vec3(q, float(i)), dpx * s * 0.029, dpy * s * 0.029).rgb;
+                vec3 mean = textureLod(uTerrainA, vec3(0.5, 0.5, float(i)), 20.0).rgb;
+                a.rgb = mix(a.rgb, g * (0.55 + 0.45 * a.rgb / max(mean, vec3(0.05))), vf);
+            }
         }
         A[i] = a; B[i] = b;
         hw[i] = w[i] + a.a * 0.35 * min(w[i] * 6.0, 1.0);    // stones stand out of the sand that fills the gaps

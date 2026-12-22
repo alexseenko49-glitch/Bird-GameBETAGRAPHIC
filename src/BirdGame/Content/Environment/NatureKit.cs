@@ -98,8 +98,11 @@ namespace BirdGame.Content.Environment
             foreach (var m in models)
                 if (m != null)
                     foreach (var t in m.Materials)
+                    {
+                        if (t.Foliage && t.Albedo.EndsWith("_albedo", StringComparison.Ordinal)) { string tr = t.Albedo.Substring(0, t.Albedo.Length - 6) + "trans"; if (!_tex.ContainsKey(tr) && !paths.Contains(tr) && _e.Assets.Exists(tr + ".btx")) paths.Add(tr); }
                         foreach (var p in new[] { t.Albedo, t.Normal, _e.Assets.TextureQuality <= 0 ? "" : t.Orm })
                             if (p.Length > 0 && !_tex.ContainsKey(p) && !paths.Contains(p)) paths.Add(p);
+                    }
             LoadTextures(paths);
             for (int i = 0; i < todo.Count; i++)
             {
@@ -147,7 +150,7 @@ namespace BirdGame.Content.Environment
                 Kind = t.Foliage ? MaterialKind.Foliage : MaterialKind.Lit,
                 Albedo = Tex(t.Albedo), Normal = Tex(t.Normal), Orm = Tex(t.Orm), Parallax = t.Parallax,
                 AlphaCutoff = t.Cutoff, Wind = t.Wind, Roughness = t.Roughness, Translucency = t.Translucency,
-                DoubleSided = t.DoubleSided, CastShadows = t.CastShadows, Tint = new Vector4(t.Tint, 1f)
+                Transmission = t.Foliage ? Tex(t.Albedo.Replace("_albedo", "_trans")) : null, DoubleSided = t.DoubleSided, CastShadows = t.CastShadows, Tint = new Vector4(t.Tint, 1f)
             };
             _mats[key] = m;
             return m;

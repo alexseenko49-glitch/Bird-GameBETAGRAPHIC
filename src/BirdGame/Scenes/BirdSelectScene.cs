@@ -171,7 +171,7 @@ namespace BirdGame.Scenes
 
             // ---- bottom row ----
             float cx = (view.Right + panel.X) * 0.5f;
-            ui.DrawText(T("select.drag_hint"), new Vector2(cx, H - 56 * s), 13 * s, Theme.Faint, TextAlign.Center);
+            ui.DrawTextShadow(T("select.drag_hint"), new Vector2(cx, H - 56 * s), 13 * s, Theme.Text, TextAlign.Center);
             if (UiKit.Back(_gui, H, s)) GameApp.Go(BackScene);
             var sb = new RectF(W - 300 * s, H - 72 * s, 260 * s, 48 * s);
             if (BirdEconomy.Owns(prof, species.Id)) { if (_gui.Button(sb, T("menu.start"), ButtonStyle.Green, true, 18)) Start(); }

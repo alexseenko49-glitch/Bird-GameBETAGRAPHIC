@@ -550,6 +550,25 @@ namespace BirdGame.World
             _maxColR += ColCell; // colliders are bucketed by centre: search one extra cell
         }
 
+        /// <summary>Distance (m) from a point to the nearest tree trunk surface, 9 when none is closer than about 6 m. For ground cover that gathers at
+        /// roots (leaf drifts, moss, ferns). trunk = its radius.</summary>
+        protected float TrunkDist(float x, float z, out float trunk)
+        {
+            trunk = 0f; float best = 9f;
+            if (_colStart == null) return best;
+            int i0 = Math.Max(0, (int)((x - 6f - GX0) / ColCell)), i1 = Math.Min(_cgx - 1, (int)((x + 6f - GX0) / ColCell)), j0 = Math.Max(0, (int)((z - 6f - GZ0) / ColCell)), j1 = Math.Min(_cgz - 1, (int)((z + 6f - GZ0) / ColCell));
+            for (int j = j0; j <= j1; j++)
+                for (int i = i0; i <= i1; i++)
+                    for (int k = _colStart[j * _cgx + i]; k < _colStart[j * _cgx + i + 1]; k++)
+                    {
+                        var c = _cols[_colIdx[k]];
+                        if (c.H < 3f) continue;
+                        float dx = c.X - x, dz = c.Z - z, d = (float)Math.Sqrt(dx * dx + dz * dz) - c.R;
+                        if (d < best) { best = d; trunk = c.R; }
+                    }
+            return best;
+        }
+
         void AddCol(float x, float z, float y0, float r, float h)
         {
             _cols.Add(new Col { X = x, Z = z, Y0 = y0, R = r, H = h });

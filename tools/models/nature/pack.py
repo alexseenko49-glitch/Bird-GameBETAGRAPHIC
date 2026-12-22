@@ -80,13 +80,22 @@ def textures(path):
     return set(m.decode() for m in re.findall(rb'nature/models/tex/([A-Za-z0-9_]+)', b))
 
 def main(work, assets, filt=''):
+    from PIL import Image
     used = set()
     for f in sorted(glob.glob(work + '/nature/models/*.bgm')):
         used |= textures(f)
         if filt in f: shutil.copy(f, assets + '/nature/models/')
     if os.path.isdir(work + '/nature/models/ground'): shutil.copytree(work + '/nature/models/ground', assets + '/nature/models/ground', dirs_exist_ok=True)
+    # transmitted light of leaves: brighter, more yellow-green than the reflected colour (chlorophyll), kept small
+    leafy = ('twig_', 'grass_', 'reeds', 'dune_', 'fern_', 'nettle', 'weed', 'celan', 'dandel', 'periw', 'shrub', 'fol_palm', 'anthur', 'calath')
     for t in sorted(used):
-        c = [p for p in ('%s/nature/models/tex/%s.png' % (work, t), '%s/nature/models/tex/%s.jpg' % (work, t), '%s/nature/bark/%s.jpg' % (work, t.replace('bark_', '', 1)), '%s/nature/rock/%s.jpg' % (work, t.replace('rocks_', '', 1)), '%s/nature/foliage/%s.png' % (work, t.replace('fol_', '', 1))) if os.path.exists(p)]
+        if not t.endswith('_albedo') or not t.startswith(leafy) or 'snow' in t: continue
+        s = [p for p in ('%s/nature/models/tex/%s.png' % (work, t), '%s/nature/foliage/%s.png' % (work, t.replace('fol_', '', 1))) if os.path.exists(p)]
+        o = '%s/nature/models/tex/%s.jpg' % (work, t.replace('_albedo', '_trans')); used = used | {t.replace('_albedo', '_trans')}
+        if s and (not os.path.exists(o) or os.path.getmtime(o) < os.path.getmtime(s[0])):
+            a = Image.open(s[0]).convert('RGB'); a = a.resize((max(4, a.size[0] // 4), max(4, a.size[1] // 4)), Image.BOX); l = (np.asarray(a).astype(np.float32) / 255) ** 2.2; l = np.clip(l * np.array([1.05, 1.35, .45]), 0, 1); Image.fromarray((l ** (1 / 2.2) * 255).astype(np.uint8)).save(o, quality=92)
+    for t in sorted(used):
+        c = [p for p in ('%s/nature/models/tex/%s.png' % (work, t), '%s/nature/models/tex/%s.jpg' % (work, t), '%s/nature/bark/%s.jpg' % (work, t.replace('bark_', '', 1)), '%s/nature/rock/%s.jpg' % (work, t.replace('rocks_', '', 1)), '%s/nature/foliage/%s.png' % (work, t.replace('fol_', '', 1)), '%s/nature/ground/%s.jpg' % (work, t.replace('ground_', '', 1))) if os.path.exists(p)]
         if not c: print('missing', t); continue
         d = '%s/nature/models/tex/%s.btx' % (assets, t)
         if not os.path.exists(d) or os.path.getmtime(d) < os.path.getmtime(c[0]): btx(c[0], d)
