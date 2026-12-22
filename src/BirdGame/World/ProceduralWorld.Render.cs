@@ -72,9 +72,10 @@ namespace BirdGame.World
             foreach (var it in _inst) if (KitSets[it.Type] == null) needed.Add(SetName(it.Type));
             _env = new EnvironmentModels(engine, needed);
             _terrainMat = CreateTerrainMaterial(_env);
-            if (coverLayers.Count > 0) _cover = new GroundCover(coverLayers, Seed, GetHeight, GetNormal, (x, z) => NearNestOrSpawn(x, z, 3.2f) || (ClearZones.Count > 0 && InClearZone(x, z)));
+            if (coverLayers.Count > 0) _cover = new GroundCover(coverLayers, Seed, GetHeight, GetNormal, (x, z) => NearNestOrSpawn(x, z, 2.2f) || (ClearZones.Count > 0 && InClearZone(x, z)));
             var gl = engine.GL;
 
+            float envMs = (float)sw.Elapsed.TotalMilliseconds;
             // ---------------- terrain
             var normals = new Vector3[_nx * _nz];
             var splat = new Vector4[_nx * _nz];
@@ -117,6 +118,7 @@ namespace BirdGame.World
                 }
             _ring = new Mesh(gl, BuildRing());
 
+            float terrMs = (float)sw.Elapsed.TotalMilliseconds;
             // ---------------- water
             foreach (var l in _lakes)
             {
@@ -219,7 +221,7 @@ namespace BirdGame.World
                 _nestMats[i] = Matrix4x4.CreateRotationY(i * 1.7f) * Matrix4x4.CreateTranslation(Nests[i].Position);
 
             LoadGraphicsMs = (float)sw.Elapsed.TotalMilliseconds;
-            if (_kit != null) BirdGame.Common.Log.Info(string.Format("nature kit: {0:0} ms, textures {1} MB", kitMs, _kit.TextureBytes >> 20));
+            if (_kit != null) BirdGame.Common.Log.Info(string.Format("nature kit: {0:0} ms, textures {1} MB; props and materials {2:0} ms, terrain meshes {3:0} ms", kitMs, _kit.TextureBytes >> 20, envMs - kitMs, terrMs - envMs));
             BirdGame.Common.Log.Info(string.Format(MapId + ": generate {0:0} ms, graphics {1:0} ms, {2} chunks ({3} tris at LOD0), {4} props, {5} perches, {6} nests, {7} lakes, {8} spawns, {9} colliders",
                 GenerationMs, LoadGraphicsMs, ncx * ncz, TerrainTriangles, _inst.Count, Perches.Count, Nests.Count, Lakes.Count, ResourceSpawns.Count, ColliderCount));
             var sb = new System.Text.StringBuilder(MapId + " prefab tris (lod0/lod1/lod2) + counts:");

@@ -84,11 +84,18 @@ def main(work, assets, filt=''):
     for f in sorted(glob.glob(work + '/nature/models/*.bgm')):
         used |= textures(f)
         if filt in f: shutil.copy(f, assets + '/nature/models/')
+    if os.path.isdir(work + '/nature/models/ground'): shutil.copytree(work + '/nature/models/ground', assets + '/nature/models/ground', dirs_exist_ok=True)
     for t in sorted(used):
-        c = [p for p in ('%s/nature/models/tex/%s.png' % (work, t), '%s/nature/models/tex/%s.jpg' % (work, t), '%s/nature/bark/%s.jpg' % (work, t.replace('bark_', '', 1))) if os.path.exists(p)]
+        c = [p for p in ('%s/nature/models/tex/%s.png' % (work, t), '%s/nature/models/tex/%s.jpg' % (work, t), '%s/nature/bark/%s.jpg' % (work, t.replace('bark_', '', 1)), '%s/nature/rock/%s.jpg' % (work, t.replace('rocks_', '', 1)), '%s/nature/foliage/%s.png' % (work, t.replace('fol_', '', 1))) if os.path.exists(p)]
         if not c: print('missing', t); continue
         d = '%s/nature/models/tex/%s.btx' % (assets, t)
         if not os.path.exists(d) or os.path.getmtime(d) < os.path.getmtime(c[0]): btx(c[0], d)
+    # 1K copies of the ground / rock sets: machines that cap textures at 1K decode a quarter of the pixels
+    from PIL import Image
+    for f in sorted(glob.glob(assets + '/nature/ground/*.jpg') + glob.glob(assets + '/nature/rock/*.jpg')):
+        d = assets + '/nature/models/ground/lo/' + os.path.basename(f); im = Image.open(f)
+        if im.size[0] <= 1024 or (os.path.exists(d) and os.path.getmtime(d) >= os.path.getmtime(f)): continue
+        os.makedirs(os.path.dirname(d), exist_ok=True); im.resize((1024, 1024), Image.LANCZOS).save(d, quality=88)
     for f in glob.glob(assets + '/nature/models/tex/*.btx'):
         if os.path.basename(f)[:-4] not in used: os.remove(f)
 

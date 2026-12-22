@@ -204,14 +204,15 @@ namespace BirdGame.UI
             float s = ui.Scale;
             Vector2 c = rect.Center;
             float R = Math.Min(rect.W, rect.H) * 0.5f;
-            float inner = R * (_frame != null ? 0.865f : 0.94f);
+            float inner = R * 0.90f;
             zoom = Math.Max(0.25f, Math.Min(4f, zoom));
             float worldR = BaseRadius / zoom;
             float mapYaw = rotate ? playerYaw : 0f;
             var b = MakeBasis(c, new Vector2(playerPos.X, playerPos.Z), mapYaw, inner / worldR);
 
             // drop shadow + backdrop
-            ui.FillCircle(c + new Vector2(0, 3f * s), R + 2f * s, new Vector4(0, 0, 0, 0.35f));
+            ui.FillCircle(c, R, Theme.Glass);
+            ui.StrokeRoundedRect(new RectF(c.X - R, c.Y - R, R * 2, R * 2), R, Theme.Line);
             ui.FillCircle(c, inner, new Vector4(0.08f, 0.12f, 0.1f, 0.92f));
             Texture2D tex = MapTexture(img);
             if (tex != null) DrawMapImage(ui, tex, img, b, new Vector4(1, 1, 1, 0.97f), true, c, inner);
@@ -245,19 +246,14 @@ namespace BirdGame.UI
             DrawArrow(ui, c, 22f * s, rotate ? 0f : -playerYaw, DefaultColor(MinimapMarkerKind.Player), _arrow);
 
             // frame
-            if (_frame != null) ui.DrawTexture(_frame, new RectF(c.X - R, c.Y - R, 2 * R, 2 * R), new Vector4(1, 1, 1, 1));
-            else
-            {
-                ui.StrokeRoundedRect(new RectF(c.X - inner, c.Y - inner, inner * 2, inner * 2), inner, new Vector4(1, 1, 1, 0.85f));
-                ui.StrokeRoundedRect(new RectF(c.X - R, c.Y - R, R * 2, R * 2), R, new Vector4(0.2f, 0.45f, 0.85f, 0.9f));
-            }
+            ui.StrokeRoundedRect(new RectF(c.X - inner, c.Y - inner, inner * 2, inner * 2), inner, new Vector4(1, 1, 1, 0.30f));
             // cardinal letters (N highlighted); they orbit the rim when rotating
-            DrawCardinal(ui, b, c, R * (_frame != null ? 0.93f : 0.97f), "N", 0f, 1f, 13f * s, true);
+            DrawCardinal(ui, b, c, R * 0.95f, "N", 0f, 1f, 13f * s, true);
             if (rotate)
             {
-                DrawCardinal(ui, b, c, R * 0.93f, "E", -1f, 0f, 10f * s, false);
-                DrawCardinal(ui, b, c, R * 0.93f, "S", 0f, -1f, 10f * s, false);
-                DrawCardinal(ui, b, c, R * 0.93f, "W", 1f, 0f, 10f * s, false);
+                DrawCardinal(ui, b, c, R * 0.95f, "E", -1f, 0f, 10f * s, false);
+                DrawCardinal(ui, b, c, R * 0.95f, "S", 0f, -1f, 10f * s, false);
+                DrawCardinal(ui, b, c, R * 0.95f, "W", 1f, 0f, 10f * s, false);
             }
         }
 
@@ -287,8 +283,8 @@ namespace BirdGame.UI
             if (area.X < 20f * s) area.X = 20f * s;
 
             // panel
-            ui.FillRoundedRect(new RectF(area.X - 14f * s, area.Y - 14f * s, area.W + 28f * s, area.H + 28f * s), 16f * s, new Vector4(0.1f, 0.16f, 0.28f, 0.96f), new Vector4(0.05f, 0.08f, 0.16f, 0.96f));
-            ui.StrokeRoundedRect(new RectF(area.X - 14f * s, area.Y - 14f * s, area.W + 28f * s, area.H + 28f * s), 16f * s, new Vector4(0.55f, 0.75f, 1f, 0.5f));
+            ui.FillRoundedRect(new RectF(area.X - 14f * s, area.Y - 14f * s, area.W + 28f * s, area.H + 28f * s), 16f * s, Theme.GlassStrong, Theme.GlassStrong);
+            ui.StrokeRoundedRect(new RectF(area.X - 14f * s, area.Y - 14f * s, area.W + 28f * s, area.H + 28f * s), 16f * s, Theme.Line);
             float worldW = img != null ? Math.Max(img.MaxX - img.MinX, img.MaxZ - img.MinZ) : 800f;
             zoom = Math.Max(1f, Math.Min(6f, zoom));
             Vector2 mid = img != null ? new Vector2((img.MinX + img.MaxX) * 0.5f, (img.MinZ + img.MaxZ) * 0.5f) : Vector2.Zero;
@@ -346,7 +342,7 @@ namespace BirdGame.UI
             float lx = area.Right + 34f * s, ly = area.Y + 4f * s;
             if (lx + 220f * s <= W)
             {
-                ui.FillRoundedRect(new RectF(lx - 14f * s, ly - 10f * s, 230f * s, 300f * s), 12f * s, new Vector4(0.06f, 0.1f, 0.2f, 0.9f));
+                ui.FillRoundedRect(new RectF(lx - 14f * s, ly - 10f * s, 230f * s, 300f * s), 12f * s, Theme.GlassStrong);
                 ui.DrawText(Localization.T("minimap.legend"), new Vector2(lx, ly), 18f * s, new Vector4(1f, 0.86f, 0.45f, 1f), TextAlign.Left, true);
                 ly += 34f * s;
                 LegendRow(ui, ref ly, lx, s, MinimapMarkerKind.Player, "minimap.legend.you");

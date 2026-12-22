@@ -58,7 +58,15 @@ namespace BirdGame.World
                 NpcSpecies = new[] { "blue_jay", "woodpecker", "owl", "robin", "magpie", "crow", "hawk", "wild_goose" },
                 HalfSizeX = EndlessForest.HalfX, HalfSizeZ = EndlessForest.HalfZ, MusicPrefix = "music/endless_forest_",
             },
+            Info(AmberCanyon.Id, 5150, AmberCanyon.HalfX, AmberCanyon.HalfZ, new[] { Region.Canyon }, "canyon", "desert", "arches"),
+            Info(GullCoast.Id, 7007, GullCoast.HalfX, GullCoast.HalfZ, new[] { Region.Coast, Region.Plains }, "sea", "cliffs", "dunes"),
+            Info(RubyAutumn.Id, 9110, RubyAutumn.HalfX, RubyAutumn.HalfZ, new[] { Region.Autumn }, "autumn", "lakes", "mist"),
         };
+
+        static MapInfo Info(string id, int seed, float hx, float hz, Region[] regions, params string[] tags)
+        {
+            return new MapInfo { Id = id, NameKey = "map." + id, DescKey = "map." + id + ".desc", PreviewTexture = "textures/ui/maps/" + id + ".jpg", DefaultSeed = seed, TagKeys = Array.ConvertAll(tags, t => "map.tag." + t), Regions = regions, HalfSizeX = hx, HalfSizeZ = hz };
+        }
 
         /// <summary>Map info by id (null if unknown).</summary>
         public static MapInfo Get(string id)
@@ -79,6 +87,9 @@ namespace BirdGame.World
             {
                 case SnowyFall.Id: return new SnowyFall(seed);
                 case EndlessForest.Id: return new EndlessForest(seed);
+                case AmberCanyon.Id: return new AmberCanyon(seed);
+                case GullCoast.Id: return new GullCoast(seed);
+                case RubyAutumn.Id: return new RubyAutumn(seed);
                 default: return new ForestValley(seed);
             }
         }

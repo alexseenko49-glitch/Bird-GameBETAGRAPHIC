@@ -4,6 +4,7 @@ using BirdEngine.Core;
 using BirdEngine.Graphics;
 using BirdEngine.UI;
 using BirdGame.Common;
+using BirdGame.Content.Cases;
 using BirdGame.Core;
 using BirdGame.Gameplay;
 using BirdGame.Rendering;
@@ -18,32 +19,21 @@ namespace BirdGame.Scenes
     /// </summary>
     public sealed class RankedScene : Scene
     {
-        MenuStage _stage;
         Gui _gui;
-        Texture2D _card5, _cardDuel;
         float _time;
 
         public override void Enter()
         {
             _gui = new Gui(Engine.UI, Engine.Input, Engine.Audio);
-            _stage = new MenuStage(Engine);
-            var app = GameApp.Instance;
-            _stage.SetBird(app.SelectedBird, ShopService.AppearanceFor(app.Profile, app.SelectedBird));
-            _stage.ScreenOffset = 1.15f;
-            _card5 = Tex.Ui(Engine.Assets, "textures/ui/modes/ranked5v5.jpg");
-            _cardDuel = Tex.Ui(Engine.Assets, "textures/ui/modes/duel.jpg");
             Engine.Input.CursorLocked = false;
             Engine.Audio.PlayMusic("music/main_menu", 2f);
             string auto = GameArgs.Current.Get("ranked_play");
             if (auto != null) { var m = BirdGame.Net.NetLaunch.ParseMode(auto); if (m != MatchMode.FreeRoam) Play(m); }
         }
 
-        public override void Exit() { if (_stage != null) _stage.Dispose(); }
-
         public override void Update(float dt)
         {
             _time += dt;
-            _stage.Update(dt);
             if (Engine.Input.ActionPressed("Pause")) { Engine.Audio.PlayUI("ui/back"); GameApp.Go("menu"); }
         }
 
@@ -59,11 +49,11 @@ namespace BirdGame.Scenes
 
         public override void Render(float dt)
         {
-            _stage.Render();
+            IconRenderer.Shared.Pump(2);
             var ui = Engine.UI;
             float s = ui.Scale, W = Engine.Width, H = Engine.Height;
             ui.Begin(Engine.Width, Engine.Height);
-            _stage.Draw(ui);
+            ui.FillRectGradient(new RectF(0, 0, W, H), new Vector4(0.085f, 0.098f, 0.112f, 1f), Theme.Ink);
             _gui.Begin(dt);
             var p = GameApp.Instance.Profile;
             var rank = RankTable.For(p.Elo);
@@ -72,9 +62,9 @@ namespace BirdGame.Scenes
             UiKit.Title(ui, T("menu.ranked"), W, s);
 
             // ---- profile panel (left) ----
-            var panel = new RectF(50 * s, 100 * s, 500 * s, H - 130 * s);
+            var panel = new RectF(40 * s, 92 * s, 520 * s, H - 92 * s - 92 * s);
             _gui.Panel(panel, T("ranked.your_rank"));
-            var em = new RectF(panel.X + 24 * s, panel.Y + 60 * s, 150 * s, 150 * s);
+            var em = new RectF(panel.X + 24 * s, panel.Y + 54 * s, 116 * s, 116 * s);
             var tex = Emblem(rank);
             float pulse = 1f + 0.02f * (float)Math.Sin(_time * 2f);
             if (tex != null) ui.DrawTexture(tex, RectF.Centered(em.Center, em.W * pulse, em.H * pulse), Vector4.One);
@@ -92,7 +82,7 @@ namespace BirdGame.Scenes
                 : T("rank.top");
             ui.DrawTextShadow(next, new Vector2(x, y), 14 * s, Gui.TextDim, TextAlign.Left, false, 1f);
 
-            y = em.Bottom + 22 * s;
+            y = em.Bottom + 16 * s;
             float lx = panel.X + 24 * s;
             ui.DrawTextShadow(Localization.Format("ranked.record", T("mode.ranked5v5"), p.RankedWins, p.RankedLosses), new Vector2(lx, y), 16 * s, Vector4.One, TextAlign.Left, false, 1f); y += 26 * s;
             ui.DrawTextShadow(Localization.Format("ranked.record", T("mode.duel"), p.DuelWins, p.DuelLosses), new Vector2(lx, y), 16 * s, Vector4.One, TextAlign.Left, false, 1f); y += 26 * s;
@@ -101,47 +91,58 @@ namespace BirdGame.Scenes
             // ---- rank ladder: 16 rows in two columns ----
             ui.DrawTextShadow(T("ranked.ladder"), new Vector2(lx, y), 17 * s, new Vector4(1f, 0.9f, 0.6f, 1), TextAlign.Left, true, 1f); y += 28 * s;
             float rowH = Math.Max(20 * s, Math.Min(30 * s, (panel.Bottom - 16 * s - y) / 8f));
-            float colW = (panel.W - 48 * s) / 2f;
+            float col0 = (panel.W - 48 * s) * 0.44f, col1 = (panel.W - 48 * s) * 0.56f; // the long names are in the second column
             for (int i = 0; i < RankTable.All.Length; i++)
             {
                 var r = RankTable.All[i];
-                float cx = lx + (i / 8) * colW, cy = y + (i % 8) * rowH;
+                float colW = i < 8 ? col0 : col1, cx = lx + (i / 8) * col0, cy = y + (i % 8) * rowH;
                 bool mine = r.Index == rank.Index;
                 if (mine) ui.FillRoundedRect(new RectF(cx - 4 * s, cy - 2 * s, colW - 6 * s, rowH - 2 * s), 6 * s, new Vector4(rank.R, rank.G, rank.B, 0.25f));
                 var et = Emblem(r);
                 float isz = rowH - 4 * s;
                 if (et != null) ui.DrawTexture(et, new RectF(cx, cy, isz, isz), Vector4.One);
                 string range = r.MaxElo == int.MaxValue ? r.MinElo + "+" : r.MinElo + "–" + r.MaxElo;
-                ui.DrawText(GameScene.RankName(r), new Vector2(cx + isz + 6 * s, cy + 1 * s), 13 * s, new Vector4(r.R, r.G, r.B, 1), TextAlign.Left, mine);
+                UiKit.Clamped(ui, GameScene.RankName(r), new Vector2(cx + isz + 6 * s, cy + 2 * s), 13 * s, colW - isz - 24 * s - ui.MeasureText(range, 12 * s).X, 1, new Vector4(r.R, r.G, r.B, 1), TextAlign.Left, mine);
                 ui.DrawText(range, new Vector2(cx + colW - 12 * s, cy + 1 * s), 12 * s, Gui.TextDim, TextAlign.Right, false);
             }
 
-            // ---- mode cards (right): two 16:9 cards, each with a PLAY row; MULTIPLAYER / BACK at the bottom ----
-            float avail = H - 100 * s - 86 * s;
-            float ch = Math.Min((W - panel.Right - 90 * s) * 9f / 16f, Math.Min(260 * s, (avail - 2 * 66 * s) / 2f)), cw = ch * 16f / 9f;
-            float rx = W - cw - 50 * s, ry = 100 * s;
-            ModeCard(ui, s, new RectF(rx, ry, cw, ch), _card5, MatchMode.Ranked5v5, "mode.ranked5v5", "ranked.desc_5v5");
-            ry += ch + 66 * s;
-            ModeCard(ui, s, new RectF(rx, ry, cw, ch), _cardDuel, MatchMode.Duel, "mode.duel", "ranked.desc_duel");
-            float bw2 = (cw - 12 * s) / 2f, by = H - 76 * s;
-            if (_gui.Button(new RectF(rx, by, bw2, 48 * s), T("menu.multiplayer"))) GameApp.Go("servers");
-            if (_gui.Button(new RectF(rx + bw2 + 12 * s, by, bw2, 48 * s), T("menu.back"), ButtonStyle.Grey)) GameApp.Go("menu");
+            // ---- mode cards (right) ----
+            float rx = panel.Right + 24 * s, cw = W - 40 * s - rx, ch = (panel.H - 16 * s) / 2f;
+            ModeCard(ui, s, new RectF(rx, panel.Y, cw, ch), MatchMode.Ranked5v5, "mode.ranked5v5", "ranked.desc_5v5");
+            ModeCard(ui, s, new RectF(rx, panel.Y + ch + 16 * s, cw, ch), MatchMode.Duel, "mode.duel", "ranked.desc_duel");
+            if (UiKit.Back(_gui, H, s)) GameApp.Go("menu");
+            if (_gui.Button(new RectF(W - 300 * s, H - 72 * s, 260 * s, 48 * s), T("menu.multiplayer"), ButtonStyle.Blue, true, 16)) GameApp.Go("servers");
 
-            UiKit.Footer(ui, W, H, s);
             _gui.End();
             ui.End();
         }
 
-        void ModeCard(UIRenderer ui, float s, RectF r, Texture2D tex, MatchMode mode, string titleKey, string descKey)
+        static readonly string[] Blue = { "eagle", "parrot", "falcon", "snowy_owl", "toucan" }, Red = { "raven", "flamingo", "phoenix", "crow", "penguin" };
+
+        /// <summary>The two teams as rendered birds facing each other, text and PLAY below.</summary>
+        void ModeCard(UIRenderer ui, float s, RectF r, MatchMode mode, string titleKey, string descKey)
         {
-            if (tex != null) ui.DrawTexture(tex, r, Vector4.One);
-            else ui.FillRoundedRect(r, 10 * s, new Vector4(0.1f, 0.2f, 0.35f, 0.8f));
-            ui.FillRectGradient(new RectF(r.X, r.Bottom - 70 * s, r.W, 70 * s), new Vector4(0, 0, 0, 0f), new Vector4(0, 0, 0, 0.7f));
-            ui.StrokeRoundedRect(r, 6 * s, new Vector4(1, 1, 1, 0.5f));
-            ui.DrawTextShadow(T(titleKey), new Vector2(r.X + 16 * s, r.Bottom - 62 * s), 22 * s, Vector4.One, TextAlign.Left, true, 2 * s);
-            UiKit.Paragraph(ui, T(descKey), new Vector2(r.X + 16 * s, r.Bottom - 32 * s), 12 * s, r.W - 32 * s, new Vector4(0.9f, 0.93f, 1f, 1f));
-            if (_gui.Button(new RectF(r.Right - 170 * s, r.Bottom + 8 * s, 170 * s, 46 * s), T("ranked.play_local"), ButtonStyle.Green)) Play(mode);
-            ui.DrawTextShadow(T(mode == MatchMode.Duel ? "ranked.elo_duel" : "ranked.elo_5v5"), new Vector2(r.X, r.Bottom + 22 * s), 13 * s, Gui.TextDim, TextAlign.Left, false, 1f);
+            Theme.Surface(ui, r, 1f, 12f);
+            int n = mode == MatchMode.Duel ? 1 : 5;
+            float ph = r.H - 84 * s;
+            ui.FillRoundedRect(new RectF(r.X + 1, r.Y + 1, r.W / 2 - 1, ph), 12 * s, new Vector4(0.20f, 0.42f, 0.78f, 0.20f), new Vector4(0.20f, 0.42f, 0.78f, 0.02f));
+            ui.FillRoundedRect(new RectF(r.Center.X, r.Y + 1, r.W / 2 - 1, ph), 12 * s, new Vector4(0.80f, 0.26f, 0.22f, 0.20f), new Vector4(0.80f, 0.26f, 0.22f, 0.02f));
+            float size = ph * (n == 1 ? 1.02f : 0.80f);
+            for (int side = 0; side < 2; side++)
+                for (int k = n - 1; k >= 0; k--)
+                {
+                    var icon = IconRenderer.Shared.Get((side == 0 ? Blue : Red)[k], 256);
+                    if (icon == null) continue;
+                    float sc = 1f - 0.07f * k, off = (n == 1 ? r.W * 0.22f : r.W * 0.10f + k * r.W * 0.082f);
+                    var c = new Vector2(r.Center.X + (side == 0 ? -off : off), r.Y + ph - size * sc * 0.47f - 2 * s - (k % 2) * 8 * s);
+                    // the icons look to the left: the blue side is mirrored
+                    ui.DrawTexture(icon, RectF.Centered(c, size * sc, size * sc), new Vector4(1, 1, 1, 1), side == 0 ? new RectF(1, 0, -1, 1) : new RectF(0, 0, 1, 1));
+                }
+            float y = r.Bottom - 74 * s, tw = r.W - 214 * s;
+            ui.DrawText(T(titleKey), new Vector2(r.X + 20 * s, y), 19 * s, Theme.Text, TextAlign.Left, true);
+            UiKit.Clamped(ui, T(descKey), new Vector2(r.X + 20 * s, y + 25 * s), 12.5f * s, tw, 2, Theme.Dim);
+            if (_gui.Button(new RectF(r.Right - 176 * s, r.Bottom - 66 * s, 160 * s, 44 * s), T("ranked.play_local"), ButtonStyle.Green, true, 15)) Play(mode);
+            ui.DrawText(T(mode == MatchMode.Duel ? "ranked.elo_duel" : "ranked.elo_5v5"), new Vector2(r.Right - 96 * s, r.Bottom - 19 * s), 11 * s, Theme.Faint, TextAlign.Center);
         }
 
         static string T(string k) { return Localization.T(k); }

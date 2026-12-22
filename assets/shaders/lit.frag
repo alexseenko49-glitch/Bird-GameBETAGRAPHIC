@@ -341,7 +341,7 @@ void main()
         // foam: a lacy line where the water touches something, breakers and wash at the beach, caps on steep waves
         float vertical = thick * max(V.y, 0.08);
         float lace = valueNoise(P.xz * 5.0 + slope * 0.6 + uTime * 0.15) * 0.6 + valueNoise(P.xz * 14.0 - uTime * 0.2) * 0.4;
-        float foam = uHasSceneCopy == 1 ? (1.0 - smoothstep(0.02, uWaves > 0.0 ? 0.30 : 0.07, vertical)) * smoothstep(0.35, 0.65, lace) * (uWaves > 0.0 ? 0.9 : 0.45) : 0.0;
+        float foam = uHasSceneCopy == 1 ? (1.0 - smoothstep(0.02, uWaves > 0.0 ? 0.30 : 0.07, vertical)) * smoothstep(0.35, 0.65, lace) * (uWaves > 0.0 ? 0.9 : 0.12) : 0.0;
         if (uWaves > 0.0)
         {
             float w = deepK * 3.2 + uTime * 0.13 + valueNoise(P.xz * 0.05) * 0.35;
@@ -512,11 +512,16 @@ void main()
 
     if (uFoliage == 1 && uTranslucency > 0.0)
     {
-        float back = max(-dot(Ng, uSunDir), 0.0) * 0.25;
-        float fwd = pow(max(dot(-V, uSunDir), 0.0), 6.0);
+        // a leaf lets through about as much light as it reflects, so blades lit from behind glow instead of going dark
+        float NoLt = -dot(N, uSunDir);
+        float back = max((NoLt + 0.35) / 1.35, 0.0) * 1.1;
+        float fwd = pow(max(dot(-V, uSunDir), 0.0), 6.0) * max(NoLt + 0.3, 0.0);
         vec3 leaf = uHasTrans == 1 ? toLinear(texture(uTransMap, muv).rgb) : base * vec3(0.9, 1.0, 0.55);
         vec3 trans = leaf * uSunColor * (back + fwd * 0.45) * uTranslucency;
-        color += trans * mix(0.25, 1.0, shadow);
+        color += trans * shadow;
+        // and the sky on the other side of it
+        ambient += leaf * hemiAmbient(-N) * ao * 0.5 * uTranslucency;
+        color += leaf * hemiAmbient(-N) * ao * 0.5 * uTranslucency;
     }
     if (uRim > 0.0)
     {

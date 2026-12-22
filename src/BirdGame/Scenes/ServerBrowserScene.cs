@@ -33,7 +33,7 @@ namespace BirdGame.Scenes
         public override void Enter()
         {
             _gui = new Gui(Engine.UI, Engine.Input, Engine.Audio);
-            _stage = new MenuStage(Engine) { ScreenOffset = 0.95f };
+            _stage = new MenuStage(Engine) { ScreenOffset = 0.64f, Zoom = 0.85f };
             var app = GameApp.Instance;
             _stage.SetBird(app.SelectedBird, ShopService.AppearanceFor(app.Profile, app.SelectedBird));
             var ms = Engine.Settings.Multiplayer;
@@ -147,7 +147,7 @@ namespace BirdGame.Scenes
                 if (!searching)
                 {
                     ui.DrawTextShadow(T("net.no_servers_hint"), new Vector2(panel.Center.X, y + 94 * s), 14 * s, Gui.TextDim, TextAlign.Center, false, 1f);
-                    if (_gui.Button(RectF.Centered(new Vector2(panel.Center.X, y + 170 * s), 360 * s, 60 * s), T("net.create_own"), ButtonStyle.Green, true, 20)) CreateServer();
+                    if (_gui.Button(RectF.Centered(new Vector2(panel.Center.X, y + 170 * s), 340 * s, 50 * s), T("net.create_own"), ButtonStyle.Green, true, 17)) CreateServer();
                 }
             }
             ui.PushClip(new RectF(panel.X, y, panel.W, panel.Bottom - y - 8 * s));
@@ -190,17 +190,17 @@ namespace BirdGame.Scenes
 
             // ---- buttons under the list ----
             float by = panel.Bottom + 14 * s;
-            if (_gui.Button(new RectF(panel.X, by, 180 * s, 54 * s), T("net.refresh"))) Refresh();
+            if (_gui.Button(new RectF(panel.X, by, 180 * s, 44 * s), T("net.refresh"), ButtonStyle.Blue, true, 15)) Refresh();
             bool canJoin = _selected >= 0 && _selected < _servers.Count && _servers[_selected].Compatible && !_servers[_selected].Full;
-            if (_gui.Button(new RectF(panel.X + 196 * s, by, 220 * s, 54 * s), T("net.join"), ButtonStyle.Green, canJoin, 22))
+            if (_gui.Button(new RectF(panel.X + 196 * s, by, 220 * s, 44 * s), T("net.join"), ButtonStyle.Green, canJoin, 16))
                 Join(_servers[_selected].Address, _servers[_selected].Port);
-            if (_gui.Button(new RectF(panel.Right - 280 * s, by, 280 * s, 54 * s), T("net.create_server"), ButtonStyle.Blue, true, 19)) CreateServer();
+            if (_gui.Button(new RectF(panel.Right - 280 * s, by, 280 * s, 44 * s), T("net.create_server"), ButtonStyle.Blue, true, 15)) CreateServer();
 
             // ---- direct connect ----
-            var dc = new RectF(40 * s, by + 70 * s, 760 * s, 48 * s);
+            var dc = new RectF(40 * s, by + 62 * s, 760 * s, 48 * s);
             ui.DrawTextShadow(T("net.direct"), new Vector2(dc.X, dc.Y + 10 * s), 15 * s, Vector4.One, TextAlign.Left, true, 1f);
             bool enter = _gui.TextField(new RectF(dc.X + 170 * s, dc.Y, 360 * s, 38 * s), "direct", ref _direct, "192.168.1.20:" + NetProtocol.DefaultPort + "  /  K7QF-M2XA");
-            if (_gui.Button(new RectF(dc.X + 544 * s, dc.Y - 4 * s, 216 * s, 46 * s), T("net.connect"), ButtonStyle.Green, _direct.Trim().Length > 0) || (enter && _direct.Trim().Length > 0))
+            if (_gui.Button(new RectF(dc.X + 544 * s, dc.Y, 216 * s, 38 * s), T("net.connect"), ButtonStyle.Blue, _direct.Trim().Length > 0) || (enter && _direct.Trim().Length > 0))
             {
                 string host; int port;
                 string id = NetProtocol.NormalizeServerId(_direct);
@@ -225,8 +225,8 @@ namespace BirdGame.Scenes
             else if (_error != null) ui.DrawTextShadow(_error, new Vector2(dc.X + 170 * s, dc.Y + 62 * s), 13 * s, new Vector4(1f, 0.5f, 0.4f, 1), TextAlign.Left, true, 1f);
             if (_lan.Error != null) ui.DrawText(T("net.lan_error") + " " + _lan.Error, new Vector2(panel.X + 14 * s, panel.Bottom - 22 * s), 12 * s, new Vector4(1f, 0.6f, 0.5f, 1), TextAlign.Left, false);
 
-            if (_gui.Button(new RectF(24 * s, H - 84 * s, 220 * s, 60 * s), T("menu.back"), ButtonStyle.Grey)) GameApp.Go("menu");
-            ui.DrawText(T("net.voice_local"), new Vector2(W - 24 * s, H - 30 * s), 12 * s, Gui.TextDim, TextAlign.Right, false);
+            if (UiKit.Back(_gui, H, s)) GameApp.Go("menu");
+            ui.DrawText(T("net.voice_local"), new Vector2(W - 40 * s, H - 30 * s), 12 * s, Gui.TextDim, TextAlign.Right, false);
             _gui.End();
             ui.End();
         }

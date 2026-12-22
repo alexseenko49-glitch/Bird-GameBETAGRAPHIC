@@ -176,12 +176,16 @@ namespace BirdGame.Content.Environment
             return p;
         }
 
-        /// <summary>Draws every model once in rows (model viewer: --set view=nature).</summary>
-        public void DrawShowcase(SceneRenderer r, int lod)
+        /// <summary>Draws every model once in rows (model viewer: --set view=nature, --set only=palm,cactus filters by name or tag).</summary>
+        public void DrawShowcase(SceneRenderer r, int lod, string only = "")
         {
+            var want = only.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
             float x = -34, z = 0, depth = 0;
             foreach (var kv in Catalog)
             {
+                bool show = want.Length == 0;
+                foreach (var t in want) if (kv.Key.StartsWith(t, StringComparison.Ordinal) || Array.IndexOf(kv.Value.Tags, t) >= 0) show = true;
+                if (!show) continue;
                 var p = Get(kv.Key);
                 if (p == null) continue;
                 float w = Math.Max(.6f, p.BoundRadius * 1.05f);

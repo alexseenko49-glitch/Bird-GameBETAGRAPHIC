@@ -111,7 +111,7 @@ namespace BirdEngine.Graphics
         /// <summary>1x1 solid texture.</summary>
         public static Texture2D Solid(GL gl, byte r, byte g, byte b, byte a = 255)
         {
-            return new Texture2D(gl, 1, 1, new[] { r, g, b, a }, false, true);
+            return new Texture2D(gl, 1, 1, new[] { r, g, b, a }, mipmaps: false, repeat: true); // named: the private overload for world surfaces has the same parameter types (it made "white" lose its blue)
         }
 
         static byte[] Downsample(byte[] src, ref int w, ref int h)

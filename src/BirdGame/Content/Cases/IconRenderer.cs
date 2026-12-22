@@ -88,9 +88,9 @@ namespace BirdGame.Content.Cases
         {
             var t = _r.CreateTarget(size, size, true); _r.Clear(); _r.Exposure = 1.12f; _r.Glow = 0.8f;
             StudioView v; var temp = new List<Mesh>();
-            if (bird != null) v = Bird(bird, temp);
+            if (bird != null) { v = Bird(bird, temp); _r.Glow = 0f; }
             else if (what.StartsWith("acc_")) v = Accessory(what, temp);
-            else if (what.StartsWith("case_") && CaseModels.Exists(what)) { var c = CaseModels.Get(what); var pose = new CasePose { Light = 0.35f }; c.Draw(_r, _e.GL, pose, Matrix4x4.CreateRotationY(0.48f)); v = StudioView.Of(new Vector3(0, c.Height * 0.5f + 1.45f, 4.6f * c.Radius / 0.88f), new Vector3(0, c.Height * 0.47f, 0), 22.5f); }
+            else if (what.StartsWith("case_") && CaseModels.Exists(what)) { var c = CaseModels.Get(what); var pose = new CasePose { Light = Math.Max(0.12f, c.IdleLight * 1.5f) }; c.Draw(_r, _e.GL, pose, Matrix4x4.CreateRotationY(0.48f)); v = StudioView.Of(new Vector3(0, c.Height * 0.5f + 1.45f, 4.6f * c.Radius / 0.88f), new Vector3(0, c.Height * 0.47f, 0), 22.5f); }
             else if (what.StartsWith("diamonds")) { int n = 1; int q = what.IndexOf(':'); if (q > 0) int.TryParse(what.Substring(q + 1), out n); v = Diamonds(q < 0 ? 1 : n < 100 ? 3 : n < 500 ? 8 : 20); }
             else v = Mystery(what);
             _r.Render(t, v, size <= 256 ? 2f : 1f);
@@ -118,20 +118,21 @@ namespace BirdGame.Content.Cases
                     Vector3 q = Vector3.Transform(md.Positions[k] * weight, w); float x = Vector3.Dot(q, right), y = Vector3.Dot(q, up); lo = Vector2.Min(lo, new Vector2(x, y)); hi = Vector2.Max(hi, new Vector2(x, y)); near = Math.Max(near, Vector3.Dot(q, dir));
                 }
             }
-            Vector2 c = (lo + hi) * 0.5f, e = (hi - lo) * 0.5f; float half = Math.Max(e.X, e.Y) * 1.07f, fov = 16f; Vector3 at = right * c.X + up * c.Y;
+            Vector2 c = (lo + hi) * 0.5f, e = (hi - lo) * 0.5f; float half = Math.Max(e.X, e.Y) * 1.05f, fov = 16f; Vector3 at = right * c.X + up * c.Y;
             return StudioView.Of(at + dir * (near + half / F.Tan(fov * 0.5f * F.Deg)), at, fov);
         }
 
         StudioView Accessory(string id, List<Mesh> temp)
         {
-            var app = new BirdAppearance(); app.Accessories.Add(id); var model = BirdModels.Build("pigeon", app, 0); var all = new MeshData();
-            foreach (var p in model.Parts) if (p.Name.StartsWith("acc")) all.Append(p.Mesh);
+            var all = new MeshData(); if (id == "acc_sunglasses") all = BirdAccessories.DisplayGlasses(); else { var app = new BirdAppearance(); app.Accessories.Add(id); var model = BirdModels.Build("pigeon", app, 0);
+            foreach (var p in model.Parts) if (p.Name.StartsWith("acc")) all.Append(p.Mesh); }
             if (all.VertexCount == 0) throw new Exception("no geometry");
             Vector3 mn, mx; all.ComputeBounds(out mn, out mx); Vector3 c = (mn + mx) * 0.5f; float r = (mx - mn).Length() * 0.5f;
             var mesh = new Mesh(_e.GL, all); temp.Add(mesh); bool glossy = id == "acc_sunglasses" || id == "acc_headphones"; bool cloth = id == "acc_scarf" || id == "acc_bow_tie" || id == "acc_top_hat" || id == "acc_party_hat";
             var mat = new StudioMaterial { VertexColor = true, Rough = cloth ? 0.85f : 0.4f, Sheen = cloth ? 0.5f : 0f, Coat = glossy ? 0.8f : 0f };
-            if (cloth) { mat.Rough = 0.85f; }
-            _r.Add(mesh, mat, Matrix4x4.CreateTranslation(-c) * Matrix4x4.CreateScale(1f / r) * Matrix4x4.CreateRotationY(-0.55f));
+            if (id == "acc_crown") { mat.Rough = 0.28f; mat.Metal = 0.75f; mat.Tint = new Vector3(1.35f); }
+            if (cloth) { mat.Tex = "fabric_velvet"; mat.Bump = 0.5f; mat.Scale = 14f; }
+            _r.Add(mesh, mat, Matrix4x4.CreateTranslation(-c) * Matrix4x4.CreateScale(1f / r) * Matrix4x4.CreateRotationY(id == "acc_flower" ? -1.45f : id == "acc_bow_tie" ? -0.25f : -0.55f));
             Vector3 d = Vector3.Normalize(new Vector3(0, 0.30f, 1f)); return StudioView.Of(d * 6.6f, Vector3.Zero, 17f);
         }
 

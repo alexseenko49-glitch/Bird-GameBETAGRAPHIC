@@ -23,10 +23,29 @@ void layerTap(int i, vec2 uv, vec2 dx, vec2 dy, bool stochastic, out vec4 a, out
     float k = valueNoise(uv * 0.55 + float(i) * 13.7) * 8.0;
     float f = fract(k), id = floor(k);
     vec2 oa = sin(vec2(3.0, 7.0) * id) * 7.3, ob = sin(vec2(3.0, 7.0) * (id + 1.0)) * 7.3;
+    if (f < 0.2 || f > 0.8)
+    {
+        vec2 o = f < 0.2 ? oa : ob;
+        a = textureGrad(uTerrainA, vec3(uv + o, float(i)), dx, dy);
+        b = textureGrad(uTerrainB, vec3(uv + o, float(i)), dx, dy);
+        return;
+    }
     vec4 a0 = textureGrad(uTerrainA, vec3(uv + oa, float(i)), dx, dy), a1 = textureGrad(uTerrainA, vec3(uv + ob, float(i)), dx, dy);
-    float t = smoothstep(0.25, 0.75, f + (a1.a - a0.a) * 0.35);
+    float t = smoothstep(0.38, 0.62, f + (a1.a - a0.a) * 0.45);
     a = mix(a0, a1, t);
     b = mix(textureGrad(uTerrainB, vec3(uv + oa, float(i)), dx, dy), textureGrad(uTerrainB, vec3(uv + ob, float(i)), dx, dy), t);
+}
+
+// Height only (relief march).
+float layerHeight(int i, vec2 uv, vec2 dx, vec2 dy, bool stochastic)
+{
+    if (!stochastic) return textureGrad(uTerrainA, vec3(uv, float(i)), dx, dy).a;
+    float k = valueNoise(uv * 0.55 + float(i) * 13.7) * 8.0, f = fract(k), id = floor(k);
+    vec2 oa = sin(vec2(3.0, 7.0) * id) * 7.3, ob = sin(vec2(3.0, 7.0) * (id + 1.0)) * 7.3;
+    if (f < 0.2) return textureGrad(uTerrainA, vec3(uv + oa, float(i)), dx, dy).a;
+    if (f > 0.8) return textureGrad(uTerrainA, vec3(uv + ob, float(i)), dx, dy).a;
+    float a0 = textureGrad(uTerrainA, vec3(uv + oa, float(i)), dx, dy).a, a1 = textureGrad(uTerrainA, vec3(uv + ob, float(i)), dx, dy).a;
+    return mix(a0, a1, smoothstep(0.38, 0.62, f + (a1 - a0) * 0.45));
 }
 
 TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c45)
@@ -38,9 +57,25 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
     int top = 0;
     for (int i = 0; i < 6; i++) { sum += w[i]; if (w[i] > w[top]) top = i; }
 
+    if (uDetail == 0)
+    {
+        // Low: the two strongest layers, colour only
+        int second = top == 0 ? 1 : 0;
+        for (int i = 0; i < 6; i++) if (i != top && w[i] > w[second]) second = i;
+        TerrainSurf q;
+        vec4 a = texture(uTerrainA, vec3(P.xz * uLayerUV[top], float(top)));
+        float k = w[second] / max(w[top] + w[second], 1e-4);
+        if (k > 0.06) a = mix(a, texture(uTerrainA, vec3(P.xz * uLayerUV[second], float(second))), smoothstep(0.1, 0.5, k) * 0.5);
+        q.albedo = a.rgb * mix(0.86, 1.08, valueNoise(P.xz * 0.02));
+        q.N = Ng; q.rough = 0.92; q.ao = 1.0; q.wet = 0.0;
+        q.snow = (top == uSnowLayer ? 1.0 - k : 0.0) + (second == uSnowLayer ? k : 0.0);
+        return q;
+    }
+
     vec2 dpx = dFdx(P.xz), dpy = dFdy(P.xz);
     vec3 Px = dFdx(P), Py = dFdy(P);
-    bool stochastic = uDetail >= 2;
+    if (uTemporal == 1) { dpx *= 0.7; dpy *= 0.7; Px *= 0.7; Py *= 0.7; }    // the temporal pass resolves half a mip more
+    bool stochastic = uDetail >= 2 && dist < 70.0;
     vec2 p = P.xz;
 
     // relief: march the strongest layer's height field along the view ray (Super and Extreme, near the camera)
@@ -57,15 +92,14 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
         for (int i = 0; i < 14; i++)
         {
             if (i >= n) break;
-            vec4 ta, tb;
-            layerTap(top, (P.xz + step2 * (1.0 - z)) * uLayerUV[top], dpx * uLayerUV[top], dpy * uLayerUV[top], stochastic, ta, tb);
-            if (ta.a >= z)
+            float ta = layerHeight(top, (P.xz + step2 * (1.0 - z)) * uLayerUV[top], dpx * uLayerUV[top], dpy * uLayerUV[top], stochastic);
+            if (ta >= z)
             {
-                float d0 = zPrev - hPrev, d1 = ta.a - z;
+                float d0 = zPrev - hPrev, d1 = ta - z;
                 z = mix(z, zPrev, clamp(d1 / max(d0 + d1, 1e-4), 0.0, 1.0));
                 break;
             }
-            hPrev = ta.a; zPrev = z;
+            hPrev = ta; zPrev = z;
             z -= dz;
         }
         p += step2 * (1.0 - max(z, 0.0));
@@ -80,12 +114,12 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
     float farT = smoothstep(25.0, 140.0, dist) * (uDetail >= 1 ? 1.0 : 0.0);
     vec4 A[6]; vec4 B[6];
     float hw[6];
-    float best = 0.0;
+    float best = 0.0, wTop = w[top] / sum;
     for (int i = 0; i < 6; i++)
     {
         A[i] = vec4(0.0); B[i] = vec4(0.5, 0.5, 1.0, 1.0); hw[i] = 0.0;
         w[i] /= sum;
-        if (w[i] < 0.015) continue;
+        if (w[i] < 0.015 || w[i] < wTop * (uDetail >= 2 ? 0.10 : 0.30)) continue;     // could not win against the strongest layer anyway
         float s = uLayerUV[i];
         vec4 a = vec4(0.0), b = vec4(0.5, 0.5, 1.0, 1.0);
         if (side < 0.99) layerTap(i, p * s, dpx * s, dpy * s, stochastic, a, b);
@@ -95,7 +129,7 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
             layerTap(i, sp * s, sdx * s, sdy * s, stochastic, a2, b2);
             a = mix(a, a2, side); b = mix(b, b2, side);
         }
-        if (farT > 0.0)
+        if (farT > 0.05)
         {
             // far away a second, larger scale keeps structure where the fine texture has averaged out
             vec4 f = textureGrad(uTerrainA, vec3((side > 0.5 ? sp : p) * s * 0.17 + 0.31, float(i)), dpx * s * 0.17, dpy * s * 0.17);
@@ -109,7 +143,7 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
     float soft = uDetail >= 1 ? 0.14 : 0.35;
     for (int i = 0; i < 6; i++)
     {
-        float k = max(hw[i] - best + soft, 0.0) * step(0.015, w[i]);
+        float k = max(hw[i] - best + soft, 0.0) * step(0.001, hw[i]);
         alb += A[i].rgb * k; nrm += B[i] * k; tot += k;
         if (i == uSnowLayer) snow += k;
     }
@@ -126,7 +160,6 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
     t.ao = nrm.w;
 
     vec2 n2 = (nrm.xy * 2.0 - 1.0) * vec2(1.0, -1.0);     // image up = -v
-    if (uDetail == 0) n2 = vec2(0.0);
     n2 *= 1.0 - smoothstep(30.0, 180.0, dist) * 0.6;
     vec3 off = vec3(n2.x, 0.0, n2.y);
     vec3 offS = alongX ? vec3(0.0, -n2.y, n2.x) : vec3(n2.x, -n2.y, 0.0);

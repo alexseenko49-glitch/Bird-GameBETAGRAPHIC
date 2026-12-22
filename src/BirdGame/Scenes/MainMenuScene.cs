@@ -171,26 +171,20 @@ namespace BirdGame.Scenes
             float W = Engine.Width, H = Engine.Height;
             if (_showUi)
             {
-                // readability: soft darkening at the top (logo) and behind the button column
-                ui.FillRectGradient(new RectF(0, 0, W, 250 * s), new Vector4(0.0f, 0.03f, 0.08f, 0.5f), new Vector4(0.0f, 0.03f, 0.08f, 0f));
-                ui.FillRectGradient(new RectF(0, H - 90 * s, W, 90 * s), new Vector4(0, 0, 0, 0f), new Vector4(0, 0.02f, 0.05f, 0.4f));
-
+                Theme.ScrimLeft(ui, W * 0.55f, H, 0.86f);
                 DrawLogo(ui, s, W);
 
-                float bw = 330 * s, bh = 56 * s, gap = 13 * s;
-                float total = Keys.Length * bh + (Keys.Length - 1) * gap;
-                float y0 = H * 0.5f - total * 0.5f + 22 * s;
+                float bw = 300 * s, bh = 50 * s, gap = 10 * s;
+                float y0 = 252 * s;
                 for (int i = 0; i < Keys.Length; i++)
                 {
                     // staggered slide-in on enter
                     float appear = MathX.SmoothStep(0f, 1f, (_time - 0.25f - i * 0.07f) / 0.45f);
-                    var r = new RectF(W * 0.5f - bw * 0.5f + (1f - appear) * -40f * s, y0 + i * (bh + gap), bw, bh);
+                    var r = new RectF(64 * s + (1f - appear) * -40f * s, y0 + i * (bh + gap), bw, bh);
                     if (appear <= 0.01f) continue;
-                    if (_gui.Button(r, Localization.T(Keys[i]), i == _focus, ButtonStyle.Blue, true, 0) && !_leaving) Activate(i);
+                    if (_gui.Button(r, Localization.T(Keys[i]), i == _focus, i == 0 ? ButtonStyle.Green : ButtonStyle.Blue, true, 17) && !_leaving) Activate(i);
                 }
 
-                // version label (bottom-left)
-                ui.DrawTextShadow(GameInfo.VersionLabel, new Vector2(16 * s, H - 34 * s), 17 * s, new Vector4(1, 1, 1, 0.9f), TextAlign.Left, false, 1.5f * s);
 
                 if (_gallery) DrawGallery(ui, s, W, H);
                 if (_minimapTest != 0) DrawMinimapTest(ui, s, W, H);
@@ -251,28 +245,9 @@ namespace BirdGame.Scenes
 
         void DrawLogo(UIRenderer ui, float s, float W)
         {
-            float a = MathX.SmoothStep(0f, 1f, (_time - 0.1f) / 0.9f);
-            float size = 92 * s;
-            float y = 34 * s + (1f - a) * -12f * s;
-            var top = new Vector4(1f, 1f, 1f, a);
-            var bottom = new Vector4(0.72f, 0.87f, 1f, a);
-            var outline = new Vector4(0.02f, 0.13f, 0.32f, 0.95f * a);
-            // soft glow behind the lettering
-            ui.DrawTextEx(GameInfo.Title, new Vector2(W * 0.5f, y + 4 * s), size, new Vector4(0.2f, 0.55f, 1f, 0.18f * a), new Vector4(0.2f, 0.55f, 1f, 0.05f * a), TextAlign.Center, true, 6 * s);
-            ui.DrawTextOutlined(GameInfo.Title, new Vector2(W * 0.5f, y), size, top, bottom, outline, 3.2f * s, TextAlign.Center, true, 6 * s, 7 * s);
-            // glossy highlight on the upper part of the letters
-            ui.DrawTextEx(GameInfo.Title, new Vector2(W * 0.5f, y), size, new Vector4(1f, 1f, 1f, 0.35f * a), new Vector4(1f, 1f, 1f, 0f), TextAlign.Center, true, 6 * s);
-
-            float sub = 25 * s;
-            float sy = y + ui.LineHeight(size, true) - 6 * s;
-            float tw = ui.MeasureTextWidth(GameInfo.Subtitle, sub, true, 7 * s);
-            var gold = new Vector4(1f, 0.86f, 0.42f, a);
-            var goldLow = new Vector4(0.95f, 0.66f, 0.2f, a);
-            float lineY = sy + ui.LineHeight(sub, true) * 0.55f;
-            float lw = 70 * s;
-            ui.FillRect(new RectF(W * 0.5f - tw * 0.5f - lw - 18 * s, lineY, lw, 2 * s), new Vector4(1f, 0.86f, 0.42f, 0.75f * a));
-            ui.FillRect(new RectF(W * 0.5f + tw * 0.5f + 18 * s, lineY, lw, 2 * s), new Vector4(1f, 0.86f, 0.42f, 0.75f * a));
-            ui.DrawTextOutlined(GameInfo.Subtitle, new Vector2(W * 0.5f, sy), sub, gold, goldLow, new Vector4(0.12f, 0.06f, 0.0f, 0.85f * a), 1.6f * s, TextAlign.Center, true, 7 * s, 3 * s);
+            float a = MathX.SmoothStep(0f, 1f, (_time - 0.1f) / 0.9f), x = 62 * s;
+            ui.DrawTextEx(GameInfo.Title, new Vector2(x, 92 * s), 78 * s, Theme.Alpha(Theme.Text, a), Theme.Alpha(Theme.Text, a), TextAlign.Left, true, -1f * s);
+            ui.DrawTextEx(GameInfo.Subtitle, new Vector2(x + 4 * s, 188 * s), 17 * s, Theme.Alpha(Theme.Accent, a), Theme.Alpha(Theme.Accent, a), TextAlign.Left, true, 3 * s);
         }
     }
 }

@@ -29,7 +29,7 @@ namespace BirdGame.Scenes
             _stage = new MenuStage(Engine);
             var app = GameApp.Instance;
             _stage.SetBird(app.SelectedBird, ShopService.AppearanceFor(app.Profile, app.SelectedBird));
-            _stage.ScreenOffset = 0.9f;
+            _stage.ScreenOffset = 0.42f; _stage.ScreenRise = 0.02f; _stage.Zoom = 0.9f;
             _save = SaveGame.Exists(1) ? SaveGame.Load(1) : null;
             Engine.Input.CursorLocked = false;
             Engine.Audio.PlayMusic("music/main_menu", 2f);
@@ -57,10 +57,10 @@ namespace BirdGame.Scenes
             _gui.Begin(dt);
             _gui.Interactive = !_confirmNew;
 
-            UiKit.Title(ui, _asMainMenu ? GameInfo.ReleaseTitle : T("menu.local_mode"), W, s);
-            var panel = new RectF(70 * s, 110 * s, 440 * s, (_asMainMenu ? 600 : 480) * s);
-            _gui.Panel(panel, _asMainMenu ? T("menu.local_mode") : T("hud.forest_valley"));
-            float x = panel.X + 30 * s, bw = panel.W - 60 * s, y = panel.Y + 66 * s;
+            UiKit.Title(ui, _asMainMenu ? GameInfo.ReleaseTitle : T("menu.play"), W, s);
+            var panel = new RectF(40 * s, 100 * s, 440 * s, (_asMainMenu ? 590 : 400) * s);
+            _gui.Panel(panel, _asMainMenu ? T("menu.local_mode") : T("menu.local_mode"));
+            float x = panel.X + 24 * s, bw = panel.W - 48 * s, y = panel.Y + 62 * s;
 
             // CONTINUE
             if (_save != null)
@@ -68,14 +68,14 @@ namespace BirdGame.Scenes
                 if (_gui.Button(new RectF(x, y, bw, 58 * s), T("menu.continue"), ButtonStyle.Green)) GameApp.Go("continue");
                 y += 64 * s;
                 string info = Localization.Format("local.save_info", T(BirdSpecies.Get(_save.Bird).NameKey), _save.Day, _save.SavedAt ?? "");
-                ui.DrawTextShadow(info, new Vector2(x + bw / 2, y), 14 * s, Gui.TextDim, TextAlign.Center, false, 1f);
+                ui.DrawTextShadow(info, new Vector2(x, y), 13.5f * s, Gui.TextDim, TextAlign.Left, false, 1f);
                 y += 30 * s;
             }
             else
             {
                 _gui.Button(new RectF(x, y, bw, 58 * s), T("menu.continue"), ButtonStyle.Grey, false);
                 y += 64 * s;
-                ui.DrawTextShadow(T("local.no_save"), new Vector2(x + bw / 2, y), 14 * s, Gui.TextDim, TextAlign.Center, false, 1f);
+                ui.DrawTextShadow(T("local.no_save"), new Vector2(x, y), 13.5f * s, Gui.TextDim, TextAlign.Left, false, 1f);
                 y += 30 * s;
             }
             // NEW GAME
@@ -96,22 +96,15 @@ namespace BirdGame.Scenes
                 if (_gui.Button(new RectF(x, y, bw, 50 * s), T("menu.exit"), ButtonStyle.Red)) Engine.Quit();
                 y += 58 * s;
             }
-            else
-            {
-                if (_gui.Button(new RectF(x, y, bw, 50 * s), T("menu.back"), ButtonStyle.Grey)) GameApp.Go("menu");
-                y += 58 * s;
-            }
-            UiKit.Paragraph(ui, T("local.offline_note"), new Vector2(x, panel.Bottom - 70 * s), 13 * s, bw, Gui.TextDim);
+            else if (!_confirmNew && UiKit.Back(_gui, H, s)) GameApp.Go("menu");
+            UiKit.Paragraph(ui, T("local.offline_note"), new Vector2(x, panel.Bottom - 58 * s), 13 * s, bw, Gui.TextDim);
 
             if (_confirmNew)
             {
                 _gui.Interactive = true;
-                UiKit.Dim(ui, W, H);
-                var d = RectF.Centered(new Vector2(W / 2, H / 2), 520 * s, 220 * s);
-                _gui.Panel(d, T("menu.new_game"));
-                UiKit.Paragraph(ui, T("local.overwrite_warning"), new Vector2(d.X + 26 * s, d.Y + 62 * s), 17 * s, d.W - 52 * s, Vector4.One);
-                if (_gui.Button(new RectF(d.X + 26 * s, d.Bottom - 70 * s, 220 * s, 50 * s), T("menu.ok"), ButtonStyle.Green)) { _confirmNew = false; GameApp.Go("mapselect"); }
-                if (_gui.Button(new RectF(d.Right - 246 * s, d.Bottom - 70 * s, 220 * s, 50 * s), T("menu.cancel"), ButtonStyle.Grey)) _confirmNew = false;
+                var res = _gui.Dialog(T("menu.new_game"), T("local.overwrite_warning"), T("menu.ok"), T("menu.cancel"));
+                if (res == DialogResult.Ok) { _confirmNew = false; GameApp.Go("mapselect"); }
+                else if (res == DialogResult.Cancel) _confirmNew = false;
             }
             UiKit.Footer(ui, W, H, s);
             _gui.End();

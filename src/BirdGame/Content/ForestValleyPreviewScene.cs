@@ -132,6 +132,7 @@ namespace BirdGame.Content
             _cam.Near = 0.1f; _cam.Far = Math.Max(400f, Engine.Settings.Graphics.ViewDistance);
             if (_far > 0) { _cam.UseViewDistanceSetting = false; _cam.Far = _far; } _cam.FovDegrees = 65f;
             var r = Engine.Renderer;
+            if (!(_valley is ForestValley)) { _light.SetTimeOfDay(_light.TimeOfDay); _valley.SetupAir(_light); }
             r.Begin(_cam, _light, _t);
             _valley.Render(r, _cam, _t);
             // a few birds around the spawn nest to check scale

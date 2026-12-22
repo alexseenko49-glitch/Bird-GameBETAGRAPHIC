@@ -6,42 +6,46 @@ no `layout(binding)`, no GL 4.x calls, ASCII-only shaders. Also runs on Mesa llv
 
 ## Frame pipeline (`SceneRenderer.End`)
 
-1. Particles simulated (CPU) with the frame delta derived from `Begin(time)`.
-2. **Sun shadows** — cascaded shadow map in a `GL_TEXTURE_2D_ARRAY` depth texture (`sampler2DArrayShadow`).
-   Cascades are bounding spheres of frustum slices (rotation-invariant) snapped to shadow texels (no shimmering).
-   Casters are culled per cascade (instanced draws use their aggregate bounds); alpha-tested foliage casts cut-out
-   shadows; wind is applied in the shadow pass too; `Material.CastShadows = false` is respected; `Material.ShadowOnly = true` draws in
-   this pass only (a cheap stand-in that casts for a detailed object); small foliage
-   (grass) only casts into the first cascade. Normal-offset + slope-scaled bias. Skipped when the sun is below the horizon.
-3. **Opaque pass** — sorted by shader, then coarse distance (front-to-back), then material (fewer state changes, early-Z).
-   Lighting: Lambert + GGX specular (energy split by Fresnel), hemisphere ambient + one bounce of sunlight in the colour of the local
-   ground + sky specular with specular occlusion, AO (`Material.AO` or vertex-alpha AO with `Material.VertexAO`; ambient only),
-   derivative-based normal mapping (no tangent attribute),
-   foliage translucency + wrap lighting, rim light (`Material.Rim`), snow/ice glitter (`Material.Sparkle`, terrain snow
-   layer automatically), terrain splat with height-based blend sharpening, per-layer normal maps, distance detail
-   fade (second texture scale), macro variation and triplanar rock (High/Ultra).
-4. **Sky** (drawn after opaque, depth-tested at the far plane): Rayleigh-ish gradient from `Lighting` colors,
-   forward-scattering glow, sun disk, moon + twinkling stars at night, scrolling 2-layer clouds
-   (`textures/sky/clouds.png`, procedural fallback), horizon haze matching the fog.
-5. **Water / transparent** (back to front). When post-processing is active, the opaque scene color + depth are
-   copied (`glBlitFramebuffer`) so water gets refraction, depth absorption and soft shore edges; Fresnel sky
-   reflection (with clouds), sun glitter, 3 scrolling normal-map layers (`textures/water/water_normal.png`, procedural
-   fallback). `Frozen = 1` gives ice (`ice_albedo/ice_normal`). Without the scene copy water is alpha-blended.
-6. **Particles** — one dynamic VBO, one draw call, premultiplied alpha (alpha + additive in one batch), procedural sprites.
-7. **Post** — HDR RGBA16F scene → bloom (13-tap downsample + tent upsample mip chain) → exposure + ACES →
-   gamma → grading (`Lighting.GradeGain/GradeLift/Saturation/Contrast`; contrast is an S-curve that keeps black and white) → vignette → dither → FXAA (AA = 1).
-   MSAA 2x/4x renders into a multisampled FBO that is resolved by blit.
-   Fog everywhere: distance fog + exponential height fog with sun-scattering tint, faded into the sky at the far plane.
+1. Particles (CPU). **Light of the frame** (`Atmosphere.cs`, Medium and up, by day): one lookup texture with the sky radiance (single scattering of
+   Rayleigh, Mie and ozone + an estimate of the higher orders), recomputed a few rows per frame when the sun moves. Sun colour, sky, shade and
+   haze all come from it. At night and on Low the colours of `Lighting` are used.
+2. **Sun shadows**: cascades in a depth array (`Material.CastShadows`, `Material.ShadowOnly`, bird cut-outs in cascade 0 only).
+3. **Sky visibility** (Super / Extreme, `SkyVisibility.cs`): depth + colour of the surroundings from one of 24 sky directions per frame (256 x 256),
+   averaged into a 48 x 16 x 48 grid (84 x 28 x 84 m) around the camera. Gives the share of the sky each point sees and the leaf-coloured light
+   that comes through the canopy instead: forest interiors are interiors. All 24 directions are rendered at once after a jump.
+4. **Opaque pass**: GGX + Lambert, ambient = sky x visibility + canopy light + one bounce from the ground (colour = mean of the terrain layers
+   nearby). On Super / Extreme it also writes motion vectors (camera, wind, moving parts) and albedo.
+5. Sky and clouds, then a colour + depth copy, **water / heat haze / translucent** (back to front), particles.
+6. Super / Extreme: **screen-space light** (`ssgi.frag`, half size: occlusion 0-2 m and one bounce of what is visible), **sun-lit air** (`air.frag`,
+   half size: the view ray marched through the shadow cascades), both applied in `resolve.frag`; then **temporal anti-aliasing** (`taa.frag`,
+   16 sub-pixel offsets, variance clipping, no sharpening). It replaces MSAA; the alpha test of leaves and feathers is spread over frames.
+7. High and up: automatic exposure (70 % adaptation). Bloom = 4-5 % of the light, no threshold. **AgX** display transform (`tone.glsl`, all presets).
+   FXAA / MSAA on Medium to Ultra. No vignette, grain, chromatic aberration or sharpening.
+
+If a temporal target or shader is not supported, Super and Extreme run like Ultra.
+
+## Materials
+
+| Kind | Inputs |
+|---|---|
+| Lit, Foliage | `Orm` (R occlusion, G roughness, B height; replaces `Roughness`), `Parallax` (UV units, Lit, Super / Extreme within 14 m), `Transmission` (leaf light, sRGB) |
+| Terrain | 4-6 `Layers` / `LayerNormals` / `LayerOrms` / `LayerUVScale` (repeats per metre) / `LayerRelief` (m), `SnowLayer` (-1 = none). Weights: vertex colour = layers 0-3, vertex UV = layers 4, 5 when there are more than 4. Packed into two texture arrays at the first draw (`TerrainTextures.cs`). Height blending, no visible tiling (High and up), side projection on cliffs, wet shores at the four nearest waters |
+| Water | `Waves` (m; 0 = lake), `WaterScatter`, `WaterAbsorb`. Sea: vertex colour R = depth, GB = direction to the beach. Screen-space reflections on Super / Extreme, otherwise sky + canopy |
+| Lava | UV in metres, v = flow; `FlowSpeed`, `Emissive` |
+| HeatHaze | vertex alpha = strength; needs the scene copy (not on Low) |
+
+Texture files under `/nature/` and `/terrain/` (from 256 px): mip chain built on the CPU, cut-outs keep their coverage, compressed by the driver on
+upload: BC1 / BC3 with `EXT_texture_compression_s3tc`, normals BC5 (core). Without S3TC they stay RGBA8. Normal maps: z is rebuilt from x, y.
 
 ## Presets (GraphicsSettings → renderer)
 
 | Setting | Low | Medium | High | Ultra | Super (0.2) | Extreme (0.2.1) |
 |---|---|---|---|---|---|---|
 | Shadows (`ShadowQuality`) | off | 1 cascade 1024², 4-tap PCF, 70 m | 2 cascades 2048², 8-tap, 140 m | 3 cascades 2048², 16-tap Poisson PCF, 220 m | 4 cascades 3072², 16-tap per-pixel-rotated Poisson (wider penumbra), cascade blending, 340 m | 4 cascades 4096², **PCSS** (16-tap blocker search + 32-tap filter), 520 m |
-| Render path | **forward straight to back buffer**, tonemap in shaders | HDR16F FBO + post | HDR16F FBO + post | HDR16F FBO + post | HDR16F + SSAO + sun shafts (half-res pass) | HDR16F + **full-res** SSAO (24 taps, bilateral blur) + 64-step shafts, filmic grade, CA, grain |
-| Anti-aliasing | off | FXAA | FXAA | MSAA 4x (FBO) | MSAA 4x/8x (FBO) | MSAA 8x (clamped to GL_MAX_SAMPLES) |
+| Render path | **forward straight to back buffer**, tonemap in shaders | HDR16F FBO + post | + auto exposure | + auto exposure | + sky visibility, screen-space light, sun-lit air, temporal AA | as Super with more steps, 2K terrain arrays (x64), relief 14 steps |
+| Anti-aliasing | off | FXAA | FXAA | MSAA 4x (FBO) | temporal | temporal |
 | Bloom | off | 4 mips | 6 mips | 6 mips | 6 mips | 7 mips |
-| Terrain detail (`uDetail`) | 0: single sample per layer, no normal maps | 1: + far-scale sample, layer normals | 2: + triplanar rock | 2 | 3: + screen-space water reflections | 4: + 48-step SSR with refinement, water/ice glints, aerial perspective |
+| Terrain (`uDetail`) | 0: one sample per layer, 512 px | 1: + normals, cliffs, far scale, 1K | 2: + no tiling | 2 | 3: + relief 8 steps | 4: relief 14 steps, 2K |
 | Material normal maps | off | on | on | on | on | on |
 | Snow sparkle | off | on | on | on | on | on |
 | Clouds | 2 octaves | 2 octaves | 2 octaves | 2 octaves | 3 octaves + light march (self-shadow, silver lining) + cirrus layer | 5 octaves, 3-step light march, powder, sun disc + corona |
@@ -83,36 +87,6 @@ Re-measured 0.2.1 (same setup; the scene now has the denser Super/Extreme vegeta
 Extreme is ~2x Super on llvmpipe; most of the extra cost is the 2.2x vegetation (+65 % triangles), the 4x4096 shadow
 cascades (+15 % shadow draws over a 520 m range) and the full-resolution SSAO/shaft pass.
 
-### Super preset notes (0.2 BETA FULL)
-- SSAO: 12-tap alchemy-style AO from the resolved depth (normals reconstructed from depth), half resolution, 4-tap blur,
-  faded out beyond 60-140 m; applied before tone mapping (`Lighting.AOStrength`), but **only to the ambient share** of a pixel: opaque
-  surfaces write 1 - ambient share into the scene alpha. Sunlight, fog, sky, water and birds are not darkened by it.
-- Light shafts: 28-step radial march toward the sun's screen position over the sky mask (depth = 1), same half-res pass
-  (G channel), added in the composite with `Lighting.SunColor * Lighting.LightShafts`.
-- Water: 24-step screen-space reflection against the opaque scene copy; falls back to the sky reflection.
-- All of it is GL 3.3 core / GLSL 330; if `ssao.frag` fails to compile or the targets are unsupported, Super runs as Ultra+.
-- Low is untouched (no new work on the direct path).
-
-## Extreme preset (0.2.1) - above Super, performance is not a goal
-
-Settings: `ShadowQuality 5`, `TextureQuality 3`, `EffectsQuality 4`, `ViewDistance 2400`, `AntiAliasing 8` (clamped to `GL_MAX_SAMPLES`).
-Every feature below is gated on those new levels.
-
-| Area | Super | Extreme |
-|---|---|---|
-| Sun shadows | 4 x 3072, rotated 16-tap PCF, 340 m | 4 x 4096 (capped at 8192 / GL max), **PCSS contact-hardening** (16-tap blocker search through a non-comparing GL 3.3 sampler object on unit 15, 32-tap filter whose radius grows with receiver-blocker distance), 520 m |
-| SSAO | half-res, 12 samples, 4-tap box blur | **full-res, 24 samples, 5x5 depth-aware bilateral blur**, larger radius |
-| Light shafts | 28 steps | **64 steps**, 1.4x strength (volumetric look) |
-| Bloom | 6 mips | 7 mips |
-| Tone mapping / grade | ACES | ACES + highlight desaturation, **per-map grade** (`MapGrading`: warm Forest Valley, cold blue Snowy Fall, green-gold Endless Forest), subtle **chromatic aberration** (0.0016) and **film grain** (0.018) (`Lighting.ChromaticAberration`, `Lighting.FilmGrain`, `Lighting.MapGrade`) |
-| Fog | distance + height fog | **aerial perspective**: wavelength-dependent extinction (distant terrain turns blue-grey) + Mie-like sun in-scattering |
-| Water | 24-step SSR to 260 m | **48-step SSR + 5-step binary refinement** to 520 m, **sun glints** (sparse micro-facets), frost glints on ice |
-| Sky | 3 cloud octaves, 2-step light march, cirrus | **5 octaves**, 3-step light march, powder term, **limb-darkened sun disc + corona + aureole**, deeper sunset band |
-| Birds | `MaterialKind.Bird`, see "Bird material" | same shader, finer shadows |
-| Vegetation | `DetailDistance` 170 m, spawn x1.5, LOD x1.6 | `DetailDistance` 260 m, `DetailSpawnScale` 2.2, `LodDistanceScale` 2.6 |
-| Particles | 5000 / 130 % | **9000 / 180 %**, **soft particles** (depth fade against an opaque depth copy) |
-| Textures | full size, 8x aniso | `<path>/<name>@hd.png|jpg` loaded instead of `<name>.png` when present (Texture agent's hi-res set), max 8192, **16x anisotropic** |
-
 HD texture naming (agreed with the Texture agent): `assets/textures/<dir>/<name>@hd.<ext>` next to the normal file; the loader
 (`AssetManager.HdVariant`) tries the same extension, then `.png`, then `.jpg`. Only used at TextureQuality 3.
 
@@ -139,14 +113,6 @@ shadow caster). Vertex colour RGB = base colour, alpha = surface id, read **flat
 - Translucent birds lay down depth first, so layered cards do not add up. Card cut-outs are alpha-tested in the first shadow cascade only.
 - Shadows: `BirdGame.Rendering.BirdShadows` draws the instanced distant model with a `ShadowOnly` material for every bird that is small on screen;
   the player's bird, large birds and birds in a combat action cast their own (`BirdLodPolicy.OwnShadow`).
-
-## Indirect light and tone curve
-
-- Bounce: `SceneRenderer` averages the splat weights of the terrain chunks around the camera (`Mesh.AverageColor`, CPU only) into a ground colour and
-  adds sun x ground colour to the ambient light, from below and from the side opposite the sun. `Lighting.BounceStrength` (0.9, 0 = off).
-- Tone curve: ACES fit with a shorter toe (0.065 instead of 0.03), because the original crushed shaded bark, ground and dark plumage to black.
-  The same function is in `common.glsl` and `composite.frag`; change both.
-- Grass and dirt keep only 15 % of the sun's specular lobe (blades are not a smooth plane); sunlit snow is compressed instead of clipped.
 
 ## Windows 7 / low-end fallback table
 

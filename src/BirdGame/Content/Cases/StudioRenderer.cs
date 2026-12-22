@@ -155,15 +155,30 @@ namespace BirdGame.Content.Cases
             _gl.Enable(EnableCap.DepthTest); _gl.ActiveTexture(TextureUnit.Texture0);
         }
 
+        /// <summary>
+        /// The scene shader has more samplers than the studio uses (shadow maps, probes...). GL refuses to draw when two sampler types point at one
+        /// unit, so every type gets a unit of its own; uAlbedo keeps unit 0.
+        /// </summary>
+        void AssignSamplers(ShaderProgram p)
+        {
+            int n; _gl.GetProgram(p.Handle, ProgramPropertyARB.ActiveUniforms, out n); var unit = new Dictionary<int, int>(); int next = 5;
+            for (uint i = 0; i < n; i++)
+            {
+                int size; UniformType type; string name = _gl.GetActiveUniform(p.Handle, i, out size, out type); string t = type.ToString(); if (t.IndexOf("Sampler", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                int u = 0; if (name != "uAlbedo") { if (type == UniformType.Sampler2D) u = 4; else if (!unit.TryGetValue((int)type, out u)) { u = next++; unit[(int)type] = u; } }
+                int b = name.IndexOf('['); if (b > 0) for (int k = 0; k < size; k++) p.Set(name.Substring(0, b) + "[" + k + "]", u); else p.Set(name, u);
+            }
+            _e.Assets.White.Bind(4);
+        }
+
         void DrawBirds(StudioView v, Matrix4x4 view, Matrix4x4 proj)
         {
             if (_bird == null)
             {
                 _bird = ShaderLibrary.Create(_gl, _e.Assets, "studio_bird", "shaders/lit.vert", "shaders/lit.frag", "BIRD");
-                _bird.Use(); _bird.Set("uAlbedo", 0); _bird.Set("uNormalMap", 1); for (int i = 0; i < 4; i++) { _bird.Set("uLayer" + i, 4 + i); _bird.Set("uLayerN" + i, 8 + i); }
-                _bird.Set("uShadowMap", 12); _bird.Set("uSceneColor", 13); _bird.Set("uSceneDepth", 14); _bird.Set("uClouds", 15); _bird.Set("uWaterNormal", 2); _bird.Set("uShadowRaw", 11);
+                _bird.Use(); AssignSamplers(_bird);
             }
-            var s = _bird; s.Use();
+            var s = _bird; s.Use(); _e.Assets.White.Bind(4);
             Vector3 key = Vector3.Normalize(new Vector3(-0.45f, 0.75f, 0.85f)), sun = new Vector3(1f, 0.95f, 0.88f);
             s.Set("uView", view); s.Set("uProj", proj); s.Set("uCameraPos", v.Eye); s.Set("uCamForward", Vector3.Normalize(v.Target - v.Eye));
             s.Set("uSunDir", key); s.Set("uSunColor", sun * 2.1f * Dim); s.Set("uSunTint", sun);

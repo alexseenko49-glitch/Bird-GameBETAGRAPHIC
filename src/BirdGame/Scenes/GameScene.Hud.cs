@@ -59,7 +59,7 @@ namespace BirdGame.Scenes
                 ui.End();
                 return;
             }
-            ui.FillRectGradient(new RectF(0, 0, W, H), new Vector4(0.1f, 0.25f, 0.45f, 1), new Vector4(0.02f, 0.06f, 0.12f, 1));
+            ui.FillRectGradient(new RectF(0, 0, W, H), Theme.Ink, Theme.Ink);
             ui.DrawTextShadow(T(_mapInfo != null ? _mapInfo.NameKey : "hud.forest_valley"), new Vector2(W / 2, H * 0.36f), 56 * s, Vector4.One, TextAlign.Center, true, 3 * s);
             ui.DrawTextShadow(_loadError ?? T("menu.loading"), new Vector2(W / 2, H * 0.36f + 80 * s), 22 * s, _loadError != null ? new Vector4(1, 0.5f, 0.4f, 1) : Gui.TextDim, TextAlign.Center, false, 2 * s);
             ui.DrawTextShadow(T("bird." + _birdId), new Vector2(W / 2, H * 0.36f + 120 * s), 18 * s, Gui.Accent, TextAlign.Center, true, 1.5f * s);
@@ -122,18 +122,17 @@ namespace BirdGame.Scenes
                 return;
             }
             // ---- survival bars (bottom-left) ----
-            var panel = new RectF(16 * s, H - 196 * s, 300 * s, 180 * s);
-            ui.FillRoundedRect(panel, 10 * s, new Vector4(0.02f, 0.06f, 0.14f, 0.55f));
-            ui.StrokeRoundedRect(panel, 10 * s, new Vector4(0.4f, 0.65f, 1f, 0.35f));
-            float y = panel.Y + 10 * s;
-            StatRow(ui, s, panel.X + 10 * s, ref y, -1, st.Hp / st.MaxHp, new Vector4(0.9f, 0.2f, 0.22f, 1), T("stat.hp"), ((int)Math.Ceiling(st.Hp)) + "/" + (int)st.MaxHp, st.Hp < st.MaxHp * 0.25f);
-            StatRow(ui, s, panel.X + 10 * s, ref y, (int)ResourceKind.Berries, st.Hunger / 100f, new Vector4(0.95f, 0.6f, 0.2f, 1), T("stat.hunger"), ((int)st.Hunger) + "%", st.Hunger < 15);
-            StatRow(ui, s, panel.X + 10 * s, ref y, (int)ResourceKind.Water, st.Thirst / 100f, new Vector4(0.25f, 0.6f, 1f, 1), T("stat.thirst"), ((int)st.Thirst) + "%", st.Thirst < 15);
-            StatRow(ui, s, panel.X + 10 * s, ref y, (int)ResourceKind.Feathers, st.Stamina / st.MaxStamina, _player.Exhausted ? new Vector4(0.6f, 0.6f, 0.6f, 1) : new Vector4(0.55f, 0.9f, 0.3f, 1), T("stat.stamina"), _player.Exhausted ? T("hud.tired") : ((int)st.Stamina).ToString(), _player.Exhausted);
+            var panel = new RectF(16 * s, H - 198 * s, 272 * s, 182 * s);
+            Theme.Surface(ui, panel, 0.78f);
+            float y = panel.Y + 12 * s;
+            StatRow(ui, s, panel.X + 14 * s, ref y, -1, st.Hp / st.MaxHp, new Vector4(0.9f, 0.2f, 0.22f, 1), T("stat.hp"), ((int)Math.Ceiling(st.Hp)) + "/" + (int)st.MaxHp, st.Hp < st.MaxHp * 0.25f);
+            StatRow(ui, s, panel.X + 14 * s, ref y, (int)ResourceKind.Berries, st.Hunger / 100f, new Vector4(0.95f, 0.6f, 0.2f, 1), T("stat.hunger"), ((int)st.Hunger) + "%", st.Hunger < 15);
+            StatRow(ui, s, panel.X + 14 * s, ref y, (int)ResourceKind.Water, st.Thirst / 100f, new Vector4(0.25f, 0.6f, 1f, 1), T("stat.thirst"), ((int)st.Thirst) + "%", st.Thirst < 15);
+            StatRow(ui, s, panel.X + 14 * s, ref y, (int)ResourceKind.Feathers, st.Stamina / st.MaxStamina, _player.Exhausted ? new Vector4(0.6f, 0.6f, 0.6f, 1) : new Vector4(0.55f, 0.9f, 0.3f, 1), T("stat.stamina"), _player.Exhausted ? T("hud.tired") : ((int)st.Stamina).ToString(), _player.Exhausted);
             var warmCol = Vector4.Lerp(new Vector4(0.35f, 0.7f, 1f, 1), new Vector4(1f, 0.6f, 0.25f, 1), MathX.Clamp01(st.Warmth / 70f));
             string trend = st.TargetWarmth > st.Warmth + 1 ? " ▲" : st.TargetWarmth < st.Warmth - 1 ? " ▼" : "";
             string wl = st.IsFreezing ? T("hud.freezing") : st.IsCold ? T("hud.cold_short") : st.Warmth < 50 ? T("hud.cool") : T("hud.warm");
-            StatRow(ui, s, panel.X + 10 * s, ref y, -2, st.Warmth / 100f, warmCol, T("stat.temperature"), wl + trend, st.IsCold);
+            StatRow(ui, s, panel.X + 14 * s, ref y, -2, st.Warmth / 100f, warmCol, T("stat.temperature"), wl + trend, st.IsCold);
 
             // ---- ability + combat buttons (bottom-right) ----
             DrawAbility(ui, s, W, H);
@@ -177,11 +176,10 @@ namespace BirdGame.Scenes
             else if (_onIce) prompt = T("hud.press_e_ice");
             if (prompt != null)
             {
-                var m = ui.MeasureText(prompt, 20 * s, true);
+                var m = ui.MeasureText(prompt, 17 * s, true);
                 var pr = RectF.Centered(new Vector2(W / 2, H * 0.7f), m.X + 40 * s, 40 * s);
-                ui.FillRoundedRect(pr, 20 * s, new Vector4(0.02f, 0.08f, 0.18f, 0.8f));
-                ui.StrokeRoundedRect(pr, 20 * s, new Vector4(1f, 0.85f, 0.35f, 0.8f));
-                ui.DrawTextShadow(prompt, new Vector2(W / 2, pr.Y + 8 * s), 20 * s, Vector4.One, TextAlign.Center, true, 1.5f * s);
+                Theme.Surface(ui, pr, 1f, 10f);
+                ui.DrawTextShadow(prompt, new Vector2(W / 2, pr.Center.Y - m.Y / 2), 17 * s, Theme.Text, TextAlign.Center, true, 1.5f * s);
             }
             float wy = H * 0.7f - 50 * s;
             float blink = 0.6f + 0.4f * (float)Math.Sin(_time * 5);
@@ -201,14 +199,14 @@ namespace BirdGame.Scenes
                 var sz = ui.MeasureText(wrapped, 14 * s);
                 float hy = mm.W > 0 && mm.X < W / 2 ? mm.Bottom + 28 * s : 16 * s;
                 var hr = new RectF(16 * s, hy, sz.X + 24 * s, sz.Y + 16 * s);
-                ui.FillRoundedRect(hr, 8 * s, new Vector4(0.02f, 0.06f, 0.14f, 0.6f * a));
+                Theme.Surface(ui, hr, 0.8f * a, 8f);
                 ui.DrawTextShadow(wrapped, new Vector2(hr.X + 12 * s, hr.Y + 8 * s), 14 * s, new Vector4(1, 1, 1, a), TextAlign.Left, false, 1f);
             }
         }
 
         void StatRow(UIRenderer ui, float s, float x, ref float y, int icon, float frac, Vector4 color, string label, string value, bool warn)
         {
-            var ir = new RectF(x, y, 28 * s, 28 * s);
+            var ir = new RectF(x, y, 26 * s, 26 * s);
             if (icon >= 0) ItemIcon(ui, (ResourceKind)icon, ir);
             else if (icon == -1) ui.DrawTextShadow("♥", new Vector2(ir.Center.X, ir.Y - 1 * s), 26 * s, new Vector4(1f, 0.25f, 0.3f, 1), TextAlign.Center, true, 1.5f * s);
             else
@@ -218,10 +216,12 @@ namespace BirdGame.Scenes
                 ui.FillRoundedRect(RectF.Centered(new Vector2(ir.Center.X, ir.Bottom - 6 * s), 12 * s, 12 * s), 6 * s, color);
                 ui.FillRect(new RectF(ir.Center.X - 1.5f * s, ir.Y + 20 * s - 14 * s * MathX.Clamp01(frac), 3 * s, 14 * s * MathX.Clamp01(frac)), color);
             }
-            var bar = new RectF(x + 36 * s, y + 5 * s, 244 * s, 19 * s);
+            float bx = x + 36 * s, bw = 208 * s;
             var c = warn ? Vector4.Lerp(color, new Vector4(1, 1, 1, 1), 0.35f * (0.5f + 0.5f * (float)Math.Sin(_time * 8))) : color;
-            _gui.Bar(bar, frac, c, label, value);
-            y += 33 * s;
+            ui.DrawTextShadow(label, new Vector2(bx, y + 1 * s), 12.5f * s, Theme.Dim, TextAlign.Left, false, 1f);
+            ui.DrawTextShadow(value, new Vector2(bx + bw, y + 1 * s), 12.5f * s, warn ? c : Theme.Text, TextAlign.Right, true, 1f);
+            _gui.Bar(new RectF(bx, y + 19 * s, bw, 5 * s), frac, c);
+            y += 32 * s;
         }
 
         void DrawAbility(UIRenderer ui, float s, float W, float H)
@@ -231,7 +231,7 @@ namespace BirdGame.Scenes
             var r = new RectF(W - 112 * s, H - 124 * s, 88 * s, 88 * s);
             bool ready = ab.IsReady;
             if (ab.IsActive) ui.FillRoundedRect(r.Inflate(6 * s), 16 * s, new Vector4(1f, 0.85f, 0.3f, 0.5f + 0.4f * (float)Math.Sin(_time * 10)));
-            ui.FillRoundedRect(r, 12 * s, new Vector4(0.12f, 0.32f, 0.65f, 0.95f), new Vector4(0.04f, 0.12f, 0.3f, 0.95f));
+            Theme.Surface(ui, r, 1f, 12f);
             if (_abilityIcon != null) ui.DrawTexture(_abilityIcon, r.Inflate(-6 * s), ready ? Vector4.One : new Vector4(0.5f, 0.5f, 0.55f, 1));
             else ui.DrawTextShadow(T(_species.AbilityKey).Substring(0, 1), new Vector2(r.Center.X, r.Y + 18 * s), 44 * s, Vector4.One, TextAlign.Center, true, 2 * s);
             if (!ready)
@@ -240,10 +240,10 @@ namespace BirdGame.Scenes
                 ui.FillRect(new RectF(r.X + 3 * s, r.Y + 3 * s, r.W - 6 * s, (r.H - 6 * s) * f), new Vector4(0, 0, 0, 0.55f));
                 ui.DrawTextShadow(Math.Ceiling(ab.CooldownRemaining).ToString(), new Vector2(r.Center.X, r.Center.Y - 16 * s), 28 * s, Vector4.One, TextAlign.Center, true, 2 * s);
             }
-            ui.StrokeRoundedRect(r, 12 * s, ready ? new Vector4(1f, 0.85f, 0.35f, 1) : Gui.PanelBorder);
+            if (ready) Theme.Frame(ui, r, 12 * s, 2 * s, Theme.Accent);
             var key = new RectF(r.X - 10 * s, r.Y - 10 * s, 28 * s, 28 * s);
-            ui.FillRoundedRect(key, 6 * s, new Vector4(0.95f, 0.95f, 1f, 1), new Vector4(0.7f, 0.75f, 0.85f, 1));
-            ui.DrawText(SettingsPanel.KeyName(Engine.Settings.Controls.KeyBindings["Ability"]), new Vector2(key.Center.X, key.Y + 5 * s), 15 * s, new Vector4(0.05f, 0.1f, 0.2f, 1), TextAlign.Center, true);
+            ui.FillRoundedRect(key, 6 * s, Theme.Text);
+            ui.DrawText(SettingsPanel.KeyName(Engine.Settings.Controls.KeyBindings["Ability"]), new Vector2(key.Center.X, key.Y + 5 * s), 15 * s, new Vector4(0.08f, 0.09f, 0.1f, 1), TextAlign.Center, true);
             ui.DrawTextShadow(T(_species.AbilityKey), new Vector2(r.Center.X, r.Bottom + 6 * s), 14 * s, ready ? Gui.Accent : Gui.TextDim, TextAlign.Center, true, 1f);
             if (ab.IsActive && ab.Def.Duration > 0.5f)
             {
@@ -265,7 +265,7 @@ namespace BirdGame.Scenes
             var r = new RectF(W - 100 * s, H - 230 * s, 64 * s, 64 * s);
             bool ready = ab.IsReady;
             if (_drain.Active) ui.FillRoundedRect(r.Inflate(5 * s), 14 * s, new Vector4(1f, 0.2f, 0.25f, 0.5f + 0.4f * (float)Math.Sin(_time * 10)));
-            ui.FillRoundedRect(r, 10 * s, new Vector4(0.45f, 0.08f, 0.15f, 0.95f), new Vector4(0.2f, 0.03f, 0.08f, 0.95f));
+            Theme.Surface(ui, r, 1f, 10f);
             if (_secondIcon != null) ui.DrawTexture(_secondIcon, r.Inflate(-5 * s), ready ? Vector4.One : new Vector4(0.5f, 0.5f, 0.55f, 1));
             if (!ready && !_drain.Active)
             {
@@ -278,18 +278,17 @@ namespace BirdGame.Scenes
                 ui.FillRoundedRect(bar, 3 * s, new Vector4(0, 0, 0, 0.5f));
                 ui.FillRoundedRect(new RectF(bar.X, bar.Y, bar.W * ab.ActiveRemaining / ab.Def.Duration, bar.H), 3 * s, new Vector4(1f, 0.25f, 0.3f, 1));
             }
-            ui.StrokeRoundedRect(r, 10 * s, ready ? new Vector4(1f, 0.45f, 0.5f, 1) : Gui.PanelBorder);
+            if (ready) Theme.Frame(ui, r, 10 * s, 2 * s, Theme.Bad);
             var key = new RectF(r.X - 9 * s, r.Y - 9 * s, 24 * s, 24 * s);
-            ui.FillRoundedRect(key, 5 * s, new Vector4(0.95f, 0.95f, 1f, 1), new Vector4(0.7f, 0.75f, 0.85f, 1));
-            ui.DrawText(SettingsPanel.KeyName(Engine.Settings.Controls.KeyBindings["Interact"]), new Vector2(key.Center.X, key.Y + 4 * s), 13 * s, new Vector4(0.05f, 0.1f, 0.2f, 1), TextAlign.Center, true);
+            ui.FillRoundedRect(key, 5 * s, Theme.Text);
+            ui.DrawText(SettingsPanel.KeyName(Engine.Settings.Controls.KeyBindings["Interact"]), new Vector2(key.Center.X, key.Y + 4 * s), 13 * s, new Vector4(0.08f, 0.09f, 0.1f, 1), TextAlign.Center, true);
             ui.DrawTextShadow(T("ability.vampire_drain"), new Vector2(r.Center.X, r.Bottom + 4 * s), 12 * s, ready ? new Vector4(1f, 0.55f, 0.6f, 1) : Gui.TextDim, TextAlign.Center, true, 1f);
         }
 
         void DrawCompass(UIRenderer ui, float s, float W)
         {
             var r = new RectF(W / 2 - 190 * s, 12 * s, 380 * s, 30 * s);
-            ui.FillRoundedRect(r, 15 * s, new Vector4(0.02f, 0.06f, 0.14f, 0.6f));
-            ui.StrokeRoundedRect(r, 15 * s, new Vector4(0.4f, 0.65f, 1f, 0.4f));
+            Theme.Surface(ui, r, 0.7f, 15f);
             ui.PushClip(r.Inflate(-6 * s));
             float heading = -_tpc.Yaw * MathX.Rad2Deg; // clockwise degrees, 0 = north (+Z)
             string[] names = { T("hud.n"), "NE", T("hud.e"), "SE", T("hud.s"), "SW", T("hud.w"), "NW" };
@@ -339,7 +338,7 @@ namespace BirdGame.Scenes
                 if (!Project(pt.Spawn.Position + Vector3.UnitY * 0.6f, W, H, out sc)) continue;
                 var r = RectF.Centered(sc, 30 * s, 30 * s);
                 ui.FillRoundedRect(r.Inflate(3 * s), 18 * s, new Vector4(1f, 0.85f, 0.3f, 0.75f));
-                ui.FillRoundedRect(r, 15 * s, new Vector4(0.05f, 0.12f, 0.25f, 0.85f));
+                ui.FillRoundedRect(r, 15 * s, Theme.GlassStrong);
                 ItemIcon(ui, pt.Spawn.Kind, r.Inflate(-3 * s));
                 ui.DrawTextShadow(((int)d) + " m", new Vector2(sc.X, r.Bottom + 3 * s), 12 * s, Vector4.One, TextAlign.Center, true, 1f);
                 if (++shown >= 12) break;
@@ -366,32 +365,27 @@ namespace BirdGame.Scenes
         {
             var msgs = _session.Messages;
             int maxLines = open ? 10 : 5;
-            float y = H - 300 * s;
-            float lh = 20 * s;
+            float y = H - 280 * s, x = 16 * s, fs = 14 * s;
             int start = Math.Max(0, msgs.Count - maxLines);
-            float x = 18 * s;
-            for (int i = msgs.Count - 1, n = 0; i >= start; i--, n++)
+            for (int i = msgs.Count - 1; i >= start; i--)
             {
                 var m = msgs[i];
                 float age = (float)(_time - m.Time);
                 float a = open ? 1f : MathX.Clamp01((14f - age) / 2f);
                 if (a <= 0) continue;
-                string line = m.System ? m.Text : m.Sender + ": " + m.Text;
-                var col = m.System ? new Vector4(1f, 0.85f, 0.4f, a) : new Vector4(1, 1, 1, a);
-                float ly = y - n * lh;
-                var w = ui.MeasureText(line, 15 * s).X;
-                ui.FillRect(new RectF(x - 4 * s, ly - 1 * s, Math.Min(w, 520 * s) + 8 * s, lh), new Vector4(0, 0, 0, 0.35f * a));
-                ui.PushClip(new RectF(x - 4 * s, ly - 1 * s, 528 * s, lh));
-                ui.DrawTextShadow(line, new Vector2(x, ly), 15 * s, col, TextAlign.Left, m.System, 1f);
-                ui.PopClip();
+                string line = ui.Wrap(m.System ? m.Text : m.Sender + ": " + m.Text, fs, 420 * s);
+                var size = ui.MeasureText(line, fs);
+                y -= size.Y + 10 * s;
+                if (open && y < H - 520 * s) break;
+                if (!open) ui.FillRoundedRect(new RectF(x, y, size.X + 20 * s, size.Y + 7 * s), 6 * s, new Vector4(0.043f, 0.052f, 0.062f, 0.62f * a));
+                ui.DrawTextShadow(line, new Vector2(x + 10 * s, y + 3 * s), fs, Theme.Alpha(m.System ? Theme.Dim : Theme.Text, a), TextAlign.Left, false, 1f);
             }
         }
 
         void DrawChatInput(UIRenderer ui, float s, float W, float H)
         {
             var box = new RectF(12 * s, H - 570 * s, 548 * s, 300 * s);
-            ui.FillRoundedRect(box, 8 * s, new Vector4(0.02f, 0.06f, 0.14f, 0.7f));
-            ui.StrokeRoundedRect(box, 8 * s, Gui.PanelBorder);
+            Theme.Surface(ui, box);
             ui.DrawTextShadow(T("chat.title"), new Vector2(box.X + 10 * s, box.Y + 6 * s), 16 * s, Gui.Accent, TextAlign.Left, true, 1f);
             ui.DrawTextShadow(T(Multiplayer ? "net.chat_online" : "net.chat_local"), new Vector2(box.X + 10 * s, box.Y + 28 * s), 12 * s, Gui.TextDim, TextAlign.Left, false, 1f);
             DrawChatLog(ui, s, H, true);
@@ -427,8 +421,7 @@ namespace BirdGame.Scenes
                 var r = new RectF(gx + (i % 4) * (slot + gap), gy + (i / 4) * (slot + gap), slot, slot);
                 bool h = r.Contains(Engine.Input.MousePosition);
                 if (h) hover = i;
-                ui.FillRoundedRect(r, 10 * s, h ? new Vector4(0.22f, 0.45f, 0.8f, 0.95f) : new Vector4(0.08f, 0.2f, 0.42f, 0.9f), new Vector4(0.03f, 0.09f, 0.2f, 0.95f));
-                ui.StrokeRoundedRect(r, 10 * s, h ? new Vector4(1f, 0.85f, 0.35f, 1) : Gui.PanelBorder);
+                Theme.Card(ui, r, h ? 1f : 0f, 0f);
                 var it = _inv.Slots[i];
                 if (it == null) continue;
                 ItemIcon(ui, it.Kind, r.Inflate(-18 * s).Offset(0, -8 * s));

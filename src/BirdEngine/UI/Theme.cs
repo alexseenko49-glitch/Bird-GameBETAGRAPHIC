@@ -78,6 +78,17 @@ namespace BirdEngine.UI
             for (float t = 0f; t < thickness; t += 1f) ui.StrokeRoundedRect(r.Inflate(-t), radius - t, color);
         }
 
+        /// <summary>Darkening from the left edge (menu columns over a bright picture).</summary>
+        public static void ScrimLeft(UIRenderer ui, float width, float height, float alpha)
+        {
+            const int n = 64;
+            for (int i = 0; i < n; i++)
+            {
+                float k = 1f - (i + 0.5f) / n, x0 = (float)System.Math.Round(width * i / n), x1 = (float)System.Math.Round(width * (i + 1) / n); // whole pixels: no seams
+                ui.FillRect(new RectF(x0, 0, x1 - x0, height), new Vector4(0.02f, 0.025f, 0.03f, alpha * k * k * (3f - 2f * k)));
+            }
+        }
+
         /// <summary>Soft darkening behind text that stands directly on the 3D picture.</summary>
         public static void Scrim(UIRenderer ui, RectF r, float top, float bottom) { ui.FillRectGradient(r, new Vector4(0.02f, 0.025f, 0.03f, top), new Vector4(0.02f, 0.025f, 0.03f, bottom)); }
     }

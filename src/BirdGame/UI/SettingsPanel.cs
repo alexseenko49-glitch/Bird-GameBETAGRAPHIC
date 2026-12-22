@@ -185,8 +185,8 @@ namespace BirdGame.UI
             if (card.Bottom <= c.Bottom + 40 * s)
             {
                 bool super = g.Preset == GraphicsPreset.Super;
-                _engine.UI.FillRoundedRect(card, 10 * s, super ? new Vector4(0.32f, 0.2f, 0.05f, 0.75f) : new Vector4(0.05f, 0.14f, 0.28f, 0.7f));
-                _engine.UI.StrokeRoundedRect(card, 10 * s, super ? new Vector4(1f, 0.78f, 0.3f, 0.7f) : new Vector4(0.45f, 0.7f, 1f, 0.45f));
+                _engine.UI.FillRoundedRect(card, 10 * s, Theme.Raise);
+                _engine.UI.StrokeRoundedRect(card, 10 * s, super ? Theme.Alpha(Theme.Accent, 0.6f) : Theme.Line);
                 UiKit.Paragraph(_engine.UI, L(descKey), new Vector2(card.X + 14 * s, card.Y + 8 * s), 14 * s, card.W - 28 * s, new Vector4(1, 1, 1, 0.92f));
             }
             if (changed)
@@ -247,7 +247,7 @@ namespace BirdGame.UI
             ui.FillRoundedRect(scr.Inflate(6 * s), 12 * s, new Vector4(0.02f, 0.04f, 0.08f, 0.9f));
             ui.FillRectGradient(scr, new Vector4(0.42f, 0.62f, 0.86f, 1f), new Vector4(0.2f, 0.38f, 0.2f, 1f));
             ui.FillRect(new RectF(scr.X, scr.Y + ph * 0.62f, pw, ph * 0.38f), new Vector4(0.18f, 0.34f, 0.16f, 1f));
-            ui.StrokeRoundedRect(scr.Inflate(6 * s), 12 * s, new Vector4(0.5f, 0.75f, 1f, 0.5f));
+            ui.StrokeRoundedRect(scr.Inflate(6 * s), 12 * s, Theme.Line);
             if (it.MinimapPosition != MinimapPosition.Off)
             {
                 float ms = ph * 0.3f * (0.85f + 0.15f * Math.Min(2f, it.MinimapZoom) / 2f);
@@ -314,8 +314,8 @@ namespace BirdGame.UI
             y += 56 * s;
             // privacy note
             var note = new RectF(c.X + w + 24 * s, c.Y, c.W - w - 24 * s, 210 * s);
-            ui.FillRoundedRect(note, 8 * s, new Vector4(0.05f, 0.15f, 0.3f, 0.8f));
-            ui.StrokeRoundedRect(note, 8 * s, new Vector4(0.4f, 0.7f, 1f, 0.5f));
+            ui.FillRoundedRect(note, 8 * s, Theme.Raise);
+            ui.StrokeRoundedRect(note, 8 * s, Theme.Line);
             float ny = note.Y + 12 * s;
             ui.DrawTextShadow(L("set.privacy_title"), new Vector2(note.X + 12 * s, ny), 16 * s, Gui.Accent, TextAlign.Left, true, 1f);
             ny += 26 * s;
@@ -413,7 +413,7 @@ namespace BirdGame.UI
                 string lang = Localization.Languages[i];
                 var r = RectF.Centered(new Vector2(c.Center.X, c.Y + 80 * s + i * 72 * s), 360 * s, 58 * s);
                 bool cur = S.Language == lang;
-                if (cur) ui.FillRoundedRect(r.Inflate(4 * s), 10 * s, new Vector4(1f, 0.85f, 0.3f, 0.9f));
+                if (cur) Theme.Frame(ui, r.Inflate(3 * s), 11 * s, 2 * s, Theme.Accent);
                 if (_gui.Button(r, Localization.LanguageNames[i], cur ? ButtonStyle.Green : ButtonStyle.Blue, true, 22))
                 {
                     S.Language = lang;

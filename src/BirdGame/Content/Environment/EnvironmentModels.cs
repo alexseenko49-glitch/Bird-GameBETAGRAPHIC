@@ -49,11 +49,12 @@ namespace BirdGame.Content.Environment
         readonly Engine _e;
         readonly Dictionary<string, Material> _terrains = new Dictionary<string, Material>();
 
-        public EnvMaterials(Engine e)
+        /// <summary>minimal: only bark, water, ice and snow textures (maps whose plants, rocks and ground come from the NatureKit).</summary>
+        public EnvMaterials(Engine e, bool minimal = false)
         {
             _e = e;
             var a = e.Assets;
-            Func<string, Texture2D> T = p => a.Exists(p) ? a.Texture(p, true, false) : null;
+            Func<string, Texture2D> T = p => a.Exists(p) && (!minimal || p.StartsWith("textures/water/", StringComparison.Ordinal) || p.StartsWith("textures/nature/bark_", StringComparison.Ordinal)) ? a.Texture(p, true, false) : null;
             Bark = new Material { Albedo = T("textures/nature/bark_albedo.png"), Normal = T("textures/nature/bark_normal.png"), Roughness = 0.92f, UVScale = 1f };
             BirchBark = new Material { Albedo = T("textures/nature/birch_bark_albedo.png"), Normal = T("textures/nature/birch_bark_normal.png"), Roughness = 0.85f };
             DeadBark = new Material { Albedo = T("textures/nature/bark_albedo.png"), Normal = T("textures/nature/bark_normal.png"), Roughness = 0.95f, Tint = new Vector4(0.85f, 0.82f, 0.8f, 1) };
@@ -165,7 +166,9 @@ namespace BirdGame.Content.Environment
         {
             _engine = engine;
             _only = only;
-            Mat = new EnvMaterials(engine);
+            bool minimal = only != null && NatureTerrain.Available(engine);
+            if (minimal) foreach (var n in only) if (n != "nest" && n != "ice_crystals") { minimal = false; break; }
+            Mat = new EnvMaterials(engine, minimal);
             Add("pine", 4, i => Conifer(1000 + i, false, i % 2 == 1));
             Add("snow_pine", 3, i => Conifer(2000 + i, true, i % 2 == 0));
             Add("oak", 3, i => Broadleaf(3000 + i, false));

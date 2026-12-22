@@ -51,6 +51,8 @@ namespace BirdGame.Scenes
         float _stepTime, _openTime;
         CaseReward _reward;
         readonly List<CaseDrop> _reel = new List<CaseDrop>();
+        /// <summary>Pictures on the reel: for "random ..." drops one concrete example each, for the winning tile the real reward.</summary>
+        readonly List<string> _reelIcons = new List<string>();
         const int ReelLength = 46, ReelWin = 40;
         /// <summary>Shake before the locks give way; length of the reel run.</summary>
         const float ShakeTime = 1.0f, SpinTime = 4.6f;
@@ -185,6 +187,8 @@ namespace BirdGame.Scenes
             // the reel: random drops of this case, the real reward at ReelWin
             _reel.Clear();
             for (int i = 0; i < ReelLength; i++) _reel.Add(i == ReelWin ? r.Drop : CaseCatalog.Roll(c, _rng));
+            _reelIcons.Clear();
+            for (int i = 0; i < ReelLength; i++) _reelIcons.Add(i == ReelWin ? r.ItemId ?? r.Bird ?? IconOf(r.Drop) : Example(_reel[i]));
             _reelJitter = (float)_rng.NextDouble() * 0.7f - 0.35f;
             _opening = true; _openTime = 0f; _lastTick = -1;
             ShowCase(caseId);
@@ -297,6 +301,18 @@ namespace BirdGame.Scenes
             }
         }
 
+        string Example(CaseDrop d)
+        {
+            if (d.Kind == CaseDropKind.RandomCosmetic)
+            {
+                var pool = ShopCatalog.Items.FindAll(it => it.Category != ShopCategory.Skin);
+                return pool[_rng.Next(pool.Count)].Id;
+            }
+            if (d.Kind == CaseDropKind.RandomBird) { var pool = BirdEconomy.RandomBirdPool(); return pool[_rng.Next(pool.Count)]; }
+            if (d.Kind == CaseDropKind.SkinChoice) return d.Choices[_rng.Next(d.Choices.Length)];
+            return IconOf(d);
+        }
+
         float Hover(string id, bool on, float dt)
         {
             float v; _hover.TryGetValue(id, out v);
@@ -312,11 +328,25 @@ namespace BirdGame.Scenes
             var ui = Engine.UI;
             float s = ui.Scale, W = Engine.Width, H = Engine.Height;
             float stageW = _opening ? W : W - 520 * s; // the case gets everything left of the drop list
-            if (_tab == Tab.Cases) { _caseStage.Zoom = _opening ? 1f : 0.92f; _caseStage.Render((int)stageW, (int)H); } else _birdStage.Render();
+            if (_tab == Tab.Cases) { _caseStage.Zoom = _opening ? 1f : 0.95f; _caseStage.Render((int)stageW, (int)H); } else _birdStage.Render();
             ui.Begin(Engine.Width, Engine.Height);
             ui.FillRect(new RectF(0, 0, W, H), Theme.Ink);
             if (_tab != Tab.Cases) _birdStage.Draw(ui);
-            else if (_caseStage.Texture != null) ui.DrawTexture(_caseStage.Texture, new RectF(0, 0, stageW, H), Vector4.One);
+            else if (_caseStage.Texture != null)
+            {
+                float lift = !_opening ? 62 * s : _step == Step.Reward ? 80 * s * MathX.SmoothStep(0f, 1f, _stepTime / 0.6f) : 0f; // room for the strip of cases / the name
+                ui.DrawTexture(_caseStage.Texture, new RectF(0, -lift, stageW, H), Vector4.One);
+                if (!_opening)
+                {
+                    ui.FillRectGradient(new RectF(0, H - 260 * s, stageW, 260 * s - lift + 1), Theme.Alpha(Theme.Ink, 0f), Theme.Ink);
+                    const int n = 28;
+                    for (int i = 0; i < n; i++)
+                    {
+                        float fx = (float)Math.Round(stageW - (n - i) * 4 * s), fx1 = (float)Math.Round(stageW - (n - i - 1) * 4 * s);
+                        ui.FillRect(new RectF(fx, 0, fx1 - fx + (i == n - 1 ? 2 : 0), H), Theme.Alpha(Theme.Ink, (i + 1f) / n));
+                    }
+                }
+            }
             _gui.Begin(dt);
             if (_opening) DrawOpening(ui, s, W, H);
             else
@@ -482,8 +512,9 @@ namespace BirdGame.Scenes
             }
             float a = MathX.Clamp01((_stepTime - 0.25f) / 0.45f);
             int tier = Tier(c, _reward.Drop);
-            Theme.Scrim(ui, new RectF(0, H - 330 * s, W, 330 * s), 0f, 0.92f * a);
-            float y = H - 208 * s + (1f - a) * 14 * s;
+            Theme.Scrim(ui, new RectF(0, H - 330 * s, W, 210 * s), 0f, 0.96f * a);
+            ui.FillRect(new RectF(0, H - 120 * s, W, 120 * s), new Vector4(0.02f, 0.025f, 0.03f, 0.96f * a));
+            float y = H - 200 * s + (1f - a) * 14 * s;
             ui.DrawText(T("case.rarity_" + tier).ToUpperInvariant(), new Vector2(W / 2, y), 14 * s, Theme.Alpha(Theme.Rarity[tier], a), TextAlign.Center, true);
             ui.DrawTextShadow(Describe(_reward), new Vector2(W / 2, y + 20 * s), 36 * s, Theme.Alpha(Theme.Text, a), TextAlign.Center, true);
             string sub = _reward.Duplicate ? Localization.Format("case.duplicate", _reward.Diamonds) : _reward.Kind == CaseDropKind.Diamonds ? T("case.added") : T("case.new_item");
@@ -512,7 +543,7 @@ namespace BirdGame.Scenes
                 if (x + tile < 0 || x > W) continue;
                 var d = _reel[i];
                 float edge = 1f - 0.65f * MathX.Clamp01(Math.Abs(x + tile / 2 - W / 2) / (W * 0.5f)); // fades towards the sides
-                UiKit.IconTile(ui, new RectF(x, strip.Y + 12 * s, tile, tile), Icons.Get(IconOf(d), 256), Theme.Rarity[Tier(c, d)], s, a * edge);
+                UiKit.IconTile(ui, new RectF(x, strip.Y + 12 * s, tile, tile), Icons.Get(_reelIcons[i], 256), Theme.Rarity[Tier(c, d)], s, a * edge);
             }
             ui.FillRect(new RectF(W / 2 - 1.5f * s, strip.Y - 10 * s, 3 * s, strip.H + 20 * s), Theme.Alpha(Theme.Accent, a));
             int passed = (int)(offset / step);

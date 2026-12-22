@@ -420,8 +420,7 @@ namespace BirdGame.Scenes
             else rows.Add(new[] { GameApp.Instance.PlayerName, T(_species.NameKey), T("net.local_mode") });
             float rowH = 34 * s;
             var panel = RectF.Centered(new Vector2(W / 2, H * 0.4f), (InMatch ? 720 : 560) * s, 90 * s + rows.Count * rowH);
-            ui.FillRoundedRect(panel, 14 * s, new Vector4(0.02f, 0.06f, 0.15f, 0.88f));
-            ui.StrokeRoundedRect(panel, 14 * s, new Vector4(0.45f, 0.7f, 1f, 0.6f));
+            Theme.Surface(ui, panel);
             string title = _server != null ? _server.Config.Name : _client != null ? _client.ServerName : T("menu.local_mode");
             ui.DrawTextShadow(title, new Vector2(panel.Center.X, panel.Y + 12 * s), 24 * s, Vector4.One, TextAlign.Center, true, 2 * s);
             string sid = _server != null ? _server.Config.Id : _client != null ? _client.ServerId : "";
@@ -452,8 +451,7 @@ namespace BirdGame.Scenes
         {
             UiKit.Dim(ui, W, H, 0.6f);
             var panel = RectF.Centered(new Vector2(W / 2, H / 2), 620 * s, 260 * s);
-            ui.FillRoundedRect(panel, 16 * s, new Vector4(0.03f, 0.07f, 0.16f, 0.95f));
-            ui.StrokeRoundedRect(panel, 16 * s, new Vector4(1f, 0.55f, 0.45f, 0.8f));
+            Theme.Surface(ui, panel, 1f, 14f, true);
             ui.DrawTextShadow(T("net.disconnected"), new Vector2(W / 2, panel.Y + 26 * s), 30 * s, Vector4.One, TextAlign.Center, true, 2 * s);
             ui.DrawText(T("net.reason." + (_disconnectReason ?? "lost")), new Vector2(W / 2, panel.Y + 84 * s), 18 * s, new Vector4(0.85f, 0.9f, 1f, 1), TextAlign.Center, false);
             if (_gui.Button(RectF.Centered(new Vector2(W / 2, panel.Bottom - 54 * s), 320 * s, 56 * s), T("net.back_to_servers"), ButtonStyle.Blue, true, 20))

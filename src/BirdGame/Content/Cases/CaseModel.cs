@@ -56,6 +56,8 @@ namespace BirdGame.Content.Cases
         public Action<CasePose> Move;
         /// <summary>Unlock progress at which something audible clicks.</summary>
         public float[] Clicks = { 0.3f, 0.7f };
+        /// <summary>Light that is always on (seams, candle).</summary>
+        public float IdleLight = 0.03f;
         public float UnlockTime = 1.3f, OpenTime = 1.1f;
 
         public int IndexOf(string n) { for (int i = 0; i < Parts.Count; i++) if (Parts[i].Name == n) return i; return -1; }
@@ -104,7 +106,8 @@ namespace BirdGame.Content.Cases
     {
         static readonly Dictionary<string, Func<CaseModel>> Builders = new Dictionary<string, Func<CaseModel>>
         {
-            { "case_common", FieldCrate }, { "case_uncommon", ExpeditionTrunk },
+            { "case_common", FieldCrate }, { "case_uncommon", ExpeditionTrunk }, { "case_epic", AmethystCasket }, { "case_mythic", IronReliquary },
+            { "case_legendary", GoldenNest }, { "case_newyear", ToyBox }, { "case_halloween", PumpkinChest },
         };
         static readonly Dictionary<string, CaseModel> Cache = new Dictionary<string, CaseModel>();
 

@@ -97,7 +97,7 @@ namespace BirdGame.Content.Cases
         {
             var m = new StudioMaterial { Tex = "fabric_velvet", Tint = C(color) * 1.6f, Saturation = 0f, Scale = 3f, Rough = 1f, Sheen = 0.8f };
             var h = c.On(part, m); h.AoAt = p => 0.75f; h.Box(new Vector3(0, y, 0), new Vector3(hx, 0.03f, hz), 0.028f, 4, 6);
-            var g = new StudioMaterial { Emissive = c.LightColor * 7f, Animated = true, Rough = 1f }; var e = c.On(part, g); e.Mask = 1f; e.Ball(new Vector3(0, y + 0.02f, 0), new Vector3(hx * 0.62f, 0.022f, hz * 0.62f), 24, 8);
+            var g = new StudioMaterial { Emissive = c.LightColor * 7f, Animated = true, Rough = 1f, Tint = new Vector3(0.02f) }; var e = c.On(part, g); e.Mask = 1f; e.Ball(new Vector3(0, y + 0.02f, 0), new Vector3(hx * 0.62f, 0.022f, hz * 0.62f), 24, 8);
         }
     }
 }

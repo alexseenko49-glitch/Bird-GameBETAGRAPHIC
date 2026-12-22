@@ -131,7 +131,7 @@ namespace BirdGame.Common
             { "npc.magpie", new[] { "Magpie", "Сорока", "Сорока" } },
 
             // ---------------- Survival / HUD ----------------
-            { "stat.hp", new[] { "HP", "ЗДОРОВЬЕ", "ЗДОРОВ'Я" } },
+            { "stat.hp", new[] { "Health", "Здоровье", "Здоров'я" } },
             { "stat.hunger", new[] { "Hunger", "Голод", "Голод" } },
             { "stat.thirst", new[] { "Thirst", "Жажда", "Спрага" } },
             { "stat.stamina", new[] { "Stamina", "Выносливость", "Витривалість" } },
@@ -176,7 +176,7 @@ namespace BirdGame.Common
             { "shop.cosmetic_only", new[] { "Cosmetic items only. No real-money purchases in the beta.", "Только косметика. В бете нет покупок за реальные деньги.", "Лише косметика. У беті немає покупок за реальні гроші." } },
             { "shop.cat_colors", new[] { "Feather colors", "Цвета перьев", "Кольори пір'я" } },
             { "shop.cat_accessories", new[] { "Accessories", "Аксессуары", "Аксесуари" } },
-            { "shop.for_bird", new[] { "Preview bird", "Птица для просмотра", "Птах для перегляду" } },
+            { "shop.for_bird", new[] { "Preview on", "Примерка на", "Приміряти на" } },
             { "shop.earn_hint", new[] { "Earn diamonds through achievements and challenges.", "Зарабатывайте алмазы за достижения и испытания.", "Заробляйте діаманти за досягнення та випробування." } },
 
             // ---------------- Settings ----------------

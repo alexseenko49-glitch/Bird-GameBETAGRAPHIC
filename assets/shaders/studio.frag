@@ -48,7 +48,7 @@ vec3 studioEnv(vec3 R, float rough)
     c += vec3(0.74, 0.86, 1.0) * 6.5 * softBox(R, normalize(vec3(0.90, 0.22, -0.18)), normalize(vec3(0.0, 1.0, 0.0)), vec2(0.95, 0.16), b);
     c += vec3(0.80, 0.88, 1.0) * 3.0 * softBox(R, normalize(vec3(-0.92, 0.12, -0.30)), normalize(vec3(0.0, 1.0, 0.0)), vec2(0.90, 0.13), b);
     c += vec3(1.0, 0.97, 0.92) * 2.4 * softBox(R, normalize(vec3(0.05, 1.0, -0.15)), vec3(1.0, 0.0, 0.0), vec2(1.1, 0.42), b);
-    c += vec3(1.0, 0.95, 0.90) * 0.75 * softBox(R, normalize(vec3(0.35, 0.05, 1.0)), normalize(vec3(1.0, 0.0, -0.35)), vec2(0.70, 0.55), b);
+    c += vec3(1.0, 0.95, 0.90) * 0.55 * softBox(R, normalize(vec3(0.45, 0.35, 1.0)), normalize(vec3(1.0, 0.0, -0.45)), vec2(0.40, 0.30), b + 0.25);
     return c;
 }
 vec3 envDiffuse(vec3 N)
@@ -133,16 +133,16 @@ void main()
     if (uExtra.y > 0.0) col += base * uExtra.y * pow(1.0 - NoV, 3.0) * envDiffuse(N) * 2.0;      // velvet, ribbon
     if (uGlass > 0.0)
     {
-        // cut stone: facets show the lights again after bouncing inside, split into colours
-        vec3 T = refract(-V, N, 1.0 / 2.0), acc = vec3(0.0);
-        vec3 q = T; vec3 c = normalize((uModel * vec4(0.0, 0.0, 0.0, 1.0)).xyz - vP + 1e-4);
+        // cut stone: light enters a facet, bounces off the facets behind it (seen as a pattern of wedges) and leaves split into colours
+        vec3 acc = vec3(0.0); float an = atan(vL.x, vL.z) / 6.2831853 * 16.0, rr = length(vL.xz); vec3 fid = floor(nl * 40.0);
         for (int i = 0; i < 3; i++)
         {
-            vec3 k = vec3(hash(floor(vL * 9.0 + float(i) * 7.3) + 2.0), hash(floor(vL * 9.0) + float(i) * 3.1), hash(floor(vL * 9.0 + 4.0) - float(i))) - 0.5;
-            q = normalize(reflect(q, normalize(-c + k * 1.5)));
-            acc += vec3(studioEnv(normalize(q + 0.02), 0.08).r, studioEnv(q, 0.08).g, studioEnv(normalize(q - 0.02), 0.08).b) * (0.55 - 0.13 * float(i));
+            vec3 cell = vec3(floor(an + float(i) * 0.5 + dot(V, vec3(3.0, 1.0, 2.0)) * 0.6), floor(rr * (3.0 + float(i)) + V.y * 1.5), float(i) * 5.0) + fid * 0.37;
+            vec3 k = normalize(vec3(hash(cell + 2.1), hash(cell + 7.7), hash(cell + 13.3)) - 0.5);
+            vec3 q = reflect(refract(-V, normalize(nl * 0.4 + k), 1.0 / 2.4), k);
+            acc += vec3(studioEnv(normalize(q + k * 0.05), 0.10).r, studioEnv(q, 0.10).g, studioEnv(normalize(q - k * 0.05), 0.10).b) * (0.62 - 0.16 * float(i)) * (0.5 + hash(cell + 21.0));
         }
-        vec3 body = uTint * (0.10 + 0.55 * acc) + uTint * uTint * 0.12;
+        vec3 body = uTint * uTint * (0.05 + 0.75 * acc) + 0.10 * acc * acc * uTint;
         col = mix(col, body, uGlass * (1.0 - pow(1.0 - NoV, 5.0))) + studioEnv(reflect(-V, Ng), 0.05) * (0.08 + 0.9 * pow(1.0 - max(dot(Ng, V), 0.0), 5.0));
     }
     if (uExtra.x > 0.0)

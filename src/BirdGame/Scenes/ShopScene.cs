@@ -57,7 +57,7 @@ namespace BirdGame.Scenes
             _shop = new ShopService(app.Profile);
             _ach = new Achievements(app.Profile);
             _birdIndex = Math.Max(0, Array.IndexOf(BirdSpecies.PlayableIds, app.SelectedBird));
-            _stage = new MenuStage(Engine) { ScreenOffset = 0.67f, ScreenRise = 0.30f, Zoom = 0.86f, AutoRotateSpeed = 0.3f };
+            _stage = new MenuStage(Engine) { ScreenOffset = 0.67f, ScreenRise = 0.24f, Zoom = 0.76f, AutoRotateSpeed = 0.3f };
             var args = app.Args;
             if (args.Get("tab") == "accessories") _tab = Tab.Accessories;
             if (args.Get("tab") == "challenges") _tab = Tab.Challenges;
@@ -266,7 +266,6 @@ namespace BirdGame.Scenes
         {
             var ui = Engine.UI;
             var side = new RectF(W - 420 * s, H - 252 * s, 380 * s, 212 * s);
-            ui.DrawText(T("shop.drag_rotate"), new Vector2(side.Center.X, side.Y - 28 * s), 12.5f * s, Theme.Faint, TextAlign.Center);
             Theme.Surface(ui, side);
             float x = side.X + 20 * s, w = side.W - 40 * s;
             _birdIndex = _gui.Selector(new RectF(x, side.Y + 16 * s, w, 42 * s), T("shop.for_bird"), _birdIndex, BirdNames());

@@ -502,6 +502,7 @@ namespace BirdGame.Scenes
             _playTime += dt;
             _clock.Update(dt);
             _clock.ApplyTo(_light);
+            if (_valley != null) _valley.SetupAir(_light);
             if (_callCooldown > 0) _callCooldown -= dt;
             if (_sipCooldown > 0) _sipCooldown -= dt;
             if (_regionToast > 0) _regionToast -= dt;

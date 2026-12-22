@@ -14,6 +14,7 @@ namespace BirdEngine.Graphics
     {
         public const int MaxLayers = 6;
         readonly GL _gl;
+        float _aniso = 8f;
         public uint A { get; private set; }
         public uint B { get; private set; }
         public int Layers { get; private set; }
@@ -21,7 +22,7 @@ namespace BirdEngine.Graphics
         /// <summary>Mean linear albedo per layer (light bounced off the ground).</summary>
         public readonly Vector3[] MeanAlbedo = new Vector3[MaxLayers];
 
-        public TerrainTextures(GL gl, ShaderProgram pack, uint vao, Material m, Texture2D white, Texture2D flat, int size)
+        public TerrainTextures(GL gl, ShaderProgram pack, uint vao, Material m, Texture2D white, Texture2D flat, int size, int quality)
         {
             _gl = gl;
             Layers = Math.Max(1, Math.Min(MaxLayers, m.Layers.Length));
@@ -35,6 +36,7 @@ namespace BirdEngine.Graphics
             gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.Rgba8, (uint)Size, (uint)Size, 0, PixelFormat.Rgba, PixelType.UnsignedByte, null);
             gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)GLEnum.LinearMipmapLinear);
             bool compressed = GLDevice.HasS3tc;
+            _aniso = size <= 512 ? 2f : quality <= 1 ? 4f : Texture2D.AnisotropyLevel;
             A = MakeArray(mips, ref compressed); B = MakeArray(mips, ref compressed);
             if (B == 0 || A == 0) { if (A != 0) gl.DeleteTexture(A); if (B != 0) gl.DeleteTexture(B); compressed = false; A = MakeArray(mips, ref compressed); B = MakeArray(mips, ref compressed); }
 
@@ -99,7 +101,7 @@ namespace BirdEngine.Graphics
             _gl.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureMaxLevel, mips - 1);
             _gl.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureMinFilter, (int)GLEnum.LinearMipmapLinear);
             _gl.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureMagFilter, (int)GLEnum.Linear);
-            if (GLDevice.HasAnisotropic) _gl.TexParameter(TextureTarget.Texture2DArray, (TextureParameterName)0x84FE, Math.Min(Texture2D.AnisotropyLevel, GLDevice.MaxAnisotropy));
+            if (GLDevice.HasAnisotropic) _gl.TexParameter(TextureTarget.Texture2DArray, (TextureParameterName)0x84FE, Math.Min(_aniso, GLDevice.MaxAnisotropy));
             if (compressed && _gl.GetError() != GLEnum.NoError) { _gl.DeleteTexture(t); return 0; }
             return t;
         }

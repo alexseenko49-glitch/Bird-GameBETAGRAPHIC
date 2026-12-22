@@ -16,6 +16,8 @@ namespace BirdGame.Content.Cases
         public Matrix4x4 T = Matrix4x4.Identity;
         /// <summary>Occlusion and mask written into the next shapes.</summary>
         public float Ao = 1f, Mask;
+        /// <summary>W &gt; 0: write this colour instead (accessories, painted things).</summary>
+        public Vector4 Color;
         /// <summary>Optional deformation after placement (position, normal).</summary>
         public Func<Vector3, Vector3> Bend;
         /// <summary>Extra occlusion as a function of the final position (contact shadows, inside of a box).</summary>
@@ -31,7 +33,7 @@ namespace BirdGame.Content.Cases
             }
             m = m.LengthSquared() > 1e-16f ? Vector3.Normalize(m) : Vector3.UnitY;
             float o = ao * Ao; if (AoAt != null) o *= AoAt(q);
-            return M.AddVertex(q, m, Vector2.Zero, new Vector4(edge, o, Mask, 1));
+            return M.AddVertex(q, m, Vector2.Zero, Color.W > 0 ? F.Mul(Color, F.Lerp(0.6f, 1f, o)) : new Vector4(edge, o, Mask, 1));
         }
 
         void Quad(int a, int b, int c, int d) { M.AddTriangle(a, b, c); M.AddTriangle(a, c, d); }
@@ -116,6 +118,17 @@ namespace BirdGame.Content.Cases
                     if (scale != null) { float e = 0.004f, ds = (scale(k == 0 ? i : i + 1, t + e) - scale(k == 0 ? i : i + 1, t - e)) / (2 * e * F.TwoPi) / Math.Max(0.05f, s); m -= new Vector3(F.Cos(a), 0, -F.Sin(a)) * ds * q.X; }
                     return V(new Vector3(F.Sin(a) * p.X * s, p.Y, F.Cos(a) * p.X * s), m, edge);
                 });
+            }
+            return this;
+        }
+
+        /// <summary>Free surface P(u, v) with numeric normals; back = second skin at that distance behind it. e = edge wear along the rim.</summary>
+        public HardSurface Surface(Func<float, float, Vector3> P, int nu, int nv, float back = 0f, float e = 0f)
+        {
+            Func<float, float, Vector3> N = (u, v) => { const float d = 2e-3f; Vector3 n = Vector3.Cross(P(Math.Min(1, u + d), v) - P(Math.Max(0, u - d), v), P(u, Math.Min(1, v + d)) - P(u, Math.Max(0, v - d))); return n.LengthSquared() > 1e-18f ? Vector3.Normalize(n) : Vector3.UnitY; };
+            for (int s = 0; s < (back > 0 ? 2 : 1); s++)
+            {
+                int k = s; Grid(nu + 1, nv + 1, (i, j) => { float u = (float)i / nu, v = (float)j / nv; Vector3 n = N(u, v); float rim = Math.Max(F.Abs(v * 2 - 1), F.Abs(u * 2 - 1)); return V(P(u, v) - n * (k * back * (1 - F.Pow(rim, 8f))), k == 0 ? n : -n, rim > 0.9f ? e : 0f); });
             }
             return this;
         }

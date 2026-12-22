@@ -47,7 +47,7 @@ namespace BirdGame.Scenes
             else if (tab == "language") _panel.Current = SettingsPanel.Tab.Language;
             _stage = new MenuStage(Engine);
             _stage.SetBird(GameApp.Instance.SelectedBird, Gameplay.ShopService.AppearanceFor(GameApp.Instance.Profile, GameApp.Instance.SelectedBird));
-            _stage.ScreenOffset = 1.6f;
+            _stage.ScreenOffset = 0.85f;
             Engine.Input.CursorLocked = false;
         }
 
@@ -69,11 +69,12 @@ namespace BirdGame.Scenes
             _gui.Begin(dt);
             UiKit.Dim(ui, W, H, 0.25f);
             if (_panel.Draw(RectF.Centered(new Vector2(W / 2, H / 2 + 10 * s), 1000 * s, 640 * s), dt)) GameApp.Go(_returnTo);
-            // secret code box (top-left)
-            ui.DrawTextShadow(BirdGame.Common.Localization.T("settings.code"), new Vector2(16 * s, 12 * s), 13 * s, new Vector4(0.8f, 0.9f, 1f, 0.8f), TextAlign.Left, false, 1f);
-            _gui.TextField(new RectF(16 * s, 30 * s, 110 * s, 30 * s), "cheat", ref _code, "");
-            if (_gui.Button(new RectF(132 * s, 30 * s, 60 * s, 30 * s), "OK", ButtonStyle.Green, _code.Length > 0, 13)) TryCode();
-            if (_codeMsgTime > 0) { _codeMsgTime -= dt; ui.DrawTextShadow(_codeMsg, new Vector2(200 * s, 36 * s), 16 * s, new Vector4(0.55f, 0.9f, 1f, 1), TextAlign.Left, true, 1f); }
+            // secret code box (bottom left of the panel)
+            float cx = W / 2 - 476 * s, cy = H / 2 + 10 * s + 320 * s - 58 * s;
+            ui.DrawTextShadow(BirdGame.Common.Localization.T("settings.code"), new Vector2(cx, cy - 20 * s), 12 * s, Theme.Faint, TextAlign.Left, false, 1f);
+            _gui.TextField(new RectF(cx, cy, 110 * s, 32 * s), "cheat", ref _code, "");
+            if (_gui.Button(new RectF(cx + 118 * s, cy, 56 * s, 32 * s), "OK", ButtonStyle.Blue, _code.Length > 0, 13)) TryCode();
+            if (_codeMsgTime > 0) { _codeMsgTime -= dt; ui.DrawTextShadow(_codeMsg, new Vector2(cx + 186 * s, cy + 6 * s), 16 * s, new Vector4(0.55f, 0.9f, 1f, 1), TextAlign.Left, true, 1f); }
             _gui.End();
             ui.End();
         }

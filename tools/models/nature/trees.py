@@ -10,7 +10,7 @@ class Spec:
     def __init__(s, **k):
         s.h, s.cb, s.cr, s.r, s.kind = 12, .3, 3.5, .2, 'broad'; s.flare = 1.0; s.wob = .25; s.tile = 1.0; s.n1 = 14; s.n2 = 7; s.card = .62; s.dens = 1.0; s.pitch = (1.2, .45); s.up = .5
         s.shape = lambda t: np.sqrt(max(0, 1 - (1.35 * t - .35) ** 2)); s.droop = 0; s.snow = False; s.leader = .85; s.dead = False; s.tags = ['tree']; s.variants = 3; s.tint = (1, 1, 1); s.wind = .3; s.lobes = 5
-        s.bark = s.twig = None; s.hvar = .08; s.stubs = 0; s.dist = (17, 42, 90); s.branch_tint = (1, 1, 1); s.upper = None; s.parallax = .03
+        s.bark = s.twig = None; s.hvar = .08; s.stubs = 0; s.dist = (15, 36, 78); s.branch_tint = (1, 1, 1); s.upper = None; s.parallax = .03; s.el = 0.0
         s.__dict__.update(k)
 
 def tube(pts, rad, sides, tile, lobes=0, flare=0.0, tint=None, seed=0):
@@ -85,7 +85,7 @@ def grow(s, seed):
             tt = (y - y0) / (H - y0); nb = int(round((6 - 2 * tt) * s.dens)); az += .55
             for k in range(nb):
                 a = az + 6.283 * k / nb + rng.normal(0, .2); L = max(.22, crown(y) * rng.uniform(.62, 1.12) * (1 + .12 * np.sin(a * 2 + seed))); p = on(y + rng.uniform(-.17, .17))
-                el = -.18 + .95 * tt ** 1.6 + rng.normal(0, .06); d = np.array([np.cos(a) * np.cos(el), np.sin(el), np.sin(a) * np.cos(el)]); b = path(p, d, L, (0, .32 - .5 * tt - (.12 if s.snow else 0), 0), 4, rng, .06); L1.append((b, .012 + .011 * L, .004))
+                el = s.el - .18 + .95 * tt ** 1.6 + rng.normal(0, .06); d = np.array([np.cos(a) * np.cos(el), np.sin(el), np.sin(a) * np.cos(el)]); b = path(p, d, L, (0, .32 - .5 * tt - (.12 if s.snow else 0), 0), 4, rng, .06); L1.append((b, .012 + .011 * L, .004))
                 side = norm(np.cross(d, (0, 1, 0))); e0 = at(b, max(0, 1 - 1.15 / L))[0]
                 cards.append(Card(e0, norm(b[-1] - e0), norm(side + np.array([0, rng.uniform(-.25, .25), 0])), min(1.2, L * 1.12), rng.integers(4), .10, 0))
                 m = int(max(0, (L - .5) / .36))
@@ -132,7 +132,7 @@ def build(s, seed):
     g = grow(s, seed); H, rt, tr, on = g['H'], g['rt'], g['trunk'], g['on']; con = s.kind == 'spruce'; ct = np.array([tr[-1][0] * .5, g['y0'] + (H - g['y0']) * .42, tr[-1][2] * .5]); half = max(H - ct[1], ct[1] - g['y0'])
     def ao(p):
         y = p[1]; w = max(.3, s.cr * s.shape(min(1, max(0, (y - g['y0']) / (H - g['y0']))))); ax = on(y); r = np.hypot(p[0] - ax[0], p[2] - ax[2]) / w
-        q = r if con else min(1.2, np.sqrt(r * r + ((y - ct[1]) / half) ** 2)); return float(np.clip(.38 + .62 * q ** 1.5, .38, 1)) * (.86 + .14 * np.clip((y - g['y0']) / (H - g['y0']), 0, 1))
+        q = max(r, ((y - g['y0']) / (H - g['y0'])) ** 3) if con else min(1.2, np.sqrt(r * r + ((y - ct[1]) / half) ** 2)); return float(np.clip(.38 + .62 * q ** 1.5, .38, 1)) * (.86 + .14 * np.clip((y - g['y0']) / (H - g['y0']), 0, 1))
     def tint(y):
         k = 0 if s.upper is None else np.clip((y / H - .3) * 3, 0, 1); return np.array(s.upper or (1, 1, 1)) * k + 1 - k
     def T(sides, step):
@@ -146,8 +146,8 @@ def build(s, seed):
     cs = g['cards']; order = np.random.default_rng(seed + 9).permutation(len(cs)); asp = .84
     W = lambda a, sc, seg, cw=asp: cards_mesh(a, ct, sc, seg, cw, .55 if con else .7, ao)
     if con:
-        l1 = [c for i, c in enumerate(cs) if c.pr == 0 or (i % 7 < 2 and c.l > .5)]; l2 = [c for i, c in enumerate(c for c in cs if c.pr == 0) if i % 3 == 0]
-        leaf = [W(cs, 1.0, 2), W(l1, 1.36, 1), W(l2, 2.0, 1, 1.0)]
+        l1 = [c for i, c in enumerate(cs) if c.pr == 0 or (i % 5 < 2 and c.l > .45)]; l2 = [c for i, c in enumerate(c for c in cs if c.pr == 0) if i % 2 == 0]
+        leaf = [W(cs, 1.0, 2), W(l1, 1.45, 1), W(l2, 2.0, 1, 1.0)]
     elif s.dead: leaf = [M(), M(), M()]
     else: leaf = [W(cs, 1.0, 1), W([cs[i] for i in order[:int(len(cs) * .42)]], 1.45, 1), W([cs[i] for i in order[:int(len(cs) * .13)]], 2.35, 1)]
     wood = [merge([T(12, 1), B(g['L1'], 3 if con else 5, 2 if con else 1), B(g['L2'], 3, 1)]), merge([T(8, 2), B(g['L1'], 3, 3 if con else 2, (.024 if con else .015) if H > 4 else 0)] + ([B(g['L2'], 3, 3, 0)] if s.dead else [])), merge([T(5, 4)] + ([] if con else [B(g['L1'], 3, 6, .03)]))]
@@ -187,6 +187,14 @@ SPECS = {
     'bush': Spec(h=1.9, cb=.05, cr=1.15, r=.028, bark='beech', twig='beech', wob=.5, flare=.2, lobes=3, n1=15, n2=4, card=.60, dens=.75, pitch=(1.15, .35), up=.6, leader=.8, wind=.7, parallax=0, tags=['bush', 'temperate'], dist=(10, 26, 60), hvar=.12),
     'berry': Spec(h=1.5, cb=.05, cr=1.0, r=.024, bark='beech', twig='berry', wob=.5, flare=.2, lobes=3, n1=14, n2=4, card=.58, dens=.75, pitch=(1.2, .35), up=.5, leader=.8, wind=.7, parallax=0, tags=['bush', 'berry', 'temperate'], dist=(12, 28, 60), variants=2),
     'bush_snow': Spec(h=1.2, cb=.05, cr=1.0, r=.024, bark='spruce', twig='spruce_snow', wob=.4, flare=.2, lobes=3, n1=11, n2=3, card=.62, dens=.6, pitch=(1.3, .4), up=.4, leader=.8, wind=.2, parallax=0, tags=['bush', 'snow'], dist=(10, 26, 60), variants=2),
+    'maple': Spec(h=13, cb=.26, cr=4.2, r=.27, bark='maple', twig='maple', wob=.35, flare=.9, n1=18, n2=8, card=.78, dens=.75, pitch=(1.15, .3), up=.45, leader=.87, wind=.22, tags=['tree', 'broadleaf', 'maple']),
+    'maple_autumn': Spec(h=13, cb=.26, cr=4.2, r=.27, bark='maple', twig='maple_autumn', wob=.35, flare=.9, n1=18, n2=8, card=.78, dens=.72, pitch=(1.15, .3), up=.45, leader=.87, wind=.22, tags=['tree', 'broadleaf', 'maple', 'autumn']),
+    'birch_autumn': Spec(h=14, cb=.32, cr=2.6, r=.13, bark='birch', twig='birch_autumn', wob=.25, flare=.5, n1=22, n2=8, card=.74, dens=.72, pitch=(.85, .25), up=.25, droop=.42, leader=.93, shape=birch_shape, wind=.35, parallax=0, branch_tint=(.42, .36, .32), tags=['tree', 'broadleaf', 'autumn'], variants=2),
+    'acacia': Spec(h=8.5, cb=.52, cr=5.6, r=.24, bark='acacia', twig='acacia', wob=.8, flare=.5, n1=15, n2=10, card=.8, dens=.72, pitch=(1.05, .75), up=-.15, leader=.93, shape=lambda t: .70 + .30 * min(1, t * 1.6), wind=.2, tags=['tree', 'acacia', 'savanna'], variants=3),
+    'cypress': Spec(kind='spruce', h=13, cb=.03, cr=.95, r=.17, bark='spruce', twig='cypress', shape=lambda t: max(.12, np.sin(np.pi * min(1, .22 + t * .80)) ** .8), wob=.05, flare=.4, el=.75, dens=1.15, wind=.08, tags=['tree', 'conifer', 'cypress'], variants=2),
+    'burnt': Spec(h=11, cb=.32, cr=1.9, r=.21, bark='burnt', dead=True, wob=.35, flare=.8, n1=8, n2=3, pitch=(1.25, .6), up=.25, leader=.96, tags=['tree', 'dead', 'burnt'], variants=3, wind=0),
+    'dry_shrub': Spec(h=1.2, cb=.04, cr=.95, r=.022, bark='acacia', twig='dry', wob=.5, flare=.2, lobes=3, n1=15, n2=4, card=.6, dens=.75, pitch=(1.2, .35), up=.5, leader=.8, wind=.35, parallax=0, tags=['bush', 'dry', 'desert'], dist=(10, 26, 60), variants=2),
+    'coast_shrub': Spec(h=1.0, cb=.03, cr=1.35, r=.026, bark='acacia', twig='coast', wob=.6, flare=.2, lobes=3, n1=18, n2=5, card=.52, dens=.85, pitch=(1.35, .4), up=.4, leader=.8, wind=.4, parallax=0, tags=['bush', 'coast'], dist=(10, 26, 60), variants=2),
     'dead': Spec(h=10, cb=.35, cr=2.6, r=.2, bark='oak', dead=True, wob=.4, flare=.9, n1=11, n2=5, pitch=(1.3, .5), up=.3, leader=.95, tags=['tree', 'dead', 'temperate'], variants=2, wind=0),
 }
 def bark_path(assets, b):

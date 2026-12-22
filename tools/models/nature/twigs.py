@@ -157,6 +157,18 @@ def build(raw, out, only=None):
         d = img(raw + '/m/pine_tree_01/2k/pine_tree_01_twig_diff_2k.jpg'); a = img(raw + '/alpha/pine_tree_01_twig_alpha.png', 'L'); n = img(raw + '/m/pine_tree_01/2k/pine_tree_01_twig_nor_gl_2k.jpg')
         s1 = sprites(d, a, n, 0, boxes=[(60, 90, 430, 905)]); s2 = sprites(d, a, n, 1, boxes=[(660, 130, 1080, 720)])
         sh = Sheet(s1 + s2, 640); atlas(out, 'twig_pine', lambda i: sprig_branch(R(70 + i), sh, .72, 9, .24, 1.0, fan=True, z=.03), .96, (78, 92, 54), 1.0)
+    if go('birch_autumn'):
+        sh = Sheet(leafset(raw, '014')); atlas(out, 'twig_birch_autumn', lambda i: broadleaf_twig(R(33 + i), sh, .6, .058, 11, .028, .85, tilt=.8, bark=(.25, .17, .13), droop=.1, petiole=.35), .66, (196, 152, 52), .85)
+    if go('coast'):
+        sh = Sheet(leafset(raw, '020')); atlas(out, 'twig_coast', lambda i: broadleaf_twig(R(36 + i), sh, .6, .05, 11, .022, .8, tilt=.6, bark=(.33, .28, .23), droop=.05), .66, (104, 116, 78), .75)
+    if go('dry'):
+        sh = Sheet(leafset(raw, '020')); atlas(out, 'twig_dry', lambda i: broadleaf_twig(R(80 + i), sh, .6, .026, 15, .06, .7, tilt=.8, bark=(.44, .37, .29), droop=.05), .66, (142, 128, 92), .8)
+    if go('cypress'):
+        d = img(raw + '/m/fir_tree_01/2k/fir_tree_01_twig_diff_2k.jpg'); a = img(raw + '/alpha/fir_tree_01_twig_alpha.png', 'L').copy(); n = img(raw + '/m/fir_tree_01/2k/fir_tree_01_twig_nor_gl_2k.jpg'); a[:, :330] = 0; a[1480:] = 0
+        sh = Sheet(sprites(d, a, n, 0, 12000), 640); atlas(out, 'twig_cypress', lambda i: sprig_branch(R(90 + i), sh, 1.0, 24, .30, .5), 1.06, (62, 76, 46), .9)
+    if go('acacia'):
+        d = img(raw + '/m/jacaranda_tree/2k/jacaranda_tree_leaves_diff_2k.jpg'); a = img(raw + '/alpha/jacaranda_tree_leaves_alpha.png', 'L'); n = img(raw + '/m/jacaranda_tree/2k/jacaranda_tree_leaves_nor_gl_2k.jpg'); sp = sprites(d, a, n, 1, 20000); sp.sort(key=lambda q: -q[0][..., 3].sum())
+        sh = Sheet(sp[:1], 768); atlas(out, 'twig_acacia', lambda i: broadleaf_twig(R(95 + i), sh, .6, .16, 7, .038, .9, tilt=.5, bark=(.34, .28, .22), droop=.2, petiole=0), .7, (98, 112, 62), .9)
     if go('jacaranda'):
         d = img(raw + '/m/jacaranda_tree/2k/jacaranda_tree_leaves_diff_2k.jpg'); a = img(raw + '/alpha/jacaranda_tree_leaves_alpha.png', 'L'); n = img(raw + '/m/jacaranda_tree/2k/jacaranda_tree_leaves_nor_gl_2k.jpg')
         save(out + '/_jac.png', np.dstack([d, a]))

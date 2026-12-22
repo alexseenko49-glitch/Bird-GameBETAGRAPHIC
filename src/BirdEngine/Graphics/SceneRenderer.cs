@@ -354,8 +354,8 @@ namespace BirdEngine.Graphics
                     Triangles += cmd.Mesh.IndexCount / 3 * Math.Max(1, cmd.InstanceCount);
                 }
                 _gl.Disable(EnableCap.DepthTest);
-                // leaves pass on roughly a sixth of the sun that hits the crown, and what the sky puts on them
-                _vis.Accumulate(_visShader, _emptyVao, _sunLight * (0.16f * (0.25f + 0.75f * Math.Max(0f, Vector3.Normalize(Lighting.SunDirection).Y))), _ambUp * 0.35f, k);
+                // leaves pass on roughly a fifth of the sun that hits the crown, and what the sky puts on them
+                _vis.Accumulate(_visShader, _emptyVao, _sunLight * (0.20f * (0.25f + 0.75f * Math.Max(0f, Vector3.Normalize(Lighting.SunDirection).Y))), _ambUp * 0.35f, k);
             }
             _vis.EndFrame();
             _gl.Enable(EnableCap.DepthTest); _gl.Enable(EnableCap.CullFace);
@@ -381,7 +381,7 @@ namespace BirdEngine.Graphics
         {
             if (_packShader == null) _packShader = ShaderLibrary.Create(_gl, _assets, "terrain_pack", "shaders/post.vert", "shaders/terrain_pack.frag");
             int size = Settings.TextureQuality <= 0 ? 512 : Settings.TextureQuality >= 3 && Environment.Is64BitProcess ? 2048 : 1024;
-            m.Packed = new TerrainTextures(_gl, _packShader, _emptyVao, m, _assets.White, _assets.FlatNormal, size);
+            m.Packed = new TerrainTextures(_gl, _packShader, _emptyVao, m, _assets.White, _assets.FlatNormal, size, Settings.TextureQuality);
             _packed.Add(m.Packed);
             _gl.Viewport(0, 0, (uint)Math.Max(1, Width), (uint)Math.Max(1, Height));
         }

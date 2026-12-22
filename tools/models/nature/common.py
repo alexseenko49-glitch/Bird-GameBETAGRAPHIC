@@ -208,7 +208,7 @@ def write_bgm(path, mats, lods, dist, info):
     lods: [[(material index, M)]], dist: metres per LOD, info: dict(tags, radius, height, col_r, col_h, sphere, perches, nests)."""
     b = bytearray(b'BGM1')
     def S(s): e = (s or '').encode('ascii'); b.extend(struct.pack('<H', len(e))); b.extend(e)
-    def T(s): S('' if not s or '_None_' in s else os.path.splitext(s)[0].replace('nature/bark/', 'nature/models/tex/bark_'))
+    def T(s): S('' if not s or '_None_' in s else os.path.splitext(s)[0].replace('nature/bark/', 'nature/models/tex/bark_').replace('nature/foliage/', 'nature/models/tex/fol_'))
     def V(a): b.extend(struct.pack('<%df' % len(a), *[float(x) for x in a]))
     S(','.join(info['tags'])); V([info['radius'], info['height'], info.get('col_r', 0), info.get('col_h', 0)]); b.append(1 if info.get('sphere') else 0)
     for k in ('perches', 'nests'):

@@ -433,26 +433,33 @@ namespace BirdGame.Scenes
             float size = 58 * s;
             float x = abilityLeft - 12 * s - size;
             float y = H - 16 * s - size - 22 * s;
-            CombatBox(ui, s, new RectF(x - size - 10 * s, y, size, size), "attack", _input.BindingName("Attack"), T("hud.attack"), _combat.AttackCooldownFraction, _combat.Charging ? _combat.Charge01 : -1f);
-            CombatBox(ui, s, new RectF(x, y, size, size), "dodge", _input.BindingName("Dodge"), T("hud.dodge"), _combat.DodgeCooldownFraction, -1f);
+            CombatBox(ui, s, new RectF(x - size - 10 * s, y, size, size), "attack", ShortKey("Attack"), T("hud.attack"), _combat.AttackCooldownFraction, _combat.Charging ? _combat.Charge01 : -1f);
+            CombatBox(ui, s, new RectF(x, y, size, size), "dodge", ShortKey("Dodge"), T("hud.dodge"), _combat.DodgeCooldownFraction, -1f);
         }
 
         InputManager _input { get { return Engine.Input; } }
         readonly Dictionary<string, Texture2D> _combatIcons = new Dictionary<string, Texture2D>();
 
+        /// <summary>Key of an action for the small key caps: "LMB" / "RMB" instead of the long names.</summary>
+        string ShortKey(string action)
+        {
+            string k; Engine.Settings.Controls.KeyBindings.TryGetValue(action, out k);
+            return k == "MouseLeft" ? T("hud.lmb") : k == "MouseRight" ? T("hud.rmb") : BirdGame.UI.SettingsPanel.KeyName(k);
+        }
+
         void CombatBox(UIRenderer ui, float s, RectF r, string icon, string key, string label, float ready, float charge)
         {
             Texture2D tex;
             if (!_combatIcons.TryGetValue(icon, out tex)) { tex = BirdGame.Rendering.Tex.Ui(Engine.Assets, "textures/ui/combat/" + (icon == "attack" ? "attack" : "dodge") + ".png"); _combatIcons[icon] = tex; }
-            ui.FillRoundedRect(r, 10 * s, new Vector4(0.03f, 0.08f, 0.18f, 0.8f));
+            ui.FillRoundedRect(r, 10 * s, Theme.Glass);
             if (tex != null) ui.DrawTexture(tex, r.Inflate(-6 * s), Vector4.One);
             else ui.DrawTextShadow(icon == "attack" ? "✖" : "↔", new Vector2(r.Center.X, r.Y + r.H * 0.2f), r.H * 0.5f, Vector4.One, TextAlign.Center, true, 1f);
             if (ready < 1f) ui.FillRect(new RectF(r.X, r.Y, r.W, r.H * (1f - ready)), new Vector4(0, 0, 0, 0.6f));
             if (charge >= 0) ui.StrokeRoundedRect(r.Inflate(2 * s), 11 * s, new Vector4(1f, 0.6f + 0.3f * charge, 0.2f, 1f));
-            else ui.StrokeRoundedRect(r, 10 * s, ready >= 1f ? new Vector4(1f, 1f, 1f, 0.45f) : new Vector4(0.5f, 0.6f, 0.8f, 0.4f));
+            else ui.StrokeRoundedRect(r, 10 * s, ready >= 1f ? new Vector4(1f, 1f, 1f, 0.35f) : Theme.Line);
             var kr = new RectF(r.X - 4 * s, r.Y - 6 * s, Math.Max(22 * s, ui.MeasureText(key, 12 * s, true).X + 10 * s), 20 * s);
-            ui.FillRoundedRect(kr, 5 * s, new Vector4(0.85f, 0.9f, 1f, 0.95f));
-            ui.DrawText(key, new Vector2(kr.Center.X, kr.Y + 3 * s), 12 * s, new Vector4(0.05f, 0.1f, 0.2f, 1), TextAlign.Center, true);
+            ui.FillRoundedRect(kr, 5 * s, Theme.Text);
+            ui.DrawText(key, new Vector2(kr.Center.X, kr.Y + 3 * s), 12 * s, new Vector4(0.08f, 0.09f, 0.1f, 1), TextAlign.Center, true);
             ui.DrawTextShadow(label, new Vector2(r.Center.X, r.Bottom + 3 * s), 12 * s, new Vector4(0.9f, 0.95f, 1f, 0.9f), TextAlign.Center, true, 1f);
         }
     }

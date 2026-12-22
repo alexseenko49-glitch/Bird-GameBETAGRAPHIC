@@ -33,7 +33,7 @@ namespace BirdGame.Scenes
         public override void Enter()
         {
             _gui = new Gui(Engine.UI, Engine.Input, Engine.Audio);
-            _stage = new MenuStage(Engine) { ScreenOffset = 0.95f };
+            _stage = new MenuStage(Engine) { ScreenOffset = 0.52f, Zoom = 0.9f };
             var app = GameApp.Instance;
             _stage.SetBird(app.SelectedBird, ShopService.AppearanceFor(app.Profile, app.SelectedBird));
             var ms = Engine.Settings.Multiplayer;
@@ -87,9 +87,9 @@ namespace BirdGame.Scenes
             _gui.Begin(dt);
             UiKit.Title(ui, T("net.create_server"), W, s);
 
-            var panel = new RectF(60 * s, 100 * s, 620 * s, 560 * s);
+            var panel = new RectF(40 * s, 96 * s, 620 * s, H - 96 * s - 92 * s);
             _gui.Panel(panel, T("net.host_settings"));
-            float x = panel.X + 30 * s, w = panel.W - 60 * s, y = panel.Y + 66 * s;
+            float x = panel.X + 24 * s, w = panel.W - 48 * s, y = panel.Y + 60 * s;
 
             var map = MapCatalog.Get(GameApp.Instance.SelectedMap) ?? MapCatalog.All[0];
             ui.DrawTextShadow(T("net.col_map") + ": " + T(map.NameKey), new Vector2(x, y + 8 * s), 18 * s, Gui.Accent, TextAlign.Left, true, 1.5f * s);
@@ -118,8 +118,8 @@ namespace BirdGame.Scenes
             y += 56 * s;
             UiKit.Paragraph(ui, Localization.Format("net.host_info", _port), new Vector2(x, y), 13 * s, w, Gui.TextDim);
 
-            if (_gui.Button(new RectF(24 * s, H - 84 * s, 220 * s, 60 * s), T("menu.back"), ButtonStyle.Grey)) GameApp.Go("servers");
-            if (_gui.Button(new RectF(W - 324 * s, H - 90 * s, 300 * s, 70 * s), T("net.next_bird"), ButtonStyle.Green, true, 24)) Start();
+            if (UiKit.Back(_gui, H, s)) GameApp.Go("servers");
+            if (_gui.Button(new RectF(W - 300 * s, H - 72 * s, 260 * s, 48 * s), T("net.next_bird"), ButtonStyle.Green, true, 18)) Start();
             _gui.End();
             ui.End();
         }

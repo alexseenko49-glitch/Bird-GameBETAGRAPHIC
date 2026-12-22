@@ -63,8 +63,8 @@ namespace BirdGame.World
                     _prefabIndex[l][i] = k;
                 }
             }
-            _buf = new Matrix4x4[_prefabs.Count * 3][];
-            _cnt = new int[_prefabs.Count * 3];
+            _buf = new Matrix4x4[_prefabs.Count * 4][];
+            _cnt = new int[_prefabs.Count * 4];
         }
 
         static uint Mix(uint h) { h ^= h >> 16; h *= 0x7feb352d; h ^= h >> 15; h *= 0x846ca68b; h ^= h >> 16; return h; }
@@ -149,7 +149,7 @@ namespace BirdGame.World
             {
                 int n = _cnt[b];
                 if (n == 0) continue;
-                var lod = _prefabs[b / 3].Lods[b % 3];
+                var lod = _prefabs[b / 4].Lods[b % 4];
                 foreach (var part in lod.Parts) { r.DrawInstanced(part.Mesh, part.Material, _buf[b], n); LastDraws++; }
                 LastInstances += n; LastTriangles += lod.Triangles * n;
             }
@@ -166,7 +166,7 @@ namespace BirdGame.World
                 var pf = _prefabs[t.Items[i].Prefab];
                 int lod = pf.Lods.Length - 1;
                 for (int k = 0; k < pf.Lods.Length - 1; k++) if (d < pf.LodDistances[k] * lodScale) { lod = k; break; }
-                int b = t.Items[i].Prefab * 3 + Math.Min(2, lod);
+                int b = t.Items[i].Prefab * 4 + Math.Min(3, lod);
                 var a = _buf[b];
                 if (a == null) _buf[b] = a = new Matrix4x4[256];
                 if (_cnt[b] == a.Length) { Array.Resize(ref a, a.Length * 2); _buf[b] = a; }

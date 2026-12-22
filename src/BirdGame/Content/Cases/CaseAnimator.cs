@@ -90,6 +90,7 @@ namespace BirdGame.Content.Cases
                         break;
                     }
             }
+            if (State != CaseState.Open && State != CaseState.OpenLoop) light = Math.Max(light, Model.IdleLight * (0.85f + 0.10f * F.Sin(Pose.Time * 2.1f) + 0.07f * F.Sin(Pose.Time * 7.7f)) + light * 0.6f);
             BurstLevel = _burst ? F.Smooth(0f, 0.10f, _burstT) * F.Exp(-Math.Max(0, _burstT - 0.10f) * 2.4f) : 0f;
             Pose.Light = Approach(Pose.Light, light, dt * 6f) + BurstLevel * 0.35f * dt * 10f; Pose.Light = Math.Min(Pose.Light, 1.6f);
             Pose.Hover = _hover; Pose.Shake = _shake;

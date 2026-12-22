@@ -105,6 +105,9 @@ namespace BirdGame.World
         /// <summary>Builds GPU resources (meshes, textures). Call once on the GL thread before Render.</summary>
         public abstract void LoadGraphics(BirdEngine.Core.Engine engine);
 
+        /// <summary>Air of this map (haze colour, fog, clouds); called every frame after the time of day was applied.</summary>
+        public virtual void SetupAir(Lighting light) { }
+
         /// <summary>Draws terrain, vegetation, water. time drives wind/water animation.</summary>
         public abstract void Render(SceneRenderer renderer, Camera camera, float time);
 

@@ -482,15 +482,14 @@ namespace BirdGame.Scenes
             int my = MyTeam;
             // ---- scoreboard (top centre) ----
             var sb = RectF.Centered(new Vector2(W / 2, 46 * s), 420 * s, 64 * s);
-            ui.FillRoundedRect(sb, 14 * s, new Vector4(0.02f, 0.05f, 0.12f, 0.78f));
-            ui.StrokeRoundedRect(sb, 14 * s, new Vector4(1f, 1f, 1f, 0.18f));
+            Theme.Surface(ui, sb, 1f, 12f);
             var lc = TeamColors[0]; var rc = TeamColors[1];
-            ui.FillRoundedRect(new RectF(sb.X, sb.Y, 110 * s, sb.H), 14 * s, new Vector4(lc.X, lc.Y, lc.Z, 0.35f));
-            ui.FillRoundedRect(new RectF(sb.Right - 110 * s, sb.Y, 110 * s, sb.H), 14 * s, new Vector4(rc.X, rc.Y, rc.Z, 0.35f));
-            ui.DrawTextShadow(m.Score[0].ToString(), new Vector2(sb.X + 55 * s, sb.Y + 8 * s), 40 * s, Vector4.One, TextAlign.Center, true, 2 * s);
-            ui.DrawTextShadow(m.Score[1].ToString(), new Vector2(sb.Right - 55 * s, sb.Y + 8 * s), 40 * s, Vector4.One, TextAlign.Center, true, 2 * s);
-            ui.DrawText(T(my == 0 ? "match.you_blue" : "match.blue"), new Vector2(sb.X + 55 * s, sb.Bottom + 4 * s), 12 * s, lc, TextAlign.Center, true);
-            ui.DrawText(T(my == 1 ? "match.you_red" : "match.red"), new Vector2(sb.Right - 55 * s, sb.Bottom + 4 * s), 12 * s, rc, TextAlign.Center, true);
+            ui.FillRoundedRect(new RectF(sb.X, sb.Y, 96 * s, sb.H), 12 * s, new Vector4(lc.X, lc.Y, lc.Z, 0.30f));
+            ui.FillRoundedRect(new RectF(sb.Right - 96 * s, sb.Y, 96 * s, sb.H), 12 * s, new Vector4(rc.X, rc.Y, rc.Z, 0.30f));
+            ui.DrawTextShadow(m.Score[0].ToString(), new Vector2(sb.X + 48 * s, sb.Y + 8 * s), 40 * s, Vector4.One, TextAlign.Center, true, 2 * s);
+            ui.DrawTextShadow(m.Score[1].ToString(), new Vector2(sb.Right - 48 * s, sb.Y + 8 * s), 40 * s, Vector4.One, TextAlign.Center, true, 2 * s);
+            ui.DrawText(T(my == 0 ? "match.you_blue" : "match.blue"), new Vector2(sb.X + 48 * s, sb.Bottom + 4 * s), 12 * s, lc, TextAlign.Center, true);
+            ui.DrawText(T(my == 1 ? "match.you_red" : "match.red"), new Vector2(sb.Right - 48 * s, sb.Bottom + 4 * s), 12 * s, rc, TextAlign.Center, true);
             string mid = m.Phase == MatchPhase.Waiting ? T("match.waiting") : Localization.Format("match.round", Math.Max(1, m.Round));
             ui.DrawTextShadow(mid, new Vector2(W / 2, sb.Y + 6 * s), 16 * s, new Vector4(1f, 0.92f, 0.65f, 1), TextAlign.Center, true, 1.5f * s);
             string timer = m.Phase == MatchPhase.Fight ? Clock(m.PhaseTime) : m.Phase == MatchPhase.Countdown ? Clock(m.PhaseTime) : "";
@@ -499,10 +498,10 @@ namespace BirdGame.Scenes
             for (int t = 0; t < 2; t++)
                 for (int i = 0; i < MatchState.RoundsToWin; i++)
                 {
-                    float x = t == 0 ? sb.X + 118 * s + i * 16 * s : sb.Right - 118 * s - i * 16 * s - 12 * s;
+                    float x = t == 0 ? sb.X + 108 * s + i * 16 * s : sb.Right - 108 * s - i * 16 * s - 12 * s;
                     var pr = new RectF(x, sb.Bottom - 18 * s, 12 * s, 12 * s);
                     bool won = m.Score[t] > i;
-                    ui.FillRoundedRect(pr, 6 * s, won ? new Vector4(1f, 0.82f, 0.3f, 1) : new Vector4(0, 0, 0, 0.5f));
+                    ui.FillRoundedRect(pr, 6 * s, won ? Theme.Accent : Theme.Well);
                     ui.StrokeRoundedRect(pr, 6 * s, new Vector4(1, 1, 1, 0.5f));
                 }
             // alive markers per team
@@ -551,8 +550,7 @@ namespace BirdGame.Scenes
                     : T("match.waiting_host");
                 var sz = ui.MeasureText(w, 18 * s, true);
                 var wr = RectF.Centered(new Vector2(W / 2, H * 0.74f), sz.X + 40 * s, 42 * s);
-                ui.FillRoundedRect(wr, 21 * s, new Vector4(0.02f, 0.08f, 0.18f, 0.85f));
-                ui.StrokeRoundedRect(wr, 21 * s, new Vector4(1f, 0.85f, 0.35f, 0.8f));
+                Theme.Surface(ui, wr, 1f, 10f);
                 ui.DrawTextShadow(w, new Vector2(W / 2, wr.Y + 10 * s), 18 * s, Vector4.One, TextAlign.Center, true, 1.5f * s);
             }
             if (!LocalNpcMatch && m.Running && !MeInRound)
@@ -621,13 +619,13 @@ namespace BirdGame.Scenes
         void DrawMatchStats(UIRenderer ui, float s, float W, float H)
         {
             var st = _player.Stats;
-            var panel = new RectF(16 * s, H - 118 * s, 300 * s, 102 * s);
-            ui.FillRoundedRect(panel, 10 * s, new Vector4(0.02f, 0.06f, 0.14f, 0.55f));
+            var panel = new RectF(16 * s, H - 104 * s, 272 * s, 88 * s);
+            Theme.Surface(ui, panel, 0.85f);
             var tc = TeamColors[MyTeam];
-            ui.StrokeRoundedRect(panel, 10 * s, new Vector4(tc.X, tc.Y, tc.Z, 0.6f));
-            float y = panel.Y + 10 * s;
-            StatRow(ui, s, panel.X + 10 * s, ref y, -1, st.Hp / st.MaxHp, new Vector4(0.9f, 0.2f, 0.22f, 1), T("stat.hp"), ((int)Math.Ceiling(st.Hp)) + "/" + (int)st.MaxHp, st.Hp < st.MaxHp * 0.25f);
-            StatRow(ui, s, panel.X + 10 * s, ref y, (int)ResourceKind.Feathers, st.Stamina / st.MaxStamina, _player.Exhausted ? new Vector4(0.6f, 0.6f, 0.6f, 1) : new Vector4(0.55f, 0.9f, 0.3f, 1), T("stat.stamina"), _player.Exhausted ? T("hud.tired") : ((int)st.Stamina).ToString(), _player.Exhausted);
+            ui.FillRoundedRect(new RectF(panel.X, panel.Y + 12 * s, 3 * s, panel.H - 24 * s), 1.5f * s, tc);
+            float y = panel.Y + 12 * s;
+            StatRow(ui, s, panel.X + 14 * s, ref y, -1, st.Hp / st.MaxHp, new Vector4(0.9f, 0.2f, 0.22f, 1), T("stat.hp"), ((int)Math.Ceiling(st.Hp)) + "/" + (int)st.MaxHp, st.Hp < st.MaxHp * 0.25f);
+            StatRow(ui, s, panel.X + 14 * s, ref y, (int)ResourceKind.Feathers, st.Stamina / st.MaxStamina, _player.Exhausted ? new Vector4(0.6f, 0.6f, 0.6f, 1) : new Vector4(0.55f, 0.9f, 0.3f, 1), T("stat.stamina"), _player.Exhausted ? T("hud.tired") : ((int)st.Stamina).ToString(), _player.Exhausted);
             var rank = RankTable.For(Profile.Elo);
             var tex = RankTexture(rank);
             var er = new RectF(panel.X, panel.Y - 34 * s, 300 * s, 30 * s);
@@ -640,15 +638,14 @@ namespace BirdGame.Scenes
         {
             _resultTime += dt;
             float a = MathX.Clamp01(_resultTime / 0.6f);
-            ui.FillRectGradient(new RectF(0, 0, W, H), new Vector4(0.01f, 0.03f, 0.08f, 0.55f * a), new Vector4(0, 0, 0, 0.85f * a));
+            ui.FillRectGradient(new RectF(0, 0, W, H), new Vector4(0.02f, 0.025f, 0.03f, 0.62f * a), new Vector4(0.02f, 0.025f, 0.03f, 0.90f * a));
             var m = MatchSt;
-            var col = _matchWon ? new Vector4(1f, 0.85f, 0.35f, a) : new Vector4(1f, 0.45f, 0.4f, a);
-            ui.DrawTextShadow(T(_matchWon ? "match.victory" : "match.defeat"), new Vector2(W / 2, H * 0.1f), 64 * s, col, TextAlign.Center, true, 3 * s);
-            ui.DrawTextShadow(T(_mode == MatchMode.Duel ? "mode.duel" : "mode.ranked5v5") + "   " + m.Score[0] + " : " + m.Score[1], new Vector2(W / 2, H * 0.1f + 78 * s), 22 * s, new Vector4(1, 1, 1, a), TextAlign.Center, true, 2 * s);
+            var col = _matchWon ? Theme.Alpha(Theme.Accent, a) : Theme.Alpha(Theme.Bad, a);
+            ui.DrawTextShadow(T(_matchWon ? "match.victory" : "match.defeat"), new Vector2(W / 2, H * 0.11f), 60 * s, col, TextAlign.Center, true);
+            ui.DrawTextShadow(T(_mode == MatchMode.Duel ? "mode.duel" : "mode.ranked5v5") + "   " + m.Score[0] + " : " + m.Score[1], new Vector2(W / 2, H * 0.11f + 80 * s), 20 * s, Theme.Alpha(Theme.Dim, a), TextAlign.Center, true);
 
-            var panel = RectF.Centered(new Vector2(W / 2, H * 0.52f), 640 * s, 300 * s);
-            ui.FillRoundedRect(panel, 16 * s, new Vector4(0.03f, 0.07f, 0.16f, 0.92f * a));
-            ui.StrokeRoundedRect(panel, 16 * s, new Vector4(col.X, col.Y, col.Z, 0.7f * a));
+            var panel = RectF.Centered(new Vector2(W / 2, H * 0.52f), 640 * s, 290 * s);
+            Theme.Surface(ui, panel, a, 14f);
             // count-up of the Elo change
             float t = MathX.Clamp01((_resultTime - 0.5f) / 1.4f);
             int shown = (int)Math.Round(_eloBefore + (_eloAfter - _eloBefore) * MathX.SmoothStep(0f, 1f, t));
@@ -667,7 +664,7 @@ namespace BirdGame.Scenes
             y += 44 * s;
             // progress to the next rank
             var bar = new RectF(x, y, panel.Right - 36 * s - x, 12 * s);
-            ui.FillRoundedRect(bar, 6 * s, new Vector4(0, 0, 0, 0.5f * a));
+            ui.FillRoundedRect(bar, 6 * s, new Vector4(1, 1, 1, 0.12f * a));
             ui.FillRoundedRect(new RectF(bar.X, bar.Y, Math.Max(bar.H, bar.W * RankTable.Progress(shown)), bar.H), 6 * s, new Vector4(rank.R, rank.G, rank.B, a));
             y += 20 * s;
             string next = rank.MaxElo == int.MaxValue ? T("rank.top") : Localization.Format("rank.to_next", rank.MaxElo - shown, RankName(RankTable.All[rank.Index + 1]));
@@ -685,13 +682,13 @@ namespace BirdGame.Scenes
             float by = panel.Bottom + 30 * s;
             if (LocalNpcMatch)
             {
-                if (_gui.Button(new RectF(W / 2 - 330 * s, by, 320 * s, 60 * s), T("match.play_again"), ButtonStyle.Green, true, 22)) GameApp.Go("game");
-                if (_gui.Button(new RectF(W / 2 + 10 * s, by, 320 * s, 60 * s), T("match.to_ranked"), ButtonStyle.Grey, true, 20)) GameApp.Go("ranked");
+                if (_gui.Button(new RectF(W / 2 - 330 * s, by, 320 * s, 50 * s), T("match.play_again"), ButtonStyle.Green, true, 17)) GameApp.Go("game");
+                if (_gui.Button(new RectF(W / 2 + 10 * s, by, 320 * s, 50 * s), T("match.to_ranked"), ButtonStyle.Grey, true, 17)) GameApp.Go("ranked");
             }
             else
             {
-                if (_gui.Button(new RectF(W / 2 - 330 * s, by, 320 * s, 60 * s), T("match.back_to_lobby"), ButtonStyle.Green, true, 20)) CloseOverlay();
-                if (_gui.Button(new RectF(W / 2 + 10 * s, by, 320 * s, 60 * s), T("match.leave_server"), ButtonStyle.Grey, true, 20)) { ShutdownNet(); GameApp.Go("servers"); }
+                if (_gui.Button(new RectF(W / 2 - 330 * s, by, 320 * s, 50 * s), T("match.back_to_lobby"), ButtonStyle.Green, true, 17)) CloseOverlay();
+                if (_gui.Button(new RectF(W / 2 + 10 * s, by, 320 * s, 50 * s), T("match.leave_server"), ButtonStyle.Grey, true, 17)) { ShutdownNet(); GameApp.Go("servers"); }
             }
         }
     }

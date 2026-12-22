@@ -1,0 +1,383 @@
+{
+ "note": "Scans used by the NatureKit (assets/nature/models). Processed by tools/models/gltf_to_bgm.py and tools/models/nature/*.py; trees and bushes are procedural with twigs baked from the leaf scans.",
+ "sources": [
+  {
+   "asset": "fir_tree_01",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/fir_tree_01",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "pine_tree_01",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/pine_tree_01",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "tree_small_02",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/tree_small_02",
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "jacaranda_tree",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/jacaranda_tree",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "fern_02",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/fern_02",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "grass_medium_01",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/grass_medium_01",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "grass_medium_02",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/grass_medium_02",
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "celandine_01",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/celandine_01",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "dandelion_01",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/dandelion_01",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "periwinkle_plant",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/periwinkle_plant",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "nettle_plant",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/nettle_plant",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "weed_plant_02",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/weed_plant_02",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "shrub_03",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/shrub_03",
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "shrub_04",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/shrub_04",
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "anthurium_botany_01",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/anthurium_botany_01",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "calathea_orbifolia_01",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/calathea_orbifolia_01",
+   "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "boulder_01",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/boulder_01",
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "rock_09",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/rock_09",
+   "authors": [
+    "Jenelle van Heerden"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "rock_moss_set_01",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/rock_moss_set_01",
+   "authors": [
+    "Kless Gyzen"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "rock_moss_set_02",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/rock_moss_set_02",
+   "authors": [
+    "Kless Gyzen"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "rock_face_01",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/rock_face_01",
+   "authors": [
+    "Dario Barresi"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "rock_face_02",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/rock_face_02",
+   "authors": [
+    "Dario Barresi",
+    "Rico Cilliers"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "tree_stump_01",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/tree_stump_01",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "tree_stump_02",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/tree_stump_02",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "dead_tree_trunk",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/dead_tree_trunk",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "dead_tree_trunk_02",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/dead_tree_trunk_02",
+   "authors": [
+    "Jenelle van Heerden",
+    "Rico Cilliers"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "dead_quiver_trunk",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/dead_quiver_trunk",
+   "authors": [
+    "Dario Barresi",
+    "James Ray Cock",
+    "Rico Cilliers"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "dry_branches_medium_01",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/dry_branches_medium_01",
+   "authors": [
+    "Rico Cilliers"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "namaqualand_boulder_03",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/namaqualand_boulder_03",
+   "authors": [
+    "Dario Barresi",
+    "Jenelle van Heerden"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "namaqualand_boulder_05",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/namaqualand_boulder_05",
+   "authors": [
+    "Dario Barresi",
+    "Jenelle van Heerden"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "coast_rocks_05",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/coast_rocks_05",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "weathered_planks",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/weathered_planks",
+   "authors": [
+    "Dario Barresi",
+    "Dimitrios Savva"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "LeafSet010",
+   "source": "ambientCG",
+   "url": "https://ambientcg.com/a/LeafSet010",
+   "authors": [
+    "Lennart Demes (ambientCG)"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "LeafSet011",
+   "source": "ambientCG",
+   "url": "https://ambientcg.com/a/LeafSet011",
+   "authors": [
+    "Lennart Demes (ambientCG)"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "LeafSet012",
+   "source": "ambientCG",
+   "url": "https://ambientcg.com/a/LeafSet012",
+   "authors": [
+    "Lennart Demes (ambientCG)"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "LeafSet014",
+   "source": "ambientCG",
+   "url": "https://ambientcg.com/a/LeafSet014",
+   "authors": [
+    "Lennart Demes (ambientCG)"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "LeafSet016",
+   "source": "ambientCG",
+   "url": "https://ambientcg.com/a/LeafSet016",
+   "authors": [
+    "Lennart Demes (ambientCG)"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "LeafSet020",
+   "source": "ambientCG",
+   "url": "https://ambientcg.com/a/LeafSet020",
+   "authors": [
+    "Lennart Demes (ambientCG)"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "LeafSet024",
+   "source": "ambientCG",
+   "url": "https://ambientcg.com/a/LeafSet024",
+   "authors": [
+    "Lennart Demes (ambientCG)"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "LeafSet027",
+   "source": "ambientCG",
+   "url": "https://ambientcg.com/a/LeafSet027",
+   "authors": [
+    "Lennart Demes (ambientCG)"
+   ],
+   "license": "CC0-1.0"
+  }
+ ]
+}

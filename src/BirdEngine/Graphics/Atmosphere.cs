@@ -18,7 +18,7 @@ namespace BirdEngine.Graphics
         const float SunTop = 3.9f;
         static readonly Vector3 BetaR = new Vector3(5.802e-6f, 13.558e-6f, 33.1e-6f), BetaO = new Vector3(0.650e-6f, 1.881e-6f, 0.085e-6f);
         /// <summary>Repeated scattering favours blue: without this the horizon turns greenish.</summary>
-        static readonly Vector3 MsColor = new Vector3(0.93f, 1.05f, 1.30f);
+        static readonly Vector3 MsColor = new Vector3(0.95f, 1.0f, 1.36f);
         const float BetaMs = 5.5e-6f, BetaMe = 6.1e-6f, MieG = 0.76f;
         readonly GL _gl;
         readonly float[] _data = new float[W * H * 4];
