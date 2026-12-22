@@ -235,7 +235,7 @@ namespace BirdGame.Content
             bool air = _mode == BirdLocomotion.Fly || _mode == BirdLocomotion.Glide || _mode == BirdLocomotion.Dive || _mode == BirdLocomotion.Hover || _mode == BirdLocomotion.Land;
             foreach (var e in _birds)
             {
-                float lift = air ? 0.25f : 0f;
+                float lift = air ? (_cams != null ? 0.29f * Math.Max(e.Inst.Model.Height, e.Inst.Model.Length) * e.Scale : 0.25f) : 0f;
                 var world = Matrix4x4.CreateScale(e.Scale) * Matrix4x4.CreateRotationY(_birdYaw) * Matrix4x4.CreateTranslation(e.Pos + new Vector3(0, lift, 0));
                 e.Inst.Draw(r, _birdMat, world, e.Anim);
             }
@@ -270,9 +270,9 @@ namespace BirdGame.Content
                 int hi = md.IndexOf("head");
                 Vector3 hc = (md.Anchors.EyeL + md.Anchors.EyeRt) * 0.5f;
                 _focus = Vector3.Transform(Vector3.Transform(hc, e0.Anim.PartTransforms[hi]), world0);
-                k *= md.Anchors.HeadRadius / 0.0675f;
+                k *= md.Anchors.HeadRadius / 0.0675f * GameArgs.Current.GetFloat("camk", 1f); // camk > 1: room for long bills
             }
-            else { k *= Math.Max(md.Height, md.Length) / 0.85f; _focus = e0.Pos + new Vector3(0, c.LookY * Math.Max(md.Height, md.Length) / 0.85f * e0.Scale, 0); }
+            else { k *= Math.Max(md.Height, md.Length) / 0.85f; _focus = e0.Pos + new Vector3(0, c.LookY * Math.Max(md.Height, md.Length) / 0.85f * e0.Scale, 0); if (md.Height > md.Length && c.LookY < 0.5f && c.LookY > 0.2f) { _focus.Y = md.Height * 0.50f * e0.Scale; k *= 1.2f; } }
             _cam.Target = _focus;
             _cam.Position = _focus + new Vector3(F.Sin(c.Yaw) * F.Cos(c.Pitch), F.Sin(c.Pitch), F.Cos(c.Yaw) * F.Cos(c.Pitch)) * c.Dist * k;
             _cam.Near = c.Head ? 0.01f : 0.05f; _cam.Far = 400f; _cam.FovDegrees = c.Fov;

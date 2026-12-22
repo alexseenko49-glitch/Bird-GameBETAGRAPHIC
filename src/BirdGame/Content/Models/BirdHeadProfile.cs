@@ -59,6 +59,22 @@ namespace BirdGame.Content.Models
         }
     }
 
+    /// <summary>A group of long feathers standing out of the head plumage: crest, ear tufts, eyebrow plumes. Positions in head units.</summary>
+    public sealed class BirdTuft
+    {
+        /// <summary>Roots run from (z, angle) From to To; angle in degrees from the crown (0) to the left side (90). Mirror repeats them on the right.</summary>
+        public Vector2 From, To;
+        public bool Mirror = true;
+        public int Count = 5;
+        /// <summary>Length at the first and last feather, width / length.</summary>
+        public float LenFrom = 1f, LenTo = 1f, Aspect = 0.25f, Taper = 0.35f;
+        /// <summary>Direction of the feathers (head units), random spread (radians) and how much they bend towards Bend over their length.</summary>
+        public Vector3 Dir = new Vector3(0, 0.6f, -1f), Bend = new Vector3(0, -0.3f, 0);
+        public float Spread = 0.15f;
+        /// <summary>Palette slots at the base and the tip; null = plumage colour of the head there.</summary>
+        public string BaseSlot, TipSlot;
+    }
+
     /// <summary>
     /// The skull, face and bill of one species, written down from side, top and front photographs. This is what makes a species' head its own;
     /// BirdHeadBuilder turns it into geometry. Assign it to BirdSpec.Head to convert a species to the realistic builder.
@@ -66,6 +82,21 @@ namespace BirdGame.Content.Models
     /// Frame: "head units" U (Scale metres each, so any photo grid can be used), origin on the line between the eyes, z forward (towards the
     /// bill tip), y up, x to the bird's left. A practical grid: 1 U = the width of 3.5 pupils, or simply 100 px of the reference photo.
     /// All curves describe the plumage-free surface; the feather cards add their own thickness.
+    ///
+    /// How to get the common shapes (everything not mentioned may stay at its default):
+    ///  * Small songbird (round head, no brow): leave BrowY/BrowOut alone (no ledge), UpperLid = LowerLid = 1, LidSlant = 0 (round eye), dark Iris,
+    ///    LipBack = 0.02 or 0 (no fleshy gape), CereTop = CereSide = CereEdge = 0 (no cere), Bristles = 5..8 (fine hairs at the gape).
+    ///  * Long S-shaped neck: BirdSpec.NeckEnd + NeckBend + NeckBend2 (two control points, offsets from NeckBase), radius in
+    ///    BirdBodyProfile.NeckRadius; hackles follow the curve. Give short HackleHead/HackleBase lengths.
+    ///  * Owl: EyeForward &gt;= 50 switches to eyes that sit in the FRONT of the face; EyeX is then the sideways position and EyeFrontZ the z of the
+    ///    cornea. Put the dish, rim and bill ridge into Warp, the radial feather pattern into Flow. See SpeciesModels.Owls.cs.
+    ///  * Flat or spatulate bill: low CulmenY over TomiumY, wide BillWidth, BillSquare 2.6+. BillWidth must run to about 0 at u = 1 (let it drop
+    ///    between 0.95 and 1 for a blunt tip): the tip is not capped.
+    ///  * Huge bill or casque: just draw it in CulmenZ/CulmenY; bands and patches with BillColor / LowerColor (u, h) -&gt; colour.
+    ///  * Knob, comb, wattle, bump: Warp (moves surface points, head units); bare coloured skin anywhere: BareSkin + BareColor.
+    ///  * Crest, ear tufts, eyebrow plumes: Tufts.
+    ///  * Leg with a bare tibia: BirdBodyProfile.ThighEnd; webbed or two-toed feet: BirdSpec.Toes. Tail outline: TailShape or BirdBodyProfile.TailLength.
+    ///  * Marks on single body feathers (bars, spots, scallops): BirdBodyProfile.Mark.
     /// </summary>
     public sealed class BirdHeadProfile
     {
@@ -84,7 +115,7 @@ namespace BirdGame.Content.Models
 
         // ---- face
         /// <summary>Lower edge of the brow (y over z) and how far it overhangs the eye (raptors ~0.15, songbirds ~0.02).</summary>
-        public ProfileCurve BrowY, BrowOut;
+        public ProfileCurve BrowY = new ProfileCurve(-3f, 0.45f, 3f, 0.45f), BrowOut = new ProfileCurve(-3f, 0f, 3f, 0f);
         /// <summary>Mouth line on the side of the head from the gape corner to the bill.</summary>
         public ProfileCurve MouthY;
         /// <summary>z of the gape corner (behind 0 = reaches back under the eye).</summary>
@@ -96,8 +127,24 @@ namespace BirdGame.Content.Models
         /// <summary>Skin between eye and bill is bare (raptors, herons, parrots...).</summary>
         public bool BareLores;
         public Vector4 LoreColor, LoreColorEye;
+        /// <summary>How densely bristles cover bare lores (0.25 = bald eagle, 0.8 = nearly closed).</summary>
+        public float LoreBristles = 0.25f;
+
+        /// <summary>Bare skin besides the lores: true where no feathers grow (head units), with its colour.</summary>
+        public Func<Vector3, bool> BareSkin;
+        public Func<Vector3, Vector4> BareColor;
+        /// <summary>Last step of the head shape: moves surface points (head units). Knobs, combs, facial discs. Must be symmetrical in x.</summary>
+        public Func<Vector3, Vector3> Warp;
+        /// <summary>Hair-like bristles at each gape corner; length in head units.</summary>
+        public int Bristles;
+        public float BristleLen = 0.6f;
+        /// <summary>Crests, ear tufts, plumes.</summary>
+        public BirdTuft[] Tufts;
 
         // ---- eye
+        /// <summary>Forward-facing eyes (EyeForward &gt;= 50): z of the cornea apex. The y of the eye stays 0.</summary>
+        public float EyeFrontZ = 0f;
+        public bool FrontEyes { get { return EyeForward >= 50f; } }
         /// <summary>x of the cornea apex; the eye sits at y = z = 0.</summary>
         public float EyeX = 1.18f;
         /// <summary>Iris radius, eyeball radius, pupil as a fraction of the iris is fixed by the shader (0.5).</summary>
@@ -113,6 +160,8 @@ namespace BirdGame.Content.Models
         /// <summary>Section of the upper mandible: 2 = round, below 2 = ridged culmen.</summary>
         public float BillSquare = 2.1f;
         public ProfileCurve LowerTopZ, LowerTopY, LowerBottomY, LowerWidth;
+        /// <summary>Colour of the horn at (u base..tip, h 0 cutting edge .. 1 ridge); null = palette beak / beak_lower / beak_tip. W is ignored.</summary>
+        public Func<float, float, Vector4> BillColor, LowerColor;
         /// <summary>Cere: u of its front edge at the culmen, on the side and at the cutting edge (0 = no cere).</summary>
         public float CereTop, CereSide, CereEdge;
         /// <summary>Nostril centre (u, height 0..1 between cutting edge and culmen), half length / half width in head units, slant in degrees.</summary>
@@ -122,10 +171,17 @@ namespace BirdGame.Content.Models
         public float LowerHingeZ = -0.1f;
 
         // ---- plumage of the head
+        /// <summary>The back of the head stands free above the neck (owls, falcons, small birds): feather it all the way round. Flow must point down there.</summary>
+        public bool RoundBack;
         /// <summary>Card length (head units) at a point of the head surface; width / length; tip lift (radians-ish).</summary>
         public Func<Vector3, float> FeatherLen, FeatherAspect, FeatherLift;
         /// <summary>Direction the feathers point at (head units, need not be tangent or normalised).</summary>
         public Func<Vector3, Vector3> Flow;
+        /// <summary>Plumage colour at a point in head units; replaces BirdSpec.HeadColor (which keeps colouring the distant model).</summary>
+        public Func<BirdPalette, Vector3, Vector4> Plumage;
+        /// <summary>Plumage colour at a point of the head (head units). Set it instead of BirdSpec.HeadColor when the pattern follows the anatomy;
+        /// a skin that brings its own HeadColor switches it off.</summary>
+        public Func<BirdPalette, Vector3, Vector4> ColorAt;
         /// <summary>Extra tint of the plumage (grey ear coverts...), multiplied with BirdSpec.HeadColor.</summary>
         public Func<Vector3, Vector4> Tint;
 
@@ -139,7 +195,7 @@ namespace BirdGame.Content.Models
             float yb = BrowY.At(z), a = BrowOut.At(z);
             if (a > 0) d += a * (y >= yb ? Sq(F.Smooth(yb + 0.85f, yb, y)) : 1f - F.Smooth(yb, yb - 0.09f, y));
             float r = F.Sqrt(Sq(z / 1.1f) + Sq(y / 0.95f)) / Math.Max(0.1f, IrisR);
-            d -= OrbitDepth * F.Smooth(3.0f, 1.4f, r) * F.Smooth(yb + 0.06f, yb - 0.08f, y); // the brow roofs the orbit
+            if (!FrontEyes) d -= OrbitDepth * F.Smooth(3.0f, 1.4f, r) * F.Smooth(yb + 0.06f, yb - 0.08f, y); // the brow roofs the orbit
             d -= LoreDepth * F.Exp(-Sq((z - 0.95f) / 0.36f) - Sq((y + 0.24f) / 0.36f));
             d += CheekOut * F.Exp(-Sq((z + 1.0f) / 0.75f) - Sq((y + 0.95f) / 0.55f));
             return d;
@@ -155,7 +211,8 @@ namespace BirdGame.Content.Models
             float x = W * F.Pow(F.Abs(s), e);
             x += Sculpt(z, y) * F.Clamp01(x / (0.45f * W + 1e-4f));
             if (x < 0) x = 0;
-            return new Vector3(s < 0 ? -x : x, y, z);
+            var p = new Vector3(s < 0 ? -x : x, y, z);
+            return Warp != null ? Warp(p) : p;
         }
 
         /// <summary>Angle (left side) at which the surface reaches height y.</summary>

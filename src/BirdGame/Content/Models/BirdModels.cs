@@ -19,6 +19,8 @@ namespace BirdGame.Content.Models
     {
         public static readonly string[] Playable = { "parrot", "hummingbird", "eagle", "raven", "ostrich", "pigeon", "falcon", "snowy_owl", "penguin", "toucan",
                                                      /* 0.3 */ "crow", "woodpecker", "bullfinch", "kiwi", "flamingo", "phoenix" };
+        /// <summary>Models that no gameplay table uses yet.</summary>
+        public static readonly string[] ModelOnly = { "golden_eagle", "barn_owl", "great_horned_owl", "kingfisher", "cardinal" };
         /// <summary>NPC species. crow and woodpecker are playable since 0.3 but NPCs keep using the same models.</summary>
         public static readonly string[] Npc = { "blue_jay", "woodpecker", "owl", "robin", "wild_goose", "magpie", "hawk", "crow", "snow_bunting" };
         public static readonly string[] AccessoryIds = { "acc_top_hat", "acc_crown", "acc_scarf", "acc_sunglasses", "acc_bow_tie", "acc_flower", "acc_headphones", "acc_party_hat" };
@@ -46,7 +48,13 @@ namespace BirdGame.Content.Models
         {
             var spec = BirdCatalog.Get(speciesId);
             string skin = appearance != null ? appearance.Skin : null;
-            if (skin != null && BirdSkins.Exists(skin)) BirdSkins.ApplySpec(skin, spec); else skin = null;
+            if (skin != null && BirdSkins.Exists(skin))
+            {
+                var own = spec.HeadColor;
+                BirdSkins.ApplySpec(skin, spec);
+                if (spec.Head != null && spec.HeadColor != own) spec.Head.ColorAt = null;
+            }
+            else skin = null;
             var pal = spec.Palette.Clone();
             if (appearance != null)
             {
@@ -58,6 +66,13 @@ namespace BirdGame.Content.Models
                 var d = lod == MidLod ? BirdDetail.Mid : DetailLevel(spec.Playable, lod < 0);
                 var real = BirdBuilder.BuildReal(spec, pal, d);
                 if (lod == MidLod) MergeSmallParts(real, skin == null);
+                BirdExtras.Apply(real, false);
+                foreach (var p in real.Parts)
+                    if (p.Name.StartsWith("fx_"))
+                    {
+                        if (lod == MidLod && !p.Name.StartsWith("fx_streamer")) p.Mesh = null; // keep the slot, drop the small flames
+                        BirdSurface.Set(p.Mesh, BirdSurface.Plain);
+                    }
                 if (skin != null) BirdSkins.ApplyModel(skin, real, lod == MidLod);
                 if (appearance != null)
                     foreach (var acc in appearance.Accessories) BirdAccessories.Attach(real, acc, lod == MidLod);
@@ -80,6 +95,7 @@ namespace BirdGame.Content.Models
             float fluff = FluffDensity(spec.Playable, lod, ultra);
             if (fluff > 0) BirdPlumage.AddFluff(model, fluff);
             BirdExtras.Apply(model, lod >= 1);
+            if (lod == 1 && spec.Finish != null) spec.Finish(model, pal, null);
             StampLegacy(model);
             if (skin != null) BirdSkins.ApplyModel(skin, model, lod >= 1);
             if (appearance != null)

@@ -34,10 +34,11 @@ namespace BirdGame.Content.Models
             }
             UpperBill(s, pal, q, r);
             LowerBill(s, pal, q, r);
-            if (q.Cards) Plumage(s, pal, q, r.Head);
+            if (q.Cards) { Plumage(s, pal, q, r.Head); Bristles(s, q, r.Head); }
+            Tufts(s, pal, q, r.Head);
 
             float k = h.Scale;
-            Vector3 eye = h.ToPart(new Vector3(h.EyeX - h.EyeballR * 0.6f, 0, 0));
+            Vector3 eye = h.ToPart(h.FrontEyes ? new Vector3(h.EyeX, 0, h.EyeFrontZ - h.EyeballR * 0.4f) : new Vector3(h.EyeX - h.EyeballR * 0.6f, 0, 0));
             var a = r.Anchors;
             a.EyeL = eye; a.EyeRt = new Vector3(-eye.X, eye.Y, eye.Z); a.EyeRadius = h.IrisR * 1.35f * k;
             a.EyeAxisL = new Vector3(F.Cos(h.EyeForward * F.Deg), 0, F.Sin(h.EyeForward * F.Deg));
@@ -55,8 +56,9 @@ namespace BirdGame.Content.Models
         static Vector4 PlumageColor(BirdSpec s, BirdPalette pal, Vector3 p)
         {
             var h = s.Head;
+            if (h.ColorAt != null) { var q = h.ColorAt(pal, p); q.W = 1; return q; }
             Vector3 n = new Vector3(F.Clamp(p.X / 1.5f, -1, 1), F.Clamp((p.Y + 0.3f) / 1.75f, -1, 1), F.Clamp((p.Z + 0.8f) / 2.4f, -1, 1));
-            var c = s.HeadColor(pal, n, n.Y);
+            var c = h.Plumage != null ? h.Plumage(pal, p) : s.HeadColor(pal, n, n.Y);
             if (h.Tint != null) { var t = h.Tint(p); c = new Vector4(c.X * t.X, c.Y * t.Y, c.Z * t.Z, 1); }
             return c;
         }
@@ -110,7 +112,8 @@ namespace BirdGame.Content.Models
                 if (Vector3.Dot(n, new Vector3(p.X, p.Y + 0.4f, 0)) < 0) n = -n;
                 n = n.LengthSquared() > 1e-16f ? Vector3.Normalize(n) : -Vector3.UnitZ;
                 Vector4 c;
-                if (bare) c = Id(LoreColor(h, p, PlumageColor(s, pal, p), pal), BirdSurface.Skin);
+                if (bare && h.BareColor != null && (h.BareSkin(p) || !h.BareLores)) c = Id(h.BareColor(p), BirdSurface.Skin);
+                else if (bare) c = Id(LoreColor(h, p, PlumageColor(s, pal, p), pal), BirdSurface.Skin);
                 else c = Id(F.Mul(PlumageColor(s, pal, p), 0.62f), BirdSurface.Plumage);
                 ix = m.AddVertex(h.ToPart(p), n, new Vector2((h.ZBill - p.Z) * 3.2f, ang[i, j] / F.TwoPi * 26f), c);
                 map[key] = ix;
@@ -121,7 +124,7 @@ namespace BirdGame.Content.Models
                 {
                     int j1 = (j + 1) % cols;
                     Vector3 c = (pos[i, j] + pos[i + 1, j] + pos[i, j1] + pos[i + 1, j1]) * 0.25f;
-                    bool bare = InLores(h, c.Z, c.Y);
+                    bool lores = InLores(h, c.Z, c.Y) && (h.LoreBristles < 0.4f || LoreEdge(h, c.Z, c.Y) > 0.5f), bare = lores || h.BareSkin != null && h.BareSkin(c);
                     int a = vert(i, j, bare), b = vert(i + 1, j, bare), d = vert(i, j1, bare), e = vert(i + 1, j1, bare);
                     m.AddTriangle(a, b, e); m.AddTriangle(a, e, d);
                 }
@@ -131,7 +134,8 @@ namespace BirdGame.Content.Models
             for (int j = 0; j < cols; j++)
             {
                 Vector3 p = pos[nz, j]; float my = h.MouthY.At(h.ZBill);
-                m.AddVertex(h.ToPart(new Vector3(p.X * 0.9f, my + (p.Y - my) * 0.85f, p.Z - 0.02f)), Vector3.UnitZ, Vector2.Zero, throat);
+                bool own = h.Warp != null; // faces that bulge around the bill: the opening is only plumage
+                m.AddVertex(h.ToPart(new Vector3(p.X * 0.9f, my + (p.Y - my) * 0.85f, p.Z - (own ? 0.05f : 0.02f))), Vector3.UnitZ, Vector2.Zero, own ? Id(F.Mul(PlumageColor(s, pal, p + new Vector3(0, 0.3f, 0)), 0.85f), BirdSurface.Plain) : throat);
             }
             for (int j = 0; j < cols; j++) m.AddTriangle(cc, ring + (j + 1) % cols, ring + j);
             r.SurfaceTris = m.TriangleCount; r.SurfaceVerts = m.VertexCount;
@@ -161,7 +165,8 @@ namespace BirdGame.Content.Models
             Vector3 axis = new Vector3(F.Cos(fa) * F.Cos(da), -F.Sin(da), F.Sin(fa) * F.Cos(da));
             Vector3 up = Vector3.Normalize(Vector3.UnitY - axis * axis.Y), fw = Vector3.Cross(up, axis);
             if (fw.Z < 0) fw = -fw;
-            Vector3 apex = new Vector3(h.EyeX, 0, 0), centre = apex - axis * h.EyeballR;
+            var front = h.FrontEyes ? new FrontSurface(h) : null;
+            Vector3 apex = new Vector3(h.EyeX, 0, front != null ? h.EyeFrontZ : 0), centre = apex - axis * h.EyeballR;
             int seg = q.EyeSectors;
             Vector3 mir = new Vector3(side, 1, 1);
             float irisA = (float)Math.Asin(F.Clamp(h.IrisR / h.EyeballR, 0.1f, 0.98f));
@@ -205,13 +210,17 @@ namespace BirdGame.Content.Models
                     {
                         float ph = (float)j / seg * F.TwoPi, k = h.IrisR / 0.28f;
                         float rad = open(ph) + add[i] * k * (i == 1 || i == 2 ? 0.6f + 0.8f * F.Hash(j % seg, 77) : 1f);
+                        // a lid that hangs over the iris lies on the eyeball until it has passed the iris
+                        bool over = i >= 3 && rad < h.IrisR * 1.12f;
+                        if (over) rad = h.IrisR * (i == 3 ? 1.12f : i == 4 ? 1.30f : 1.75f);
                         Vector3 dir = fw * F.Cos(ph) + up * F.Sin(ph);
                         float th = (float)Math.Asin(Math.Min(0.985f, rad / (h.EyeballR * 1.02f)));
                         Vector3 on = centre + (axis * F.Cos(th) + dir * F.Sin(th)) * (h.EyeballR + (0.004f + raise[i]) * k);
                         Vector3 flat = apex + dir * rad;
-                        if (i >= 3) flat.Y = Math.Min(flat.Y, h.BrowY.At(flat.Z) - 0.06f); // ends under the brow shelf
+                        if (i >= 3) flat.Y = Math.Min(flat.Y, front != null ? 9f : h.BrowY.At(flat.Z) - 0.06f); // ends under the brow shelf
                         Vector3 skin = new Vector3(h.SideX(flat.Z, flat.Y) - (i == 5 ? 0.03f : -0.01f), flat.Y, flat.Z);
-                        Vector3 p = Vector3.Lerp(on, skin, onSkin[i]);
+                        if (front != null) skin = new Vector3(flat.X, flat.Y, front.Z(flat.X, flat.Y) - (i == 5 ? 0.04f : -0.01f));
+                        Vector3 p = Vector3.Lerp(on, skin, over && i == 3 ? 0f : over && i == 4 ? 0.45f : onSkin[i]);
                         // the upper lid disappears in the shade under the brow
                         Vector4 c = i == 5 ? F.Mul(orbit, 1.25f) : i >= 2 ? F.Mix(col[i], F.Mul(orbit, 0.45f), F.Smooth(0.0f, 0.5f, F.Sin(ph))) : col[i];
                         if (i == 2 || i == 3) c = F.Mix(c, orbit, 0.65f * F.Smooth(0.2f, 0.9f, F.Cos(ph))) // towards the bill the ring fades into the lores
@@ -220,6 +229,28 @@ namespace BirdGame.Content.Models
                     }
                 Strip(m, start, i1 - i0, seg);
                 FixNormals(m, start, axis * mir, i1 - i0, seg);
+            }
+        }
+
+        /// <summary>Depth of the front of the face over (x, y), for eyes that look forward.</summary>
+        sealed class FrontSurface
+        {
+            readonly List<Vector3> _p = new List<Vector3>();
+            public FrontSurface(BirdHeadProfile h)
+            {
+                for (int i = 0; i <= 44; i++)
+                    for (int j = 0; j <= 40; j++) _p.Add(h.Surface(F.Lerp(h.ZBill - 2.4f, h.ZBill, 1f - F.Pow(1f - i / 44f, 1.6f)), F.Pi * j / 40f));
+            }
+            public float Z(float x, float y)
+            {
+                float w = 1e-6f, z = 0;
+                foreach (var p in _p)
+                {
+                    float d = (p.X - x) * (p.X - x) + (p.Y - y) * (p.Y - y);
+                    if (d > 0.12f) continue;
+                    float k = 1f / (d * d + 2e-5f); w += k; z += p.Z * k;
+                }
+                return z / w;
             }
         }
 
@@ -326,7 +357,7 @@ namespace BirdGame.Content.Models
                 for (int j = 0; j <= nv; j++)
                 {
                     float psi = F.Pi * j / nv, t = (float)i / nk, e0 = hasCere ? edge(psi) + 0.008f : 0f, u = F.Lerp(e0, 1f, 1f - F.Pow(1f - t, 1.15f));
-                    Vector4 c = F.Mix(beak, tip, F.Smooth(s.BeakTipFrom, 1f, u));
+                    Vector4 c = h.BillColor != null ? h.BillColor(u, F.Sin(psi)) : F.Mix(beak, tip, F.Smooth(s.BeakTipFrom, 1f, u));
                     if (hasCere) c = F.Mix(cere, c, F.Smooth(0f, 0.22f, u - e0)); // no colour step at the cere
                     c = F.Mul(c, F.Lerp(0.82f, 1f, F.Smooth(0f, 0.4f, F.Sin(psi)))); // the cutting edge is worn and shaded
                     c.W = BirdSurface.Keratin;
@@ -416,7 +447,7 @@ namespace BirdGame.Content.Models
                         float u = F.Lerp(ua, ub, (float)i / n), psi = F.Pi * j / nv;
                         float top = h.LowerTopY.At(u), bot = h.LowerBottomY.At(u), w = h.LowerWidth.At(u);
                         Vector3 p = new Vector3(w * F.SPow(F.Cos(psi), 0.85f), top - (top - bot) * F.Pow(F.Sin(psi), 0.9f), h.LowerTopZ.At(u));
-                        Vector4 c = part == 0 ? Id(F.Mul(cere, 0.96f), BirdSurface.Skin) : Id(F.Mix(low, tip, F.Smooth(0.7f, 1f, u) * 0.5f), BirdSurface.Keratin);
+                        Vector4 c = part == 0 ? Id(F.Mul(cere, 0.96f), BirdSurface.Skin) : Id(h.LowerColor != null ? h.LowerColor(u, F.Sin(psi)) : F.Mix(low, tip, F.Smooth(0.7f, 1f, u) * 0.5f), BirdSurface.Keratin);
                         m.AddVertex(h.ToPart(p) - r.LowerPivot, -Vector3.UnitY, new Vector2(u, psi / F.TwoPi), c);
                     }
                 Strip(m, start, n, nv);
@@ -434,7 +465,7 @@ namespace BirdGame.Content.Models
                 for (int j = 0; j <= 6; j++)
                 {
                     float u = (float)i / nu, f = j / 6f * 2 - 1, top = h.LowerTopY.At(u), bot = h.LowerBottomY.At(u);
-                    float tongue = F.Smooth(0.45f, 0.1f, F.Abs(f)) * F.Smooth(0.85f, 0.6f, u) * 0.10f;
+                    float tongue = F.Smooth(0.45f, 0.1f, F.Abs(f)) * F.Smooth(0.85f, 0.6f, u) * Math.Min(0.10f, 0.35f * (top - bot));
                     float y = top - (top - bot) * 0.45f * (1 - f * f) + tongue;
                     Vector4 c = F.Mix(new Vector4(0.62f, 0.27f, 0.24f, 1), low, F.Pow(F.Abs(f), 4)); c = F.Mul(c, 0.8f); c.W = BirdSurface.Skin;
                     m.AddVertex(h.ToPart(new Vector3(h.LowerWidth.At(u) * 0.985f * f, y, h.LowerTopZ.At(u))) - r.LowerPivot, Vector3.UnitY, new Vector2(u, f), c);
@@ -455,21 +486,24 @@ namespace BirdGame.Content.Models
                 st = new CardStyle();
                 Vector3 p = pp / k + org;
                 float re = F.Sqrt(p.Y * p.Y * 1.1f + p.Z * p.Z);
-                if (re < h.IrisR * 1.42f && p.Y < h.BrowY.At(p.Z) - 0.05f && F.Abs(p.X) > 0.3f) return false;
-                if (n.Z < -0.7f && p.Z < -2f) return false; // the back of the skull lies inside the neck
+                if (h.FrontEyes) re = p.Z < h.EyeFrontZ - 1.2f ? 9f : F.Sqrt(p.Y * p.Y + (F.Abs(p.X) - h.EyeX) * (F.Abs(p.X) - h.EyeX));
+                if (re < h.IrisR * 1.42f && (h.FrontEyes || p.Y < h.BrowY.At(p.Z) - 0.05f && F.Abs(p.X) > 0.3f)) return false;
+                if (h.BareSkin != null && h.BareSkin(p)) return false;
+                if (!h.RoundBack && n.Z < -0.7f && p.Z < -2f) return false; // the back of the skull lies inside the neck
                 float yg = h.MouthY.At(p.Z);
                 if (InLores(h, p.Z, p.Y))
                 {
                     // bare skin with bristles and tiny feathers that thin out towards the cere
                     float le = LoreEdge(h, p.Z, p.Y), edge = F.Smooth(0.95f, 0.25f, le);
-                    if (re < h.IrisR * 1.42f || (le > 0.32f && (q.FaceCards > 1.5f || rnd > 0.25f + 0.6f * edge))) return false;
+                    if (re < h.IrisR * 1.42f || (le > 0.32f && (q.FaceCards > 1.5f || rnd > h.LoreBristles + 0.6f * edge))) return false;
                     Vector4 b = F.Mix(F.Mul(PlumageColor(s, pal, p), 0.95f), h.LoreColorEye, 0.45f * (1 - edge));
                     float dense = F.Smooth(0.42f, 0.30f, le); // still closed plumage, only very short
                     st = new CardStyle { Len = F.Lerp(0.17f, 0.22f, edge) * k, Width = F.Lerp(F.Lerp(0.03f, 0.05f, edge), 0.085f, dense) * k, Lift = 0.10f, Taper = 0.4f, Twist = 0.45f, Flow = h.Flow(p) - Vector3.UnitY * 0.25f, Base = F.Mul(b, 0.75f), Tip = b };
                     return true;
                 }
-                if (h.LipBack > 0 && p.Z > h.GapeZ - 0.12f && F.Abs(p.Y - yg) < h.LipBack * 1.6f) return false;
+                if (h.LipBack > 0 && p.Z > h.GapeZ - 0.12f && F.Abs(p.Y - yg) < Math.Max(h.LipBack * 1.6f, h.BareLores ? 0f : 0.075f)) return false;
                 st.Len = h.FeatherLen(p) * k;
+                if (q.FaceCards > 1.5f) st.Len = Math.Max(st.Len, (h.FrontEyes ? 0.42f : 0.34f) * k); // few cards: no tiny ones, or the skull shows
                 st.Width = st.Len * h.FeatherAspect(p);
                 st.Lift = h.FeatherLift(p);
                 st.Taper = F.Lerp(0.30f, 0.62f, F.Smooth(-1.6f, 0f, p.Z)); // pointed hackles at the back of the head
@@ -482,7 +516,60 @@ namespace BirdGame.Content.Models
                 st.Base = F.Mul(c, 0.66f); st.Tip = F.Mul(c, 0.90f + 0.12f * rnd);
                 return true;
             };
-            FeatherCards.Scatter(m, P, -(h.ZBill - 0.03f), -(h.ZBack + 0.6f), -h.ZBill, -(h.ZBack + 0.2f), style, q.FaceCards, 0.36f, 0.56f, q.HackleSegs, 11);
+            FeatherCards.Scatter(m, P, -(h.ZBill - 0.03f), -(h.ZBack + (h.RoundBack ? 0.08f : 0.6f)), -h.ZBill, -(h.ZBack + (h.RoundBack ? 0.02f : 0.2f)), style, q.FaceCards, 0.36f, 0.56f, q.HackleSegs, 11);
+        }
+
+        /// <summary>Fine hairs around the gape (flycatching songbirds, nightjars...).</summary>
+        static void Bristles(BirdSpec s, BirdDetail q, MeshData m)
+        {
+            var h = s.Head; if (h.Bristles <= 0 || q.FaceCards > 2.2f) return;
+            Vector4 c = new Vector4(0.05f, 0.045f, 0.04f, BirdSurface.Skin);
+            for (int side = 1; side >= -1; side -= 2)
+                for (int i = 0; i < h.Bristles; i++)
+                {
+                    float f = (i + 0.5f) / h.Bristles, z = F.Lerp(h.GapeZ + 0.05f, h.ZBill - 0.02f, f), y = h.MouthY.At(z) + 0.05f + 0.06f * F.Hash(i, 3);
+                    Vector3 b = new Vector3(h.SideX(z, y), y, z), d = Vector3.Normalize(new Vector3(0.35f + 0.3f * F.Hash(i, 5), -0.35f + 0.5f * F.Hash(i, 7), 1f));
+                    float len = h.BristleLen * (0.7f + 0.6f * F.Hash(i, 9)), w = 0.012f;
+                    Vector3 up = Vector3.Normalize(Vector3.Cross(d, Vector3.UnitX)), mir = new Vector3(side, 1, 1);
+                    int a = m.AddVertex(h.ToPart((b + up * w) * mir), Vector3.UnitX * side, Vector2.Zero, c), e = m.AddVertex(h.ToPart((b - up * w) * mir), Vector3.UnitX * side, Vector2.UnitX, c);
+                    int t = m.AddVertex(h.ToPart((b + d * len - Vector3.UnitY * len * 0.15f) * mir), Vector3.UnitX * side, Vector2.UnitY, c);
+                    m.AddTriangle(a, e, t);
+                }
+        }
+
+        static void Tufts(BirdSpec s, BirdPalette pal, BirdDetail q, MeshData m)
+        {
+            var h = s.Head; if (h.Tufts == null) return;
+            int seed = 0;
+            foreach (var tf in h.Tufts)
+            {
+                seed++;
+                int n = q.FaceCards > 2.2f ? Math.Max(2, tf.Count / 2) : tf.Count, segs = q.HackleSegs + 1;
+                float wide = (float)tf.Count / n;
+                for (int side = 1; side >= (tf.Mirror ? -1 : 1); side -= 2)
+                    for (int i = 0; i < n; i++)
+                    {
+                        float f = n == 1 ? 0.5f : (float)i / (n - 1), r = F.Hash(seed, i, side + 3), r2 = F.Hash(seed, i, side + 9);
+                        Vector3 b = h.Surface(F.Lerp(tf.From.X, tf.To.X, f), F.Lerp(tf.From.Y, tf.To.Y, f) * F.Deg);
+                        Vector3 d = Vector3.Normalize(tf.Dir + new Vector3(r - 0.5f, (r2 - 0.5f) * 0.7f, 0) * tf.Spread * 2f);
+                        float len = F.Lerp(tf.LenFrom, tf.LenTo, f) * (0.88f + 0.24f * r2), w = len * tf.Aspect * wide * 0.5f;
+                        Vector4 pc = PlumageColor(s, pal, b), c0 = tf.BaseSlot != null ? pal[tf.BaseSlot] : pc, c1 = tf.TipSlot != null ? pal[tf.TipSlot] : pc;
+                        // the vane faces sideways and forwards alternately, so a crest has depth from every side
+                        Vector3 sd = Vector3.Normalize(Vector3.Cross(d, Vector3.UnitX)); if (tf.Mirror || (i & 1) == 1) sd = Vector3.Normalize(sd + Vector3.UnitX * (tf.Mirror ? 1.1f : 0.6f) * (r > 0.5f ? 1 : -1));
+                        sd = Vector3.Normalize(sd - d * Vector3.Dot(sd, d));
+                        Vector3 nrm = Vector3.Normalize(Vector3.Cross(d, sd) + new Vector3(b.X * 0.4f, 0.4f, 0.2f)), p = b - d * len * 0.06f, mir = new Vector3(side, 1, 1);
+                        int prev = -1, barb = (int)(r * 97);
+                        for (int k = 0; k <= segs; k++)
+                        {
+                            float t = (float)k / segs, wk = w * (t < 0.5f ? F.Lerp(0.55f, 1f, t * 2) : F.Lerp(1f, tf.Taper, t * 2 - 1));
+                            Vector3 c = p + d * len * t + tf.Bend * len * t * t;
+                            Vector4 col = Id(F.Mul(F.Mix(c0, c1, F.Smooth(0.2f, 0.9f, t)), F.Lerp(0.75f, 1f, t)), BirdSurface.Feather);
+                            int a = m.AddVertex(h.ToPart((c - sd * wk) * mir), nrm * mir, new Vector2(t, barb + 0.002f), col), e = m.AddVertex(h.ToPart((c + sd * wk) * mir), nrm * mir, new Vector2(t, barb + 0.998f), col);
+                            if (prev >= 0) { m.AddTriangle(prev, prev + 1, e); m.AddTriangle(prev, e, a); }
+                            prev = a;
+                        }
+                    }
+            }
         }
     }
 }

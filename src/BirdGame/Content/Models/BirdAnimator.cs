@@ -151,6 +151,8 @@ namespace BirdGame.Content.Models
                 for (int c = 0; c < NCH; c++) _pose[c] += _tmp[c] * w;
             }
             // direct params
+            if (_spec.FlightNeck != 0) { float air = 1f - F.Clamp01(_pose[POST]); _pose[NP] -= _spec.FlightNeck * air; _pose[HP] += _spec.FlightNeck * air; }
+            _pose[TP] += _spec.TailRaise * F.Clamp01(_pose[POST]);
             _pose[BP] += p.Pitch;
             _pose[BR] += p.Bank;
             float maxYaw = _spec.Id == "owl" ? 2.6f : 1.6f;
@@ -184,6 +186,8 @@ namespace BirdGame.Content.Models
             _undGlide = 0; _lookYaw = 0; _lookPitch = 0; _flick = 0; _ruffle = 0; Time = 0;
             Array.Clear(_pose, 0, NCH);
             ModePose(m, new BirdAnimParams { Mode = m, FlapRate = 1, Speed = _smoothSpeed }, _pose);
+            if (_spec.FlightNeck != 0) { float air = 1f - F.Clamp01(_pose[POST]); _pose[NP] -= _spec.FlightNeck * air; _pose[HP] += _spec.FlightNeck * air; }
+            _pose[TP] += _spec.TailRaise * F.Clamp01(_pose[POST]);
             Apply();
         }
 

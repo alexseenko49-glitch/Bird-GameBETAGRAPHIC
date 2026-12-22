@@ -54,9 +54,9 @@ namespace BirdGame.Content.Models
         {
             return new BirdBodyProfile
             {
-                HalfWidth = new ProfileCurve(0, 0.012f, 0.06f, 0.036f, 0.2f, 0.076f, 0.4f, 0.113f, 0.62f, 0.135f, 0.78f, 0.128f, 0.9f, 0.095f, 0.97f, 0.05f, 1f, 0.004f),
+                HalfWidth = new ProfileCurve(0, 0.012f, 0.06f, 0.036f, 0.2f, 0.076f, 0.4f, 0.104f, 0.62f, 0.125f, 0.78f, 0.122f, 0.9f, 0.092f, 0.97f, 0.05f, 1f, 0.004f),
                 Top = new ProfileCurve(0, 0.006f, 0.06f, 0.015f, 0.2f, 0.047f, 0.4f, 0.086f, 0.62f, 0.108f, 0.78f, 0.108f, 0.9f, 0.082f, 0.97f, 0.045f, 1f, 0.004f),
-                Bottom = new ProfileCurve(0, 0.010f, 0.06f, 0.030f, 0.2f, 0.075f, 0.4f, 0.108f, 0.62f, 0.126f, 0.78f, 0.120f, 0.9f, 0.086f, 0.97f, 0.045f, 1f, 0.004f),
+                Bottom = new ProfileCurve(0, 0.010f, 0.06f, 0.024f, 0.2f, 0.050f, 0.4f, 0.076f, 0.62f, 0.102f, 0.78f, 0.108f, 0.9f, 0.082f, 0.97f, 0.045f, 1f, 0.004f),
                 Axis = new ProfileCurve(0, 0.022f, 0.4f, 0.004f, 1f, 0.006f),
                 NeckRadius = new ProfileCurve(0, 0.084f, 0.35f, 0.069f, 0.7f, 0.055f, 0.88f, 0.046f, 1f, 0.035f),
                 NeckOval = 1.08f,
@@ -106,10 +106,11 @@ namespace BirdGame.Content.Models
                     float eye = F.Exp(-(p.Y * p.Y + p.Z * p.Z) / 0.32f) * F.Smooth(0.5f, 0.2f, p.Y);
                     len = F.Lerp(len, 0.22f, eye);
                     float throat = F.Smooth(-0.95f, -1.4f, p.Y) * F.Smooth(-2.3f, -1.2f, p.Z);
-                    return len * (1f - 0.4f * face) * (1f + 0.95f * throat);
+                    float drape = F.Smooth(-0.8f, -2.0f, p.Z) * F.Smooth(0.8f, 0.0f, p.Y); // cheek and ear feathers fall over the neck
+                    return len * (1f + 0.35f * drape) * (1f - 0.4f * face) * (1f + 0.95f * throat);
                 },
                 FeatherAspect = p => F.Lerp(0.20f, 0.31f, F.Smooth(-0.6f, 0.4f, p.Y)),
-                FeatherLift = p => 0.15f + 0.22f * F.Smooth(-1.0f, -1.5f, p.Y) + 0.12f * F.Smooth(0.5f, 1.1f, p.Y) + 0.12f * F.Smooth(-0.9f, -2.2f, p.Z),
+                FeatherLift = p => 0.15f + 0.22f * F.Smooth(-1.0f, -1.5f, p.Y) + 0.12f * F.Smooth(0.5f, 1.1f, p.Y) + 0.05f * F.Smooth(-0.9f, -2.2f, p.Z),
                 Flow = p =>
                 {
                     float down = F.Lerp(0.04f, 0.62f, F.Smooth(0.7f, -0.7f, p.Y)) + 1.6f * F.Smooth(-0.9f, -1.5f, p.Y);

@@ -10,13 +10,13 @@ namespace BirdGame.Content.Models
     {
         static readonly Dictionary<string, Func<BirdSpec>> Factories = new Dictionary<string, Func<BirdSpec>>
         {
-            { "parrot", Parrot }, { "hummingbird", Hummingbird }, { "eagle", SpeciesModels.BaldEagle }, { "raven", Raven }, { "ostrich", Ostrich }, { "pigeon", Pigeon },
-            { "blue_jay", BlueJay }, { "woodpecker", Woodpecker }, { "owl", Owl }, { "robin", Robin }, { "wild_goose", WildGoose }, { "magpie", Magpie },
+            { "parrot", SpeciesModels.ScarletMacaw }, { "hummingbird", SpeciesModels.RubyThroat }, { "eagle", SpeciesModels.BaldEagle }, { "raven", SpeciesModels.CommonRaven }, { "ostrich", SpeciesModels.CommonOstrich }, { "pigeon", SpeciesModels.RockDove },
+            { "blue_jay", SpeciesModels.AmericanBlueJay }, { "woodpecker", SpeciesModels.GreatSpottedWoodpecker }, { "owl", SpeciesModels.TawnyOwl }, { "barn_owl", SpeciesModels.BarnOwl }, { "great_horned_owl", SpeciesModels.GreatHornedOwl }, { "robin", SpeciesModels.EuropeanRobin }, { "wild_goose", SpeciesModels.CanadaGoose }, { "magpie", SpeciesModels.EurasianMagpie },
             // 0.2
-            { "falcon", Falcon }, { "snowy_owl", SnowyOwl }, { "penguin", Penguin }, { "toucan", Toucan },
-            { "hawk", Hawk }, { "crow", Crow }, { "snow_bunting", SnowBunting },
+            { "falcon", SpeciesModels.Peregrine }, { "snowy_owl", SpeciesModels.SnowyOwl }, { "penguin", SpeciesModels.EmperorPenguin }, { "toucan", SpeciesModels.TocoToucan },
+            { "hawk", SpeciesModels.RedTailedHawk }, { "golden_eagle", SpeciesModels.GoldenEagle }, { "crow", SpeciesModels.CarrionCrow }, { "snow_bunting", SpeciesModels.SnowBunting }, { "kingfisher", SpeciesModels.CommonKingfisher }, { "cardinal", SpeciesModels.NorthernCardinal },
             // 0.3
-            { "bullfinch", Bullfinch }, { "kiwi", Kiwi }, { "flamingo", Flamingo }, { "phoenix", Phoenix },
+            { "bullfinch", SpeciesModels.EurasianBullfinch }, { "kiwi", SpeciesModels.NorthIslandKiwi }, { "flamingo", SpeciesModels.GreaterFlamingo }, { "phoenix", SpeciesModels.Phoenix },
         };
 
         public static bool Exists(string id) { return id != null && Factories.ContainsKey(id); }

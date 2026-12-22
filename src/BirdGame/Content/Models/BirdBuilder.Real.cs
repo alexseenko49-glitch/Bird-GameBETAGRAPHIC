@@ -83,6 +83,7 @@ namespace BirdGame.Content.Models
             model.FoldLevels = foldVals;
 
             BuildLegsReal(model, s, pal, q, hipLocal, post, bodyPivot, seed);
+            if (s.Finish != null) s.Finish(model, pal, q);
 
             // ---------------- metrics ----------------
             var an = hd.Anchors;
@@ -131,6 +132,8 @@ namespace BirdGame.Content.Models
                 Vector4 c = BodyTone(s, pal, F.Clamp01(u + (rnd - 0.5f) * 0.05f), up, F.Sin(phi), p);
                 float tone = 0.88f + 0.24f * F.Hash(seed, (int)(p.X * 9000), (int)(p.Z * 9000));
                 st.Base = F.Mul(c, 0.85f * tone); st.Tip = F.Mul(c, tone); st.Edge = PaleEdge(st.Tip, bp.EdgeLight * (0.5f + rnd)); st.Edge.W = 1;
+                if (bp.Mark != null) bp.Mark(ref st, u, up, rnd);
+                if (q.BodyCards > 2.5f) st.Band = false; // middle distance
                 return true;
             };
             FeatherCards.Scatter(m, (u, v) => body.Eval(u, v), 0.975f, 0.19f, 0.12f, 0.996f, style, q.BodyCards, 0.40f, 0.60f, q.ContourSegs, seed);
@@ -142,15 +145,18 @@ namespace BirdGame.Content.Models
             Vector3 b1 = s.NeckBend, b2 = s.NeckBend2 ?? (s.NeckBend + s.NeckEnd) * 0.5f, e = s.NeckEnd;
             if (!s.NeckBend2.HasValue) { b2 = s.NeckBend + (s.NeckEnd - s.NeckBend) / 3f; b1 = s.NeckBend * (2f / 3f); }
             Func<float, Vector3> path = t => 3 * (1 - t) * (1 - t) * t * b1 + 3 * (1 - t) * t * t * b2 + t * t * t * e;
-            const float inside = 0.35f;
+            bool sNeck = s.NeckBend2.HasValue;
+            float nl0 = s.NeckEnd.Length(), inside = Math.Min(0.35f, 1.4f * bp.NeckRadius.At(0) / Math.Max(1e-4f, nl0));
+            if (sNeck) { nl0 = 0; Vector3 a0 = Vector3.Zero; for (int i = 1; i <= 12; i++) { Vector3 a1 = path(i / 12f); nl0 += Vector3.Distance(a0, a1); a0 = a1; } inside = Math.Min(inside, 1.4f * bp.NeckRadius.At(0) / nl0); }
+            int nu = Math.Max(q.NeckU, Math.Min(q.NeckU * 4, (int)(nl0 / Math.Max(1e-4f, bp.NeckRadius.At(0.5f)) * q.NeckU * 0.45f)));
             // u: 0 at the head joint, grows towards the body (feather flow); the tube continues straight into the body
             SurfaceFn P = (u, v) =>
             {
                 float t = 1f - u * (1f + inside);
                 float tc = F.Clamp(t, 0.001f, 0.999f);
                 Vector3 c = path(tc), tan = Vector3.Normalize(path(Math.Min(1, tc + 0.02f)) - path(Math.Max(0, tc - 0.02f)));
-                if (t < 0) c = path(0) + tan * t * e.Length();
-                Vector3 side = Vector3.UnitX, up = Vector3.Normalize(Vector3.Cross(tan, side)); if (up.Y < 0) up = -up;
+                if (t < 0) c = path(0) + tan * t * nl0;
+                Vector3 side = Vector3.UnitX, up = Vector3.Normalize(Vector3.Cross(tan, side)); // turns with the neck: dorsal stays dorsal in an S
                 float a = v * F.TwoPi, r = bp.NeckRadius.At(tc);
                 return c + side * F.Sin(a) * r + up * F.Cos(a) * r * bp.NeckOval;
             };
@@ -160,8 +166,8 @@ namespace BirdGame.Content.Models
                 float a = v * F.TwoPi, t = 1f - u * (1f + inside);
                 return nf(pal, F.Clamp01(t), F.Cos(a), F.Sin(a), p);
             };
-            float len = s.NeckEnd.Length() * (1 + inside);
-            MeshKit.Grid(m, q.NeckU + 1, q.NeckV, P, (u, v, p) => Feathered(colAt(u, v, p), 0.62f, BirdSurface.Plumage), new Vector2(len / (bp.HackleBase * 0.35f), 22f));
+            float len = nl0 * (1 + inside);
+            MeshKit.Grid(m, nu + 1, q.NeckV, P, (u, v, p) => Feathered(colAt(u, v, p), 0.62f, BirdSurface.Plumage), new Vector2(len / (bp.HackleBase * 0.35f), 22f));
             // close the head end inside the skull
             int c0 = m.AddVertex(s.NeckEnd * 1.02f, Vector3.Normalize(s.NeckEnd), Vector2.Zero, m.Colors[0]);
             for (int j = 0; j < q.NeckV; j++) m.AddTriangle(c0, j, j + 1);
@@ -176,9 +182,11 @@ namespace BirdGame.Content.Models
                 st.Len *= 1f - 0.30f * nape;
                 st.Width = st.Len * bp.HackleAspect;
                 st.Lift = bp.HackleLift * (1f - 0.75f * nape); st.Taper = 0.5f; st.Twist = 0.24f; st.Roll = 0.55f;
-                st.Flow = -s.NeckEnd;
+                st.Flow = sNeck ? path(F.Clamp(t - 0.04f, 0, 0.96f)) - path(F.Clamp(t + 0.04f, 0.04f, 1f)) : -s.NeckEnd;
                 Vector4 c = colAt(u, v, p);
                 st.Base = F.Mul(c, 0.72f); st.Tip = c;
+                if (bp.Mark != null) bp.Mark(ref st, 0.9f, F.Cos(v * F.TwoPi), rnd);
+                st.Band &= q.BodyCards < 2.5f;
                 return true;
             };
             FeatherCards.Scatter(m, P, 0.0f, (1f - bp.HackleEnd) / (1f + inside), 0f, 0.98f, style, q.FaceCards, 0.27f, 0.5f, q.HackleSegs, seed + 3);
@@ -271,7 +279,7 @@ namespace BirdGame.Content.Models
                 float ang = F.Lerp(sa, F.Lerp(80f, 87f, fr), gs);
                 float lf = F.Lerp(Ls * 1.02f / s.PrimaryLen, 1f, F.Smooth(0f, 0.65f, fr)) * (1f - s.TipRound * 0.24f * F.Smooth(0.72f, 1f, fr));
                 float len = s.PrimaryLen * lf, notch = s.Fingers * F.Smooth(0.35f, 0.6f, fr);
-                put(tipB, FeatherGroup.Primary, j, np, fr, Vector2.Lerp(W, T, 0.06f + 0.92f * fr), ang, len, len * F.Lerp(0.30f, 0.195f, fr), q.FlightSegs, -layer * (0.12f * ns + 0.1f + 0.12f * j), 0.08f,
+                put(tipB, FeatherGroup.Primary, j, np, fr, Vector2.Lerp(W, T, 0.06f + 0.92f * fr), ang, len, len * F.Lerp(0.30f, 0.195f, fr) * bp.FlightWidth, q.FlightSegs, -layer * (0.12f * ns + 0.1f + 0.12f * j), 0.08f,
                     0.05f * (1 - g) * (0.4f + fr) - 0.03f * notch * (1 - g), notch, 0.8f, 0.15f, 0.1f);
             }
 
@@ -429,6 +437,7 @@ namespace BirdGame.Content.Models
                 Vector3 nrm = Vector3.Normalize(Vector3.Cross(dir, side));
                 if (nrm.Y < 0) nrm = -nrm;
                 float len = s.TailShape >= 0 ? s.TailLen * (1f - s.TailShape * F.Pow(ax, 1.6f)) : s.TailLen * (1f + s.TailShape * (1 - F.Pow(ax, 1.4f)));
+                if (s.Body.TailLength != null) len = s.TailLen * s.Body.TailLength(x);
                 len *= 0.98f + 0.04f * F.Hash(seed, i, 7);
                 float off = layer * (0.9f - 1.5f * ax) - layer * 0.03f * i;
                 var info = new FeatherInfo { Group = FeatherGroup.Tail, Index = i, Count = n, Frac = ax, Seed = seed };
@@ -473,7 +482,7 @@ namespace BirdGame.Content.Models
                 Vector3 ax = Vector3.Normalize(d), px = Vector3.UnitX, pz = Vector3.Normalize(Vector3.Cross(ax, px));
                 SurfaceFn P = (u, v) =>
                 {
-                    float a = v * F.TwoPi, t = u * 1.1f - 0.1f, r = F.Lerp(s.ThighR, s.LegR * 1.75f, F.Pow(F.Clamp01(t), 1.35f)) * (u < 0.08f ? F.Lerp(0.6f, 1f, u / 0.08f) : 1f);
+                    float a = v * F.TwoPi, t = (u * 1.1f - 0.1f) * bp.ThighEnd, r = F.Lerp(s.ThighR, s.LegR * 1.75f, F.Pow(F.Clamp01(t / bp.ThighEnd), 1.35f)) * (u < 0.08f ? F.Lerp(0.6f, 1f, u / 0.08f) : 1f);
                     return d * t + px * F.Sin(a) * r * 0.85f + pz * F.Cos(a) * r * 1.12f;
                 };
                 MeshKit.Grid(leg, Math.Max(3, q.BodyU / 2), q.LegSides + 2, P, (u, v, p) => Feathered(thighC, 0.8f, BirdSurface.Plumage), new Vector2(d.Length() / (bp.ThighFeather * 0.4f), 10f));
@@ -484,8 +493,11 @@ namespace BirdGame.Content.Models
                     st.Width = st.Len * bp.FeatherAspect * 0.72f;
                     float tone = 0.88f + 0.24f * rnd;
                     st.Base = F.Mul(thighC, 0.85f * tone); st.Tip = F.Mul(thighC, tone); st.Edge = PaleEdge(st.Tip, bp.EdgeLight * 0.6f); st.Edge.W = 1;
+                    if (bp.ThighMark != null) bp.ThighMark(ref st, u, 0, rnd);
                     return true;
                 };
+                if (bp.ThighEnd < 0.98f)
+                    MeshKit.Tube(leg, new[] { d * (bp.ThighEnd * 0.9f), d * 0.97f, d * 1.02f }, new[] { s.LegR * 0.95f, s.LegR * 1.0f, s.LegR * 1.3f }, q.LegSides, (t, v) => legC, false, true, Vector3.UnitZ, 1f, 8f);
                 if (q.Cards) FeatherCards.Scatter(leg, P, 0.05f, 0.97f, 0f, 1f, style, q.BodyCards, 0.36f, 0.6f, q.ContourSegs, seed + 21);
 
                 // tarsus: feathered at the top, then bare, thick and scaled
@@ -528,6 +540,8 @@ namespace BirdGame.Content.Models
             // angle (degrees, + = outward), length, claw size
             Vector3[] toes = s.Toes == ToeLayout.Zygodactyl
                 ? new[] { new Vector3(-14, 1f, 1f), new Vector3(16, 0.9f, 0.9f), new Vector3(158, 0.8f, 0.9f), new Vector3(-165, 0.65f, 1f) }
+                : s.Toes == ToeLayout.Didactyl ? new[] { new Vector3(-4, 1f, 1.2f), new Vector3(28, 0.55f, 0.5f) }
+                : s.Toes == ToeLayout.Webbed ? new[] { new Vector3(-26, 0.88f, 1f), new Vector3(0, 1f, 1f), new Vector3(26, 0.9f, 1f), new Vector3(175, 0.25f, 0.8f) }
                 : new[] { new Vector3(-30, 0.80f, 1.1f), new Vector3(0, 1f, 1f), new Vector3(30, 0.82f, 0.85f), new Vector3(178, 0.55f, 1.25f) };
             Vector4 claw = pal["claw"], pad = F.Mul(legC, 0.72f); pad.W = BirdSurface.Skin;
             int segs = q.ToeSegs, sides = Math.Max(4, q.LegSides - 1);
@@ -561,6 +575,21 @@ namespace BirdGame.Content.Models
                 MeshKit.Tube(m, cpath, crad, cs, (t, v) => { var c = F.Mul(claw, F.Lerp(1.25f, 0.9f, t)); c.W = BirdSurface.Keratin; return c; }, false, false, Vector3.UnitY);
                 for (int i = 0; i <= cn; i++) for (int j = 0; j <= cs; j++) m.UVs[from + i * (cs + 1) + j] = new Vector2((float)i / cn, (float)j / cs);
             }
+            if (s.Toes == ToeLayout.Webbed)
+                for (int i = 0; i < 2; i++)
+                {
+                    // web: a fan that sags back between two toes
+                    Vector4 web = F.Mul(legC, 0.88f); web.W = BirdSurface.Skin; float up = -toeR * 0.55f;
+                    Func<int, float, Vector3> on = (k, t) => { float a = toes[k].X * F.Deg * sx; return new Vector3(F.Sin(a), 0, F.Cos(a)) * s.ToeLen * toes[k].Y * t + Vector3.UnitY * up; };
+                    int c = m.AddVertex(new Vector3(0, up * 0.3f, 0), Vector3.UnitY, Vector2.Zero, web), prev = -1;
+                    for (int j = 0; j <= 4; j++)
+                    {
+                        float f = j / 4f, t = 0.94f - 0.16f * F.Sin(f * F.Pi);
+                        int v = m.AddVertex(Vector3.Lerp(on(i, t), on(i + 1, t), f), Vector3.UnitY, new Vector2(f, 1), web);
+                        if (prev >= 0) m.AddTriangle(c, prev, v);
+                        prev = v;
+                    }
+                }
         }
     }
 }

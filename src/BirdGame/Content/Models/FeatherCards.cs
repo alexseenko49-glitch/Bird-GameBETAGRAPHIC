@@ -17,6 +17,8 @@ namespace BirdGame.Content.Models
         public Vector4 Base, Tip;
         /// <summary>Thin margin at the very tip (W = 0: none).</summary>
         public Vector4 Edge;
+        /// <summary>Crisp cross band in the Tip colour before the Edge margin (needs Edge); costs two more segments near the bird.</summary>
+        public bool Band;
         /// <summary>Direction the feather points at (projected on the surface).</summary>
         public Vector3 Flow;
         /// <summary>Random spread of the direction (radians).</summary>
@@ -131,9 +133,16 @@ namespace BirdGame.Content.Models
             return F.Lerp(lo, hi, c);
         }
 
+        static readonly float[] CoarseRows = { 0f, 0.58f, 0.88f, 1f };
+        static readonly float[] BandRows = { 0f, 0.56f, 0.64f, 0.86f, 1f };
+
         static void Card(MeshData m, SurfaceFn P, float cu, float cv, float a, float b, float eu, float uMin, float uMax, float os, Vector3 p, Vector3 n, Vector3 d,
                          float len, float width, float lift, float roll, CardStyle st, int segs, int barbSeed, float tone)
         {
+            bool band = st.Band && st.Edge.W > 0 && segs > 1;
+            if (band) segs = 4;
+            bool coarse = !band && st.Band && segs == 1; // marks must survive on the coarser levels, they carry the species' look
+            if (coarse) segs = 3;
             int prev = -1, v0 = m.VertexCount, t0 = m.Indices.Count;
             Vector3 q = p, nq = n, dq = d;
             float used = 0;
@@ -141,7 +150,7 @@ namespace BirdGame.Content.Models
             cb.W = ct.W = BirdSurface.Feather;
             for (int i = 0; i <= segs; i++)
             {
-                float t = segs == 1 ? i : segs == 2 ? (i == 0 ? 0f : i == 1 ? (st.Edge.W > 0 ? 0.76f : 0.55f) : 1f) : (float)i / segs;
+                float t = band ? BandRows[i] : coarse ? CoarseRows[i] : segs == 1 ? i : segs == 2 ? (i == 0 ? 0f : i == 1 ? (st.Edge.W > 0 ? 0.76f : 0.55f) : 1f) : (float)i / segs;
                 float s = t * len;
                 if (i > 0)
                 {
@@ -174,7 +183,7 @@ namespace BirdGame.Content.Models
                 float sdl = side.Length(); side = sdl > 1e-6f ? side / sdl : Vector3.UnitX;
                 if (roll != 0) side = side * F.Cos(roll * t) + nq * F.Sin(roll * t);
                 Vector3 nrm = Vector3.Normalize(nq - dq * lift * 0.5f);
-                Vector4 c = F.Mix(cb, ct, t); if (i == segs && st.Edge.W > 0) c = F.Mix(ct, F.Mul(st.Edge, tone), segs > 1 ? 1f : 0.45f); c.W = BirdSurface.Feather;
+                Vector4 c = F.Mix(cb, ct, t); if (coarse) c = i == 0 ? cb : i < 3 ? ct : F.Mul(st.Edge, tone); else if (band) c = i < 2 ? cb : i < 4 ? ct : F.Mul(st.Edge, tone); else if (i == segs && st.Edge.W > 0) c = F.Mix(ct, F.Mul(st.Edge, tone), segs > 1 ? 1f : 0.45f); c.W = BirdSurface.Feather;
                 int i0 = m.AddVertex(pos - side * w, nrm, new Vector2(t, barbSeed + 0.002f), c);
                 int i1 = m.AddVertex(pos + side * w, nrm, new Vector2(t, barbSeed + 0.998f), c);
                 if (prev >= 0) { m.AddTriangle(prev, prev + 1, i1); m.AddTriangle(prev, i1, i0); }

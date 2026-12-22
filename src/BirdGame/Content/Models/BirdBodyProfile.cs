@@ -1,7 +1,11 @@
+using System;
 using System.Numerics;
 
 namespace BirdGame.Content.Models
 {
+    /// <summary>Changes one body feather after its colours were chosen (base, middle, tip margin): bars, spots, scallops. t = 0 tail .. 1 breast, up = 1 back .. -1 belly.</summary>
+    public delegate void FeatherMark(ref CardStyle st, float t, float up, float rnd);
+
     /// <summary>
     /// Body, neck and contour plumage of a species built by the realistic builder (goes with BirdHeadProfile). Lengths in metres,
     /// t = 0 tail end .. 1 breast along BirdSpec.BodyLen.
@@ -25,6 +29,13 @@ namespace BirdGame.Content.Models
         public string UpperTailCovert = "rump", UnderTailCovert = "undertail";
         /// <summary>Feathered leg: half depth of the thigh, hanging length of its feathers, share of the tarsus that is feathered.</summary>
         public float ThighFeather = 0.055f;
+        /// <summary>Share of the tibia that is feathered (waders 0.4, flamingo 0.15), skin below.</summary>
+        public float ThighEnd = 1f;
+        public FeatherMark Mark, ThighMark;
+        /// <summary>Tail feather length factor over -1 (right) .. 0 centre .. 1 (left); null = BirdSpec.TailShape.</summary>
+        public Func<float, float> TailLength;
+        /// <summary>Width of the flight feathers relative to a raptor's.</summary>
+        public float FlightWidth = 1f;
         /// <summary>Wing: secondaries' angle to the body axis when folded (degrees, 90 = along it).</summary>
         public float FoldedSecondary = 72f;
         /// <summary>Claw curvature in degrees over its length (raptor 110, songbird 60, duck 30).</summary>

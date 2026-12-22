@@ -24,7 +24,7 @@ namespace BirdGame.Content.Models
             switch (s.Id)
             {
                 case "phoenix": Phoenix(model, low); break;
-                case "kiwi": KiwiNostrils(model, low); break;
+                case "kiwi": if (!model.Realistic) KiwiNostrils(model, low); break; // the realistic profile has its own nostrils
             }
         }
 

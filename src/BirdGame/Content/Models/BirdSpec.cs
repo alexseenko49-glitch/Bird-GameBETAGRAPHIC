@@ -164,10 +164,18 @@ namespace BirdGame.Content.Models
         public BirdHeadProfile Head;
         /// <summary>Extra upright pitch (radians) while perched, when the tail hangs free below the branch.</summary>
         public float PerchPitch;
+        /// <summary>How far the head drops forward in flight (radians): owls carry it upright when they stand and in line with the body when they fly.</summary>
+        public float FlightNeck;
+        /// <summary>Tail raised while standing (radians), so it clears the ground under an upright body.</summary>
+        public float TailRaise;
         /// <summary>Legs in flight: foot below / behind the hip in tibia lengths, and how far the toes swing back (radians).</summary>
         public float TuckY = 0.35f, TuckZ = 0.9f, TuckToes = 1.1f;
         /// <summary>Body, neck and contour plumage.</summary>
         public BirdBodyProfile Body;
+
+        /// <summary>Species geometry the shared builder does not know (flippers, trains, plumes): called on the finished parts before the
+        /// metrics are taken; the detail level is null for the distant model.</summary>
+        public Action<BirdModelData, BirdPalette, BirdDetail> Finish;
 
         public BirdPalette Palette = new BirdPalette();
         public string[] PrimarySlots = { "back" };

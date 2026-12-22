@@ -25,12 +25,12 @@ namespace BirdGame.Content.Models
 
         public static readonly BirdDetail Mid = new BirdDetail
         {
-            Name = "mid", HeadRings = 11, CrownCols = 2, FaceCols = 2, ThroatCols = 2, BillU = 5, BillV = 6, EyeSectors = 7, FaceCards = 3.5f, BodyCards = 3.4f, HackleSegs = 1,
+            Name = "mid", HeadRings = 10, CrownCols = 2, FaceCols = 2, ThroatCols = 2, BillU = 5, BillV = 6, EyeSectors = 7, FaceCards = 3.7f, BodyCards = 3.7f, HackleSegs = 1,
             BodyU = 7, BodyV = 8, NeckU = 2, NeckV = 7, FlightSegs = 2, FlightCols = 1, CovertRows = 3, CovertCards = 1.5f, FlightCount = 0.7f, LegSides = 4, ToeSegs = 2, ClawSegs = 1,
         };
         public static readonly BirdDetail Low = new BirdDetail
         {
-            Name = "low", HeadRings = 16, CrownCols = 3, FaceCols = 3, ThroatCols = 3, BillU = 8, BillV = 8, EyeSectors = 16, FaceCards = 2.0f, BodyCards = 1.9f, HackleSegs = 1,
+            Name = "low", HeadRings = 16, CrownCols = 3, FaceCols = 3, ThroatCols = 3, BillU = 8, BillV = 8, EyeSectors = 16, FaceCards = 2.0f, BodyCards = 2.0f, HackleSegs = 1,
             BodyU = 8, BodyV = 10, NeckU = 3, NeckV = 8, FlightSegs = 2, FlightCols = 2, CovertRows = 3, CovertCards = 1.3f, FlightCount = 0.85f, LegSides = 5, ToeSegs = 3, ClawSegs = 2,
         };
         public static readonly BirdDetail Medium = new BirdDetail
