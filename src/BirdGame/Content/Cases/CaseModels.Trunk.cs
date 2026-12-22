@@ -12,10 +12,10 @@ namespace BirdGame.Content.Cases
         static CaseModel ExpeditionTrunk()
         {
             var c = new CaseModel { Radius = 0.90f, Height = 0.86f, UnlockTime = 1.5f, Clicks = new[] { 0.16f, 0.44f, 0.80f }, LightColor = new Vector3(0.75f, 1f, 0.55f) };
-            var paint = new StudioMaterial { Tex = "paint_worn", Tint = C(0x3E6B3C), Scale = 0.8f, Wear = 0.95f, WearTint = new Vector3(0.36f, 0.25f, 0.15f), WearMetal = 0f, WearRough = 0.7f, Rough = 1.3f, Bump = 0.9f, Dirt = 1f };
-            var wood = new StudioMaterial { Tex = "wood_light", Tint = new Vector3(0.62f, 0.44f, 0.29f), Scale = 1.5f, Rough = 0.95f, Wear = 0.7f, WearTint = new Vector3(0.50f, 0.36f, 0.22f), WearMetal = 0f, WearRough = 0.6f, Dirt = 1f, Coat = 0.15f };
-            var leather = new StudioMaterial { Tex = "leather_aged", Tint = new Vector3(1.9f, 1.55f, 1.25f), Scale = 2.4f, Rough = 0.95f, Wear = 0.7f, WearTint = new Vector3(0.42f, 0.24f, 0.12f), WearMetal = 0f, WearRough = 0.65f, Bump = 1.2f };
-            var brass = new StudioMaterial { Tex = "gold_aged", Tint = new Vector3(1.0f, 0.90f, 0.72f), Metal = 1f, Scale = 2.2f, Rough = 1.0f, Wear = 0.7f, WearTint = new Vector3(0.92f, 0.72f, 0.40f), WearRough = 0.22f, Bump = 0.7f, Dirt = 1f };
+            var paint = new StudioMaterial { Tex = "paint_worn", Tint = C(0x39513A), Scale = 0.8f, Wear = 0.95f, WearTint = new Vector3(0.36f, 0.25f, 0.15f), WearMetal = 0f, WearRough = 0.7f, Rough = 1.3f, Bump = 0.9f, Dirt = 1f };
+            var wood = new StudioMaterial { Tex = "wood_light", Tint = new Vector3(0.30f, 0.235f, 0.18f), Scale = 1.5f, Rough = 0.95f, Wear = 0.7f, WearTint = new Vector3(0.26f, 0.19f, 0.12f), WearMetal = 0f, WearRough = 0.6f, Dirt = 1f, Coat = 0.15f };
+            var leather = new StudioMaterial { Tex = "leather_aged", Saturation = 0.8f, Tint = new Vector3(0.95f, 1.05f, 1.0f), Scale = 2.4f, Rough = 0.95f, Wear = 0.7f, WearTint = new Vector3(0.20f, 0.12f, 0.065f), WearMetal = 0f, WearRough = 0.65f, Bump = 1.2f };
+            var brass = new StudioMaterial { Tex = "gold_aged", Tint = new Vector3(0.80f, 0.72f, 0.62f), Metal = 1f, Scale = 2.2f, Rough = 1.0f, Wear = 0.7f, WearTint = new Vector3(0.92f, 0.72f, 0.40f), WearRough = 0.22f, Bump = 0.7f, Dirt = 1f };
             const float hx = 0.70f, hz = 0.40f, y0 = 0.04f, y1 = 0.44f, arch = 0.235f; float cz = 0f;
             c.Part("body", Vector3.Zero); c.Part("lid", new Vector3(0, y1 + 0.008f, -hz));
             var b = c.On("body", paint); b.AoAt = BoxAo(hx - 0.04f, hz - 0.04f, y0, y1); Tray(b, hx, hz, y0, y1, 0.020f, 0.010f);

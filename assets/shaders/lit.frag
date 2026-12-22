@@ -46,7 +46,26 @@ uniform int uHasIceTex;
 uniform vec2 uScreenSize;
 uniform vec2 uNearFar;
 
-out vec4 FragColor;
+layout(location = 0) out vec4 FragColor;
+layout(location = 1) out vec4 GVelocity;   // read by the temporal pass (Super / Extreme), otherwise not attached
+layout(location = 2) out vec4 GAlbedo;
+in vec4 vClip;
+in vec4 vClipPrev;
+uniform int uTemporal;
+uniform float uFrameIndex;
+
+void writeAux(vec3 albedo)
+{
+    GVelocity = vec4((vClip.xy / vClip.w - vClipPrev.xy / vClipPrev.w) * 0.5, 0.0, 1.0);
+    GAlbedo = vec4(albedo, 1.0);
+}
+
+// Alpha-test threshold: spread over frames when the temporal pass averages them, which gives leaves and feathers soft edges.
+float cutNoise()
+{
+    if (uTemporal == 0) return 0.5;
+    return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(uFrameIndex, 32.0), vec2(0.06711056, 0.00583715)))) * 0.9 + 0.05;
+}
 
 // Tangent frame from screen-space derivatives (no tangent attribute needed).
 mat3 cotangentFrame(vec3 N, vec3 p, vec2 uv)
@@ -101,12 +120,40 @@ vec3 shadeSun(vec3 base, vec3 N, vec3 V, float rough, float metal, float shadow,
     return (kd * base * diff + spec * gloss) * uSunColor * shadow;
 }
 
+uniform sampler3D uSkyVis0;    // Super / Extreme: SkyVisibility.cs
+uniform sampler3D uSkyVis1;
+uniform int uHasSkyVis;
+uniform vec3 uVisOrigin;
+uniform vec3 uVisExtent;
+vec4 gVis = vec4(0.0, 0.5, 0.0, -1.0);
+vec3 gLeaf = vec3(0.0);
+
+void loadSkyVis(vec3 P, vec3 N)
+{
+    if (uHasSkyVis == 0) return;
+    vec3 g = (P + N * 1.2 - uVisOrigin) / uVisExtent;
+    vec3 e = min(g, 1.0 - g);
+    float inside = smoothstep(0.0, 0.12, min(e.x, min(e.y * 2.0, e.z)));
+    gVis = mix(vec4(0.0, 0.5, 0.0, 1.0), texture(uSkyVis0, g), inside);
+    gLeaf = texture(uSkyVis1, g).rgb * inside;
+}
+
+// Share of the sky that reaches a surface facing N (mean over the hemisphere of N).
+float skyVisible(vec3 N)
+{
+    if (gVis.a < 0.0) return 1.0;
+    return clamp((gVis.a * 0.5 + dot(gVis.rgb, N) + 0.02) / (0.5 + 0.5 * N.y + 0.02), 0.0, 1.0);
+}
+
 // Indirect diffuse light: sky above, ground below, plus one bounce of sunlight in the colour of the local ground. The bounce comes
 // from below and from the sunlit side of whatever faces the sun, i.e. from the direction opposite to it.
 vec3 hemiAmbient(vec3 N)
 {
-    vec3 a = mix(uAmbientGround, uAmbientSky, N.y * 0.5 + 0.5);
-    return a + uBounce * (0.55 - 0.40 * N.y - 0.20 * dot(N, vec3(uSunDir.x, 0.0, uSunDir.z)));
+    vec3 bounce = uBounce * (0.55 - 0.40 * N.y - 0.20 * dot(N, vec3(uSunDir.x, 0.0, uSunDir.z)));
+    vec3 a = N.y > 0.0 ? mix(uAmbientSide, uAmbientSky, N.y) : mix(uAmbientSide, uAmbientGround, -N.y);
+    if (gVis.a < 0.0) return a + bounce;
+    // under a canopy: less sky, leaf-coloured light instead, and less sun on the ground around
+    return a * skyVisible(N) + gLeaf * (0.5 + 0.5 * N.y) + bounce * mix(0.15, 1.0, gVis.a);
 }
 
 // How much of the reflected sky is hidden when the point itself is occluded (Lagarde).
@@ -121,7 +168,7 @@ vec3 ambientLight(vec3 base, vec3 N, vec3 V, float rough, float metal, float ao)
     vec3 f0 = mix(vec3(0.04), base, metal);
     vec3 Fr = f0 + (max(vec3(1.0 - rough), f0) - f0) * pow(1.0 - NoV, 5.0);
     vec3 R = reflect(-V, N);
-    vec3 env = R.y > 0.0 ? skyGradient(R) : mix(uAmbientGround + uBounce, uFogColor, 0.3);
+    vec3 env = R.y > 0.0 ? skyGradient(R) * skyVisible(R) + gLeaf : (uAmbientGround + uBounce) * mix(0.3, 1.0, max(gVis.a, 0.0));
     env = mix(env, hemi, rough);
     vec3 diffuse = base * hemi * (1.0 - metal) * (1.0 - Fr);
     vec3 spec = env * Fr * (1.0 - rough * 0.75) * (uFoliage == 1 ? 0.25 : 1.0);
@@ -346,12 +393,17 @@ void main()
 #endif
 
     albedo *= uTint;
-    if (uAlphaCutoff > 0.0 && albedo.a < uAlphaCutoff) discard;
+    if (uAlphaCutoff > 0.0)
+    {
+        float cov = uDetail >= 1 ? (albedo.a - uAlphaCutoff) / max(fwidth(albedo.a), 0.02) + 0.5 : albedo.a - uAlphaCutoff + 0.5;
+        if (cov < cutNoise()) discard;
+    }
     vec3 base = toLinear(albedo.rgb);
 
 #ifdef UNLIT
     vec3 color = base + uEmissive;
     color = applyFog(color, P);
+    writeAux(vec3(0.0));
     FragColor = outputColor(color, uOpacity);
 #else
 
@@ -371,6 +423,7 @@ void main()
     float shadow = shadowFactor(P, Ns);
 
     rough = clamp(rough, 0.04, 1.0);
+    loadSkyVis(P, Ng);
     vec3 color = shadeSun(base, N, V, rough, uMetallic, shadow, foliage, gloss);
     vec3 ambient = ambientLight(base, N, V, rough, uMetallic, ao);
     color += ambient;
@@ -405,6 +458,7 @@ void main()
     if (lum > 0.45) color *= mix(1.0, (0.45 + (lum - 0.45) / (1.0 + (lum - 0.45) * 0.45)) / lum, ts.snow);
 #endif
     color += uEmissive;
+    writeAux(albedo.rgb * (1.0 - uMetallic));
     // opaque surfaces store how much of their light is not ambient; screen-space AO then only darkens the ambient share
     float share = (1.0 - fogAmount(P)) * luma(ambient) / max(luma(color), 1e-4);
     color = applyFog(color, P);

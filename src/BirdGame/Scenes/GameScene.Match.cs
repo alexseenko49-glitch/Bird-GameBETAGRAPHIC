@@ -159,6 +159,8 @@ namespace BirdGame.Scenes
             _arena.ResetRound();
             _tpc.Yaw = _player.Yaw;
             _playedThisMatch = true;
+            // screenshots of the arena boundary: --set matchrim=T moves the player next to it
+            if (Args.Has("matchrim")) Timed(Args.GetFloat("matchrim", 1f), () => { _player.Teleport(_arena.Center + new Vector3(0, 0, _arena.Radius - 9f), 0.35f); _tpc.Yaw = 0.35f; _tpc.Snap(); });
             // screenshots of the result screen: --set matchresult=win|loss [--set matchresultat=T]
             if (Args.Has("matchresult")) Timed(Args.GetFloat("matchresultat", 2f), () =>
             {

@@ -34,8 +34,8 @@ void main()
     {
         vec2 p = (uv - uBurst.xy) * vec2(uAspect, 1.0); float r = length(p), a = atan(p.y, p.x);
         float rays = 0.55 + 0.45 * sin(a * 9.0 + uBurst.w * 0.6) * sin(a * 5.0 - uBurst.w * 0.4) + 0.25 * sin(a * 23.0 + uBurst.w);
-        vec3 b = uBurstColor * uBurst.z * (exp(-r * 7.0) * 1.6 + max(rays, 0.0) * exp(-r * 3.2) * 0.55);
-        back += b * (1.0 - 0.0 * c.a); g += b * 0.30 * c.a;
+        vec3 b = uBurstColor * uBurst.z * (exp(-r * 9.0) * 1.8 + max(rays, 0.0) * exp(-r * 3.2) * 0.55);
+        back += b * (1.0 - 0.0 * c.a); g += b * 0.09 * c.a;
     }
     vec3 o = c.rgb + back * (1.0 - c.a) + g;
     float al = uBackdrop == 1 ? 1.0 : clamp(c.a + max(max(g.r, g.g), g.b) * (1.0 - c.a) + max(max(back.r, back.g), back.b) * (1.0 - c.a), 0.0, 1.0);

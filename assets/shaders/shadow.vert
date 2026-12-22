@@ -15,6 +15,9 @@ uniform float uTime;
 #include "wind.glsl"
 out vec2 vUV;
 out float vAlpha;
+#ifdef COLOR
+out vec3 vTint;
+#endif
 flat out float vSurface;
 void main()
 {
@@ -27,6 +30,9 @@ void main()
     world.xyz = applyWind(aPosition, world.xyz, uTime);
     vUV = aUV;
     vAlpha = aColor.a;
+#ifdef COLOR
+    vTint = aColor.rgb;
+#endif
     vSurface = aColor.a;
     gl_Position = uLightViewProj * world;
 }

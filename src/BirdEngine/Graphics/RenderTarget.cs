@@ -91,6 +91,46 @@ namespace BirdEngine.Graphics
             if (!Valid) Log.Warn("RenderTarget " + Width + "x" + Height + " " + format + " samples=" + samples + " not supported (" + status + ")");
         }
 
+        /// <summary>Additional colour textures (attachments 1..n) for motion vectors and albedo. False if the driver refuses.</summary>
+        public bool AttachExtra(params InternalFormat[] formats)
+        {
+            ExtraTex = new uint[formats.Length];
+            _gl.BindFramebuffer(FramebufferTarget.Framebuffer, Fbo);
+            for (int i = 0; i < formats.Length; i++)
+            {
+                ExtraTex[i] = _gl.GenTexture();
+                _gl.BindTexture(TextureTarget.Texture2D, ExtraTex[i]);
+                bool f = formats[i] == InternalFormat.RG16f;
+                _gl.TexImage2D(TextureTarget.Texture2D, 0, formats[i], (uint)Width, (uint)Height, 0, f ? PixelFormat.RG : PixelFormat.Rgba, f ? PixelType.Float : PixelType.UnsignedByte, null);
+                _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)GLEnum.Nearest);
+                _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)GLEnum.Nearest);
+                _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)GLEnum.ClampToEdge);
+                _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)GLEnum.ClampToEdge);
+                _gl.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment1 + i, TextureTarget.Texture2D, ExtraTex[i], 0);
+            }
+            DrawBuffers(formats.Length + 1);
+            bool ok = _gl.CheckFramebufferStatus(FramebufferTarget.Framebuffer) == GLEnum.FramebufferComplete && _gl.GetError() == GLEnum.NoError;
+            DrawBuffers(1);
+            _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
+            return ok;
+        }
+        public uint[] ExtraTex = new uint[0];
+
+        /// <summary>How many of the colour attachments the next draws write (the target must be bound).</summary>
+        public void DrawBuffers(int n)
+        {
+            var b = stackalloc DrawBufferMode[4];
+            n = Math.Min(n, ExtraTex.Length + 1);
+            for (int i = 0; i < n; i++) b[i] = DrawBufferMode.ColorAttachment0 + i;
+            _gl.DrawBuffers((uint)n, b);
+        }
+
+        public void BindExtra(int index, int unit)
+        {
+            _gl.ActiveTexture(TextureUnit.Texture0 + unit);
+            _gl.BindTexture(TextureTarget.Texture2D, ExtraTex[index]);
+        }
+
         public void Bind()
         {
             _gl.BindFramebuffer(FramebufferTarget.Framebuffer, Fbo);
@@ -126,6 +166,8 @@ namespace BirdEngine.Graphics
         {
             if (Fbo != 0) { _gl.DeleteFramebuffer(Fbo); Fbo = 0; }
             if (ColorTex != 0) { _gl.DeleteTexture(ColorTex); ColorTex = 0; }
+            foreach (uint t in ExtraTex) if (t != 0) _gl.DeleteTexture(t);
+            ExtraTex = new uint[0];
             if (DepthTex != 0) { _gl.DeleteTexture(DepthTex); DepthTex = 0; }
             if (_colorRb != 0) { _gl.DeleteRenderbuffer(_colorRb); _colorRb = 0; }
             if (_depthRb != 0) { _gl.DeleteRenderbuffer(_depthRb); _depthRb = 0; }

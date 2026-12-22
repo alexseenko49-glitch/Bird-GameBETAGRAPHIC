@@ -19,7 +19,7 @@ def sprites(rgb, a, nor, turn=0, minpx=4000, boxes=None):
         b2 = []
         for x0, y0, x1, y1 in boxes:   # largest part of the box that is not the filled background
             q = (slice(y0, y1), slice(x0, x1)); l, n = ndimage.label(a[q] > 0.5)
-            edge = set(np.concatenate([l[0], l[-1], l[:, 0], l[:, -1]])); k = max((i for i in range(1, n + 1) if i not in edge), key=lambda i: (l == i).sum())
+            h, w = l.shape; k = np.bincount(l[h // 5:-h // 5, w // 5:-w // 5].ravel(), minlength=n + 1)[1:].argmax() + 1
             full = np.zeros(a.shape, bool); full[q] = l == k; b2.append((q, full))
         boxes = b2
     for s, mask in boxes:
@@ -126,32 +126,31 @@ def build(raw, out, only=None):
     R = np.random.default_rng
     def go(n): return only is None or n in only
     if go('oak'):
-        sh = Sheet(leafset(raw, '016')); atlas(out, 'twig_oak', lambda i: broadleaf_twig(R(10 + i), sh, .6, .115, 7, .040, .8, tilt=.65), .66, (74, 92, 44), .95)
+        sh = Sheet(leafset(raw, '016')); atlas(out, 'twig_oak', lambda i: broadleaf_twig(R(10 + i), sh, .6, .115, 7, .040, .8, tilt=.65), .66, (90, 110, 54), .95)
     if go('beech'):
-        sh = Sheet(leafset(raw, '024')); atlas(out, 'twig_beech', lambda i: broadleaf_twig(R(20 + i), sh, .6, .085, 9, .034, .8, tilt=.5, bark=(.33, .30, .27)), .66, (72, 95, 42), .95)
+        sh = Sheet(leafset(raw, '024')); atlas(out, 'twig_beech', lambda i: broadleaf_twig(R(20 + i), sh, .6, .085, 9, .034, .8, tilt=.5, bark=(.33, .30, .27)), .66, (88, 113, 52), .95)
     if go('birch'):
-        sh = Sheet(leafset(raw, '014')); atlas(out, 'twig_birch', lambda i: broadleaf_twig(R(30 + i), sh, .6, .058, 11, .026, .85, tilt=.8, bark=(.25, .17, .13), droop=.1, petiole=.35), .66, (86, 104, 46), .95)
+        sh = Sheet(leafset(raw, '014')); atlas(out, 'twig_birch', lambda i: broadleaf_twig(R(30 + i), sh, .6, .058, 11, .026, .85, tilt=.8, bark=(.25, .17, .13), droop=.1, petiole=.35), .66, (102, 121, 58), .95)
     if go('maple'):
-        sh = Sheet(leafset(raw, '010')); atlas(out, 'twig_maple', lambda i: broadleaf_twig(R(40 + i), sh, .6, .15, 6, .055, .75, tilt=.5, opposite=True), .68, (76, 98, 40), .95)
+        sh = Sheet(leafset(raw, '010')); atlas(out, 'twig_maple', lambda i: broadleaf_twig(R(40 + i), sh, .6, .15, 6, .055, .75, tilt=.5, opposite=True), .68, (92, 116, 50), .95)
     if go('maple_autumn'):
-        sh = Sheet(leafset(raw, '027')); atlas(out, 'twig_maple_autumn', lambda i: broadleaf_twig(R(50 + i), sh, .6, .15, 6, .055, .75, tilt=.5, opposite=True), .68, (158, 88, 34), .95)
+        sh = Sheet(leafset(raw, '027')); atlas(out, 'twig_maple_autumn', lambda i: broadleaf_twig(R(50 + i), sh, .6, .15, 6, .055, .75, tilt=.5, opposite=True), .68, (178, 104, 42), .95)
     if go('spruce') or go('spruce_snow'):
         d = img(raw + '/m/fir_tree_01/2k/fir_tree_01_twig_diff_2k.jpg'); a = img(raw + '/alpha/fir_tree_01_twig_alpha.png', 'L'); n = img(raw + '/m/fir_tree_01/2k/fir_tree_01_twig_nor_gl_2k.jpg')
         a = a.copy(); a[:, :330] = 0; a[1480:] = 0
         sh = Sheet([s for s in sprites(d, a, n, 0, 12000)], 640)
         mk = lambda i: sprig_branch(R(60 + i), sh, 1.0, 13, .46, .85)
-        if go('spruce'): atlas(out, 'twig_spruce', mk, 1.06, (52, 66, 40), 1.0)
+        if go('spruce'): atlas(out, 'twig_spruce', mk, 1.06, (64, 80, 50), 1.0)
         if go('spruce_snow'): atlas(out, 'twig_spruce_snow', mk, 1.06, None, 1.0, snow=True)
     if go('pine'):
         d = img(raw + '/m/pine_tree_01/2k/pine_tree_01_twig_diff_2k.jpg'); a = img(raw + '/alpha/pine_tree_01_twig_alpha.png', 'L'); n = img(raw + '/m/pine_tree_01/2k/pine_tree_01_twig_nor_gl_2k.jpg')
         s1 = sprites(d, a, n, 0, boxes=[(60, 90, 430, 905)]); s2 = sprites(d, a, n, 1, boxes=[(660, 130, 1080, 720)])
-        sh = Sheet(s1 + s2, 640); atlas(out, 'twig_pine', lambda i: sprig_branch(R(70 + i), sh, .72, 9, .24, 1.0, fan=True, z=.03), .96, (64, 77, 44), 1.0)
+        sh = Sheet(s1 + s2, 640); atlas(out, 'twig_pine', lambda i: sprig_branch(R(70 + i), sh, .72, 9, .24, 1.0, fan=True, z=.03), .96, (78, 92, 54), 1.0)
     if go('jacaranda'):
         d = img(raw + '/m/jacaranda_tree/2k/jacaranda_tree_leaves_diff_2k.jpg'); a = img(raw + '/alpha/jacaranda_tree_leaves_alpha.png', 'L'); n = img(raw + '/m/jacaranda_tree/2k/jacaranda_tree_leaves_nor_gl_2k.jpg')
         save(out + '/_jac.png', np.dstack([d, a]))
 
 BARKS = {  # name: (source, metres the texture spans is set in trees.py, target colour, saturation)
-    'spruce': ('ph', 'fir_tree_01', 'fir_tree_01_bark', (92, 80, 68), .8), 'pine': ('pht', 'pine_bark', (122, 88, 64), .85), 'oak': ('pht', 'jolcham_oak_bark_01', (92, 84, 72), .8),
     'beech': ('ph', 'tree_small_02', 'tree_small_02_branch', (128, 122, 112), .45), 'birch': ('ph', 'tree_small_02', 'tree_small_02_branch', (206, 202, 192), .25) }
 def barks(raw, out, only=None):
     for k, b in BARKS.items():

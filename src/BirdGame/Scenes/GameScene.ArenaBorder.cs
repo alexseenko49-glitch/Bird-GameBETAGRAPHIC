@@ -60,7 +60,7 @@ namespace BirdGame.Scenes
                 _borderMat = new Material { Kind = MaterialKind.Unlit, Tint = light, Opacity = 0.6f, DoubleSided = true, CastShadows = false };
                 _postMat = new Material { Roughness = 0.85f, DoubleSided = true };
                 _wallMats = new Material[WallFades];
-                for (int i = 0; i < WallFades; i++) { _wallMats[i] = _borderMat.Clone(); _wallMats[i].Opacity = 0.09f * (i + 1); }
+                for (int i = 0; i < WallFades; i++) { _wallMats[i] = _borderMat.Clone(); _wallMats[i].Opacity = 0.16f * (i + 1); }
             }
             int seg = (int)(MathX.TwoPi * _borderRadius / 1.5f);
             var line = new MeshData();
@@ -79,16 +79,16 @@ namespace BirdGame.Scenes
             {
                 float a = i * MathX.TwoPi / n;
                 var foot = RimPoint(a, _borderRadius + 0.4f, -0.15f);
-                Primitives.Cylinder(posts, foot, 0.045f, 0.035f, 1.65f, wood, 7);
+                Primitives.Cylinder(posts, foot, 0.055f, 0.04f, 2.5f, wood, 7);
                 // pennant along the rim; the half of the circle belongs to the team that starts there (blue -X, red +X)
                 var c = TeamColors[Math.Sin(a) < 0 ? 0 : 1];
                 var col = new Vector4(c.X * 0.75f + 0.1f, c.Y * 0.75f + 0.1f, c.Z * 0.75f + 0.1f, 1f);
                 var t = new Vector3((float)Math.Cos(a), 0, -(float)Math.Sin(a));
                 var nrm = new Vector3((float)Math.Sin(a), 0, (float)Math.Cos(a));
-                var top = foot + new Vector3(0, 1.6f, 0);
+                var top = foot + new Vector3(0, 2.45f, 0);
                 int v = posts.AddVertex(top, nrm, Vector2.Zero, col);
-                posts.AddVertex(top - Vector3.UnitY * 0.34f, nrm, Vector2.Zero, col);
-                posts.AddVertex(top + t * 0.62f - Vector3.UnitY * 0.2f, nrm, Vector2.Zero, col);
+                posts.AddVertex(top - Vector3.UnitY * 0.45f, nrm, Vector2.Zero, col);
+                posts.AddVertex(top + t * 0.85f - Vector3.UnitY * 0.25f, nrm, Vector2.Zero, col);
                 posts.AddTriangle(v, v + 1, v + 2);
             }
             _borderPosts = new Mesh(Engine.GL, posts);
@@ -102,7 +102,7 @@ namespace BirdGame.Scenes
                     for (int k = 0; k <= 6; k++)
                     {
                         float a = (i + k / 6f) * MathX.TwoPi / WallSectors;
-                        for (int s = 0; s < 2; s++) m.AddVertex(RimPoint(a, _borderRadius + 0.3f, h + s * 0.07f), Vector3.UnitY, Vector2.Zero, Vector4.One);
+                        for (int s = 0; s < 2; s++) m.AddVertex(RimPoint(a, _borderRadius + 0.3f, h + s * 0.11f), Vector3.UnitY, Vector2.Zero, Vector4.One);
                         int v = m.VertexCount;
                         if (k > 0) m.AddQuad(v - 4, v - 3, v - 1, v - 2);
                     }

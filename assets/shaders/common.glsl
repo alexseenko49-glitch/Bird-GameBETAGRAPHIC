@@ -8,6 +8,10 @@ uniform vec3 uSkyZenith;
 uniform vec3 uSkyHorizon;
 uniform vec3 uAmbientSky;
 uniform vec3 uAmbientGround;
+uniform vec3 uAmbientSide;    // sky + ground light on a vertical surface
+uniform sampler2D uSkyLut;    // physical sky radiance: x = angle to the sun's azimuth, y = sqrt(sin elevation) (Atmosphere.cs)
+uniform float uPhysSky;       // 0 = colour gradient (Low, night) .. 1 = physical sky
+uniform vec3 uHazeTint;       // colour of the air of a map (ash, dust); white = clean
 uniform vec3 uBounce;         // sunlight returned by the ground around the camera (sun * height * ground albedo)
 uniform vec3 uFogColor;
 uniform vec4 uFogParams;     // x distance density, y height-fog density, z height falloff, w fog base height
@@ -16,22 +20,16 @@ uniform float uTime;
 uniform float uExposure;
 uniform int uDirectOut;      // 1 = no post-processing: tonemap + gamma here
 uniform float uNight;        // 0 day .. 1 night
-uniform int uAerial;         // Extreme: wavelength-dependent aerial perspective + sun in-scattering
 
 const float PI = 3.14159265;
 
 vec3 toLinear(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
 
-vec3 acesFilm(vec3 x)
-{
-    // ACES fit with a shorter toe: 0.065 instead of 0.03. The original fit keeps only 21 % of the light in deep shade (and expects a
-    // brighter input than ours), which crushed shadowed bark, ground and dark plumage to black. Mid tones move by less than 5 %.
-    return clamp((x * (2.51 * x + 0.065)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
-}
+#include "tone.glsl"
 
 vec4 outputColor(vec3 col, float a)
 {
-    if (uDirectOut == 1) col = pow(acesFilm(col * uExposure), vec3(1.0 / 2.2));
+    if (uDirectOut == 1) col = toneMap(col * uExposure * 0.62);
     return vec4(col, a);
 }
 
@@ -58,7 +56,15 @@ float valueNoise(vec2 p)
 }
 
 // Sky gradient (no sun disk, no clouds): Rayleigh-ish zenith/horizon blend + forward-scattering glow around the sun.
-vec3 skyGradient(vec3 rd)
+vec3 skyLut(vec3 rd)
+{
+    vec2 a = normalize(rd.xz + vec2(1e-5, 0.0)), s = normalize(uSunDir.xz + vec2(1e-5, 0.0));
+    float az = acos(clamp(dot(a, s), -1.0, 1.0)) / PI;
+    float y = sqrt(clamp(rd.y, 0.0, 1.0));
+    return texture(uSkyLut, (vec2(az, y) * vec2(47.0, 31.0) + 0.5) / vec2(48.0, 32.0)).rgb;
+}
+
+vec3 skyGradientOld(vec3 rd)
 {
     float h = rd.y;
     vec3 col = mix(uSkyHorizon, uSkyZenith, 1.0 - exp(-max(h, 0.0) * 5.5));
@@ -69,6 +75,13 @@ vec3 skyGradient(vec3 rd)
     // below the horizon: ground haze
     col = mix(col, uFogColor * 0.9, clamp(-h * 5.0 + 0.02, 0.0, 1.0));
     return col;
+}
+
+vec3 skyGradient(vec3 rd)
+{
+    if (uPhysSky <= 0.0) return skyGradientOld(rd);
+    vec3 c = skyLut(rd) * uHazeTint;
+    return uPhysSky >= 1.0 ? c : mix(skyGradientOld(rd), c, uPhysSky);
 }
 
 // Optical depth of distance fog + exponential height fog along a ray of length dist.
@@ -87,6 +100,12 @@ vec3 fogColorFor(vec3 rd)
 {
     float sd = max(dot(rd, uSunDir), 0.0);
     float sunUp = clamp(uSunDir.y * 4.0 + 0.6, 0.0, 1.0);
+    if (uPhysSky > 0.0)
+    {
+        // the air between here and there is lit like the sky just above the horizon in that direction
+        vec3 c = skyLut(vec3(rd.x, 0.03, rd.z)) * uHazeTint * 0.92;
+        return uPhysSky >= 1.0 ? c : mix(uFogColor, c, uPhysSky);
+    }
     return uFogColor + uSunTint * (pow(sd, 8.0) * 0.45 + pow(sd, 64.0) * 0.4) * sunUp * (1.0 - uNight);
 }
 
@@ -121,16 +140,12 @@ vec3 applyFog(vec3 col, vec3 P)
     float dist = length(d);
     vec3 rd = d / max(dist, 1e-4);
     float f = fogDensityAlong(rd, dist);
-    if (uAerial == 1)
+    if (uPhysSky > 0.0)
     {
-        // Rayleigh-like: blue light scatters more, so distant hills turn blue-grey before they vanish;
-        // Mie-like forward lobe adds a warm glow around the sun.
+        // blue is scattered out of the view ray faster than red: distant hills turn blue before they vanish
         float tau = -log(max(1.0 - clamp(f, 0.0, 0.999), 1e-3));
-        vec3 T = exp(-tau * vec3(0.72, 0.9, 1.22));
-        float sd = max(dot(rd, uSunDir), 0.0);
-        float sunUp = clamp(uSunDir.y * 4.0 + 0.6, 0.0, 1.0);
-        vec3 inScatter = fogColorFor(rd) + uSunTint * pow(sd, 10.0) * 0.35 * sunUp * (1.0 - uNight);
-        col = col * T + inScatter * (1.0 - T);
+        vec3 T = exp(-tau * vec3(0.80, 0.95, 1.18));
+        col = col * T + fogColorFor(rd) * (1.0 - T);
     }
     else col = mix(col, fogColorFor(rd), clamp(f, 0.0, 1.0));
     float farFade = smoothstep(uFarDistance * 0.78, uFarDistance * 0.97, dist);

@@ -217,7 +217,7 @@ def write_bgm(path, mats, lods, dist, info):
     for m in mats:
         S(m['name']); b.append(1 if m.get('kind') == 'foliage' else 0)
         for k in ('albedo', 'normal', 'orm'): S(m.get(k))
-        V([m.get('cutoff', 0), m.get('wind', 0), m.get('rough', 0.85), m.get('transl', 0.6)] + list(m.get('tint', (1, 1, 1))))
+        V([m.get('cutoff', 0), m.get('wind', 0), m.get('rough', 0.85), m.get('transl', 0.6)] + [m.get('parallax', 0)] + list(m.get('tint', (1, 1, 1))))
         b.append((1 if m.get('double') else 0) | (2 if m.get('shadow', True) else 0))
     b.append(len(lods)); V(dist)
     for lod in lods:

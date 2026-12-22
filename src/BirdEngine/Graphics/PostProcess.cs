@@ -9,24 +9,23 @@ namespace BirdEngine.Graphics
     /// <summary>
     /// Post-processing chain (all GL 3.3 core):
     ///   scene (HDR RGBA16F, or MSAA renderbuffers resolved into it) -> bloom (downsample/upsample mip chain)
-    ///   -> composite (exposure, ACES, gamma, grading, vignette) -> FXAA -> back buffer.
+    ///   -> composite (exposure, AgX, region tint) -> FXAA -> back buffer.
+    /// Super / Extreme ("temporal"): screen-space bounce light + AO and sun-lit air at half resolution -> resolve -> temporal anti-aliasing
+    /// with motion vectors (replaces MSAA) -> the rest; exposure follows the picture (High and up).
     /// Every resource creation is checked; on failure the renderer falls back to forward rendering into the back buffer.
     /// </summary>
     public sealed unsafe class PostProcess : IDisposable
     {
         readonly GL _gl;
         readonly uint _vao;
-        ShaderProgram _down, _downPrefilter, _up, _composite, _fxaa, _copy, _ssao, _blur4, _blurBilateral;
-        RenderTarget _scene, _msaa, _ldr, _copyTarget, _aoA, _aoB;
+        ShaderProgram _down, _downPrefilter, _up, _composite, _fxaa, _copy, _ssgi, _resolve, _taa, _exposure;
+        RenderTarget _scene, _msaa, _ldr, _copyTarget, _gi, _air, _lit, _histA, _histB, _lum, _expA, _expB;
         RenderTarget[] _bloom = new RenderTarget[0];
         int _w, _h, _samples, _bloomLevels;
-        bool _hdr, _fxaaOn, _wantPost, _ssaoWanted, _ssaoOn, _extreme;
-        /// <summary>True when the Extreme (effects 4) post chain runs: full-res SSAO with bilateral blur, 64-step shafts, CA/grain/map grade.</summary>
-        public bool Extreme { get { return _extreme && Active; } }
-        float _timeSeed;
-        /// <summary>True when the Super-preset SSAO + light-shaft pass is running.</summary>
-        public bool Ssao { get { return _ssaoOn; } }
-        bool _ssaoFailed;
+        bool _hdr, _fxaaOn, _wantPost, _temporal, _extreme, _autoExposure, _historyValid, _exposureValid;
+        /// <summary>Super / Extreme image chain: sub-pixel jitter + history instead of MSAA, screen-space light.</summary>
+        public bool Temporal { get { return _temporal && Active; } }
+        bool _temporalFailed;
         public bool Active { get; private set; }
         public bool Hdr { get { return _hdr; } }
         public int Samples { get { return _samples; } }
@@ -53,14 +52,15 @@ namespace BirdEngine.Graphics
             }
             try
             {
-                _ssao = ShaderLibrary.Create(gl, assets, "ssao", "shaders/post.vert", "shaders/ssao.frag");
-                _blur4 = ShaderLibrary.Create(gl, assets, "blur4", "shaders/post.vert", "shaders/blur4.frag");
-                _blurBilateral = ShaderLibrary.Create(gl, assets, "blur_bilateral", "shaders/post.vert", "shaders/blur_bilateral.frag");
+                _exposure = ShaderLibrary.Create(gl, assets, "exposure", "shaders/post.vert", "shaders/exposure.frag");
+                _ssgi = ShaderLibrary.Create(gl, assets, "ssgi", "shaders/post.vert", "shaders/ssgi.frag");
+                _resolve = ShaderLibrary.Create(gl, assets, "resolve", "shaders/post.vert", "shaders/resolve.frag");
+                _taa = ShaderLibrary.Create(gl, assets, "taa", "shaders/post.vert", "shaders/taa.frag");
             }
             catch (Exception ex)
             {
-                Log.Error("SSAO / light-shaft shaders failed - Super extras disabled", ex);
-                _ssaoFailed = true;
+                Log.Error("Temporal / screen-space light shaders failed - Super and Extreme run like Ultra", ex);
+                _temporalFailed = true;
             }
         }
 
@@ -69,18 +69,19 @@ namespace BirdEngine.Graphics
         {
             bool wantPost = !_allFailed && (s.EffectsQuality >= 1 || s.AntiAliasing >= 1);
             bool hdr = s.EffectsQuality >= 1 && !_floatFailed;
-            int samples = s.AntiAliasing >= 2 ? Math.Min(s.AntiAliasing, Math.Max(0, GLDevice.MaxSamples)) : 0;
+            bool extreme = hdr && s.EffectsQuality >= 4;
+            bool temporal = hdr && s.EffectsQuality >= 3 && !_temporalFailed;
+            bool autoExp = hdr && s.EffectsQuality >= 2 && _exposure != null;
+            int samples = temporal ? 0 : s.AntiAliasing >= 2 ? Math.Min(s.AntiAliasing, Math.Max(0, GLDevice.MaxSamples)) : 0;
             if (samples < 2) samples = 0;
-            bool fxaa = s.AntiAliasing == 1;
+            bool fxaa = s.AntiAliasing == 1 && !temporal;
             int bloomLevels = s.EffectsQuality >= 4 ? 7 : s.EffectsQuality >= 2 ? 6 : s.EffectsQuality == 1 ? 4 : 0;
             if (!hdr) bloomLevels = 0;
-            bool ssao = hdr && s.EffectsQuality >= 3 && !_ssaoFailed;
-            bool extreme = hdr && s.EffectsQuality >= 4;
-            if (extreme != _extreme) { _extreme = extreme; _w = -1; }
-            if (w == _w && h == _h && wantPost == _wantPost && hdr == _hdr && samples == _samples && fxaa == _fxaaOn && bloomLevels == _bloomLevels && ssao == _ssaoWanted && (Active || !wantPost))
+            if (extreme != _extreme || temporal != _temporal || autoExp != _autoExposure) { _extreme = extreme; _temporal = temporal; _autoExposure = autoExp; _w = -1; }
+            if (w == _w && h == _h && wantPost == _wantPost && hdr == _hdr && samples == _samples && fxaa == _fxaaOn && bloomLevels == _bloomLevels && (Active || !wantPost))
                 return Active;
             Release();
-            _w = w; _h = h; _wantPost = wantPost; _hdr = hdr; _samples = samples; _fxaaOn = fxaa; _bloomLevels = bloomLevels; _ssaoWanted = ssao; _ssaoOn = false;
+            _w = w; _h = h; _wantPost = wantPost; _hdr = hdr; _samples = samples; _fxaaOn = fxaa; _bloomLevels = bloomLevels;
             Active = false;
             if (!wantPost || w < 8 || h < 8) return false;
 
@@ -118,24 +119,48 @@ namespace BirdEngine.Graphics
                 _bloom = list.ToArray();
                 _bloomLevels = _bloom.Length;
             }
-            if (ssao && _hdr)
+            if (_temporal && _hdr)
             {
-                int div = _extreme ? 1 : 2; // Extreme: full-resolution AO / shafts
-                _aoA = new RenderTarget(_gl, Math.Max(4, w / div), Math.Max(4, h / div), TargetFormat.Rgba8, true, false, 0);
-                _aoB = new RenderTarget(_gl, Math.Max(4, w / div), Math.Max(4, h / div), TargetFormat.Rgba8, true, false, 0);
-                if (_aoA.Valid && _aoB.Valid) _ssaoOn = true;
-                else { _aoA.Dispose(); _aoB.Dispose(); _aoA = _aoB = null; Log.Warn("SSAO targets unsupported - SSAO/light shafts off"); }
+                _gi = new RenderTarget(_gl, w / 2, h / 2, TargetFormat.Rgba16F, true, false, 0);
+                _air = new RenderTarget(_gl, w / 2, h / 2, TargetFormat.Rgba16F, true, false, 0);
+                _lit = new RenderTarget(_gl, w, h, TargetFormat.Rgba16F, true, false, 0);
+                _histA = new RenderTarget(_gl, w, h, TargetFormat.Rgba16F, true, false, 0);
+                _histB = new RenderTarget(_gl, w, h, TargetFormat.Rgba16F, true, false, 0);
+                if (!(_gi.Valid && _air.Valid && _lit.Valid && _histA.Valid && _histB.Valid && _scene.AttachExtra(InternalFormat.RG16f, InternalFormat.Rgba8)))
+                {
+                    Log.Warn("Temporal targets unsupported - Super / Extreme run like Ultra");
+                    _temporalFailed = true;
+                    return Configure(w, h, s);
+                }
             }
+            if (_autoExposure && _hdr)
+            {
+                _lum = new RenderTarget(_gl, 64, 64, TargetFormat.Rgba16F, true, false, 0);
+                _expA = new RenderTarget(_gl, 1, 1, TargetFormat.Rgba16F, true, false, 0, false);
+                _expB = new RenderTarget(_gl, 1, 1, TargetFormat.Rgba16F, true, false, 0, false);
+                if (!(_lum.Valid && _expA.Valid && _expB.Valid)) _autoExposure = false;
+                else
+                {
+                    _lum.BindColor(0); _gl.GenerateMipmap(TextureTarget.Texture2D);
+                    _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)GLEnum.LinearMipmapLinear);
+                }
+            }
+            _historyValid = _exposureValid = false;
             Active = true;
-            Log.Info("Post-processing: " + (hdr ? "HDR16F" : "LDR8") + ", MSAA " + _samples + ", FXAA " + _fxaaOn + ", bloom levels " + _bloomLevels + ", SSAO+shafts " + _ssaoOn + (_extreme ? " (Extreme: full-res AO, bilateral blur, 64-step shafts, CA/grain)" : "") + " (" + w + "x" + h + ")");
+            Log.Info("Post-processing: " + (hdr ? "HDR16F" : "LDR8") + ", MSAA " + _samples + ", FXAA " + _fxaaOn + ", bloom levels " + _bloomLevels + (_temporal ? ", temporal AA + screen-space light" : "") + (_autoExposure ? ", auto exposure" : "") + " (" + w + "x" + h + ")");
             return true;
         }
 
-        /// <summary>Binds the framebuffer the scene is rendered into.</summary>
-        public void BeginScene()
+        /// <summary>Binds the framebuffer the scene is rendered into; aux = opaque surfaces also write motion vectors and albedo.</summary>
+        public void BeginScene(bool aux = false)
         {
-            if (_msaa != null) _msaa.Bind(); else _scene.Bind();
+            if (_msaa != null) { _msaa.Bind(); return; }
+            _scene.Bind();
+            if (_temporal) _scene.DrawBuffers(aux ? 3 : 1);
         }
+
+        /// <summary>Half-resolution target for the sun-lit air; the caller draws it with the scene depth on unit 0.</summary>
+        public void BeginAir() { _gl.Disable(EnableCap.DepthTest); _gl.DepthMask(false); _gl.Disable(EnableCap.CullFace); _gl.Disable(EnableCap.Blend); _air.Bind(); _scene.BindDepth(0); }
 
         /// <summary>Copy of the opaque scene (color + depth) for water refraction / soft edges. Rebinds the scene target.</summary>
         public bool CopySceneForRefraction(out RenderTarget copy)
@@ -158,69 +183,67 @@ namespace BirdEngine.Graphics
 
         void Fullscreen() { _gl.BindVertexArray(_vao); _gl.DrawArrays(PrimitiveType.Triangles, 0, 3); }
 
-        /// <summary>Runs bloom + composite + AA and writes the final image into the default framebuffer.</summary>
-        public void Finish(Lighting L, int backW, int backH) { Finish(L, backW, backH, null); }
-
-        /// <summary>Resolves, runs SSAO/light shafts (Super, needs the camera), bloom, composite and FXAA.</summary>
-        public void Finish(Lighting L, int backW, int backH, Camera cam)
+        /// <summary>Everything after the 3D scene: writes the final image into the default framebuffer.</summary>
+        public void Finish(Lighting L, int backW, int backH, Camera cam, bool air, Matrix4x4 reproject, long frame, float dt)
         {
             _gl.Disable(EnableCap.DepthTest);
             _gl.DepthMask(false);
             _gl.Disable(EnableCap.CullFace);
             _gl.Disable(EnableCap.Blend);
-            bool ao = _ssaoOn && cam != null;
-            if (_msaa != null) _msaa.BlitTo(_scene, true, ao);
-            Vector3 shaftColor = Vector3.Zero;
-            if (ao)
+            if (_msaa != null) _msaa.BlitTo(_scene, true, false);
+            RenderTarget final = _scene;
+            if (_temporal)
             {
-                float far = cam.Far, near = cam.Near;
                 float tanY = (float)Math.Tan(cam.FovDegrees * Math.PI / 360.0);
-                _aoA.Bind();
-                _ssao.Use();
-                _scene.BindDepth(0);
-                _ssao.Set("uDepth", 0);
-                _ssao.Set("uProj", new Vector4(near, far, tanY * cam.Aspect, tanY));
-                _ssao.Set("uTexel", new Vector2(1f / _scene.Width, 1f / _scene.Height));
-                _ssao.Set("uAORadius", _extreme ? 1.1f : 0.9f);
-                _ssao.Set("uAOSamples", _extreme ? 24 : 12);
-                _ssao.Set("uShaftSteps", _extreme ? 64 : 28);
-                // sun position on screen
-                Vector3 sunUV = Vector3.Zero;
-                Vector3 sd = L.SunDirection;
-                if (L.LightShafts > 0f && sd.Y > -0.05f && Vector3.Dot(cam.Forward, sd) > 0.05f)
-                {
-                    Vector4 clip = Vector4.Transform(new Vector4(cam.Position + sd * 1000f, 1f), cam.View * cam.Projection);
-                    if (clip.W > 1e-3f)
-                    {
-                        float u = clip.X / clip.W * 0.5f + 0.5f, v = clip.Y / clip.W * 0.5f + 0.5f;
-                        float edge = Math.Max(Math.Max(-u, u - 1f), Math.Max(-v, v - 1f));
-                        float vis = 1f - Math.Max(0f, Math.Min(1f, (edge + 0.05f) / 0.45f));
-                        vis *= Math.Max(0f, Math.Min(1f, (sd.Y + 0.05f) / 0.15f));
-                        sunUV = new Vector3(u, v, vis);
-                        shaftColor = L.SunColor * (L.LightShafts * vis * (_extreme ? 1.4f : 1f));
-                    }
-                }
-                _ssao.Set("uSunUV", sunUV);
+                _gi.Bind();
+                _ssgi.Use();
+                _scene.BindDepth(0); _scene.BindColor(1);
+                _ssgi.Set("uDepth", 0); _ssgi.Set("uScene", 1);
+                _ssgi.Set("uProj", new Vector4(cam.Near, cam.Far, tanY * cam.Aspect, tanY));
+                _ssgi.Set("uTexel", new Vector2(1f / _scene.Width, 1f / _scene.Height));
+                _ssgi.Set("uSamples", _extreme ? 16 : 10);
+                _ssgi.Set("uFrame", (float)(frame % 64));
                 Fullscreen();
-                _aoB.Bind();
-                if (_extreme && _blurBilateral != null)
-                {
-                    _blurBilateral.Use();
-                    _aoA.BindColor(0);
-                    _scene.BindDepth(1);
-                    _blurBilateral.Set("uSource", 0);
-                    _blurBilateral.Set("uDepth", 1);
-                    _blurBilateral.Set("uTexel", new Vector2(1f / _aoA.Width, 1f / _aoA.Height));
-                    _blurBilateral.Set("uNearFar", new Vector2(near, far));
-                }
-                else
-                {
-                    _blur4.Use();
-                    _aoA.BindColor(0);
-                    _blur4.Set("uSource", 0);
-                    _blur4.Set("uTexel", new Vector2(1f / _aoA.Width, 1f / _aoA.Height));
-                }
+
+                _lit.Bind();
+                _resolve.Use();
+                _scene.BindColor(0); _scene.BindExtra(1, 1); _scene.BindDepth(2); _gi.BindColor(3); _air.BindColor(4);
+                _resolve.Set("uScene", 0); _resolve.Set("uAlbedo", 1); _resolve.Set("uDepth", 2); _resolve.Set("uGi", 3); _resolve.Set("uAir", 4);
+                _resolve.Set("uHasAir", air ? 1 : 0);
+                _resolve.Set("uHalfTexel", new Vector2(1f / _gi.Width, 1f / _gi.Height));
+                _resolve.Set("uNearFar", new Vector2(cam.Near, cam.Far));
                 Fullscreen();
+
+                var dst = _histA; _histA = _histB; _histB = dst; // _histB = last frame, _histA = this one
+                dst = _histA;
+                dst.Bind();
+                _taa.Use();
+                _lit.BindColor(0); _histB.BindColor(1); _scene.BindDepth(2); _scene.BindExtra(0, 3);
+                _taa.Set("uScene", 0); _taa.Set("uHistory", 1); _taa.Set("uDepth", 2); _taa.Set("uVelocity", 3);
+                _taa.Set("uTexel", new Vector2(1f / _lit.Width, 1f / _lit.Height));
+                _taa.Set("uReproject", reproject);
+                _taa.Set("uHasHistory", _historyValid ? 1f : 0f);
+                _taa.Set("uExposure", 0.6f);
+                Fullscreen();
+                _historyValid = true;
+                final = dst;
+            }
+            if (_autoExposure)
+            {
+                _exposure.Use();
+                _lum.Bind();
+                final.BindColor(0);
+                _exposure.Set("uSource", 0); _exposure.Set("uLast", 1); _exposure.Set("uPass", 0);
+                Fullscreen();
+                var e = _expA; _expA = _expB; _expB = e;
+                _expA.Bind();
+                _lum.BindColor(0); _gl.GenerateMipmap(TextureTarget.Texture2D);
+                _expB.BindColor(1);
+                _exposure.Set("uPass", 1);
+                _exposure.Set("uBias", L.ExposureBias);
+                _exposure.Set("uSpeed", _exposureValid ? Math.Min(0.99f, 1f - (float)Math.Exp(-dt * 1.4f)) : 1f);
+                Fullscreen();
+                _exposureValid = true;
             }
 
             bool bloom = _hdr && _bloom.Length > 0 && L.BloomStrength > 0f;
@@ -234,11 +257,9 @@ namespace BirdEngine.Graphics
                     var s = i == 0 ? _downPrefilter : _down;
                     s.Use();
                     int srcW = i == 0 ? _scene.Width : _bloom[i - 1].Width, srcH = i == 0 ? _scene.Height : _bloom[i - 1].Height;
-                    if (i == 0) _scene.BindColor(0); else _bloom[i - 1].BindColor(0);
+                    if (i == 0) final.BindColor(0); else _bloom[i - 1].BindColor(0);
                     s.Set("uSource", 0);
                     s.Set("uTexel", new System.Numerics.Vector2(1f / srcW, 1f / srcH));
-                    float thr = Math.Max(0.1f, L.BloomThreshold);
-                    s.Set("uThreshold", new System.Numerics.Vector2(thr, 0.6f));
                     Fullscreen();
                 }
                 // upsample (additive)
@@ -261,30 +282,22 @@ namespace BirdEngine.Graphics
             if (_fxaaOn) _ldr.Bind();
             else { _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0); _gl.Viewport(0, 0, (uint)backW, (uint)backH); }
             _composite.Use();
-            _scene.BindColor(0);
+            final.BindColor(0);
             _composite.Set("uScene", 0);
             if (bloom) { _bloom[0].BindColor(1); }
             _composite.Set("uBloom", 1);
             _composite.Set("uHasBloom", bloom ? 1 : 0);
-            _composite.Set("uBloomStrength", _bloom.Length > 0 ? L.BloomStrength * 6f / _bloom.Length : 0f);
+            _composite.Set("uBloomNorm", 1f / Math.Max(1, _bloom.Length));
+            _composite.Set("uBloomStrength", Math.Min(0.2f, L.BloomStrength * 0.8f));
+            if (_autoExposure) _expA.BindColor(2);
+            _composite.Set("uExposureTex", 2);
+            _composite.Set("uAutoExposure", _autoExposure ? 1 : 0);
             _composite.Set("uInputLDR", _hdr ? 0 : 1);
             _composite.Set("uExposure", L.Exposure);
             _composite.Set("uGrade", L.GradeGain);
             _composite.Set("uLift", L.GradeLift);
             _composite.Set("uSaturation", L.Saturation);
             _composite.Set("uContrast", L.Contrast);
-            _composite.Set("uVignette", _hdr ? L.Vignette : 0f);
-            if (ao) _aoB.BindColor(2);
-            _composite.Set("uAO", 2);
-            _composite.Set("uHasAO", ao ? 1 : 0);
-            _composite.Set("uAOStrength", L.AOStrength);
-            _composite.Set("uShaftColor", shaftColor);
-            _composite.Set("uExtreme", _extreme && _hdr ? 1 : 0);
-            _composite.Set("uMapGrade", L.MapGrade);
-            _composite.Set("uChromatic", L.ChromaticAberration);
-            _composite.Set("uGrain", L.FilmGrain);
-            _timeSeed = (_timeSeed + 0.6180339f) % 1f;
-            _composite.Set("uTimeSeed", _timeSeed);
             Fullscreen();
 
             if (_fxaaOn)
@@ -308,9 +321,8 @@ namespace BirdEngine.Graphics
             if (_msaa != null) { _msaa.Dispose(); _msaa = null; }
             if (_ldr != null) { _ldr.Dispose(); _ldr = null; }
             if (_copyTarget != null) { _copyTarget.Dispose(); _copyTarget = null; }
-            if (_aoA != null) { _aoA.Dispose(); _aoA = null; }
-            if (_aoB != null) { _aoB.Dispose(); _aoB = null; }
-            _ssaoOn = false;
+            foreach (var r in new[] { _gi, _air, _lit, _histA, _histB, _lum, _expA, _expB }) if (r != null) r.Dispose();
+            _gi = _air = _lit = _histA = _histB = _lum = _expA = _expB = null;
             foreach (var b in _bloom) b.Dispose();
             _bloom = new RenderTarget[0];
             Active = false;
@@ -319,7 +331,7 @@ namespace BirdEngine.Graphics
         public void Dispose()
         {
             Release();
-            foreach (var s in new[] { _down, _downPrefilter, _up, _composite, _fxaa, _copy, _ssao, _blur4, _blurBilateral }) if (s != null) s.Dispose();
+            foreach (var s in new[] { _down, _downPrefilter, _up, _composite, _fxaa, _copy, _ssgi, _resolve, _taa, _exposure }) if (s != null) s.Dispose();
         }
     }
 }

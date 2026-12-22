@@ -15,6 +15,10 @@ uniform mat4 uModel;
 uniform mat4 uView;
 uniform mat4 uProj;
 uniform float uTime;
+uniform mat4 uCurVP;       // without the sub-pixel jitter: motion vectors for the temporal pass
+uniform mat4 uPrevVP;
+uniform mat4 uPrevModel;
+uniform float uPrevTime;
 
 #include "wind.glsl"
 
@@ -22,6 +26,8 @@ out vec3 vWorldPos;
 out vec3 vNormal;
 out vec2 vUV;
 out vec4 vColor;
+out vec4 vClip;
+out vec4 vClipPrev;
 #ifdef BIRD
 out vec3 vLocal;            // part space, for patterns without UVs
 flat out float vSurface;    // surface id; flat, so it never blends into another id across a triangle
@@ -41,6 +47,14 @@ void main()
     world.y += sin(world.x * 0.35 + uTime * 1.3) * 0.03 + cos(world.z * 0.29 + uTime * 1.1) * 0.03;
 #endif
     vWorldPos = world.xyz;
+#ifdef INSTANCED
+    vec4 prev = model * vec4(local, 1.0);
+#else
+    vec4 prev = uPrevModel * vec4(local, 1.0);
+#endif
+    prev.xyz = applyWind(local, prev.xyz, uPrevTime);
+    vClip = uCurVP * world;
+    vClipPrev = uPrevVP * prev;
     vNormal = normalize(mat3(model) * aNormal);
     vUV = aUV;
     vColor = aColor;

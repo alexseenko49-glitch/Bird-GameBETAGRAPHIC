@@ -119,6 +119,29 @@ Code: `Gameplay/Combat.cs` (pure logic, unit-tested), `Scenes/GameScene.Combat.c
 NPC density is ×1.45 of 0.1 (about 90–160 birds per map, × effects quality). The detail level of each bird is chosen by `Rendering/BirdLod.cs` (see `docs/BIRD_PERF.md`).
 Maps limit species via `MapInfo.NpcSpecies` (e.g. snow buntings only on Snowy Fall).
 
+### Maps and regions (0.5)
+
+`Gameplay/MapRules.cs` is the only place for the gameplay side of maps:
+
+* `MapRules.Get(mapId)`: birds of the map with their number (this list, not `MapInfo.NpcSpecies`, decides what spawns), time of day of a new game, music tracks. A map without an entry gets every species that fits its regions.
+* `RegionRules.Get(region)`: warmth by day / at night, thirst factor, shelter, ambience loops, wind, footsteps, minimap colour, typical items. Every `Region` value needs an entry (unit test).
+* `NpcSpeciesDef.Shore` = share of a species that spawns within 20 m of open water (puffin, cormorant, swan, heron, kingfisher, mallard, goose).
+
+| Region | Warmth day / night | Thirst |
+|---|---|---|
+| Canyon | +12 / −22 | ×1.4 |
+| Coast | −8 / −12 | ×1 |
+| Volcanic | +16 / +16 | ×1.35 |
+| Lavender | +4 / +2 | ×1 |
+| Tropics | +12 / +8 (sheltered) | ×1.15 |
+| Autumn | −6 / −10 (sheltered) | ×1 |
+| Savanna | +10 / −6 | ×1.3 |
+
+### Match arena (0.5)
+
+`ArenaRules` (Gameplay/Arena.cs): 5x5 radius 80 m, ceiling 40 m; Duel 58 m, 30 m. Teams start 19 m / 13 m from the centre. `ArenaSite.Find` picks a dry, flat, open place on any map.
+Bots fly long distances, approach from the side and use the height. Measured over 8 bot matches per mode: 5x5 rounds 56 s, Duel rounds 24 s on average, first hit after 3 s / 6 s, no round reached the 150 s limit.
+
 ### Region temperatures
 
 `Survival.RegionOffset` is added to the ambient warmth target (78 − 70·snow − 18·night − altitude…): SnowyForest +14 (snowy, so still cold, but trees block the wind), SnowyPlains +4 (open snowfield: coldest), DeepForest −3 (shady). Being on the ground in a forest region (`IsSheltered`) adds +6.

@@ -148,7 +148,9 @@ float filteredRoughness(float rough, vec3 N)
 
 vec3 surroundings(vec3 R)
 {
-    return R.y > 0.0 ? mix(uFogColor * 0.7, skyGradient(R), smoothstep(0.0, 0.10, R.y)) : mix(uFogColor * 0.7, uAmbientGround * 0.8 + uBounce * 0.6, smoothstep(0.0, 0.12, -R.y));
+    vec3 horizon = uPhysSky > 0.5 ? uAmbientSide * 1.2 : uFogColor * 0.7;
+    float vis = skyVisible(vec3(R.x, max(R.y, 0.0), R.z));
+    return gLeaf * 0.6 + vis * (R.y > 0.0 ? mix(horizon, skyGradient(R), smoothstep(0.0, 0.10, R.y)) : mix(horizon, uAmbientGround * 0.8 + uBounce * 0.6, smoothstep(0.0, 0.12, -R.y)));
 }
 
 // The eye: iris sunk below a clear wet cornea.
@@ -266,6 +268,7 @@ void main()
         else pat = texture(uAlbedo, vUV * uUVScale).rgb;
         tint *= pat;
     }
+    loadSkyVis(P, Ng);
     BirdSurf b;
     b.base = toLinear(tint);
     b.N = Ng;
@@ -431,7 +434,8 @@ void main()
         float l = luma(color);
         if (l > 0.45) color *= (0.45 + (l - 0.45) / (1.0 + (l - 0.45) * 0.45)) / l;
     }
-    if (cover < (uAlphaToCoverage == 1 ? 0.06 : 0.5)) discard;
+    if (cover < (uAlphaToCoverage == 1 ? 0.06 : cutNoise())) discard;
+    writeAux(vec3(0.0));
     color += uEmissive;
     color = applyFog(color, P);
     vec4 o = outputColor(color, uOpacity);   // alpha 1: feathers carry their own occlusion, screen-space AO leaves them alone
