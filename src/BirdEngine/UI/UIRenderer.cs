@@ -26,6 +26,7 @@ namespace BirdEngine.UI
         readonly Texture2D _white;
         readonly Stack<RectF> _clips = new Stack<RectF>();
 
+        readonly Font _symbols; // arrows, hearts, ... that the text font lacks
         public Font Regular { get; private set; }
         public Font Bold { get; private set; }
         public int Width { get; private set; }
@@ -41,8 +42,9 @@ namespace BirdEngine.UI
             _gl = gl; Assets = assets;
             _shader = new ShaderProgram(gl, "ui", assets.Text("shaders/ui.vert"), assets.Text("shaders/ui.frag"));
             _white = Texture2D.Solid(gl, 255, 255, 255);
-            Regular = new Font(gl, assets.FullPath("fonts/DejaVuSans.ttf"));
-            Bold = new Font(gl, assets.FullPath("fonts/DejaVuSans-Bold.ttf"));
+            _symbols = new Font(gl, assets.FullPath("fonts/DejaVuSans-Bold.ttf"));
+            Regular = new Font(gl, assets.FullPath("fonts/Inter-Medium.ttf"), _symbols);
+            Bold = new Font(gl, assets.FullPath("fonts/Inter-Bold.ttf"), _symbols);
 
             _vao = gl.GenVertexArray();
             gl.BindVertexArray(_vao);
@@ -216,6 +218,25 @@ namespace BirdEngine.UI
             Quad(r, uv.X, uv.Y, uv.Right, uv.Bottom, tint, tint, Vector4.Zero);
         }
 
+        /// <summary>Texture with rounded corners that covers r completely (cropped, never stretched). zoom above 1 crops further.</summary>
+        public void DrawImage(Texture2D tex, RectF r, float radius, float alpha = 1f, float brightness = 1f, float zoom = 1f, bool flip = false)
+        {
+            if (tex == null) return;
+            SetTexture(tex);
+            if (_quadCount >= MaxQuads) Flush();
+            float ia = tex.Width / (float)Math.Max(1, tex.Height), ra = r.W / Math.Max(1f, r.H);
+            float uw = (ia > ra ? ra / ia : 1f) / zoom, vh = (ia > ra ? 1f : ia / ra) / zoom;
+            if (flip) { uw = -uw; vh = -vh; }
+            float u0 = 0.5f - uw * 0.5f, v0 = 0.5f - vh * 0.5f, u1 = 0.5f + uw * 0.5f, v1 = 0.5f + vh * 0.5f;
+            var shape = new Vector4(radius, r.W, r.H, 5f);
+            int b = _quadCount * 4;
+            Vertex(b, r.X, r.Y, u0, v0, new Vector4(0, 0, brightness, alpha), shape);
+            Vertex(b + 1, r.Right, r.Y, u1, v0, new Vector4(1, 0, brightness, alpha), shape);
+            Vertex(b + 2, r.Right, r.Bottom, u1, v1, new Vector4(1, 1, brightness, alpha), shape);
+            Vertex(b + 3, r.X, r.Bottom, u0, v1, new Vector4(0, 1, brightness, alpha), shape);
+            _quadCount++;
+        }
+
         /// <summary>Draws a 2D diamond gem icon (used for the 💎 currency in the shop only).</summary>
         public void DrawDiamondIcon(Vector2 center, float size)
         {
@@ -341,10 +362,12 @@ namespace BirdEngine.UI
             DrawTextEx(text, pos, size, top, bottom, align, bold, tracking);
         }
 
-        /// <summary>Text with a soft drop shadow (good over 3D backgrounds).</summary>
+        /// <summary>Text with a soft drop shadow (good over 3D backgrounds). The shadow is only there to separate the letters from a bright
+        /// picture, so it stays short whatever offset is asked for.</summary>
         public void DrawTextShadow(string text, Vector2 pos, float size, Vector4 color, TextAlign align = TextAlign.Left, bool bold = false, float offset = 2f)
         {
-            DrawText(text, pos + new Vector2(offset, offset), size, new Vector4(0, 0, 0, color.W * 0.55f), align, bold);
+            float o = Math.Min(offset, Math.Max(1f, size * 0.045f));
+            DrawText(text, pos + new Vector2(0, o), size, new Vector4(0, 0, 0, color.W * 0.5f), align, bold);
             DrawText(text, pos, size, color, align, bold);
         }
 
@@ -411,7 +434,7 @@ namespace BirdEngine.UI
         public void Dispose()
         {
             _shader.Dispose();
-            Regular.Dispose(); Bold.Dispose();
+            Regular.Dispose(); Bold.Dispose(); _symbols.Dispose();
             _gl.DeleteBuffer(_vbo); _gl.DeleteBuffer(_ibo); _gl.DeleteVertexArray(_vao);
         }
     }

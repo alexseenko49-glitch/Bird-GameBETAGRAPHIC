@@ -12,7 +12,8 @@ namespace BirdEngine.UI
     public enum DialogResult { None, Ok, Cancel }
 
     /// <summary>
-    /// Immediate-mode widgets with the BIRD GAME look (blue, glossy, 2014-era PC game buttons).
+    /// Immediate-mode widgets in the look defined by <see cref="Theme"/> (dark glass, hairlines, one accent colour).
+    /// ButtonStyle: Green / Gold = the main action of the screen (accent), Blue = normal, Grey / Tab = quiet, Red = destructive.
     /// Call Begin() each frame before widgets and End() after (End draws tooltips). Widgets return their new value / whether clicked.
     /// Hover/press animation state is keyed by the widget's label + position, so keep labels stable.
     ///
@@ -44,7 +45,6 @@ namespace BirdEngine.UI
         readonly AudioEngine _audio;
         readonly Dictionary<string, float> _hover = new Dictionary<string, float>();
         readonly Dictionary<string, float> _press = new Dictionary<string, float>();
-        readonly Dictionary<string, float> _sheen = new Dictionary<string, float>();
         string _activeId;
         string _lastHovered;
         string _hoveredThisFrame;
@@ -80,18 +80,10 @@ namespace BirdEngine.UI
         /// <summary>True while a Dialog() was shown in the previous frame (other widgets are blocked automatically).</summary>
         public bool ModalOpen { get { return _modalLastFrame; } }
 
-        // 2014-style palette
-        public static readonly Vector4 BlueTop = MathX.ColorFromHex(0x5BB4F5);
-        public static readonly Vector4 BlueBottom = MathX.ColorFromHex(0x1D63B8);
-        public static readonly Vector4 BlueBorder = MathX.ColorFromHex(0x0B3970);
-        public static readonly Vector4 BlueHoverTop = MathX.ColorFromHex(0x7DCBFF);
-        public static readonly Vector4 BlueHoverBottom = MathX.ColorFromHex(0x2A7CD8);
-        public static readonly Vector4 PanelTop = new Vector4(0.06f, 0.12f, 0.22f, 0.88f);
-        public static readonly Vector4 PanelBottom = new Vector4(0.03f, 0.07f, 0.14f, 0.92f);
-        public static readonly Vector4 PanelBorder = new Vector4(0.35f, 0.62f, 0.95f, 0.85f);
-        public static readonly Vector4 TextColor = new Vector4(1, 1, 1, 1);
-        public static readonly Vector4 TextDim = new Vector4(0.75f, 0.83f, 0.93f, 1);
-        public static readonly Vector4 Accent = MathX.ColorFromHex(0xFFD34D);
+        public static readonly Vector4 TextColor = Theme.Text;
+        public static readonly Vector4 TextDim = Theme.Dim;
+        public static readonly Vector4 Accent = Theme.Accent;
+        public static readonly Vector4 PanelBorder = Theme.Line;
 
         public Gui(UIRenderer ui, InputManager input, AudioEngine audio) { _ui = ui; _input = input; _audio = audio; }
 
@@ -133,6 +125,14 @@ namespace BirdEngine.UI
             return r.Contains(m);
         }
 
+        /// <summary>For custom cards: is the mouse over r, considering scroll views and dialogs? Blocks world clicks like a widget.</summary>
+        public bool Hovered(RectF r)
+        {
+            bool h = Hit(r);
+            if (h) { MouseOverWidget = true; _hoveredThisFrame = "card:" + (int)r.X + "," + (int)r.Y; }
+            return h;
+        }
+
         float Anim(Dictionary<string, float> d, string id, bool on, float speed)
         {
             float v; d.TryGetValue(id, out v);
@@ -147,24 +147,9 @@ namespace BirdEngine.UI
         public void Panel(RectF r, string title = null)
         {
             float s = Scale;
-            float rad = 10 * s;
-            // soft layered shadow
-            _ui.FillRoundedRect(r.Offset(0, 6 * s).Inflate(4 * s), rad + 4 * s, new Vector4(0, 0, 0, 0.12f));
-            _ui.FillRoundedRect(r.Offset(0, 4 * s), rad, new Vector4(0, 0, 0, 0.3f));
-            _ui.FillRoundedRect(r, rad, PanelTop, PanelBottom);
-            // faint inner top highlight
-            _ui.FillRect(new RectF(r.X + rad, r.Y + 1.5f * s, r.W - 2 * rad, 1f * s), new Vector4(1, 1, 1, 0.12f));
-            _ui.StrokeRoundedRect(r, rad, PanelBorder);
+            Theme.Surface(_ui, r, 1f, 12f, _insideModal);
             if (!string.IsNullOrEmpty(title))
-            {
-                var bar = new RectF(r.X, r.Y, r.W, 44 * s);
-                _ui.FillRoundedRect(bar, rad, new Vector4(0.3f, 0.62f, 0.97f, 0.97f), new Vector4(0.1f, 0.32f, 0.68f, 0.97f));
-                _ui.FillRect(new RectF(r.X + 1.5f * s, bar.Bottom - 10 * s, r.W - 3 * s, 10 * s), new Vector4(0.1f, 0.32f, 0.68f, 0.97f));
-                _ui.FillRoundedRect(new RectF(bar.X + 3 * s, bar.Y + 2 * s, bar.W - 6 * s, bar.H * 0.45f), rad - 2 * s, new Vector4(1, 1, 1, 0.28f), new Vector4(1, 1, 1, 0.04f));
-                _ui.FillRect(new RectF(r.X + 1.5f * s, bar.Bottom - 1 * s, r.W - 3 * s, 1.5f * s), new Vector4(0.02f, 0.1f, 0.25f, 0.9f));
-                _ui.StrokeRoundedRect(r, rad, PanelBorder);
-                _ui.DrawTextShadow(title, new Vector2(r.Center.X, r.Y + 10 * s), 22 * s, TextColor, TextAlign.Center, true);
-            }
+                _ui.DrawText(title, new Vector2(r.X + 24 * s, r.Y + 18 * s), Theme.Heading * s, TextColor, TextAlign.Left, true);
         }
 
         public void Label(Vector2 pos, string text, float size, Vector4 color, TextAlign align = TextAlign.Left, bool bold = false)
@@ -173,7 +158,7 @@ namespace BirdEngine.UI
         }
 
         // ---------------- Button ----------------
-        /// <summary>Blue 2014-style glossy button. Returns true on click (mouse released over the button).</summary>
+        /// <summary>Button. Returns true on click (mouse released over the button).</summary>
         public bool Button(RectF r, string label, ButtonStyle style = ButtonStyle.Blue, bool enabled = true, float fontSize = 0)
         {
             return ButtonCore(r, label, false, style, enabled, fontSize);
@@ -195,23 +180,11 @@ namespace BirdEngine.UI
             bool clicked = hover && _activeId == id && _input.MouseReleased(0);
             float h = Anim(_hover, id, hover || (focused && enabled), 14f);
             float p = Anim(_press, id, pressed, 30f);
-            // sheen sweep: restarts whenever the button becomes hovered/focused
-            float sw; _sheen.TryGetValue(id, out sw);
-            if (hover || focused) sw += _dt; else sw = 0f;
-            _sheen[id] = sw;
             DrawButtonVisual(r, label, style, enabled, h, p, fontSize);
-            if (sw > 0f && enabled)
-            {
-                float s = Scale;
-                var rr = r.Offset(0, p * 2f * s).Inflate(-2f * s);
-                float pos = -0.25f + (sw % 2.6f) / 0.7f * 1.5f;
-                _ui.FillSheen(rr, 5.5f * s, pos, new Vector4(1, 1, 1, 0.22f));
-            }
             if (focused && enabled)
             {
                 float s = Scale;
-                float pulse = 0.5f + 0.5f * (float)Math.Sin(_time * 4.0);
-                _ui.StrokeRoundedRect(r.Inflate(3 * s), 9 * s, new Vector4(1f, 0.92f, 0.55f, 0.45f + 0.35f * pulse));
+                Theme.Frame(_ui, r.Inflate(3 * s), (Theme.Radius + 3) * s, 2f * s, Theme.Accent);
             }
             Track(id, hover);
             if (clicked) { Play("ui/click"); _activeId = null; }
@@ -220,68 +193,41 @@ namespace BirdEngine.UI
 
         public void DrawButtonVisual(RectF r, string label, ButtonStyle style, bool enabled, float hover, float press, float fontSize = 0)
         {
-            float s = Scale;
-            float radius = 7f * s;
-            Vector4 top, bottom, border;
-            switch (style)
+            float s = Scale, rad = Theme.Radius * s;
+            bool primary = style == ButtonStyle.Green || style == ButtonStyle.Gold;
+            Vector4 text = TextColor;
+            if (!enabled)
             {
-                case ButtonStyle.Grey: top = MathX.ColorFromHex(0x8A96A6); bottom = MathX.ColorFromHex(0x4A5566); border = MathX.ColorFromHex(0x262D38); break;
-                case ButtonStyle.Green: top = MathX.ColorFromHex(0x6EDB6A); bottom = MathX.ColorFromHex(0x23902A); border = MathX.ColorFromHex(0x0E4A14); break;
-                case ButtonStyle.Red: top = MathX.ColorFromHex(0xF07A6A); bottom = MathX.ColorFromHex(0xB02A22); border = MathX.ColorFromHex(0x5A100C); break;
-                case ButtonStyle.Tab: top = MathX.ColorFromHex(0x3F7FC8); bottom = MathX.ColorFromHex(0x1B4C8C); border = MathX.ColorFromHex(0x0B2E5A); break;
-                case ButtonStyle.Gold: top = MathX.ColorFromHex(0xFFD36A); bottom = MathX.ColorFromHex(0xC9821C); border = MathX.ColorFromHex(0x5E3A06); break;
-                default: top = BlueTop; bottom = BlueBottom; border = BlueBorder; break;
+                _ui.FillRoundedRect(r, rad, new Vector4(1, 1, 1, 0.04f));
+                text = Theme.Faint;
             }
-            if (style == ButtonStyle.Blue)
+            else if (primary)
             {
-                top = Vector4.Lerp(top, BlueHoverTop, hover);
-                bottom = Vector4.Lerp(bottom, BlueHoverBottom, hover);
+                _ui.FillRoundedRect(r, rad, Vector4.Lerp(Theme.Accent, Theme.AccentHover, hover));
+                text = Theme.AccentInk;
+            }
+            else if (style == ButtonStyle.Red)
+            {
+                _ui.FillRoundedRect(r, rad, new Vector4(Theme.Bad.X, Theme.Bad.Y, Theme.Bad.Z, 0.16f + 0.16f * hover));
+                _ui.StrokeRoundedRect(r, rad, Theme.Alpha(Theme.Bad, 0.55f));
+                text = Vector4.Lerp(Theme.Bad, TextColor, 0.35f + 0.5f * hover);
             }
             else
             {
-                top = Vector4.Lerp(top, top * 1.18f, hover); bottom = Vector4.Lerp(bottom, bottom * 1.18f, hover);
-                top.W = bottom.W = 1f;
+                // a little of the panel colour first: these buttons also stand directly on the 3D picture
+                _ui.FillRoundedRect(r, rad, new Vector4(0.043f, 0.052f, 0.062f, 0.55f));
+                _ui.FillRoundedRect(r, rad, Vector4.Lerp(Theme.Raise, Theme.RaiseHover, hover) * new Vector4(1, 1, 1, style == ButtonStyle.Blue ? 1.25f : 0.8f));
+                _ui.StrokeRoundedRect(r, rad, Theme.Alpha(Theme.Line, 1f + hover));
+                if (style != ButtonStyle.Blue) text = Vector4.Lerp(new Vector4(0.82f, 0.845f, 0.865f, 1f), TextColor, hover);
             }
-            if (!enabled) { top = Desaturate(top) * 0.7f; bottom = Desaturate(bottom) * 0.7f; top.W = bottom.W = 0.85f; }
-            float yOff = press * 2f * s;
-            var rr = r.Offset(0, yOff);
-            // soft drop shadow (two layers)
-            _ui.FillRoundedRect(r.Offset(0, 5 * s).Inflate(2 * s), radius + 2 * s, new Vector4(0, 0, 0, 0.14f * (1 - press)));
-            _ui.FillRoundedRect(r.Offset(0, 3 * s), radius, new Vector4(0, 0, 0, 0.32f * (1 - press * 0.7f)));
-            // outer glow when hovered
-            if (hover > 0.01f && enabled)
-            {
-                _ui.FillRoundedRect(rr.Inflate(6 * s * hover), radius + 6 * s, new Vector4(0.45f, 0.8f, 1f, 0.12f * hover));
-                _ui.FillRoundedRect(rr.Inflate(3 * s * hover), radius + 3 * s, new Vector4(0.5f, 0.85f, 1f, 0.2f * hover));
-            }
-            _ui.FillRoundedRect(rr, radius, border);
-            var inner = rr.Inflate(-2f * s);
-            float ir = radius - 1.5f * s;
-            Vector4 bTop = Vector4.Lerp(top, bottom, press * 0.5f), bBot = Vector4.Lerp(bottom, top * 0.9f, press * 0.3f);
-            bTop.W = top.W; bBot.W = bottom.W;
-            _ui.FillRoundedRect(inner, ir, bTop, bBot);
-            // lower half: slightly deeper tone + soft bottom bounce light (gives a rounded, bevelled body)
-            var low = new RectF(inner.X, inner.Y + inner.H * 0.5f, inner.W, inner.H * 0.5f);
-            _ui.FillRoundedRect(low, ir, new Vector4(0, 0, 0, 0.0f), new Vector4(0, 0.02f, 0.08f, 0.16f));
-            _ui.FillRect(new RectF(inner.X + ir, inner.Bottom - 3f * s, inner.W - 2 * ir, 1.5f * s), new Vector4(0.7f, 0.9f, 1f, 0.18f + hover * 0.1f));
-            // glossy top half
-            var gloss = new RectF(inner.X + 2 * s, inner.Y + 1.5f * s, inner.W - 4 * s, inner.H * 0.47f);
-            _ui.FillRoundedRect(gloss, ir - 1 * s, new Vector4(1, 1, 1, 0.36f - press * 0.2f + hover * 0.05f), new Vector4(1, 1, 1, 0.05f));
-            // crisp top highlight line (inner bevel)
-            _ui.FillRect(new RectF(inner.X + ir * 0.8f, inner.Y + 1f * s, inner.W - ir * 1.6f, 1f * s), new Vector4(1, 1, 1, 0.6f - press * 0.3f));
-            // inner highlight border
-            _ui.StrokeRoundedRect(inner, ir, new Vector4(1, 1, 1, 0.2f + hover * 0.18f));
-            float fs = fontSize > 0 ? fontSize * s : Math.Min(inner.H * 0.46f, 26 * s);
-            float lh = _ui.LineHeight(fs, true);
-            float track = fs > 20 * s ? 1.2f * s : 0f;
-            var textPos = new Vector2(rr.Center.X, rr.Center.Y - lh * 0.5f);
-            var shadowC = new Vector4(0, 0.06f, 0.18f, 0.65f);
-            _ui.DrawTextEx(label, textPos + new Vector2(0, 1.8f * s), fs, shadowC, shadowC, TextAlign.Center, true, track);
-            Vector4 tc = enabled ? TextColor : new Vector4(0.85f, 0.85f, 0.85f, 0.8f);
-            _ui.DrawTextEx(label, textPos, fs, tc, enabled ? Vector4.Lerp(tc, new Vector4(0.86f, 0.94f, 1f, 1f), 1f - hover * 0.6f) : tc, TextAlign.Center, true, track);
+            if (press > 0.01f) _ui.FillRoundedRect(r, rad, new Vector4(0, 0, 0, 0.18f * press));
+            if (string.IsNullOrEmpty(label)) return;
+            float fs = fontSize > 0 ? fontSize * s : Math.Min(r.H * 0.40f, 19 * s);
+            // long words (ru / uk) shrink instead of leaving the button
+            float w = _ui.MeasureText(label, fs, true).X, room = r.W - 14 * s;
+            if (w > room) fs *= Math.Max(0.6f, room / w);
+            _ui.DrawText(label, new Vector2(r.Center.X, r.Center.Y - _ui.LineHeight(fs, true) * 0.5f), fs, text, TextAlign.Center, true);
         }
-
-        static Vector4 Desaturate(Vector4 c) { float g = c.X * 0.3f + c.Y * 0.59f + c.Z * 0.11f; return new Vector4(g, g, g, c.W); }
 
         // ---------------- Slider ----------------
         public float Slider(RectF r, string label, float value, float min, float max, string valueText = null)
@@ -290,7 +236,7 @@ namespace BirdEngine.UI
             string id = "sld:" + label + "@" + (int)r.X + "," + (int)r.Y;
             float labelW = r.W * 0.45f;
             _ui.DrawTextShadow(label, new Vector2(r.X, r.Y + (r.H - _ui.LineHeight(18 * s)) * 0.5f), 18 * s, TextColor, TextAlign.Left, false, 1.5f * s);
-            var track = new RectF(r.X + labelW, r.Center.Y - 4 * s, r.W - labelW - 70 * s, 8 * s);
+            var track = new RectF(r.X + labelW, r.Center.Y - 2 * s, r.W - labelW - 70 * s, 4 * s);
             var hit = new RectF(track.X - 8 * s, r.Y, track.W + 16 * s, r.H);
             bool hover = Hit(hit);
             if (hover) { MouseOverWidget = true; _hoveredThisFrame = id; }
@@ -301,19 +247,10 @@ namespace BirdEngine.UI
                 value = min + (max - min) * t;
             }
             float tt = MathX.Clamp01((value - min) / (max - min));
-            _ui.FillRoundedRect(track.Offset(0, 1 * s), 4 * s, new Vector4(1, 1, 1, 0.08f));
-            _ui.FillRoundedRect(track, 4 * s, new Vector4(0.01f, 0.03f, 0.07f, 0.95f), new Vector4(0.04f, 0.08f, 0.15f, 0.95f));
-            var fill = new RectF(track.X, track.Y, Math.Max(track.H, track.W * tt), track.H);
-            _ui.FillRoundedRect(fill, 4 * s, BlueHoverTop, BlueBottom);
-            _ui.FillRoundedRect(new RectF(fill.X + 1 * s, fill.Y + 1 * s, fill.W - 2 * s, fill.H * 0.45f), 3 * s, new Vector4(1, 1, 1, 0.35f), new Vector4(1, 1, 1, 0.05f));
-            _ui.StrokeRoundedRect(track, 4 * s, new Vector4(0.4f, 0.65f, 1f, 0.55f));
-            var knob = RectF.Centered(new Vector2(track.X + track.W * tt, track.Center.Y), 18 * s, 22 * s);
             float h = Anim(_hover, id, hover || _activeId == id, 14f);
-            if (h > 0.01f) _ui.FillRoundedRect(knob.Inflate(4 * s * h), 8 * s, new Vector4(0.5f, 0.85f, 1f, 0.25f * h));
-            _ui.FillRoundedRect(knob.Offset(0, 2 * s), 5 * s, new Vector4(0, 0, 0, 0.4f));
-            _ui.FillRoundedRect(knob, 5 * s, Vector4.Lerp(new Vector4(0.92f, 0.96f, 1f, 1f), new Vector4(1, 1, 1, 1), h), new Vector4(0.62f, 0.75f, 0.9f, 1f));
-            _ui.FillRect(new RectF(knob.X + 4 * s, knob.Y + 1.5f * s, knob.W - 8 * s, 1 * s), new Vector4(1, 1, 1, 0.9f));
-            _ui.StrokeRoundedRect(knob, 5 * s, BlueBorder);
+            _ui.FillRoundedRect(track, track.H / 2, new Vector4(1, 1, 1, 0.14f));
+            _ui.FillRoundedRect(new RectF(track.X, track.Y, Math.Max(track.H, track.W * tt), track.H), track.H / 2, Theme.Accent);
+            _ui.FillCircle(new Vector2(track.X + track.W * tt, track.Center.Y), (8f + 1.5f * h) * s, TextColor);
             string vt = valueText ?? ((int)Math.Round(tt * 100)).ToString() + "%";
             _ui.DrawTextShadow(vt, new Vector2(r.Right, r.Y + (r.H - _ui.LineHeight(17 * s)) * 0.5f), 17 * s, TextDim, TextAlign.Right, false, 1f * s);
             Track(id, hover);
@@ -330,16 +267,11 @@ namespace BirdEngine.UI
             if (hover && _input.MousePressed(0)) _activeId = id;
             if (hover && _activeId == id && _input.MouseReleased(0)) { value = !value; Play("ui/click"); _activeId = null; }
             _ui.DrawTextShadow(label, new Vector2(r.X, r.Y + (r.H - _ui.LineHeight(18 * s)) * 0.5f), 18 * s, TextColor, TextAlign.Left, false, 1.5f * s);
-            var sw = new RectF(r.Right - 64 * s, r.Center.Y - 13 * s, 64 * s, 26 * s);
+            var sw = new RectF(r.Right - 48 * s, r.Center.Y - 13 * s, 48 * s, 26 * s);
             float h = Anim(_hover, id, value, 16f);
             float hv = Anim(_press, id + "#h", hover, 14f);
-            if (hv > 0.01f) _ui.FillRoundedRect(sw.Inflate(3 * s * hv), 16 * s, new Vector4(0.5f, 0.85f, 1f, 0.2f * hv));
-            _ui.FillRoundedRect(sw, 13 * s, Vector4.Lerp(new Vector4(0.08f, 0.1f, 0.14f, 1), BlueTop, h), Vector4.Lerp(new Vector4(0.15f, 0.18f, 0.24f, 1), BlueBottom, h));
-            _ui.FillRoundedRect(new RectF(sw.X + 4 * s, sw.Y + 2 * s, sw.W - 8 * s, sw.H * 0.42f), 9 * s, new Vector4(1, 1, 1, 0.22f * h + 0.04f), new Vector4(1, 1, 1, 0.02f));
-            _ui.StrokeRoundedRect(sw, 13 * s, BlueBorder);
-            var knob = RectF.Centered(new Vector2(sw.X + 13 * s + (sw.W - 26 * s) * h, sw.Center.Y), 22 * s, 22 * s);
-            _ui.FillRoundedRect(knob.Offset(0, 1.5f * s), 11 * s, new Vector4(0, 0, 0, 0.35f));
-            _ui.FillRoundedRect(knob, 11 * s, new Vector4(1, 1, 1, 1), new Vector4(0.75f, 0.82f, 0.92f, 1));
+            _ui.FillRoundedRect(sw, 13 * s, Vector4.Lerp(new Vector4(1, 1, 1, 0.14f + 0.08f * hv), Theme.Accent, h));
+            _ui.FillCircle(new Vector2(sw.X + 13 * s + (sw.W - 26 * s) * h, sw.Center.Y), 10 * s, Vector4.Lerp(new Vector4(0.86f, 0.88f, 0.9f, 1f), Vector4.One, h));
             Track(id, hover);
             return value;
         }
@@ -354,13 +286,35 @@ namespace BirdEngine.UI
             var left = new RectF(box.X, box.Y, box.H, box.H);
             var right = new RectF(box.Right - box.H, box.Y, box.H, box.H);
             if (options == null || options.Length == 0) return index;
-            if (Button(left, "<", ButtonStyle.Blue, true, 18)) index = (index - 1 + options.Length) % options.Length;
-            if (Button(right, ">", ButtonStyle.Blue, true, 18)) index = (index + 1) % options.Length;
-            var mid = new RectF(left.Right + 4 * s, box.Y, box.W - box.H * 2 - 8 * s, box.H);
-            _ui.FillRoundedRect(mid, 5 * s, new Vector4(0.01f, 0.04f, 0.09f, 0.9f), new Vector4(0.03f, 0.08f, 0.15f, 0.9f));
-            _ui.StrokeRoundedRect(mid, 5 * s, new Vector4(0.35f, 0.6f, 0.95f, 0.6f));
-            _ui.DrawText(options[MathX.Clamp(index, 0, options.Length - 1)], new Vector2(mid.Center.X, mid.Center.Y - _ui.LineHeight(17 * s) * 0.5f), 17 * s, TextColor, TextAlign.Center, true);
+            _ui.FillRoundedRect(box, Theme.Radius * s, Theme.Well);
+            _ui.StrokeRoundedRect(box, Theme.Radius * s, Theme.Line);
+            if (Arrow(left, false, label)) index = (index - 1 + options.Length) % options.Length;
+            if (Arrow(right, true, label)) index = (index + 1) % options.Length;
+            string v = options[MathX.Clamp(index, 0, options.Length - 1)];
+            float fs = 16 * s, room = box.W - box.H * 2 - 4 * s, vw = _ui.MeasureText(v, fs, true).X;
+            if (vw > room) fs *= Math.Max(0.6f, room / vw);
+            _ui.DrawText(v, new Vector2(box.Center.X, box.Center.Y - _ui.LineHeight(fs, true) * 0.5f), fs, TextColor, TextAlign.Center, true);
             return index;
+        }
+
+        /// <summary>Small chevron button without a frame.</summary>
+        public bool Arrow(RectF r, bool right, string key)
+        {
+            float s = Scale;
+            string id = "arr:" + key + (right ? ">" : "<") + "@" + (int)r.X + "," + (int)r.Y;
+            bool hover = Hit(r);
+            if (hover) { MouseOverWidget = true; _hoveredThisFrame = id; }
+            if (hover && _input.MousePressed(0)) _activeId = id;
+            bool clicked = hover && _activeId == id && _input.MouseReleased(0);
+            float h = Anim(_hover, id, hover, 14f);
+            if (h > 0.01f) _ui.FillRoundedRect(r.Inflate(-2 * s), (Theme.Radius - 2) * s, Theme.Alpha(Theme.RaiseHover, h));
+            float d = right ? 1f : -1f, k = Math.Min(r.W, r.H) * 0.13f;
+            var col = Vector4.Lerp(Theme.Dim, TextColor, h);
+            _ui.DrawTextureRotated(null, r.Center + new Vector2(d * k * 0.1f, -k * 0.62f), new Vector2(k * 2f, 2f * s), d * 0.785f, col);
+            _ui.DrawTextureRotated(null, r.Center + new Vector2(d * k * 0.1f, k * 0.62f), new Vector2(k * 2f, 2f * s), -d * 0.785f, col);
+            Track(id, hover);
+            if (clicked) { Play("ui/click"); _activeId = null; }
+            return clicked;
         }
 
         // ---------------- Tabs ----------------
@@ -369,33 +323,25 @@ namespace BirdEngine.UI
         {
             if (labels == null || labels.Length == 0) return selected;
             float s = Scale;
-            float gap = 4 * s;
-            float w = (r.W - gap * (labels.Length - 1)) / labels.Length;
-            // base line under the strip
-            _ui.FillRect(new RectF(r.X, r.Bottom - 2 * s, r.W, 2 * s), new Vector4(0.35f, 0.62f, 0.95f, 0.85f));
+            float w = r.W / labels.Length;
+            _ui.FillRect(new RectF(r.X, r.Bottom - 1f, r.W, 1f), Theme.Line);
             for (int i = 0; i < labels.Length; i++)
             {
                 bool sel = i == selected;
-                var tr = new RectF(r.X + i * (w + gap), r.Y + (sel ? 0 : 4 * s), w, r.H - (sel ? 0 : 4 * s));
+                var tr = new RectF(r.X + i * w, r.Y, w, r.H);
                 string id = "tab:" + labels[i] + "@" + (int)r.X + "," + (int)r.Y + "#" + i;
                 bool hover = Hit(tr);
                 if (hover) { MouseOverWidget = true; _hoveredThisFrame = id; }
                 if (hover && _input.MousePressed(0)) _activeId = id;
                 bool clicked = hover && _activeId == id && _input.MouseReleased(0);
                 float h = Anim(_hover, id, hover, 14f);
-                float rad = 7 * s;
-                Vector4 top = sel ? BlueHoverTop : Vector4.Lerp(MathX.ColorFromHex(0x2F64A6), MathX.ColorFromHex(0x3F7FC8), h);
-                Vector4 bot = sel ? BlueBottom : Vector4.Lerp(MathX.ColorFromHex(0x163B6B), MathX.ColorFromHex(0x1E4E8E), h);
-                _ui.FillRoundedRect(tr, rad, BlueBorder);
-                var inner = new RectF(tr.X + 2 * s, tr.Y + 2 * s, tr.W - 4 * s, tr.H - 2 * s);
-                _ui.FillRoundedRect(inner, rad - 1.5f * s, top, bot);
-                // square off the bottom corners so the tab merges into the strip
-                _ui.FillRect(new RectF(inner.X, inner.Bottom - rad, inner.W, rad), bot);
-                _ui.FillRoundedRect(new RectF(inner.X + 2 * s, inner.Y + 1 * s, inner.W - 4 * s, inner.H * 0.45f), rad - 2 * s, new Vector4(1, 1, 1, sel ? 0.34f : 0.16f + 0.1f * h), new Vector4(1, 1, 1, 0.03f));
-                _ui.FillRect(new RectF(inner.X + rad, inner.Y + 1 * s, inner.W - 2 * rad, 1 * s), new Vector4(1, 1, 1, sel ? 0.6f : 0.3f));
-                float fs = fontSize > 0 ? fontSize * s : Math.Min(tr.H * 0.42f, 19 * s);
-                var tc = sel ? TextColor : Vector4.Lerp(TextDim, TextColor, h);
-                _ui.DrawTextShadow(labels[i], new Vector2(tr.Center.X, tr.Center.Y - _ui.LineHeight(fs, true) * 0.5f + 1 * s), fs, tc, TextAlign.Center, true, 1.2f * s);
+                float on = Anim(_press, id + "#s", sel, 14f);
+                if (h > 0.01f && !sel) _ui.FillRoundedRect(tr.Inflate(-3 * s), Theme.Radius * s, Theme.Alpha(Theme.Raise, h));
+                if (on > 0.01f) _ui.FillRect(new RectF(tr.Center.X - tr.W * 0.5f * on, tr.Bottom - 3 * s, tr.W * on, 3 * s), Theme.Accent);
+                float fs = fontSize > 0 ? fontSize * s : Math.Min(tr.H * 0.42f, 16 * s);
+                float lw = _ui.MeasureText(labels[i], fs, true).X, room = tr.W - 12 * s;
+                if (lw > room) fs *= Math.Max(0.6f, room / lw);
+                _ui.DrawText(labels[i], new Vector2(tr.Center.X, tr.Center.Y - _ui.LineHeight(fs, true) * 0.5f), fs, sel ? TextColor : Vector4.Lerp(TextDim, TextColor, h), TextAlign.Center, true);
                 Track(id, hover);
                 if (clicked && !sel) { Play("ui/click"); selected = i; _activeId = null; }
             }
@@ -475,15 +421,11 @@ namespace BirdEngine.UI
             var view = st.View;
             if (st.Content > view.H + 0.5f)
             {
-                // fade hints at the edges
-                if (st.Offset > 1f) _ui.FillRectGradient(new RectF(view.X, view.Y, view.W - 12 * s, 14 * s), new Vector4(0, 0, 0, 0.35f), new Vector4(0, 0, 0, 0));
-                if (st.Offset < st.Content - view.H - 1f) _ui.FillRectGradient(new RectF(view.X, view.Bottom - 14 * s, view.W - 12 * s, 14 * s), new Vector4(0, 0, 0, 0), new Vector4(0, 0, 0, 0.35f));
-                var track = new RectF(view.Right - 10 * s, view.Y + 2 * s, 8 * s, view.H - 4 * s);
-                _ui.FillRoundedRect(track, 4 * s, new Vector4(0, 0.02f, 0.06f, 0.6f));
                 var thumb = ThumbRect(st, s);
                 bool active = _activeId == "scroll:" + st.Id || thumb.Inflate(4 * s).Contains(_input.MousePosition);
-                _ui.FillRoundedRect(thumb, 4 * s, active ? BlueHoverTop : BlueTop, active ? BlueHoverBottom : BlueBottom);
-                _ui.StrokeRoundedRect(thumb, 4 * s, new Vector4(1, 1, 1, 0.25f));
+                var bar = new RectF(thumb.X + 3 * s, thumb.Y, 4 * s, thumb.H);
+                _ui.FillRoundedRect(new RectF(bar.X, view.Y + 2 * s, bar.W, view.H - 4 * s), 2 * s, new Vector4(1, 1, 1, 0.05f));
+                _ui.FillRoundedRect(bar, 2 * s, new Vector4(1, 1, 1, active ? 0.55f : 0.28f));
             }
         }
 
@@ -509,27 +451,23 @@ namespace BirdEngine.UI
             _modalAnim = MathX.Damp(_modalAnim, 1f, 14f, _dt);
             float a = fresh ? 0f : _modalAnim;
             float W = _ui.Width, H = _ui.Height;
-            _ui.FillRect(new RectF(0, 0, W, H), new Vector4(0.0f, 0.02f, 0.06f, 0.6f * Math.Max(a, 0.2f)));
+            _ui.FillRect(new RectF(0, 0, W, H), new Vector4(0f, 0f, 0f, 0.62f * Math.Max(a, 0.2f)));
             float pw = 560 * s;
-            float msgSize = 20 * s;
-            string wrapped = _ui.Wrap(message ?? "", msgSize, pw - 60 * s, true);
-            float msgH = _ui.MeasureText(wrapped, msgSize, true).Y;
+            float msgSize = 17 * s;
+            string wrapped = _ui.Wrap(message ?? "", msgSize, pw - 48 * s);
+            float msgH = _ui.MeasureText(wrapped, msgSize).Y;
             float ph = (title != null ? 44 * s : 0) + 40 * s + msgH + 40 * s + 54 * s + 26 * s;
             float scale = 0.92f + 0.08f * a;
             var panel = RectF.Centered(new Vector2(W * 0.5f, H * 0.5f + (1 - a) * 20 * s), pw * scale, ph * scale);
             panel = RectF.Centered(panel.Center, pw, ph);
             Panel(panel, title);
             float y = panel.Y + (title != null ? 44 * s : 0) + 36 * s;
-            _ui.DrawTextShadow(wrapped, new Vector2(panel.Center.X, y), msgSize, TextColor, TextAlign.Center, true, 1.5f * s);
-            float by = panel.Bottom - 26 * s - 54 * s;
+            _ui.DrawText(wrapped, new Vector2(panel.X + 24 * s, y - 14 * s), msgSize, TextDim, TextAlign.Left, false);
+            float by = panel.Bottom - 24 * s - 48 * s;
             DialogResult result = DialogResult.None;
-            float bw = 200 * s;
-            if (cancelLabel != null)
-            {
-                if (Button(new RectF(panel.Center.X - bw - 12 * s, by, bw, 54 * s), okLabel, ButtonStyle.Blue)) result = DialogResult.Ok;
-                if (Button(new RectF(panel.Center.X + 12 * s, by, bw, 54 * s), cancelLabel, ButtonStyle.Grey)) result = DialogResult.Cancel;
-            }
-            else if (Button(new RectF(panel.Center.X - bw * 0.5f, by, bw, 54 * s), okLabel, true, ButtonStyle.Blue)) result = DialogResult.Ok;
+            float bw = 180 * s, right = panel.Right - 24 * s;
+            if (Button(new RectF(right - bw, by, bw, 48 * s), okLabel, true, ButtonStyle.Green)) result = DialogResult.Ok;
+            if (cancelLabel != null && Button(new RectF(right - bw * 2 - 12 * s, by, bw, 48 * s), cancelLabel, ButtonStyle.Grey)) result = DialogResult.Cancel;
             if (!fresh && result == DialogResult.None)
             {
                 if (_input.WasPressed(Silk.NET.Input.Key.Enter) || _input.WasPressed(Silk.NET.Input.Key.KeypadEnter)) { result = DialogResult.Ok; Play("ui/click"); }
@@ -563,9 +501,7 @@ namespace BirdEngine.UI
             if (r.Right > _ui.Width - 4) r.X = _ui.Width - 4 - r.W;
             if (r.Bottom > _ui.Height - 4) r.Y = m.Y - r.H - 8 * s;
             float alpha = MathX.Clamp01((_tipTime - 0.45f) * 6f);
-            _ui.FillRoundedRect(r.Offset(0, 3 * s), 6 * s, new Vector4(0, 0, 0, 0.35f * alpha));
-            _ui.FillRoundedRect(r, 6 * s, new Vector4(0.05f, 0.1f, 0.2f, 0.95f * alpha), new Vector4(0.02f, 0.05f, 0.11f, 0.95f * alpha));
-            _ui.StrokeRoundedRect(r, 6 * s, new Vector4(0.45f, 0.72f, 1f, 0.8f * alpha));
+            Theme.Surface(_ui, r, alpha, 8f, true);
             _ui.DrawText(wrapped, new Vector2(r.X + 10 * s, r.Y + 7 * s), fs, new Vector4(1, 1, 1, alpha));
         }
 
@@ -577,11 +513,10 @@ namespace BirdEngine.UI
             bool hover = Hit(r);
             if (hover && _input.MousePressed(0)) FocusedTextField = id;
             bool focused = FocusedTextField == id;
-            if (focused) _ui.FillRoundedRect(r.Inflate(3 * s), 8 * s, new Vector4(0.4f, 0.75f, 1f, 0.18f));
-            _ui.FillRoundedRect(r, 6 * s, new Vector4(0.0f, 0.02f, 0.05f, 0.94f), new Vector4(0.03f, 0.06f, 0.12f, 0.94f));
-            _ui.FillRect(new RectF(r.X + 6 * s, r.Y + 1.5f * s, r.W - 12 * s, 1 * s), new Vector4(0, 0, 0, 0.5f));
-            _ui.StrokeRoundedRect(r, 6 * s, focused ? new Vector4(0.5f, 0.8f, 1f, 1f) : new Vector4(0.3f, 0.5f, 0.8f, 0.7f));
-            float fs = Math.Min(r.H * 0.5f, 20 * s);
+            _ui.FillRoundedRect(r, Theme.Radius * s, Theme.Well);
+            if (focused) Theme.Frame(_ui, r, Theme.Radius * s, 1.5f * s, Theme.Accent);
+            else _ui.StrokeRoundedRect(r, Theme.Radius * s, Theme.Alpha(Theme.Line, hover ? 2f : 1.2f));
+            float fs = Math.Min(r.H * 0.44f, 18 * s);
             var pos = new Vector2(r.X + 10 * s, r.Center.Y - _ui.LineHeight(fs) * 0.5f);
             _ui.PushClip(r.Inflate(-4 * s));
             if (string.IsNullOrEmpty(text) && placeholder != null) _ui.DrawText(placeholder, pos, fs, new Vector4(1, 1, 1, 0.35f));
@@ -616,15 +551,8 @@ namespace BirdEngine.UI
         {
             float s = Scale;
             fraction = MathX.Clamp01(fraction);
-            _ui.FillRoundedRect(r.Offset(0, 2 * s), r.H * 0.5f, new Vector4(0, 0, 0, 0.35f));
-            _ui.FillRoundedRect(r, r.H * 0.5f, new Vector4(0.03f, 0.05f, 0.08f, 0.8f));
-            if (fraction > 0.001f)
-            {
-                var f = new RectF(r.X + 2, r.Y + 2, Math.Max(r.H - 4, (r.W - 4) * fraction), r.H - 4);
-                _ui.FillRoundedRect(f, (r.H - 4) * 0.5f, Vector4.Min(color * 1.25f, Vector4.One), color * 0.8f);
-                _ui.FillRoundedRect(new RectF(f.X + 2, f.Y + 1, f.W - 4, f.H * 0.45f), f.H * 0.25f, new Vector4(1, 1, 1, 0.3f), new Vector4(1, 1, 1, 0.05f));
-            }
-            _ui.StrokeRoundedRect(r, r.H * 0.5f, new Vector4(1, 1, 1, 0.25f));
+            _ui.FillRoundedRect(r, r.H * 0.5f, Theme.Well);
+            if (fraction > 0.001f) _ui.FillRoundedRect(new RectF(r.X, r.Y, Math.Max(r.H, r.W * fraction), r.H), r.H * 0.5f, color);
             if (label != null) _ui.DrawTextShadow(label, new Vector2(r.X + 8 * s, r.Center.Y - _ui.LineHeight(13 * s) * 0.5f), 13 * s, TextColor, TextAlign.Left, true, 1f);
             if (valueText != null) _ui.DrawTextShadow(valueText, new Vector2(r.Right - 8 * s, r.Center.Y - _ui.LineHeight(13 * s) * 0.5f), 13 * s, TextColor, TextAlign.Right, false, 1f);
         }

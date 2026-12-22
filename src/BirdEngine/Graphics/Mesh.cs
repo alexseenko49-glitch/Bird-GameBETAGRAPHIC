@@ -64,6 +64,28 @@ namespace BirdEngine.Graphics
             BoundsRadius = (mx - mn).Length() * 0.5f;
         }
 
+        // World matrices of the last two frames in submission order: motion vectors for the temporal pass.
+        System.Collections.Generic.List<Matrix4x4> _moveNow, _moveLast;
+        long _moveFrame = -1;
+
+        /// <summary>Where this draw was one frame ago (the n-th draw of a mesh is taken to be the same object in both frames).</summary>
+        internal Matrix4x4 PreviousWorld(ref Matrix4x4 world)
+        {
+            if (_moveFrame != FrameStamp)
+            {
+                if (_moveNow == null) { _moveNow = new System.Collections.Generic.List<Matrix4x4>(2); _moveLast = new System.Collections.Generic.List<Matrix4x4>(2); }
+                var t = _moveLast; _moveLast = _moveNow; _moveNow = t; _moveNow.Clear();
+                if (_moveFrame != FrameStamp - 1) _moveLast.Clear();
+                _moveFrame = FrameStamp;
+            }
+            int i = _moveNow.Count;
+            _moveNow.Add(world);
+            if (i >= _moveLast.Count) return world;
+            var p = _moveLast[i];
+            float dx = p.M41 - world.M41, dy = p.M42 - world.M42, dz = p.M43 - world.M43;
+            return dx * dx + dy * dy + dz * dz < 16f ? p : world; // farther: another object, or a teleport
+        }
+
         public void Draw()
         {
             _gl.BindVertexArray(_vao);

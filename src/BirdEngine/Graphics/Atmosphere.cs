@@ -17,6 +17,8 @@ namespace BirdEngine.Graphics
         /// <summary>Sunlight above the atmosphere / pi. Clear noon then gives about 3 on the ground.</summary>
         const float SunTop = 3.9f;
         static readonly Vector3 BetaR = new Vector3(5.802e-6f, 13.558e-6f, 33.1e-6f), BetaO = new Vector3(0.650e-6f, 1.881e-6f, 0.085e-6f);
+        /// <summary>Repeated scattering favours blue: without this the horizon turns greenish.</summary>
+        static readonly Vector3 MsColor = new Vector3(0.97f, 1.0f, 1.45f);
         const float BetaMs = 5.5e-6f, BetaMe = 6.1e-6f, MieG = 0.76f;
         readonly GL _gl;
         readonly float[] _data = new float[W * H * 4];
@@ -101,7 +103,7 @@ namespace BirdEngine.Graphics
                 float g2 = MieG * MieG;
                 float pM = 3f / (8f * (float)Math.PI) * ((1f - g2) * (1f + cos * cos)) / ((2f + g2) * (float)Math.Pow(Math.Max(1f + g2 - 2f * MieG * cos, 1e-4f), 1.5));
                 // higher orders: isotropic estimate
-                Vector3 L = (sumR * pR + sumM * pM + sumMs * (1.0f / (4f * (float)Math.PI))) * (SunTop * (float)Math.PI);
+                Vector3 L = (sumR * pR + sumM * pM + sumMs * MsColor * (1.0f / (4f * (float)Math.PI))) * (SunTop * (float)Math.PI);
                 int o = (j * W + i) * 4;
                 _data[o] = L.X; _data[o + 1] = L.Y; _data[o + 2] = L.Z; _data[o + 3] = 1f;
             }

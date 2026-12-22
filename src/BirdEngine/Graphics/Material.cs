@@ -24,6 +24,12 @@ namespace BirdEngine.Graphics
         /// Albedo is only for skin pattern textures (see PatternScale). Rim, NormalStrength and VertexAO are not used.
         /// </summary>
         Bird,
+        /// <summary>Glowing lava (opaque). UV in metres with v = flow direction, <see cref="Material.FlowSpeed"/> m/s, Emissive = glow strength
+        /// (Vector3.One = natural; keep it above zero). Lights its surroundings on Super / Extreme.</summary>
+        Lava,
+        /// <summary>Hot air above lava, vents, desert ground: bends the picture behind it (needs post-processing, invisible on Low). Vertical quads
+        /// or domes; vertex alpha = strength and must fade to 0 at the edges.</summary>
+        HeatHaze,
     }
 
     /// <summary>Surface description consumed by SceneRenderer. Albedo textures are sRGB-authored PNGs.</summary>
@@ -68,6 +74,16 @@ namespace BirdEngine.Graphics
         /// <summary>Which layer is snow (glitters, compressed in full sun); -1 = none.</summary>
         public int SnowLayer = 1;
         internal TerrainTextures Packed;
+        /// <summary>Water: wave height in metres; above 0 the surface is a sea (Gerstner waves, breakers, foam caps). Vertex colour: R = depth, 0 at the
+        /// beach .. 1 from about 6 m depth on; G, B = direction to the nearest beach * 0.5 + 0.5 (x, z; only read where R is below 1). Mesh cells of
+        /// 2-3 m near the player, coarser far away. Lakes: 0, vertex colours white.</summary>
+        public float Waves = 0f;
+        /// <summary>Water: colour scattered by deep water (linear). Default = green-blue lake; tropical lagoon (0.02, 0.16, 0.17); cold ocean (0.006, 0.035, 0.05).</summary>
+        public Vector3 WaterScatter = new Vector3(0.012f, 0.05f, 0.06f);
+        /// <summary>Water: absorption relative to lake water (1). Clear tropical water 0.25, muddy pond 3.</summary>
+        public float WaterAbsorb = 1f;
+        /// <summary>Lava: metres per second along UV v.</summary>
+        public float FlowSpeed = 0.15f;
         /// <summary>Water: 0 = liquid, 1 = frozen ice.</summary>
         public float Frozen = 0f;
         /// <summary>Extra per-draw transparency (0..1) — e.g. Raven's Shadow Flight.</summary>
@@ -115,6 +131,10 @@ namespace BirdEngine.Graphics
         /// <summary>0..1 (0 = midnight, 0.25 = sunrise, 0.5 = noon, 0.75 = sunset).</summary>
         public float TimeOfDay = 0.42f;
         public float Exposure = 1.0f;
+        /// <summary>Photographic exposure correction on top of the automatic exposure (factor; 1 = none).</summary>
+        public float ExposureBias = 1.0f;
+        /// <summary>Colour of the air of a map, multiplied into sky and distance haze (ash (1, 0.85, 0.7), desert dust (1.05, 0.95, 0.82)); white = clean air.</summary>
+        public Vector3 HazeTint = Vector3.One;
         /// <summary>One bounce of sunlight from the ground around the camera into the ambient light (0 = off). The colour follows the terrain (grass, snow, rock, dirt).</summary>
         public float BounceStrength = 0.9f;
 
@@ -141,18 +161,19 @@ namespace BirdEngine.Graphics
         public float Saturation = 1.05f;
         public float Contrast = 1.04f;
         public float BloomStrength = 0.05f;
-        /// <summary>Bloom threshold in linear HDR units (before exposure).</summary>
+        /// <summary>No longer used (bloom is the few per cent of light a lens spreads, without a threshold).</summary>
         public float BloomThreshold = 1.4f;
-        public float Vignette = 0.22f;
-        /// <summary>Super preset: screen-space ambient occlusion strength (0..1).</summary>
+        /// <summary>No longer used.</summary>
+        public float Vignette = 0f;
+        /// <summary>No longer used.</summary>
         public float AOStrength = 0.8f;
-        /// <summary>Super preset: sun light-shaft strength (0 = off).</summary>
+        /// <summary>Super / Extreme: density of the sun-lit air near the camera (light shafts between trees); 1 = morning haze, 0 = off.</summary>
         public float LightShafts = 0.45f;
-        /// <summary>Extreme preset: per-map colour balance applied in linear HDR before tone mapping (see BirdGame.Rendering.MapGrading).</summary>
+        /// <summary>No longer used.</summary>
         public Vector3 MapGrade = new Vector3(1.03f, 1.0f, 0.97f);
-        /// <summary>Extreme preset: chromatic aberration at the screen corners (UV units, subtle; 0 = off).</summary>
+        /// <summary>No longer used.</summary>
         public float ChromaticAberration = 0.0016f;
-        /// <summary>Extreme preset: film grain amplitude (subtle; 0 = off).</summary>
+        /// <summary>No longer used.</summary>
         public float FilmGrain = 0.018f;
 
         /// <summary>

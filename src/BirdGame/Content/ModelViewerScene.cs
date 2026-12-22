@@ -32,6 +32,7 @@ namespace BirdGame.Content
         Material _birdMat, _groundMat;
         Mesh _ground;
         EnvironmentModels _env;
+        NatureKit _kit;
         float _t, _yaw = 0.5f, _dist = 6f, _pitch = 0.32f;
         bool _spin = true, _props;
         float _birdYaw;
@@ -72,7 +73,7 @@ namespace BirdGame.Content
             var args = GameArgs.Current;
             _single = args.Get("species");
             _lod = (int)args.GetFloat("lod", 0);
-            _props = args.Get("view") == "props";
+            _props = args.Get("view") == "props" || args.Get("view") == "nature";
             _spin = args.GetFloat("spin", _single != null ? 1 : 0) > 0;
             _birdYaw = args.GetFloat("birdyaw", _single != null ? 0f : 0.85f);
             _yaw = args.GetFloat("yaw", _single != null ? 1.0f : 0f);
@@ -109,7 +110,7 @@ namespace BirdGame.Content
 
             if (_props)
             {
-                _env = new EnvironmentModels(Engine);
+                if (args.Get("view") == "nature") _kit = new NatureKit(Engine); else _env = new EnvironmentModels(Engine);
                 _dist = args.GetFloat("dist", 30f);
                 _focus = new Vector3(0, 3f, 0);
                 return;
@@ -240,6 +241,7 @@ namespace BirdGame.Content
                 e.Inst.Draw(r, _birdMat, world, e.Anim);
             }
             if (_env != null) _env.DrawShowcase(r, _t);
+            if (_kit != null) _kit.DrawShowcase(r, (int)BirdGame.Core.GameArgs.Current.GetFloat("lod", 0));
             r.End();
 
             var ui = Engine.UI;
@@ -284,6 +286,7 @@ namespace BirdGame.Content
             if (_bgWall != null) _bgWall.Dispose();
             if (_ground != null) _ground.Dispose();
             if (_env != null) _env.Dispose();
+            if (_kit != null) _kit.Dispose();
         }
     }
 }

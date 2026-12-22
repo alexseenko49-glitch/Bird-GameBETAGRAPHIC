@@ -119,6 +119,7 @@ namespace BirdGame.Scenes
             var ui = Engine.UI;
             float s = ui.Scale, W = Engine.Width, H = Engine.Height;
             ui.Begin(Engine.Width, Engine.Height);
+            _stage.Draw(ui);
             _gui.Begin(dt);
             UiKit.Title(ui, T("net.title"), W, s);
 

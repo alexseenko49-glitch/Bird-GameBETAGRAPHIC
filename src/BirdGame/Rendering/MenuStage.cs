@@ -1,151 +1,101 @@
 using System;
-using System.Collections.Generic;
 using System.Numerics;
 using BirdEngine.Core;
 using BirdEngine.Graphics;
 using BirdEngine.MathUtil;
-using BirdGame.Content.Environment;
+using BirdEngine.UI;
+using BirdGame.Content.Cases;
 using BirdGame.Content.Models;
-using BirdGame.Gameplay;
 
 namespace BirdGame.Rendering
 {
     /// <summary>
-    /// Small 3D "photo studio" used behind the bird selection, shop and LOCAL MODE screens:
-    /// a forest clearing with a tree stump pedestal and one animated bird (idle, slowly turning).
+    /// Photo studio behind the menus: one animated bird on a stone plinth in front of a dark backdrop, lit by soft boxes
+    /// (StudioRenderer, so it looks the same in every graphics preset).
+    /// Per frame: Update(dt); Render() before UIRenderer.Begin; Draw(ui) as the first thing after it.
     /// </summary>
     public sealed class MenuStage : IDisposable
     {
         readonly Engine _engine;
-        public readonly Camera Camera = new Camera();
-        public readonly Lighting Lighting = new Lighting();
-        readonly WorldClock _clock = new WorldClock { TimeOfDay = 0.6f, Paused = true };
-        Mesh _ground, _stump;
-        Material _groundMat, _stumpMat;
+        readonly StudioRenderer _studio;
+        Mesh _plinth;
+        readonly StudioMaterial _stone;
+        Texture2D _texture;
 
-        BirdVisual _bird;
-        BirdAnimator _anim;
-        public float BirdYaw = 0.6f;
+        readonly StudioBird _bird;
+
+        public float BirdYaw = -0.6f;
         public float AutoRotateSpeed = 0.35f;
-        /// <summary>Horizontal screen offset of the bird: -1 = left third, +1 = right third.</summary>
+        /// <summary>Where the bird stands on the screen: -1 = left edge, 0 = centre, 1 = right edge.</summary>
         public float ScreenOffset = 0f;
+        /// <summary>Moves the bird up (+) or down on the screen, same unit as ScreenOffset.</summary>
+        public float ScreenRise = 0f;
+        /// <summary>Above 1 = closer.</summary>
         public float Zoom = 1f;
-        float _time;
-        float _pedestalHeight = 0.28f;
         public BirdLocomotion Pose = BirdLocomotion.Idle;
+        float _time;
 
         public MenuStage(Engine engine)
         {
             _engine = engine;
-            _clock.ApplyTo(Lighting);
-            var a = engine.Assets;
-            var gl = engine.GL;
-
-            var g = new MeshData();
-            Primitives.Disc(g, Vector3.Zero, 60f, new Vector4(0.55f, 0.75f, 0.4f, 1), new Vector4(0.32f, 0.5f, 0.25f, 1), 64);
-            _ground = new Mesh(gl, g);
-            _groundMat = new Material { Albedo = Tex.Albedo(a, "textures/terrain/grass_albedo.png"), Normal = Tex.Normal(a, "textures/terrain/grass_normal.png"), UVScale = 1.2f, Roughness = 0.95f, DoubleSided = true };
-
-            var st = new MeshData();
-            Primitives.Cylinder(st, new Vector3(0, -0.05f, 0), 0.75f, 0.62f, _pedestalHeight + 0.05f, new Vector4(0.55f, 0.4f, 0.27f, 1), 20);
-            Primitives.Disc(st, new Vector3(0, _pedestalHeight + 0.002f, 0), 0.6f, new Vector4(0.85f, 0.7f, 0.5f, 1), new Vector4(0.65f, 0.48f, 0.3f, 1), 20);
-            _stump = new Mesh(gl, st);
-            _stumpMat = new Material { Albedo = Tex.Albedo(a, "textures/nature/bark_albedo.png"), Roughness = 0.9f, DoubleSided = true };
-
-            BuildScenery();
+            _studio = new StudioRenderer(engine);
+            _bird = new StudioBird(engine);
+            _stone = new StudioMaterial { Tex = "iron_black", Tint = new Vector3(0.10f, 0.105f, 0.12f), Metal = 0f, Saturation = 0.2f, Scale = 0.5f, Rough = 0.95f, Wear = 0.4f, WearMetal = 0f, WearTint = new Vector3(0.09f), WearRough = 0.5f, Bump = 0.6f, Coat = 0.35f };
         }
 
-        // Real scenery prefabs from the 3D Model agent's EnvironmentModels (built once, shared by all menu screens).
-        static EnvironmentModels s_env;
-        static Engine s_envEngine;
-        readonly List<KeyValuePair<PropPart, Matrix4x4>> _props = new List<KeyValuePair<PropPart, Matrix4x4>>();
+        public BirdModelData BirdModel { get { return _bird.Model; } }
 
-        void BuildScenery()
-        {
-            if (s_env == null || s_envEngine != _engine)
-            {
-                try { s_env = new EnvironmentModels(_engine); s_envEngine = _engine; }
-                catch (Exception ex) { BirdGame.Common.Log.Error("MenuStage: scenery models failed", ex); s_env = null; return; }
-            }
-            var rng = new Rng(7);
-            // back ring of trees (mixed forest) behind the pedestal; the camera looks towards -Z
-            for (int i = 0; i < 34; i++)
-            {
-                float ang = i / 34f * MathX.TwoPi + rng.Range(-0.08f, 0.08f);
-                float rad = rng.Range(11f, 26f);
-                string set = (i % 5 == 0) ? "birch" : (i % 3 == 0) ? "oak" : "pine";
-                AddProp(set, rng, new Vector3((float)Math.Sin(ang) * rad, 0, (float)Math.Cos(ang) * rad), rng.Range(0.8f, 1.15f), rad > 18f ? 1 : 0);
-            }
-            for (int i = 0; i < 14; i++)
-            {
-                float ang = rng.Range(0f, MathX.TwoPi), rad = rng.Range(3.5f, 10f);
-                AddProp(i % 3 == 0 ? "bush" : i % 3 == 1 ? "mossy_rock" : "rock", rng, new Vector3((float)Math.Sin(ang) * rad, 0, (float)Math.Cos(ang) * rad), rng.Range(0.5f, 1.0f), 0);
-            }
-            for (int i = 0; i < 70; i++)
-            {
-                float ang = rng.Range(0f, MathX.TwoPi), rad = rng.Range(1.4f, 9f);
-                AddProp(i % 6 == 0 ? "flowers" : "grass", rng, new Vector3((float)Math.Sin(ang) * rad, 0, (float)Math.Cos(ang) * rad), rng.Range(0.7f, 1.2f), 0);
-            }
-        }
-
-        void AddProp(string set, Rng rng, Vector3 pos, float scale, int lod)
-        {
-            Prefab[] arr;
-            if (s_env == null || !s_env.Sets.TryGetValue(set, out arr) || arr.Length == 0) return;
-            var pf = arr[rng.Range(0, arr.Length)];
-            var l = pf.Lods[Math.Min(lod, pf.Lods.Length - 1)];
-            var m = Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(rng.Range(0f, MathX.TwoPi)) * Matrix4x4.CreateTranslation(pos);
-            foreach (var part in l.Parts) if (part.Mesh != null) _props.Add(new KeyValuePair<PropPart, Matrix4x4>(part, m));
-        }
-
-        public BirdModelData BirdModel { get { return _bird != null ? _bird.Model : null; } }
-
-        /// <summary>Replaces the displayed bird (rebuilds the model with the appearance).</summary>
-        public void SetBird(string species, BirdAppearance appearance)
-        {
-            if (_bird != null) _bird.Dispose();
-            _bird = new BirdVisual(_engine, species, appearance);
-            _anim = new BirdAnimator(_bird.Model);
-        }
+        /// <summary>Replaces the displayed bird. The model is built on a worker thread; the previous bird stays until it is ready.</summary>
+        public void SetBird(string species, BirdAppearance appearance) { _bird.Set(species, appearance); }
 
         public void Update(float dt)
         {
             _time += dt;
             BirdYaw += AutoRotateSpeed * dt;
-            if (_anim != null) _anim.Update(dt, new BirdAnimParams { Mode = Pose, FlapRate = 1f, HeadYaw = (float)Math.Sin(_time * 0.7f) * 0.4f });
+            _bird.Update(dt, new BirdAnimParams { Mode = Pose, FlapRate = 1f, HeadYaw = (float)Math.Sin(_time * 0.7f) * 0.4f });
         }
 
         public void Render()
         {
-            float h = _bird != null ? Math.Max(0.12f, _bird.Model.Height) : 0.4f;
-            float len = _bird != null ? Math.Max(_bird.Model.Length, _bird.Model.Wingspan * 0.6f) : 0.4f;
-            float size = Math.Max(h, len * 0.8f);
-            // scale tiny birds up so every bird fills the frame similarly
-            float scale = MathX.Clamp(0.62f / size, 0.1f, 3.5f);
-            float dist = 2.3f * Zoom;
-            var center = new Vector3(0, _pedestalHeight + h * scale * 0.5f, 0);
-            var camDir = Vector3.Normalize(new Vector3(0, 0.28f, 1f));
-            var right = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, camDir));
-            Camera.FovDegrees = 38f;
-            Camera.Position = center + camDir * dist + right * (-ScreenOffset * dist * 0.42f);
-            Camera.Target = center + right * (-ScreenOffset * dist * 0.42f);
-            Camera.Near = 0.05f; Camera.Far = 200f;
+            int w = Math.Max(16, _engine.Width), h = Math.Max(16, _engine.Height);
+            if (_texture == null || _texture.Width != w || _texture.Height != h)
+            {
+                if (_texture != null) _texture.Dispose();
+                _texture = _studio.CreateTarget(w, h);
+            }
+            if (_plinth == null)
+            {
+                var hs = new HardSurface();
+                hs.Lathe(new[] { new Vector2(0.001f, 0f), new Vector2(0.60f, 0f), new Vector2(0.632f, -0.008f), new Vector2(0.645f, -0.028f), new Vector2(0.645f, -0.16f), new Vector2(0.632f, -0.18f), new Vector2(0.71f, -0.20f), new Vector2(0.725f, -0.22f), new Vector2(0.725f, -0.5f), new Vector2(0.5f, -0.52f) }, 96);
+                _plinth = new Mesh(_engine.GL, hs.M);
+            }
+            // every bird is shown at about the same size
+            float scale = _bird.FitScale(0.66f), height = _bird.Model != null ? _bird.Model.Height * scale : 0.62f;
+            _studio.Clear();
+            _studio.Time = _time;
+            _studio.Backdrop = true;
+            _studio.BackColor = new Vector3(0.060f, 0.068f, 0.076f);
+            _studio.Exposure = 1.05f; _studio.Glow = 0.8f;
+            _studio.Add(_plinth, _stone, Matrix4x4.Identity);
+            _bird.Draw(_studio, Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(BirdYaw));
+            const float fov = 24f;
+            float aspect = (float)w / h, dist = 2.75f / Zoom, half = (float)Math.Tan(fov * MathX.Deg2Rad * 0.5f) * dist;
+            var dir = Vector3.Normalize(new Vector3(0, 0.17f, 1f));
+            var at = new Vector3(0, height * 0.5f - 0.03f, 0) + new Vector3(-ScreenOffset * half * aspect, -ScreenRise * half, 0);
+            _studio.Render(_texture, StudioView.Of(at + dir * dist, at, fov));
+        }
 
-            var r = _engine.Renderer;
-            r.Begin(Camera, Lighting, _time);
-            r.Draw(_ground, _groundMat, Matrix4x4.Identity);
-            r.Draw(_stump, _stumpMat, Matrix4x4.Identity);
-            foreach (var kv in _props) r.Draw(kv.Key.Mesh, kv.Key.Material, kv.Value);
-            if (_bird != null)
-                _bird.Draw(r, Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(BirdYaw) * Matrix4x4.CreateTranslation(0, _pedestalHeight, 0), _anim);
-            r.Particles.SetAmbient(BirdEngine.Graphics.AmbientEffect.Pollen, 0.3f, Camera.Position);
-            r.End();
+        public void Draw(UIRenderer ui)
+        {
+            if (_texture != null) ui.DrawTexture(_texture, new RectF(0, 0, ui.Width, ui.Height), Vector4.One);
         }
 
         public void Dispose()
         {
-            if (_bird != null) _bird.Dispose();
-            foreach (var m in new[] { _ground, _stump }) if (m != null) m.Dispose();
+            _bird.Dispose();
+            if (_plinth != null) _plinth.Dispose();
+            if (_texture != null) _texture.Dispose();
+            _studio.Dispose();
         }
     }
 }

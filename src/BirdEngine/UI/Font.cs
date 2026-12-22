@@ -10,7 +10,7 @@ namespace BirdEngine.UI
 {
     /// <summary>
     /// TrueType font rendered to texture atlases with stb_truetype. One atlas per pixel size (created on demand).
-    /// Glyph set: Latin, Latin-1, Cyrillic (Russian + Ukrainian) and a few symbols (◆ ✓ • … arrows).
+    /// Characters the font lacks come from the fallback font. Glyph set: Latin, Latin-1, Cyrillic (Russian + Ukrainian) and a few symbols (◆ ✓ • … arrows).
     /// </summary>
     public sealed unsafe class Font : IDisposable
     {
@@ -39,12 +39,15 @@ namespace BirdEngine.UI
 
         readonly GL _gl;
         readonly IntPtr _data;
+        readonly Font _fallback;
+        readonly Dictionary<long, float> _kern = new Dictionary<long, float>();
         readonly StbTrueType.stbtt_fontinfo _info;
         readonly Dictionary<int, SizedAtlas> _atlases = new Dictionary<int, SizedAtlas>();
         public string Name { get; private set; }
 
-        public Font(GL gl, string path)
+        public Font(GL gl, string path, Font fallback = null)
         {
+            _fallback = fallback;
             _gl = gl;
             Name = Path.GetFileNameWithoutExtension(path);
             byte[] bytes = File.ReadAllBytes(path);
@@ -82,27 +85,33 @@ namespace BirdEngine.UI
             int atlasH = atlasW;
             var alpha = new byte[atlasW * atlasH];
             int penX = 1, penY = 1, rowH = 0;
+            // the fallback's letters are scaled to the same em size
             foreach (var r in Ranges)
             {
                 for (int cp = r[0]; cp <= r[1]; cp++)
                 {
-                    if (StbTrueType.stbtt_FindGlyphIndex(_info, cp) == 0 && cp != 0x20) continue;
+                    var info = _info; float scale = a.Scale;
+                    if (StbTrueType.stbtt_FindGlyphIndex(_info, cp) == 0 && cp != 0x20)
+                    {
+                        if (_fallback == null || StbTrueType.stbtt_FindGlyphIndex(_fallback._info, cp) == 0) continue;
+                        info = _fallback._info; scale = StbTrueType.stbtt_ScaleForPixelHeight(info, pixelSize) * 0.95f;
+                    }
                     int x0, y0, x1, y1, adv, lsb;
-                    StbTrueType.stbtt_GetCodepointBitmapBox(_info, cp, a.Scale, a.Scale, &x0, &y0, &x1, &y1);
-                    StbTrueType.stbtt_GetCodepointHMetrics(_info, cp, &adv, &lsb);
+                    StbTrueType.stbtt_GetCodepointBitmapBox(info, cp, scale, scale, &x0, &y0, &x1, &y1);
+                    StbTrueType.stbtt_GetCodepointHMetrics(info, cp, &adv, &lsb);
                     int gw = x1 - x0, gh = y1 - y0;
                     if (penX + gw + 2 >= atlasW) { penX = 1; penY += rowH + 2; rowH = 0; }
                     if (penY + gh + 2 >= atlasH) break; // atlas full: remaining glyphs are skipped
                     if (gw > 0 && gh > 0)
                     {
                         fixed (byte* p = alpha)
-                            StbTrueType.stbtt_MakeCodepointBitmap(_info, p + penY * atlasW + penX, gw, gh, atlasW, a.Scale, a.Scale, cp);
+                            StbTrueType.stbtt_MakeCodepointBitmap(info, p + penY * atlasW + penX, gw, gh, atlasW, scale, scale, cp);
                     }
                     a.Glyphs[cp] = new Glyph
                     {
                         U0 = (float)penX / atlasW, V0 = (float)penY / atlasH,
                         U1 = (float)(penX + gw) / atlasW, V1 = (float)(penY + gh) / atlasH,
-                        XOff = x0, YOff = y0, W = gw, H = gh, Advance = adv * a.Scale,
+                        XOff = x0, YOff = y0, W = gw, H = gh, Advance = adv * scale,
                     };
                     penX += gw + 2;
                     rowH = Math.Max(rowH, gh);
@@ -116,7 +125,9 @@ namespace BirdEngine.UI
 
         public float Kern(SizedAtlas a, int cp1, int cp2)
         {
-            return StbTrueType.stbtt_GetCodepointKernAdvance(_info, cp1, cp2) * a.Scale;
+            long key = ((long)cp1 << 32) | (uint)cp2; float k;
+            if (!_kern.TryGetValue(key, out k)) { k = StbTrueType.stbtt_GetCodepointKernAdvance(_info, cp1, cp2); _kern[key] = k; }
+            return k * a.Scale;
         }
 
         public void Dispose()

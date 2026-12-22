@@ -1,3 +1,5 @@
+using BirdGame.Content.Environment;
+using BirdEngine.Graphics;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -387,5 +389,86 @@ namespace BirdGame.World
             return sum > 1e-4f ? w / sum : new Vector4(1, 0, 0, 0);
         }
 
+        // ---------------------------------------------------------------- scanned nature
+        protected override Material CreateTerrainMaterial(EnvironmentModels env)
+        {
+            if (!ExtraLayers) return env.Mat.Terrain;
+            return NatureTerrain.Create(_engineRef, 1, "short_grass", "old_snow", "rock:granite_cliff", "dirt_path", "forest_floor", "dry_grass");
+        }
+
+        BirdEngine.Core.Engine _engineRef;
+        public override void LoadGraphics(BirdEngine.Core.Engine engine)
+        {
+            _engineRef = engine;
+            ExtraLayers = NatureTerrain.Available(engine);
+            base.LoadGraphics(engine);
+        }
+
+        /// <summary>Forest shade 0..1: high under the closed canopy, low in clearings (same noise as the tree scatter).</summary>
+        float Canopy(float x, float z) { return C01(0.55f + 0.75f * _nTree.Fbm(x / 60f, z / 60f, 3)); }
+
+        protected override Vector2 SplatExtra(float x, float z, float h, Vector3 n, ref Vector4 w)
+        {
+            float wf, ww, wp; RegionWeights(x, z, out wf, out ww, out wp);
+            // the grass share splits into litter under the trees and dry grass on the plains
+            float g = w.X, d = w.W;
+            float litter = C01(wf * (0.10f + 1.05f * S(0.28f, 0.62f, Canopy(x, z) + 0.22f * _nB.Sample(x / 7f, z / 7f))));
+            float dry = C01(wp * S(-0.15f, 0.45f, _nG.Fbm(x / 50f, z / 50f, 2) + 0.18f * _nB.Sample(x / 6f, z / 6f))) * (1f - litter);
+            float moved = d * wf * 0.6f; // bare soil in the forest is mostly litter as well
+            w.X = g * (1f - litter - dry); w.W = d - moved;
+            return new Vector2(g * litter + moved, g * dry);
+        }
+
+        protected override int KitVariant(Inst it, int count)
+        {
+            uint r = Mix(it.Hash ^ 0x5bd1e995u);
+            if ((PT)it.Type == PT.Pine && count == 6)
+            {
+                // 0-1 spruce, 2-3 pine, 4-5 young spruce; pines gather on their own ground
+                float p = S(-0.05f, 0.35f, _nG.Sample(it.X / 85f + 40f, it.Z / 85f));
+                float u = (r >> 8 & 0xFFFF) / 65535f;
+                return (u < 0.16f ? 4 : u < 0.16f + 0.84f * p ? 2 : 0) + (int)(r & 1);
+            }
+            if ((PT)it.Type == PT.Oak && count == 4)
+                return (_nG.Sample(it.X / 70f - 17f, it.Z / 70f) > 0.05f ? 2 : 0) + (int)(r & 1);
+            return (int)(r % (uint)count);
+        }
+
+        protected override void SetupKit(NatureKit kit, List<CoverLayer> cover)
+        {
+            string[] trees = { "spruce_a", "spruce_b", "pine_a", "pine_b", "spruce_young_a", "spruce_young_b" }, oaks = { "oak_a", "oak_b", "beech_a", "beech_b" }, birch = { "birch_a", "birch_b" };
+            string[] bushes = { "bush_a", "bush_b" }, berries = { "berry_a", "berry_b" }, rocks = { "rock_a", "rock_b", "rock_moss_b" }, mossy = { "rock_moss_a", "rock_moss_c", "rock_moss_d" }, boulders = { "boulder_a", "boulder_b", "boulder_d" };
+            string[] gs = { "grass_green_short_a", "grass_green_short_b" }, gt = { "grass_green_tall_a", "grass_green_tall_b" }, dt = { "grass_golden_tall_a", "grass_golden_tall_b" }, ds = { "grass_golden_short_a", "grass_golden_short_b" };
+            string[] litter = { "litter_a", "litter_b", "litter_c" }, ferns = { "fern_a", "fern_b", "fern_c" }, herbs = { "herb_a", "nettle_a", "dock_a", "periwinkle_a" }, flowers = { "celandine_a", "dandelion_a" }, stones = { "stone_a", "stone_b" }, sticks = { "branch_a", "branch_b", "branch_c" };
+            var all = new List<string> { "stump_a", "stump_b", "log_a", "log_b", "dead_a", "dead_b", "spruce_snow_a", "spruce_snow_b", "bush_snow_a", "rock_snow_a", "rock_snow_b", "reeds_a", "reeds_b" };
+            foreach (var a in new[] { trees, oaks, birch, bushes, berries, rocks, mossy, boulders, gs, gt, dt, ds, litter, ferns, herbs, flowers, stones, sticks }) all.AddRange(a);
+            kit.Preload(all);
+            KitSets[(int)PT.Pine] = kit.Set(trees); KitSets[(int)PT.Oak] = kit.Set(oaks); KitSets[(int)PT.Birch] = kit.Set(birch); KitSets[(int)PT.Dead] = kit.Set("dead_a", "dead_b");
+            KitSets[(int)PT.SnowPine] = kit.Set("spruce_snow_a", "spruce_snow_b"); KitSets[(int)PT.SnowBush] = kit.Set("bush_snow_a");
+            KitSets[(int)PT.Bush] = kit.Set(bushes); KitSets[(int)PT.Berry] = kit.Set(berries);
+            KitSets[(int)PT.Rock] = kit.Set(rocks); KitSets[(int)PT.MossyRock] = kit.Set(mossy); KitSets[(int)PT.Boulder] = kit.Set(boulders); KitSets[(int)PT.SnowRock] = kit.Set("rock_snow_a", "rock_snow_b");
+            KitSets[(int)PT.Log] = kit.Set("log_a", "log_b"); KitSets[(int)PT.Stump] = kit.Set("stump_a", "stump_b"); KitSets[(int)PT.Reeds] = kit.Set("reeds_a", "reeds_b");
+            foreach (var t in new[] { PT.Grass, PT.TallGrass, PT.Flowers, PT.Mushrooms }) KitSets[(int)t] = new Prefab[0]; // replaced by the ground cover
+
+            // ground cover: every density is region weight x canopy / clearing x patch noise, zero on snow, rock faces and water
+            Func<float, float, float> open = (x, z) =>
+            {
+                int li; if (LakeQ(x, z, out li) < 1.07f) return 0f;
+                if (GetNormal(x, z).Y < 0.78f) return 0f;
+                return 1f - S(0.15f, 0.45f, GetSnowAmount(x, z));
+            };
+            Func<float, float, float, float> patch = (x, z, size) => _nB.Sample(x / size + size, z / size - size);
+            Func<float, float, float, float, float, float> mix = (x, z, forest, plains, o) => { float wf, ww, wp; RegionWeights(x, z, out wf, out ww, out wp); return o * (wf * forest + wp * plains + ww * 0.25f * plains); };
+            cover.Add(new CoverLayer { Prefabs = kit.Set(litter), Spacing = 1.05f, Distance = 20f, ScaleMin = .9f, ScaleMax = 1.2f, KeepClear = false, Density = (x, z) => mix(x, z, S(.25f, .6f, Canopy(x, z)) * .95f, 0f, open(x, z)) });
+            cover.Add(new CoverLayer { Prefabs = kit.Set(gs), Spacing = .92f, Distance = 48f, ScaleMin = .8f, ScaleMax = 1.35f, Density = (x, z) => mix(x, z, C01(1.05f - 1.15f * S(.3f, .75f, Canopy(x, z)) + .35f * patch(x, z, 5f)), C01(.55f - .5f * patch(x, z, 9f)), open(x, z)) });
+            cover.Add(new CoverLayer { Prefabs = kit.Set(gt), Spacing = 1.2f, Distance = 60f, ScaleMin = .8f, ScaleMax = 1.3f, Density = (x, z) => mix(x, z, C01(.75f - 1.2f * Canopy(x, z) + .8f * patch(x, z, 8f)), C01(.35f + .6f * patch(x, z, 14f)), open(x, z)) });
+            cover.Add(new CoverLayer { Prefabs = kit.Set(dt), Spacing = 1.15f, Distance = 65f, ScaleMin = .8f, ScaleMax = 1.35f, Density = (x, z) => mix(x, z, .02f, C01(.35f + 1.1f * _nG.Fbm(x / 50f, z / 50f, 2)), open(x, z)) });
+            cover.Add(new CoverLayer { Prefabs = kit.Set(ds), Spacing = 1.1f, Distance = 40f, Density = (x, z) => mix(x, z, .05f, C01(.4f + .5f * patch(x, z, 9f)), open(x, z)) });
+            cover.Add(new CoverLayer { Prefabs = kit.Set(ferns), Spacing = 1.5f, Distance = 48f, ScaleMin = .7f, ScaleMax = 1.35f, Align = .4f, Density = (x, z) => mix(x, z, S(.12f, .5f, patch(x, z, 13f)) * .8f * S(.2f, .5f, Canopy(x, z)), 0f, open(x, z)) });
+            cover.Add(new CoverLayer { Prefabs = kit.Set(herbs), Spacing = 1.9f, Distance = 30f, Align = .4f, ScaleMin = .75f, ScaleMax = 1.3f, Density = (x, z) => mix(x, z, .06f + .55f * S(.1f, .5f, patch(x, z, 6f)), .08f, open(x, z)) });
+            cover.Add(new CoverLayer { Prefabs = kit.Set(flowers), Spacing = 1.7f, Distance = 28f, Align = .6f, Density = (x, z) => mix(x, z, .45f * S(.2f, .5f, patch(x, z, 11f)) * (1f - Canopy(x, z)), .5f * S(.05f, .45f, patch(x, z, 17f)), open(x, z)) });
+            cover.Add(new CoverLayer { Prefabs = kit.Set(stones), Spacing = 2.4f, Distance = 38f, KeepClear = false, Thin = false, ScaleMin = .35f, ScaleMax = 1.3f, Density = (x, z) => { int li; float q = LakeQ(x, z, out li); return q < .95f ? 0f : q < 1.25f ? .55f : mix(x, z, .16f, .10f, open(x, z)); } });
+            cover.Add(new CoverLayer { Prefabs = kit.Set(sticks), Spacing = 2.6f, Distance = 32f, KeepClear = false, ScaleMin = .6f, ScaleMax = 1.2f, Density = (x, z) => mix(x, z, .42f * S(.25f, .6f, Canopy(x, z)), .01f, open(x, z)) });
+        }
     }
 }

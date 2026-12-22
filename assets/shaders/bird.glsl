@@ -377,7 +377,7 @@ void main()
         // White plumage in full sun is exposed for itself: at scene exposure it sits on the flat end of the tone curve and every feather
         // turns the same white. Shade and overcast light are not touched.
         float white = plumage ? smoothstep(0.18, 0.42, luma(dielectric)) : 0.0;
-        vec3 direct = dielectric * diff * mix(1.0, b.occ, mix(0.6, 0.9, white)) * (1.0 - 0.47 * white);
+        vec3 direct = dielectric * diff * mix(1.0, b.occ, mix(0.6, 0.9, white)) * (1.0 - 0.24 * white);
         vec3 spec = mix(vec3(f0), b.base, uMetallic);
         float rough = filteredRoughness(clamp(b.rough, 0.08, 1.0), b.N);
         vec3 H = normalize(L + V);
@@ -388,7 +388,7 @@ void main()
             // light through a thin vane that is lit from behind (only where the card is not lying in the bird's own shadow)
             float through = max(-NoLg, 0.0) * 0.32 + pow(max(dot(-V, L), 0.0), 5.0) * max(0.35 - NoLg, 0.0) * 0.55;
             through *= mix(0.15, 1.0, fine);
-            direct += pow(dielectric, vec3(0.8)) * vec3(1.0, 0.93, 0.80) * through * b.thin * (1.0 - 0.47 * white);
+            direct += pow(dielectric, vec3(0.8)) * vec3(1.0, 0.93, 0.80) * through * b.thin * (1.0 - 0.24 * white);
             // sheen across the barbs
             float TH = dot(b.T, H);
             float fibre = pow(max(1.0 - TH * TH, 0.0), 14.0) * lam;
@@ -432,7 +432,7 @@ void main()
         }
         // compress instead of clipping (by luminance, so hue is kept): feathers and horn keep their relief in full sun
         float l = luma(color);
-        if (l > 0.45) color *= (0.45 + (l - 0.45) / (1.0 + (l - 0.45) * 0.45)) / l;
+        if (l > 0.45) color *= (0.45 + (l - 0.45) / (1.0 + (l - 0.45) * 0.20)) / l;
     }
     if (cover < (uAlphaToCoverage == 1 ? 0.06 : cutNoise())) discard;
     writeAux(vec3(0.0));

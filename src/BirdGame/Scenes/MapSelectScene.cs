@@ -14,10 +14,10 @@ using Silk.NET.Input;
 namespace BirdGame.Scenes
 {
     /// <summary>
-    /// MAP SELECT (Graphics agent). Cards for every MapCatalog.All entry: preview (textures/ui/maps/&lt;id&gt;.jpg, or the map's
-    /// minimap image generated in the background when the preview is missing), name, description and biome tags.
+    /// MAP SELECT: the chosen map fills the screen (textures/ui/maps/&lt;id&gt;.jpg, or the map's minimap image made in the background when
+    /// the preview is missing) with name, tags and description; below it a strip with all maps that scrolls with the selection.
     /// Confirm sets GameApp.Instance.SelectedMap and goes to nextScene ("select" for local play, "host" for creating a server).
-    /// Mouse, Left/Right (A/D), Enter, Esc.
+    /// Mouse (click, wheel), Left/Right (A/D), Enter, Esc. Test args: --set map=&lt;id&gt; preselects a map.
     /// </summary>
     public sealed class MapSelectScene : Scene
     {
@@ -25,12 +25,13 @@ namespace BirdGame.Scenes
         Gui _gui;
         MapInfo[] _maps;
         int _sel, _prevSel;
-        float _time, _intro, _switch = 1f, _leave;
+        float _time, _intro, _switch = 1f, _leave, _scroll;
         bool _leaving;
-        readonly Texture2D[] _preview = new Texture2D[8];
-        readonly bool[] _isMinimap = new bool[8];
-        readonly Task<MinimapImage>[] _jobs = new Task<MinimapImage>[8];
-        readonly float[] _hover = new float[8];
+        Texture2D[] _preview;
+        bool[] _isMinimap, _missing;
+        float[] _hover;
+        Task<MinimapImage> _job;
+        int _jobMap;
         readonly List<Texture2D> _owned = new List<Texture2D>();
 
         public MapSelectScene(string nextScene) { _next = string.IsNullOrEmpty(nextScene) ? "select" : nextScene; }
@@ -39,23 +40,17 @@ namespace BirdGame.Scenes
         {
             _gui = new Gui(Engine.UI, Engine.Input, Engine.Audio);
             _maps = MapCatalog.All;
-            string cur = GameApp.Instance != null ? GameApp.Instance.SelectedMap : MapCatalog.DefaultMapId;
-            _sel = 0;
-            for (int i = 0; i < _maps.Length; i++) if (_maps[i].Id == cur) _sel = i;
-            _prevSel = _sel;
-            for (int i = 0; i < _maps.Length && i < _preview.Length; i++)
+            int n = _maps.Length;
+            _preview = new Texture2D[n]; _isMinimap = new bool[n]; _missing = new bool[n]; _hover = new float[n];
+            string cur = GameApp.Instance != null ? GameApp.Instance.Args.Get("map") ?? GameApp.Instance.SelectedMap : MapCatalog.DefaultMapId;
+            for (int i = 0; i < n; i++)
             {
-                try { _preview[i] = Engine.Assets.OptionalTexture(_maps[i].PreviewTexture, false); } catch (Exception) { _preview[i] = null; }
-                if (_preview[i] == null)
-                {
-                    // fallback: the map's own minimap image, built off the main thread (world generation is CPU only)
-                    var info = _maps[i];
-                    _jobs[i] = Task.Run(() =>
-                    {
-                        using (var w = MapCatalog.Create(info.Id, info.DefaultSeed)) return w.BuildMinimap(256);
-                    });
-                }
+                if (_maps[i].Id == cur) _sel = i;
+                try { _preview[i] = Engine.Assets.OptionalTexture(_maps[i].PreviewTexture, true); } catch (Exception) { }
+                _missing[i] = _preview[i] == null;
             }
+            _prevSel = _sel;
+            _scroll = _sel;
             Engine.Input.CursorLocked = false;
         }
 
@@ -65,20 +60,26 @@ namespace BirdGame.Scenes
             _owned.Clear();
         }
 
+        /// <summary>Makes stand-in pictures one at a time (world generation is CPU only), the selected map first.</summary>
         void PollJobs()
         {
-            for (int i = 0; i < _maps.Length && i < _jobs.Length; i++)
+            if (_job == null)
             {
-                var j = _jobs[i];
-                if (j == null || !j.IsCompleted) continue;
-                _jobs[i] = null;
-                if (j.IsFaulted || j.Result == null) { Log.Warn("Map preview fallback failed for " + _maps[i].Id + (j.Exception != null ? ": " + j.Exception.GetBaseException().Message : "")); continue; }
-                var img = j.Result;
-                var tex = new Texture2D(Engine.GL, img.Size, img.Size, img.Rgba, true, false);
-                _owned.Add(tex);
-                _preview[i] = tex;
-                _isMinimap[i] = true;
+                int next = _missing[_sel] ? _sel : Array.IndexOf(_missing, true);
+                if (next < 0) return;
+                _missing[next] = false; _jobMap = next;
+                var info = _maps[next];
+                _job = Task.Run(() => { using (var w = MapCatalog.Create(info.Id, info.DefaultSeed)) return w.BuildMinimap(256); });
+                return;
             }
+            if (!_job.IsCompleted) return;
+            var j = _job; _job = null;
+            if (j.IsFaulted || j.Result == null) { Log.Warn("Map preview fallback failed for " + _maps[_jobMap].Id + (j.Exception != null ? ": " + j.Exception.GetBaseException().Message : "")); return; }
+            var img = j.Result;
+            var tex = new Texture2D(Engine.GL, img.Size, img.Size, img.Rgba, true, false);
+            _owned.Add(tex);
+            _preview[_jobMap] = tex;
+            _isMinimap[_jobMap] = true;
         }
 
         void Choose(int i)
@@ -97,11 +98,13 @@ namespace BirdGame.Scenes
             BirdGame.Rendering.MapGrading.Apply(Engine.Renderer, _maps[_sel].Id);
         }
 
+        void Back() { GameApp.Go(_next == "host" ? "servers" : "local"); }
+
         public override void Update(float dt)
         {
             _time += dt;
             _intro = Math.Min(1f, _intro + dt * 2f);
-            _switch = Math.Min(1f, _switch + dt * 3.5f);
+            _switch = Math.Min(1f, _switch + dt * 2.5f);
             PollJobs();
             var input = Engine.Input;
             if (_leaving)
@@ -112,24 +115,12 @@ namespace BirdGame.Scenes
             }
             if (input.WasPressed(Key.Left) || input.WasPressed(Key.A)) Choose((_sel + _maps.Length - 1) % _maps.Length);
             if (input.WasPressed(Key.Right) || input.WasPressed(Key.D)) Choose((_sel + 1) % _maps.Length);
+            if (Math.Abs(input.Scroll) > 0.01f) Choose(Math.Max(0, Math.Min(_maps.Length - 1, _sel - Math.Sign(input.Scroll))));
             if (input.WasPressed(Key.Enter) || input.WasPressed(Key.KeypadEnter)) Confirm();
-            if (input.ActionPressed("Pause")) { Engine.Audio.PlayUI("ui/back"); GameApp.Go(_next == "host" ? "servers" : "local"); }
+            if (input.ActionPressed("Pause")) { Engine.Audio.PlayUI("ui/back"); Back(); }
         }
 
         static float Ease(float t) { t = Math.Max(0f, Math.Min(1f, t)); return 1f - (1f - t) * (1f - t) * (1f - t); }
-
-        void DrawCover(UIRenderer ui, Texture2D tex, RectF r, float alpha, float zoom, bool minimap)
-        {
-            if (tex == null) return;
-            float ia = tex.Width / (float)Math.Max(1, tex.Height), ra = r.W / Math.Max(1f, r.H);
-            // UV crop for "cover" fitting
-            float uw = 1f, vh = 1f;
-            if (ia > ra) uw = ra / ia; else vh = ia / ra;
-            uw /= zoom; vh /= zoom;
-            var uv = new RectF((1f - uw) * 0.5f, (1f - vh) * 0.5f, uw, vh);
-            if (minimap) uv = new RectF(uv.X + uv.W, uv.Y + uv.H, -uv.W, -uv.H); // world +Z (north) up, +X left
-            ui.DrawTexture(tex, r, new Vector4(1, 1, 1, alpha), uv);
-        }
 
         public override void Render(float dt)
         {
@@ -138,126 +129,67 @@ namespace BirdGame.Scenes
             ui.Begin(Engine.Width, Engine.Height);
             _gui.Begin(dt);
             _gui.Interactive = !_leaving;
+            var full = new RectF(0, 0, W, H);
 
-            // background: selected map preview (cross-fade), slow drift
-            ui.FillRect(new RectF(0, 0, W, H), new Vector4(0.02f, 0.04f, 0.08f, 1f));
-            float sw = Ease(_switch);
-            float drift = 1.08f + 0.03f * (float)Math.Sin(_time * 0.12f);
-            if (sw < 1f && _preview[_prevSel] != null) DrawCover(ui, _preview[_prevSel], new RectF(0, 0, W, H), 1f, drift, _isMinimap[_prevSel]);
-            if (_preview[_sel] != null) DrawCover(ui, _preview[_sel], new RectF(0, 0, W, H), sw, drift, _isMinimap[_sel]);
-            ui.FillRect(new RectF(0, 0, W, H), new Vector4(0.01f, 0.03f, 0.07f, 0.55f));
-            ui.FillRectGradient(new RectF(0, 0, W, 140 * s), new Vector4(0, 0, 0, 0.6f), new Vector4(0, 0, 0, 0));
-            ui.FillRectGradient(new RectF(0, H - 160 * s, W, 160 * s), new Vector4(0, 0, 0, 0), new Vector4(0, 0, 0, 0.75f));
+            // the selected map fills the screen, cross-fading, with a slow push in
+            ui.FillRect(full, Theme.Ink);
+            float sw = Ease(_switch), zoom = 1.04f + 0.03f * (float)Math.Sin(_time * 0.12f);
+            if (sw < 1f) ui.DrawImage(_preview[_prevSel], full, 0, 1f, _isMinimap[_prevSel] ? 0.6f : 1f, zoom, _isMinimap[_prevSel]);
+            ui.DrawImage(_preview[_sel], full, 0, sw, _isMinimap[_sel] ? 0.6f : 1f, zoom, _isMinimap[_sel]);
+            Theme.Scrim(ui, new RectF(0, H * 0.30f, W, H * 0.70f), 0f, 0.93f);
+            UiKit.Title(ui, Localization.T("mapselect.title"), W, s);
+            ui.DrawText(Localization.T(_next == "host" ? "mapselect.subtitle_host" : "mapselect.subtitle"), new Vector2(40 * s, 60 * s), Theme.Body * s, Theme.Dim);
 
-            float intro = Ease(_intro);
-            ui.DrawTextOutlined(Localization.T("mapselect.title"), new Vector2(W * 0.5f, 26 * s - (1f - intro) * 40 * s), 46 * s,
-                new Vector4(1, 1, 1, intro), new Vector4(0.8f, 0.9f, 1f, intro), new Vector4(0.02f, 0.05f, 0.14f, 0.9f * intro), 2f * s, TextAlign.Center, true, 4f * s, 3f * s);
-            ui.DrawTextShadow(Localization.T(_next == "host" ? "mapselect.subtitle_host" : "mapselect.subtitle"), new Vector2(W * 0.5f, 84 * s), 17 * s,
-                new Vector4(1f, 0.9f, 0.6f, 0.9f * intro), TextAlign.Center, false, 1.2f * s);
-
-            // cards
-            int n = _maps.Length;
-            float gap = 26 * s;
-            float cw = Math.Min(360 * s, (W - 80 * s - gap * (n - 1)) / Math.Max(1, n));
-            float ch = Math.Min(392 * s, H - 290 * s);
-            float total = n * cw + (n - 1) * gap;
-            float x0 = (W - total) * 0.5f, y0 = 128 * s;
-            var mouse = Engine.Input.MousePosition;
-            for (int i = 0; i < n; i++)
+            // name, tags, description
+            var info = _maps[_sel];
+            float intro = Ease(_intro) * (0.3f + 0.7f * sw), x = 40 * s;
+            float stripTop = H - 212 * s, y = stripTop - 22 * s;
+            string desc = ui.Wrap(Localization.T(info.DescKey), 16 * s, 640 * s);
+            y -= ui.MeasureText(desc, 16 * s).Y;
+            ui.DrawTextShadow(desc, new Vector2(x, y), 16 * s, Theme.Alpha(new Vector4(0.86f, 0.885f, 0.905f, 1f), intro));
+            y -= 36 * s;
+            if (info.TagKeys != null)
             {
-                var info = _maps[i];
-                bool sel = i == _sel;
-                var r0 = new RectF(x0 + i * (cw + gap), y0, cw, ch);
-                bool hov = _gui.Interactive && r0.Contains(mouse);
-                _hover[i] += ((hov || sel ? 1f : 0f) - _hover[i]) * Math.Min(1f, dt * 10f);
-                float h = _hover[i];
-                float ent = Ease(_intro * 1.5f - i * 0.15f);
-                float grow = sel ? 6f * s : 0f;
-                var r = new RectF(r0.X - grow, r0.Y - grow - h * 6 * s + (1f - ent) * 50 * s, r0.W + grow * 2, r0.H + grow * 2);
-                float a = ent * (_leaving && !sel ? 1f - Math.Min(1f, _leave * 1.5f) : 1f);
-                if (a <= 0.01f) continue;
+                float tx = x;
+                foreach (var k in info.TagKeys) tx += UiKit.Tag(ui, tx, y, Localization.T(k), s, intro) + 8 * s;
+            }
+            y -= 58 * s;
+            ui.DrawTextShadow(Localization.T(info.NameKey), new Vector2(x, y), Theme.Display * s, Theme.Alpha(Theme.Text, intro), TextAlign.Left, true);
 
-                ui.FillRoundedRect(new RectF(r.X + 4 * s, r.Y + 10 * s, r.W, r.H), 18 * s, new Vector4(0, 0, 0, 0.45f * a));
-                if (sel)
-                {
-                    float pulse = 0.5f + 0.5f * (float)Math.Sin(_time * 3.5f);
-                    ui.FillRoundedRect(r.Inflate((5f + 2f * pulse) * s), 21 * s, new Vector4(1f, 0.82f, 0.3f, (0.75f + 0.25f * pulse) * a));
-                }
-                ui.FillRoundedRect(r, 18 * s, new Vector4(0.08f, 0.16f, 0.32f, 0.97f * a), new Vector4(0.03f, 0.06f, 0.14f, 0.97f * a));
-
-                // preview
-                var pr = new RectF(r.X + 10 * s, r.Y + 10 * s, r.W - 20 * s, r.H * 0.56f);
-                ui.FillRoundedRect(pr, 12 * s, new Vector4(0.05f, 0.1f, 0.12f, a));
-                if (_preview[i] != null)
-                {
-                    ui.PushClip(pr);
-                    DrawCover(ui, _preview[i], pr, a, 1f + 0.06f * h, _isMinimap[i]);
-                    ui.PopClip();
-                }
+            // strip with all maps
+            const float CardW = 176f, CardH = 104f, Gap = 12f;
+            float step = (CardW + Gap) * s, view = W - 80 * s;
+            float maxScroll = Math.Max(0f, _maps.Length * step - Gap * s - view);
+            float want = Math.Max(0f, Math.Min(maxScroll, _sel * step - (view - CardW * s) * 0.5f));
+            _scroll = _time < 0.1f ? want : _scroll + (want - _scroll) * Math.Min(1f, dt * 9f);
+            var mouse = Engine.Input.MousePosition;
+            for (int i = 0; i < _maps.Length; i++)
+            {
+                var r = new RectF(x + i * step - _scroll, stripTop, CardW * s, CardH * s);
+                if (r.Right < 0 || r.X > W) continue;
+                bool sel = i == _sel, hov = _gui.Interactive && r.Contains(mouse);
+                _hover[i] += ((hov ? 1f : 0f) - _hover[i]) * Math.Min(1f, dt * 12f);
+                float h = _hover[i], rad = Theme.Radius * s;
+                ui.FillRoundedRect(r, rad, new Vector4(0.09f, 0.10f, 0.115f, 1f));
+                if (_preview[i] != null) ui.DrawImage(_preview[i], r, rad, 1f, sel ? 1f : 0.72f + 0.2f * h, 1f + 0.05f * h, _isMinimap[i]);
                 else
                 {
-                    // generating
-                    Vector2 c = pr.Center;
-                    for (int k = 0; k < 8; k++)
-                    {
-                        float ang = _time * 5f - k * 0.55f;
-                        ui.FillCircle(c + new Vector2((float)Math.Cos(ang), (float)Math.Sin(ang)) * 14 * s, (3f - k * 0.25f) * s, new Vector4(1f, 0.85f, 0.4f, (1f - k / 8f) * a));
-                    }
+                    float p = 0.5f + 0.5f * (float)Math.Sin(_time * 4f);
+                    ui.FillCircle(r.Center - new Vector2(0, 10 * s), 5 * s, new Vector4(1, 1, 1, 0.12f + 0.18f * p));
                 }
-                ui.FillRectGradient(new RectF(pr.X, pr.Bottom - 50 * s, pr.W, 50 * s), new Vector4(0, 0, 0, 0), new Vector4(0.03f, 0.06f, 0.14f, 0.85f * a));
-                if (h > 0.02f) ui.FillSheen(pr, 12 * s, (_time * 0.35f) % 1f, new Vector4(1, 1, 1, 0.12f * h * a));
-                ui.StrokeRoundedRect(pr, 12 * s, new Vector4(1, 1, 1, 0.25f * a));
-
-                // name + tags + description
-                float ty = pr.Bottom + 12 * s;
-                ui.DrawTextOutlined(Localization.T(info.NameKey).ToUpperInvariant(), new Vector2(r.Center.X, ty), 27 * s, new Vector4(1, 1, 1, a),
-                    sel ? new Vector4(1f, 0.88f, 0.55f, a) : new Vector4(0.82f, 0.9f, 1f, a), new Vector4(0.01f, 0.03f, 0.1f, 0.9f * a), 1.4f * s, TextAlign.Center, true, 2f * s, 0f);
-                ty += 42 * s;
-                if (info.TagKeys != null)
-                {
-                    float tw = 0f;
-                    float tsz = 13 * s;
-                    for (int k = 0; k < info.TagKeys.Length; k++) tw += ui.MeasureText(Localization.T(info.TagKeys[k]), tsz, true).X + 20 * s + 6 * s;
-                    float tx = r.Center.X - (tw - 6 * s) * 0.5f;
-                    if (tw > r.W - 20 * s) tx = r.X + 10 * s;
-                    for (int k = 0; k < info.TagKeys.Length; k++)
-                    {
-                        string tag = Localization.T(info.TagKeys[k]);
-                        float w = ui.MeasureText(tag, tsz, true).X + 20 * s;
-                        if (tx + w > r.Right - 8 * s) break;
-                        var chip = new RectF(tx, ty, w, 22 * s);
-                        ui.FillRoundedRect(chip, 11 * s, new Vector4(0.15f, 0.32f, 0.55f, 0.9f * a));
-                        ui.StrokeRoundedRect(chip, 11 * s, new Vector4(0.6f, 0.82f, 1f, 0.45f * a));
-                        ui.DrawText(tag, new Vector2(chip.Center.X, chip.Y + 3 * s), tsz, new Vector4(1, 1, 1, a), TextAlign.Center, true);
-                        tx += w + 6 * s;
-                    }
-                }
-                ty += 34 * s;
-                string desc = ui.Wrap(Localization.T(info.DescKey), 14 * s, r.W - 36 * s);
-                ui.DrawText(desc, new Vector2(r.Center.X, ty), 14 * s, new Vector4(0.88f, 0.92f, 1f, 0.92f * a), TextAlign.Center);
-
-                if (sel)
-                {
-                    var check = new Vector2(r.Right - 22 * s, r.Y + 22 * s);
-                    ui.FillCircle(check, 15 * s, new Vector4(1f, 0.8f, 0.25f, a));
-                    ui.DrawTextureRotated(null, check + new Vector2(-4f * s, 3f * s), new Vector2(3.4f * s, 9f * s), -0.75f, new Vector4(0.25f, 0.15f, 0f, a));
-                    ui.DrawTextureRotated(null, check + new Vector2(3f * s, -1f * s), new Vector2(3.4f * s, 16f * s), 0.65f, new Vector4(0.25f, 0.15f, 0f, a));
-                }
-                if (hov && Engine.Input.MouseReleased(0))
-                {
-                    if (sel) Confirm(); else Choose(i);
-                }
+                ui.FillRoundedRect(new RectF(r.X, r.Y + r.H * 0.4f, r.W, r.H * 0.6f), rad, new Vector4(0, 0, 0, 0f), new Vector4(0, 0, 0, 0.85f));
+                string name = ui.Wrap(Localization.T(info == _maps[i] ? info.NameKey : _maps[i].NameKey), 13 * s, r.W - 20 * s, true);
+                ui.DrawText(name, new Vector2(r.X + 10 * s, r.Bottom - 8 * s - ui.MeasureText(name, 13 * s, true).Y), 13 * s, sel ? Theme.Accent : Theme.Text, TextAlign.Left, true);
+                if (sel) Theme.Frame(ui, r, rad, 2.5f * s, Theme.Accent);
+                else ui.StrokeRoundedRect(r, rad, Theme.Alpha(Theme.Line, 1f + h));
+                if (hov && Engine.Input.MouseReleased(0)) { if (sel) Confirm(); else Choose(i); }
             }
 
-            // dots + buttons
-            float by = H - 82 * s;
-            if (_gui.Button(new RectF(30 * s, by, 210 * s, 56 * s), Localization.T("menu.back"), ButtonStyle.Grey))
-                GameApp.Go(_next == "host" ? "servers" : "local");
-            if (_gui.Button(new RectF(W - 330 * s, by, 300 * s, 60 * s), Localization.T(_next == "host" ? "mapselect.host" : "mapselect.play"), ButtonStyle.Green, true, 24))
-                Confirm();
-            ui.DrawTextShadow(Localization.T("mapselect.hint"), new Vector2(W * 0.5f, by + 20 * s), 14 * s, Gui.TextDim, TextAlign.Center, false, 1f);
+            if (UiKit.Back(_gui, H, s)) Back();
+            ui.DrawText(Localization.T("mapselect.hint"), new Vector2(W * 0.5f, H - 56 * s), 13 * s, Theme.Faint, TextAlign.Center);
+            if (_gui.Button(new RectF(W - 300 * s, H - 72 * s, 260 * s, 48 * s), Localization.T(_next == "host" ? "mapselect.host" : "mapselect.play"), ButtonStyle.Green, true, 18)) Confirm();
 
-            if (_leaving) ui.FillRect(new RectF(0, 0, W, H), new Vector4(0, 0, 0, Math.Min(1f, _leave)));
+            if (_leaving) ui.FillRect(full, new Vector4(0, 0, 0, Math.Min(1f, _leave)));
             _gui.End();
             ui.End();
         }

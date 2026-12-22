@@ -53,6 +53,7 @@ namespace BirdGame.Scenes
             var ui = Engine.UI;
             float s = ui.Scale, W = Engine.Width, H = Engine.Height;
             ui.Begin(Engine.Width, Engine.Height);
+            _stage.Draw(ui);
             _gui.Begin(dt);
             _gui.Interactive = !_confirmNew;
 

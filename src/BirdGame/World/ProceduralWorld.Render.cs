@@ -41,6 +41,22 @@ namespace BirdGame.World
 
         /// <summary>Terrain material of this map (layers: 0 ground, 1 snow (sparkles), 2 rock, 3 soil). Default: grass/snow/rock/dirt.</summary>
         protected virtual Material CreateTerrainMaterial(EnvironmentModels env) { return env.Mat.Terrain; }
+        // ---------------- nature kit (scanned vegetation); maps opt in by overriding SetupKit
+        NatureKit _kit;
+        GroundCover _cover;
+        /// <summary>Per prop type: kit prefabs that replace the EnvironmentModels set (up to 8). An empty array hides the type (the generated
+        /// instances stay in the world data), null keeps the old models. Fill in <see cref="SetupKit"/>.</summary>
+        protected readonly Prefab[][] KitSets = new Prefab[(int)PT.Count][];
+        /// <summary>Fills KitSets and the ground cover layers. Only called when the kit files exist. Must not change world data.</summary>
+        protected virtual void SetupKit(NatureKit kit, List<CoverLayer> cover) { }
+        /// <summary>Which kit prefab an instance uses (render, perches, collision). Must be deterministic.</summary>
+        protected virtual int KitVariant(Inst it, int count) { return (int)(Mix(it.Hash ^ 0x5bd1e995u) % (uint)count); }
+        int VariantOf(Inst it) { var k = KitSets[it.Type]; return k == null || k.Length == 0 ? it.Var % 8 : Math.Min(7, KitVariant(it, Math.Min(8, k.Length))); }
+        /// <summary>True when the terrain material has 5-6 layers: SplatExtra then supplies the weights of layers 4 and 5 through the vertex UVs.</summary>
+        protected bool ExtraLayers;
+        /// <summary>Weights of terrain layers 4 and 5; w holds layers 0-3 and must be reduced so that all six add up to 1.</summary>
+        protected virtual Vector2 SplatExtra(float x, float z, float h, Vector3 n, ref Vector4 w) { return Vector2.Zero; }
+
         /// <summary>Terrain splat weights (layer0, snow, rock, layer3) at a heightfield vertex.</summary>
         protected abstract Vector4 Splat(float x, float z, float h, Vector3 n);
 
@@ -49,15 +65,20 @@ namespace BirdGame.World
         {
             if (_env != null) return;
             var sw = System.Diagnostics.Stopwatch.StartNew();
+            var coverLayers = new List<CoverLayer>();
+            if (NatureKit.Available(engine)) { _kit = new NatureKit(engine); SetupKit(_kit, coverLayers); }
+            float kitMs = (float)sw.Elapsed.TotalMilliseconds;
             var needed = new HashSet<string> { "nest" };
-            foreach (var it in _inst) needed.Add(SetName(it.Type));
+            foreach (var it in _inst) if (KitSets[it.Type] == null) needed.Add(SetName(it.Type));
             _env = new EnvironmentModels(engine, needed);
             _terrainMat = CreateTerrainMaterial(_env);
+            if (coverLayers.Count > 0) _cover = new GroundCover(coverLayers, Seed, GetHeight, GetNormal, (x, z) => NearNestOrSpawn(x, z, 3.2f) || (ClearZones.Count > 0 && InClearZone(x, z)));
             var gl = engine.GL;
 
             // ---------------- terrain
             var normals = new Vector3[_nx * _nz];
             var splat = new Vector4[_nx * _nz];
+            var splat2 = ExtraLayers ? new Vector2[_nx * _nz] : null;
             Parallel.For(0, _nz, j =>
             {
                 for (int i = 0; i < _nx; i++)
@@ -68,6 +89,7 @@ namespace BirdGame.World
                     var n = Vector3.Normalize(new Vector3(hl - hr, 2f * CellSize, hd - hu));
                     normals[k] = n;
                     splat[k] = Splat(GX0 + i * CellSize, GZ0 + j * CellSize, _h[k], n);
+                    if (splat2 != null) splat2[k] = SplatExtra(GX0 + i * CellSize, GZ0 + j * CellSize, _h[k], n, ref splat[k]);
                 }
             });
             int ncx = (_nx - 1) / ChunkCells, ncz = (_nz - 1) / ChunkCells;
@@ -88,7 +110,7 @@ namespace BirdGame.World
                     _chunkMax[cz, cx] = new Vector3(GX0 + (cx + 1) * ChunkCells * CellSize, mx, GZ0 + (cz + 1) * ChunkCells * CellSize);
                     for (int l = 0; l < LodStep.Length; l++)
                     {
-                        var md = BuildChunk(cx, cz, LodStep[l], normals, splat);
+                        var md = BuildChunk(cx, cz, LodStep[l], normals, splat, splat2);
                         if (l == 0) TerrainTriangles += md.TriangleCount;
                         _chunks[cz, cx][l] = new Mesh(gl, md);
                     }
@@ -118,8 +140,9 @@ namespace BirdGame.World
             _typeOfKey = new PT[keys];
             for (int t = 0; t < (int)PT.Count; t++)
             {
-                Prefab[] arr;
-                if (!_env.Sets.TryGetValue(SetName(t), out arr)) continue;
+                Prefab[] arr = KitSets[t];
+                if (arr != null && arr.Length == 0) continue;
+                if (arr == null && !_env.Sets.TryGetValue(SetName(t), out arr)) continue;
                 for (int v = 0; v < 8; v++) { _prefabOfKey[t * 8 + v] = arr[v % arr.Length]; _typeOfKey[t * 8 + v] = (PT)t; }
             }
             int pcx = (int)Math.Ceiling((GX1 - GX0) / PropCell), pcz = (int)Math.Ceiling((GZ1 - GZ0) / PropCell);
@@ -129,7 +152,7 @@ namespace BirdGame.World
                 var it = _inst[i];
                 int ci = Math.Max(0, Math.Min(pcx - 1, (int)((it.X - GX0) / PropCell)));
                 int cj = Math.Max(0, Math.Min(pcz - 1, (int)((it.Z - GZ0) / PropCell)));
-                long key = ((long)(cj * pcx + ci) << 16) | (long)(it.Type * 8 + it.Var % 8);
+                long key = ((long)(cj * pcx + ci) << 16) | (long)(it.Type * 8 + VariantOf(it));
                 List<int> li;
                 if (!lists.TryGetValue(key, out li)) { li = new List<int>(); lists[key] = li; }
                 li.Add(i);
@@ -148,6 +171,7 @@ namespace BirdGame.World
                 var li = lists[key];
                 var cell = _cells[(int)(key >> 16)];
                 int pk = (int)(key & 0xFFFF);
+                if (_prefabOfKey[pk] == null) continue;
                 var g = new Group { Key = pk, M = new Matrix4x4[li.Count], P = new Vector3[li.Count] };
                 PT t = _typeOfKey[pk];
                 g.Detail = t == PT.Grass || t == PT.TallGrass || t == PT.Flowers || t == PT.Mushrooms || t == PT.SnowGrass || t == PT.Fern || t == PT.MossMound;
@@ -195,6 +219,7 @@ namespace BirdGame.World
                 _nestMats[i] = Matrix4x4.CreateRotationY(i * 1.7f) * Matrix4x4.CreateTranslation(Nests[i].Position);
 
             LoadGraphicsMs = (float)sw.Elapsed.TotalMilliseconds;
+            if (_kit != null) BirdGame.Common.Log.Info(string.Format("nature kit: {0:0} ms", kitMs));
             BirdGame.Common.Log.Info(string.Format(MapId + ": generate {0:0} ms, graphics {1:0} ms, {2} chunks ({3} tris at LOD0), {4} props, {5} perches, {6} nests, {7} lakes, {8} spawns, {9} colliders",
                 GenerationMs, LoadGraphicsMs, ncx * ncz, TerrainTriangles, _inst.Count, Perches.Count, Nests.Count, Lakes.Count, ResourceSpawns.Count, ColliderCount));
             var sb = new System.Text.StringBuilder(MapId + " prefab tris (lod0/lod1/lod2) + counts:");
@@ -219,7 +244,7 @@ namespace BirdGame.World
             if (Vector3.Dot(n, dir) >= 0) m.AddTriangle(a, b, c); else m.AddTriangle(a, c, b);
         }
 
-        MeshData BuildChunk(int cx, int cz, int step, Vector3[] normals, Vector4[] splat)
+        MeshData BuildChunk(int cx, int cz, int step, Vector3[] normals, Vector4[] splat, Vector2[] splat2)
         {
             var m = new MeshData();
             int n = ChunkCells / step + 1;
@@ -229,7 +254,7 @@ namespace BirdGame.World
                 {
                     int gi = i0 + i * step, gj = j0 + j * step, k = gj * _nx + gi;
                     float x = GX0 + gi * CellSize, z = GZ0 + gj * CellSize;
-                    m.AddVertex(new Vector3(x, _h[k], z), normals[k], new Vector2(x * 0.1f, z * 0.1f), splat[k]);
+                    m.AddVertex(new Vector3(x, _h[k], z), normals[k], splat2 != null ? splat2[k] : new Vector2(x * 0.1f, z * 0.1f), splat[k]);
                 }
             for (int j = 0; j < n - 1; j++)
                 for (int i = 0; i < n - 1; i++)
@@ -271,7 +296,8 @@ namespace BirdGame.World
                     float e = 25f;
                     var nn = Vector3.Normalize(new Vector3(BaseHeight(x - e, z) - BaseHeight(x + e, z), 2 * e, BaseHeight(x, z - e) - BaseHeight(x, z + e)));
                     var c = RingSplat(x, z, h, nn);
-                    m.AddVertex(new Vector3(x, h, z), nn, new Vector2(x * 0.01f, z * 0.01f), c);
+                    var uv = ExtraLayers ? SplatExtra(x, z, h, nn, ref c) : new Vector2(x * 0.01f, z * 0.01f);
+                    m.AddVertex(new Vector3(x, h, z), nn, uv, c);
                 }
             for (int j = 0; j < n - 1; j++)
                 for (int i = 0; i < n - 1; i++)
@@ -486,6 +512,7 @@ namespace BirdGame.World
             }
             if (_nestPrefab != null && _nestMats.Length > 0)
                 foreach (var part in _nestPrefab.Lods[0].Parts) r.DrawInstanced(part.Mesh, part.Material, _nestMats, _nestMats.Length);
+            if (_cover != null) { _cover.Render(r, camera); tris += _cover.LastTriangles; draws += _cover.LastDraws; total += _cover.LastInstances; }
             LastPropInstances = total;
             LastTriangles = tris; LastDraws = draws;
         }
@@ -498,6 +525,7 @@ namespace BirdGame.World
             foreach (var m in _water) m.Dispose();
             _water.Clear();
             if (_env != null) { _env.Dispose(); _env = null; }
+            if (_kit != null) { _kit.Dispose(); _kit = null; _cover = null; }
         }
     }
 }

@@ -30,7 +30,7 @@ void main()
     if (uInputLDR == 0)
     {
         if (uHasBloom == 1) c = mix(c, texture(uBloom, vUV).rgb * uBloomNorm, uBloomStrength);
-        float e = uExposure * (uAutoExposure == 1 ? texture(uExposureTex, vec2(0.5)).r : 0.62);
+        float e = uExposure * (uAutoExposure == 1 ? texture(uExposureTex, vec2(0.5)).r : 1.25);
         c = toneMap(c * e);
     }
     c = c * uGrade + uLift * (1.0 - c);

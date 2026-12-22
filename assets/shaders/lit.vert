@@ -22,6 +22,35 @@ uniform float uPrevTime;
 
 #include "wind.glsl"
 
+#ifdef WATER
+uniform float uWaves;
+uniform vec3 uSeaWind;
+// Gerstner waves around the wind direction. Vertex colour: r = depth (0 beach .. 1 deep), gb = direction to the beach (0.5 = none).
+// Towards the beach the waves turn to it, slow down and flatten out.
+vec3 seaWave(vec3 p, vec4 c, out vec3 n)
+{
+    vec2 wind = normalize(uSeaWind.xy + vec2(1e-4)), shore = c.r < 0.98 ? c.gb * 2.0 - 1.0 : vec2(0.0);
+    float amp = uWaves * smoothstep(0.0, 0.45, c.r);
+    vec3 o = p;
+    vec2 sl = vec2(0.0);
+    float len = max(uWaves * 26.0, 6.0), a = 0.5;
+    for (int i = 0; i < 5; i++)
+    {
+        float ang = (float(i) - 2.0) * 0.42 * (i == 1 || i == 3 ? -1.0 : 1.0);
+        vec2 d = mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * wind;
+        d = normalize(d + shore * (1.0 - c.r) * 3.0);
+        float k = 6.2831853 / len, w = sqrt(9.81 * k), ph = k * dot(d, p.xz) - w * uTime + float(i) * 1.7;
+        float h = amp * a;
+        o.y += h * sin(ph);
+        o.xz -= d * h * 0.6 * cos(ph) * -1.0;
+        sl += d * (h * k * cos(ph));
+        len *= 0.62; a *= 0.60;
+    }
+    n = normalize(vec3(-sl.x, 1.0, -sl.y));
+    return o;
+}
+#endif
+
 out vec3 vWorldPos;
 out vec3 vNormal;
 out vec2 vUV;
@@ -44,7 +73,9 @@ void main()
     vec4 world = model * vec4(local, 1.0);
     world.xyz = applyWind(local, world.xyz, uTime);
 #ifdef WATER
-    world.y += sin(world.x * 0.35 + uTime * 1.3) * 0.03 + cos(world.z * 0.29 + uTime * 1.1) * 0.03;
+    vec3 seaN = vec3(0.0, 1.0, 0.0);
+    if (uWaves > 0.0) world.xyz = seaWave(world.xyz, aColor, seaN);
+    else world.y += sin(world.x * 0.35 + uTime * 1.3) * 0.015 + cos(world.z * 0.29 + uTime * 1.1) * 0.015;
 #endif
     vWorldPos = world.xyz;
 #ifdef INSTANCED
@@ -56,6 +87,9 @@ void main()
     vClip = uCurVP * world;
     vClipPrev = uPrevVP * prev;
     vNormal = normalize(mat3(model) * aNormal);
+#ifdef WATER
+    if (uWaves > 0.0) vNormal = seaN;
+#endif
     vUV = aUV;
     vColor = aColor;
 #ifdef BIRD

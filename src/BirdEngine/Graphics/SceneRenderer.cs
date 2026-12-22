@@ -25,7 +25,7 @@ namespace BirdEngine.Graphics
         {
             public Mesh Mesh;
             public Material Mat;
-            public Matrix4x4 World;
+            public Matrix4x4 World, PrevWorld;
             public Matrix4x4[] Instances;
             public int InstanceCount;
             public Vector3 Center;
@@ -41,13 +41,13 @@ namespace BirdEngine.Graphics
             public ShaderProgram S;
             public int Id;
             public long FrameSet = -1;
-            public int LocModel = -1;
+            public int LocModel = -1, LocPrevModel = -1;
             public int ShadowCascadeSet = -1;
         }
 
         // program ids (draw order of the opaque pass)
-        const int PLitInst = 0, PLit = 1, PUnlitInst = 2, PUnlit = 3, PTerrainInst = 4, PTerrain = 5, PWaterInst = 6, PWater = 7, PBirdInst = 8, PBird = 9, ProgCount = 10;
-        const int UnitAlbedo = 0, UnitNormal = 1, UnitOrm = 2, UnitTrans = 3, UnitTerrainA = 6, UnitTerrainB = 7, UnitShadow = 10, UnitSceneColor = 11, UnitSceneDepth = 12, UnitClouds = 13, UnitWaterNormal = 14, UnitShadowRaw = 15;
+        const int PLitInst = 0, PLit = 1, PUnlitInst = 2, PUnlit = 3, PTerrainInst = 4, PTerrain = 5, PWaterInst = 6, PWater = 7, PBirdInst = 8, PBird = 9, PLavaInst = 10, PLava = 11, PHazeInst = 12, PHaze = 13, ProgCount = 14;
+        const int UnitAlbedo = 0, UnitNormal = 1, UnitOrm = 2, UnitTrans = 3, UnitSkyVis0 = 4, UnitSkyVis1 = 5, UnitTerrainA = 6, UnitTerrainB = 7, UnitSkyLut = 8, UnitShadow = 10, UnitSceneColor = 11, UnitSceneDepth = 12, UnitClouds = 13, UnitWaterNormal = 14, UnitShadowRaw = 15;
         uint _rawShadowSampler;
         bool _softDepthThisFrame;
 
@@ -142,6 +142,10 @@ namespace BirdEngine.Graphics
             Make(PUnlitInst, "unlit_instanced", V, F, "UNLIT", "INSTANCED");
             Make(PBird, "bird", V, F, "BIRD");
             Make(PBirdInst, "bird_instanced", V, F, "BIRD", "INSTANCED");
+            Make(PLava, "lava", V, F, "LAVA");
+            Make(PLavaInst, "lava_instanced", V, F, "LAVA", "INSTANCED");
+            Make(PHaze, "haze", V, F, "HAZE");
+            Make(PHazeInst, "haze_instanced", V, F, "HAZE", "INSTANCED");
             _shadowProgs[0] = MakeShadow("shadow", false, false);
             _shadowProgs[1] = MakeShadow("shadow_inst", true, false);
             _shadowProgs[2] = MakeShadow("shadow_alpha", false, true);
@@ -151,7 +155,16 @@ namespace BirdEngine.Graphics
             _sky = ShaderLibrary.Create(_gl, _assets, "sky", "shaders/sky.vert", "shaders/sky.frag");
             _sky.Use(); _sky.Set("uClouds", UnitClouds);
             _particleShader = ShaderLibrary.Create(_gl, _assets, "particles", "shaders/particle.vert", "shaders/particle.frag");
-            _particleShader.Use(); _particleShader.Set("uSceneDepth", UnitSceneDepth);
+            _particleShader.Use(); _particleShader.Set("uSceneDepth", UnitSceneDepth); _particleShader.Set("uSkyLut", UnitSkyLut);
+            _sky.Use(); _sky.Set("uSkyLut", UnitSkyLut);
+            try
+            {
+                _airShader = ShaderLibrary.Create(_gl, _assets, "air", "shaders/post.vert", "shaders/air.frag");
+                _airShader.Use(); _airShader.Set("uSkyLut", UnitSkyLut); _airShader.Set("uShadowMap", UnitShadow); _airShader.Set("uShadowRaw", UnitShadowRaw); _airShader.Set("uDepth", 0);
+                _visShader = ShaderLibrary.Create(_gl, _assets, "skyvis", "shaders/post.vert", "shaders/skyvis.frag");
+                for (int i = 0; i < 4; i++) _cover[i] = MakeShadow("cover" + i, (i & 1) != 0, (i & 2) != 0, false, true);
+            }
+            catch (Exception ex) { Log.Error("Sky visibility / air shaders failed - Super extras reduced", ex); _airShader = null; _visShader = null; }
         }
 
         void Make(int id, string name, string v, string f, params string[] defines)
@@ -161,16 +174,18 @@ namespace BirdEngine.Graphics
             s.Set("uAlbedo", UnitAlbedo); s.Set("uNormalMap", UnitNormal);
             s.Set("uOrm", UnitOrm); s.Set("uTransMap", UnitTrans); s.Set("uTerrainA", UnitTerrainA); s.Set("uTerrainB", UnitTerrainB);
             s.Set("uShadowMap", UnitShadow); s.Set("uSceneColor", UnitSceneColor); s.Set("uSceneDepth", UnitSceneDepth);
+            s.Set("uSkyVis0", UnitSkyVis0); s.Set("uSkyVis1", UnitSkyVis1); s.Set("uSkyLut", UnitSkyLut);
             s.Set("uClouds", UnitClouds); s.Set("uWaterNormal", UnitWaterNormal); s.Set("uShadowRaw", UnitShadowRaw);
-            _progs[id] = new Prog { S = s, Id = id, LocModel = s.Loc("uModel") };
+            _progs[id] = new Prog { S = s, Id = id, LocModel = s.Loc("uModel"), LocPrevModel = s.Loc("uPrevModel") };
         }
 
-        Prog MakeShadow(string name, bool inst, bool alpha, bool bird = false)
+        Prog MakeShadow(string name, bool inst, bool alpha, bool bird = false, bool color = false)
         {
             var defs = new List<string>();
             if (inst) defs.Add("INSTANCED");
             if (alpha) defs.Add("ALPHA_TEST");
             if (bird) defs.Add("BIRD");
+            if (color) defs.Add("COLOR");
             var s = ShaderLibrary.Create(_gl, _assets, name, "shaders/shadow.vert", "shaders/shadow.frag", defs.ToArray());
             s.Use(); s.Set("uAlbedo", UnitAlbedo);
             return new Prog { S = s, LocModel = s.Loc("uModel") };
@@ -235,6 +250,118 @@ namespace BirdEngine.Graphics
             if (_cloudOffset.X > 1000f || _cloudOffset.Y > 1000f) _cloudOffset = Vector2.Zero;
         }
 
+        // ------------------------------------------------------------------ sky, sun, camera of the frame
+        Atmosphere _atmo;
+        SkyVisibility _vis;
+        ShaderProgram _airShader, _visShader;
+        readonly Prog[] _cover = new Prog[4]; // coloured occluders for the sky visibility: opaque, inst, alpha, alpha inst
+        bool _visThisFrame, _temporal;
+        float _phys, _lastTime;
+        Vector3 _sunLight, _sunTint, _ambUp, _ambSide, _ambGround;
+        Matrix4x4 _curVP, _prevVP, _projJittered;
+        bool _havePrevVP;
+
+        static float Halton(long i, int b) { float f = 1f, r = 0f; for (; i > 0; i /= b) { f /= b; r += f * (i % b); } return r; }
+
+        void UpdateFrameLight()
+        {
+            var L = Lighting;
+            Vector3 dir = L.SunDirection.LengthSquared() > 1e-8f ? Vector3.Normalize(L.SunDirection) : Vector3.UnitY;
+            Vector3 legacySun = L.SunColor * L.SunIntensity;
+            // at night the scenes put the moon into SunDirection: physical sky only while the time of day has the sun up
+            float e = (float)Math.Sin((L.TimeOfDay - 0.25) * Math.PI * 2.0);
+            _phys = Settings.EffectsQuality <= 0 ? 0f : 1f - Smooth(0.03f, -0.06f, e);
+            if (_phys > 0f)
+            {
+                if (_atmo == null) _atmo = new Atmosphere(_gl);
+                _atmo.Update(dir);
+                float cover = Smooth(0.75f, 1f, L.CloudCoverage);
+                Vector3 sun = _atmo.Sun * (1f - 0.92f * cover);
+                // clouds add white light to the shade; a closed cover spreads the sun over the whole sky
+                float gain = 1f + 0.5f * L.CloudCoverage * L.CloudOpacity;
+                Vector3 white = new Vector3(0.96f, 1f, 1.04f) * (0.16f * _atmo.Sun.Y * Math.Max(dir.Y, 0.05f) * (L.CloudCoverage * 0.35f + cover));
+                Vector3 up = (_atmo.Up * gain * (1f - 0.5f * cover) + white) * L.HazeTint, side = (_atmo.Side * gain * (1f - 0.5f * cover) + white * 0.5f) * L.HazeTint;
+                Vector3 ground = _groundAlbedo * up;
+                _sunLight = Vector3.Lerp(legacySun, sun, _phys);
+                _ambUp = Vector3.Lerp(L.AmbientSky, up, _phys);
+                _ambSide = Vector3.Lerp((L.AmbientSky + L.AmbientGround) * 0.5f, side + ground * 0.5f, _phys);
+                _ambGround = Vector3.Lerp(L.AmbientGround, ground, _phys);
+            }
+            else { _sunLight = legacySun; _ambUp = L.AmbientSky; _ambSide = (L.AmbientSky + L.AmbientGround) * 0.5f; _ambGround = L.AmbientGround; }
+            float m = Math.Max(_sunLight.X, Math.Max(_sunLight.Y, _sunLight.Z));
+            _sunTint = _phys > 0f && m > 1e-3f ? Vector3.Lerp(L.SunColor, _sunLight / m, _phys) : L.SunColor;
+        }
+
+        void UpdateFrameCamera()
+        {
+            _temporal = _postThisFrame && _post.Temporal;
+            _curVP = Camera.View * Camera.Projection;
+            if (!_havePrevVP) { _prevVP = _curVP; _lastTime = Time; _havePrevVP = true; }
+            _projJittered = Camera.Projection;
+            if (_temporal)
+            {
+                long k = _frame % 16 + 1;
+                _projJittered.M31 += (Halton(k, 2) - 0.5f) * 2f / Math.Max(1, Width);
+                _projJittered.M32 += (Halton(k, 3) - 0.5f) * 2f / Math.Max(1, Height);
+            }
+        }
+
+        /// <summary>Depth and colour of everything around the camera from sky directions -> SkyVisibility grid.</summary>
+        void RenderSkyVisibility()
+        {
+            _visThisFrame = false;
+            if (Settings.EffectsQuality < 3 || _visShader == null || !_postThisFrame) return;
+            if (_vis == null) _vis = new SkyVisibility(_gl);
+            if (!_vis.Valid) return;
+            Vector3 cam = Camera.Position;
+            _vis.BeginFrame(cam);
+            int n = _vis.Pending;
+            var still = new Vector3(1f, 0f, 0f);
+            for (int k = 0; k < n; k++)
+            {
+                _vis.NextDirection(cam);
+                _vis.Map.Bind();
+                _gl.Enable(EnableCap.DepthTest); _gl.DepthMask(true); _gl.DepthFunc(DepthFunction.Lequal); _gl.Disable(EnableCap.Blend); _gl.Disable(EnableCap.CullFace);
+                _gl.ClearColor(0f, 0f, 0f, 0f);
+                _gl.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
+                Prog cur = null; Material last = null;
+                for (int i = 0; i < _opaque.Count; i++)
+                {
+                    var cmd = _opaque[i]; var m = cmd.Mat;
+                    if (m.Kind == MaterialKind.Bird || m.Kind == MaterialKind.Unlit || !m.CastShadows && m.Kind != MaterialKind.Terrain) continue;
+                    if (cmd.ItemRadius < 1.2f && m.Kind != MaterialKind.Terrain) continue;
+                    if (Vector3.Distance(cmd.Center, cam) - cmd.Radius > 62f) continue;
+                    bool alpha = m.AlphaCutoff > 0f && m.Albedo != null, inst = cmd.Instances != null;
+                    var p = _cover[(alpha ? 2 : 0) + (inst ? 1 : 0)];
+                    if (p != cur)
+                    {
+                        cur = p; last = null; p.S.Use();
+                        p.S.Set("uLightViewProj", _vis.ViewProj); p.S.Set("uTime", 0f); p.S.Set("uWind", 0f); p.S.Set("uWindParams", still);
+                    }
+                    if (m != last || m.Kind == MaterialKind.Terrain)
+                    {
+                        last = m;
+                        (m.Kind == MaterialKind.Terrain ? _assets.White : m.Albedo ?? _assets.White).Bind(UnitAlbedo);
+                        p.S.Set("uAlphaCutoff", m.AlphaCutoff); p.S.Set("uUVScale", m.UVScale); p.S.Set("uTintAlpha", m.Tint.W);
+                        p.S.Set("uTintRgb", new Vector3(m.Tint.X, m.Tint.Y, m.Tint.Z));
+                        Vector4 flat = Vector4.Zero;
+                        if (m.Kind == MaterialKind.Terrain) { var g = _groundAlbedo; flat = new Vector4((float)Math.Pow(g.X, 1 / 2.2), (float)Math.Pow(g.Y, 1 / 2.2), (float)Math.Pow(g.Z, 1 / 2.2), 1f); }
+                        p.S.Set("uFlatColor", flat);
+                    }
+                    if (inst) cmd.Mesh.DrawInstanced(cmd.Instances, cmd.InstanceCount);
+                    else { SetModel(p, ref cmd.World); cmd.Mesh.Draw(); }
+                    DrawCalls++;
+                    Triangles += cmd.Mesh.IndexCount / 3 * Math.Max(1, cmd.InstanceCount);
+                }
+                _gl.Disable(EnableCap.DepthTest);
+                // leaves pass on roughly a sixth of the sun that hits the crown, and what the sky puts on them
+                _vis.Accumulate(_visShader, _emptyVao, _sunLight * (0.16f * (0.25f + 0.75f * Math.Max(0f, Vector3.Normalize(Lighting.SunDirection).Y))), _ambUp * 0.35f, k);
+            }
+            _vis.EndFrame();
+            _gl.Enable(EnableCap.DepthTest); _gl.Enable(EnableCap.CullFace);
+            _visThisFrame = true;
+        }
+
         static float MaxScale(ref Matrix4x4 m)
         {
             float a = m.M11 * m.M11 + m.M12 * m.M12 + m.M13 * m.M13;
@@ -260,13 +387,13 @@ namespace BirdEngine.Graphics
         }
 
         /// <summary>Remembers the four water surfaces nearest to the camera (terrain gets wet shores there).</summary>
-        void AddWaterBody(Vector3 c, float r)
+        void AddWaterBody(Vector3 c, float r, float waves)
         {
             float d = Math.Max(0f, Vector3.Distance(c, Camera.Position) - r);
             int slot = _waterBodies < 4 ? _waterBodies++ : -1;
             if (slot < 0) { int far = 0; for (int i = 1; i < 4; i++) if (_waterDist[i] > _waterDist[far]) far = i; if (_waterDist[far] > d) slot = far; }
             if (slot < 0) return;
-            _waterDist[slot] = d; _waterBody[slot] = new Vector4(c.X, c.Z, r, c.Y);
+            _waterDist[slot] = d; _waterBody[slot] = new Vector4(c.X, c.Z, r, c.Y + waves * 0.5f);
         }
 
         // Local ground colour for the light bounce: average splat weights of the terrain chunks around the camera (no GPU work).
@@ -297,7 +424,7 @@ namespace BirdEngine.Graphics
                 _bounceInit = true;
             }
             float sunY = Vector3.Normalize(Lighting.SunDirection).Y;
-            _bounce = Lighting.SunColor * _groundAlbedo * (Lighting.SunIntensity * (0.15f + 0.85f * Math.Max(sunY, 0f)) * Lighting.BounceStrength);
+            _bounce = _sunLight * _groundAlbedo * ((0.15f + 0.85f * Math.Max(sunY, 0f)) * Lighting.BounceStrength);
         }
         bool _bounceInit;
 
@@ -372,19 +499,20 @@ namespace BirdEngine.Graphics
                 if (mat.Packed == null) PackTerrain(mat);
                 if (inst == null) AddGround(mesh, mat, c, r);
             }
-            else if (mat.Kind == MaterialKind.Water && inst == null && mat.Frozen < 0.5f) AddWaterBody(c, r);
+            else if (mat.Kind == MaterialKind.Water && inst == null && mat.Frozen < 0.5f) AddWaterBody(c, mat.Waves > 0f ? r * 2f : r, mat.Waves);
             float d2 = Vector3.DistanceSquared(c, Camera.Position);
             float maxD = Camera.Far + r;
             if (d2 > maxD * maxD) return;
             bool visible = !mat.ShadowOnly && Camera.SphereVisible(c, r + 0.25f);
-            bool transparent = mat.Kind == MaterialKind.Water || mat.Opacity < 0.999f;
+            if (mat.Kind == MaterialKind.HeatHaze && !(PostProcessingActive && Settings.EffectsQuality >= 1)) return;
+            bool transparent = mat.Kind == MaterialKind.Water || mat.Kind == MaterialKind.HeatHaze || mat.Opacity < 0.999f;
             if (!visible)
             {
                 if (transparent || !_shadowsThisFrame || !mat.CastShadows || mat.Kind == MaterialKind.Unlit) return;
                 float sd = _shadow.MaxDistance + r + 40f;
                 if (d2 > sd * sd) return;
             }
-            var cmd = new DrawCmd { Mesh = mesh, Mat = mat, World = world, Instances = inst, InstanceCount = count, Center = c, Radius = r, ItemRadius = itemRadius, DistSq = d2, Visible = visible };
+            var cmd = new DrawCmd { Mesh = mesh, Mat = mat, World = world, PrevWorld = inst == null && _post != null && _post.Temporal ? mesh.PreviousWorld(ref world) : world, Instances = inst, InstanceCount = count, Center = c, Radius = r, ItemRadius = itemRadius, DistSq = d2, Visible = visible };
             int prog = ProgramFor(mat, inst != null);
             float dist = (float)Math.Sqrt(d2);
             long bucket = Math.Min(255, (long)(Math.Log(1.0 + dist) * 24.0));
@@ -400,6 +528,8 @@ namespace BirdEngine.Graphics
                 case MaterialKind.Water: return inst ? PWaterInst : PWater;
                 case MaterialKind.Unlit: return inst ? PUnlitInst : PUnlit;
                 case MaterialKind.Bird: return inst ? PBirdInst : PBird;
+                case MaterialKind.Lava: return inst ? PLavaInst : PLava;
+                case MaterialKind.HeatHaze: return inst ? PHazeInst : PHaze;
                 default: return inst ? PLitInst : PLit;
             }
         }
@@ -411,10 +541,13 @@ namespace BirdEngine.Graphics
             _endWatch.Restart();
             _lastMat = null; _lastProg = -1; _cullState = -1;
             Particles.UpdateInternal(_dt, Camera, Lighting);
+            UpdateFrameLight();
             UpdateBounce();
 
             _postThisFrame = _post.Configure(Width, Height, Settings);
+            UpdateFrameCamera();
             if (_shadowsThisFrame) RenderShadowPass();
+            RenderSkyVisibility();
 
             // bind global textures for this frame
             if (_shadowsThisFrame) _shadow.Bind(UnitShadow);
@@ -422,8 +555,10 @@ namespace BirdEngine.Graphics
             BindRawShadow();
             _clouds.Bind(UnitClouds);
             _waterNormal.Bind(UnitWaterNormal);
+            if (_visThisFrame) _vis.Bind(UnitSkyVis0, UnitSkyVis1);
+            if (_atmo != null) { _gl.ActiveTexture(TextureUnit.Texture0 + UnitSkyLut); _gl.BindTexture(TextureTarget.Texture2D, _atmo.Texture); }
 
-            if (_postThisFrame) _post.BeginScene();
+            if (_postThisFrame) _post.BeginScene(true);
             else { _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0); _gl.Viewport(0, 0, (uint)Width, (uint)Height); }
             _gl.DepthMask(true);
             _gl.ClearColor(0f, 0f, 0f, 1f);
@@ -437,13 +572,14 @@ namespace BirdEngine.Graphics
             for (int i = 0; i < _opaque.Count; i++) if (_opaque[i].Visible) Execute(_opaque[i]);
 
             SetAlphaToCoverage(false);
+            if (_temporal) _post.BeginScene();
 
             DrawSky();
 
             if (_transparent.Count > 0)
             {
                 bool hasWater = false;
-                for (int i = 0; i < _transparent.Count; i++) if (_transparent[i].Mat.Kind == MaterialKind.Water) { hasWater = true; break; }
+                for (int i = 0; i < _transparent.Count; i++) if (_transparent[i].Mat.Kind == MaterialKind.Water || _transparent[i].Mat.Kind == MaterialKind.HeatHaze) { hasWater = true; break; }
                 if (hasWater && _postThisFrame)
                 {
                     RenderTarget copy;
@@ -497,10 +633,25 @@ namespace BirdEngine.Graphics
 
             if (_postThisFrame)
             {
-                if (MapGradeOverride.HasValue) Lighting.MapGrade = MapGradeOverride.Value;
-                _post.Finish(Lighting, Width, Height, Camera);
-                DrawCalls += 3 + _post.BloomLevels * 2 + (_post.Ssao ? 2 : 0);
+                bool air = _temporal && _airShader != null && _shadowsThisFrame && Lighting.LightShafts > 0f;
+                Matrix4x4 inv;
+                Matrix4x4.Invert(_curVP, out inv);
+                if (air)
+                {
+                    _post.BeginAir();
+                    _airShader.Use();
+                    SetCommon(_airShader);
+                    _airShader.Set("uInvViewProj", inv);
+                    _airShader.Set("uShafts", Lighting.LightShafts);
+                    _airShader.Set("uFrame", (float)(_frame % 64));
+                    _airShader.Set("uSteps", Settings.EffectsQuality >= 4 ? 24 : 14);
+                    _gl.BindVertexArray(_emptyVao);
+                    _gl.DrawArrays(PrimitiveType.Triangles, 0, 3);
+                }
+                _post.Finish(Lighting, Width, Height, Camera, air, inv * _prevVP, _frame, _dt);
+                DrawCalls += 3 + _post.BloomLevels * 2 + (_temporal ? 4 : 0);
             }
+            _prevVP = _curVP; _lastTime = Time;
             // leave a clean state for the UI
             _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
             _gl.Viewport(0, 0, (uint)Width, (uint)Height);
@@ -535,7 +686,7 @@ namespace BirdEngine.Graphics
                 {
                     var cmd = _opaque[i];
                     var m = cmd.Mat;
-                    if (!m.CastShadows || m.Kind == MaterialKind.Unlit || m.Kind == MaterialKind.Water) continue;
+                    if (!m.CastShadows || m.Kind == MaterialKind.Unlit || m.Kind == MaterialKind.Water || m.Kind == MaterialKind.Lava) continue;
                     if (c > 0 && m.Kind == MaterialKind.Foliage && cmd.ItemRadius < 1.2f) continue; // grass/small plants only in the first cascade
                     if (!_shadow.SphereInCascade(c, cmd.Center, cmd.Radius)) continue;
                     bool bird = m.Kind == MaterialKind.Bird;
@@ -595,22 +746,33 @@ namespace BirdEngine.Graphics
             fixed (Matrix4x4* ptr = &m) _gl.UniformMatrix4(p.LocModel, 1, false, (float*)ptr);
         }
 
+        unsafe void SetPrevModel(Prog p, ref Matrix4x4 m)
+        {
+            if (p.LocPrevModel < 0) return;
+            fixed (Matrix4x4* ptr = &m) _gl.UniformMatrix4(p.LocPrevModel, 1, false, (float*)ptr);
+        }
+
         // ------------------------------------------------------------------ main pass
         void SetCommon(ShaderProgram s)
         {
             var L = Lighting;
             s.Set("uView", Camera.View);
-            s.Set("uProj", Camera.Projection);
+            s.Set("uProj", _projJittered);
+            s.Set("uCurVP", _curVP); s.Set("uPrevVP", _prevVP); s.Set("uPrevTime", _lastTime);
+            s.Set("uTemporal", _temporal ? 1 : 0); s.Set("uFrameIndex", (float)(_frame % 1024));
+            s.Set("uPhysSky", _phys); s.Set("uHazeTint", L.HazeTint); s.Set("uAmbientSide", _ambSide);
+            s.Set("uHasSkyVis", _visThisFrame ? 1 : 0);
+            if (_visThisFrame) { s.Set("uVisOrigin", _vis.Origin); s.Set("uVisExtent", SkyVisibility.Extent); }
             s.Set("uCameraPos", Camera.Position);
             s.Set("uCamForward", Camera.Forward);
             Vector3 sun = L.SunDirection.LengthSquared() > 1e-8f ? Vector3.Normalize(L.SunDirection) : Vector3.UnitY;
             s.Set("uSunDir", sun);
-            s.Set("uSunColor", L.SunColor * L.SunIntensity);
-            s.Set("uSunTint", L.SunColor);
+            s.Set("uSunColor", _sunLight);
+            s.Set("uSunTint", _sunTint);
             s.Set("uSkyZenith", ToLinear(L.SkyZenith));
             s.Set("uSkyHorizon", ToLinear(L.SkyHorizon));
-            s.Set("uAmbientSky", L.AmbientSky);
-            s.Set("uAmbientGround", L.AmbientGround);
+            s.Set("uAmbientSky", _ambUp);
+            s.Set("uAmbientGround", _ambGround);
             s.Set("uBounce", _bounce);
             s.Set("uFogColor", ToLinear(L.FogColor));
             s.Set("uFogParams", new Vector4(L.FogDensity, L.FogHeightDensity, L.FogHeightFalloff, L.FogBaseHeight));
@@ -624,7 +786,6 @@ namespace BirdEngine.Graphics
             s.Set("uWindParams", new Vector3(L.WindDirection, L.WindStrength));
             s.Set("uCloudDetail", Settings.EffectsQuality >= 4 ? 2 : Settings.EffectsQuality >= 3 ? 1 : 0);
             s.Set("uDetail", Settings.EffectsQuality <= 0 ? 0 : Settings.EffectsQuality >= 4 ? 4 : Settings.EffectsQuality >= 3 ? 3 : Settings.EffectsQuality >= 2 || Settings.TextureQuality >= 2 ? 2 : 1);
-            s.Set("uAerial", Settings.EffectsQuality >= 4 ? 1 : 0);
             s.Set("uSoftParticles", _softDepthThisFrame ? 1 : 0);
             // shadows
             if (_shadowsThisFrame)
@@ -707,6 +868,7 @@ namespace BirdEngine.Graphics
                 ApplyMaterial(s, m);
                 _lastMat = m;
             }
+            if (m.Kind == MaterialKind.Water) s.Set("uWaterLevel", cmd.Center.Y);
             if (cmd.Instances != null)
             {
                 cmd.Mesh.DrawInstanced(cmd.Instances, cmd.InstanceCount);
@@ -715,6 +877,7 @@ namespace BirdEngine.Graphics
             else
             {
                 SetModel(p, ref cmd.World);
+                SetPrevModel(p, ref cmd.PrevWorld);
                 cmd.Mesh.Draw();
                 Triangles += cmd.Mesh.IndexCount / 3;
             }
@@ -739,6 +902,7 @@ namespace BirdEngine.Graphics
             s.Set("uWind", m.Wind);
             s.Set("uUVScale", m.UVScale);
             s.Set("uEmissive", m.Emissive);
+            if (m.Kind == MaterialKind.Lava) s.Set("uFlow", m.FlowSpeed);
             s.Set("uOpacity", m.Opacity);
             s.Set("uFrozen", m.Frozen);
             s.Set("uFoliage", m.Kind == MaterialKind.Foliage ? 1 : 0);
@@ -763,6 +927,8 @@ namespace BirdEngine.Graphics
             {
                 (m.Albedo ?? _iceAlbedo ?? _assets.White).Bind(UnitAlbedo);
                 (m.Normal ?? _iceNormal ?? _assets.FlatNormal).Bind(UnitNormal);
+                s.Set("uWaves", m.Waves); s.Set("uWaterScatter", m.WaterScatter); s.Set("uWaterAbsorb", m.WaterAbsorb);
+                s.Set("uSeaWind", new Vector3(Lighting.WindDirection, Lighting.WindStrength));
                 s.Set("uHasIceTex", (m.Albedo != null || _hasIceTex) ? 1 : 0);
             }
             else
@@ -793,7 +959,7 @@ namespace BirdEngine.Graphics
                 s.Set("uWaterCount", _waterBodies);
                 s.Set("uWaterBody", _waterBody, 4);
             }
-            int wantCull = (m.DoubleSided || m.Kind == MaterialKind.Foliage || m.Kind == MaterialKind.Water || m.Kind == MaterialKind.Bird) ? 0 : 1;
+            int wantCull = (m.DoubleSided || m.Kind == MaterialKind.Foliage || m.Kind == MaterialKind.Water || m.Kind == MaterialKind.Bird || m.Kind == MaterialKind.HeatHaze) ? 0 : 1;
             if (wantCull != _cullState)
             {
                 if (wantCull == 1) _gl.Enable(EnableCap.CullFace); else _gl.Disable(EnableCap.CullFace);
@@ -805,7 +971,7 @@ namespace BirdEngine.Graphics
         public string StatsText()
         {
             return "draws " + DrawCalls + " (shadow " + ShadowDrawCalls + ")  tris " + (Triangles / 1000) + "k  end " + LastEndMs.ToString("0.0") + "ms  particles " + Particles.ActiveCount
-                + (PostProcessingActive ? "  post" + (_post.Hdr ? " HDR" : " LDR") + (_post.Samples > 0 ? " MSAA" + _post.Samples : "") + (_post.Fxaa ? " FXAA" : "") + (_post.Ssao ? " SSAO" : "") : "  direct")
+                + (PostProcessingActive ? "  post" + (_post.Hdr ? " HDR" : " LDR") + (_post.Samples > 0 ? " MSAA" + _post.Samples : "") + (_post.Fxaa ? " FXAA" : "") + (_post.Temporal ? " TAA+GI" : "") : "  direct")
                 + (ShadowsEnabled ? "  shadows " + _shadow.Cascades + "x" + _shadow.Size : "");
         }
 
@@ -815,6 +981,11 @@ namespace BirdEngine.Graphics
             foreach (var p in _shadowProgs) if (p != null) p.S.Dispose();
             if (_sky != null) _sky.Dispose();
             if (_packShader != null) _packShader.Dispose();
+            if (_airShader != null) _airShader.Dispose();
+            if (_visShader != null) _visShader.Dispose();
+            foreach (var p in _cover) if (p != null) p.S.Dispose();
+            if (_atmo != null) _atmo.Dispose();
+            if (_vis != null) _vis.Dispose();
             foreach (var p in _packed) p.Dispose();
             if (_particleShader != null) _particleShader.Dispose();
             if (_shadow != null) _shadow.Dispose();

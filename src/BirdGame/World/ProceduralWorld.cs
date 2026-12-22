@@ -491,7 +491,7 @@ namespace BirdGame.World
                     float r = (pf != null ? pf.CollisionRadius / 1.2f : 0.3f) * it.S;
                     // log prefabs lie along local Z; 0.1 Forest Valley logs keep their original (X-axis) colliders so that world stays identical
                     float cx = (float)Math.Cos(it.Yaw), cz = -(float)Math.Sin(it.Yaw);
-                    if (t != PT.Log) { cx = (float)Math.Sin(it.Yaw); cz = (float)Math.Cos(it.Yaw); }
+                    if (t != PT.Log || KitSets[it.Type] != null) { cx = (float)Math.Sin(it.Yaw); cz = (float)Math.Cos(it.Yaw); }
                     int segs = t == PT.BigLog ? 3 : 1;
                     for (int k = -segs; k <= segs; k++) AddCol(it.X + cx * k * len * (0.33f / segs) * it.S, it.Z + cz * k * len * (0.33f / segs) * it.S, it.Y, r * 1.1f, r * 2f);
                 }
@@ -559,6 +559,8 @@ namespace BirdGame.World
         BirdGame.Content.Environment.Prefab PrefabOf(BirdGame.Content.Environment.EnvironmentModels prefabs, Inst it)
         {
             if (prefabs == null) return null;
+            var kit = KitSets[it.Type];
+            if (kit != null) return kit.Length == 0 ? null : kit[VariantOf(it) % kit.Length];
             BirdGame.Content.Environment.Prefab[] arr;
             if (!prefabs.Sets.TryGetValue(SetName(it.Type), out arr) || arr.Length == 0) return null;
             return arr[it.Var % arr.Length];

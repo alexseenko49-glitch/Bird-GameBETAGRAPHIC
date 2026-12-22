@@ -89,6 +89,15 @@ def broadleaf_twig(rng, sh, L=0.6, leaf=0.09, shoots=7, spacing=0.035, angle=0.7
     for (q, m), v in zip(lv, r): m.c *= (.55 + .45 * v) * rng.uniform(.86, 1.08) * np.array([rng.uniform(.94, 1.10), 1, rng.uniform(.9, 1.05)])
     return [(merge([m for _, m in lv]), sh.t, sh.n), (merge(st), WHITE, None)]
 
+def berries(rng, tw):
+    """Adds clusters of red berries on short stalks to a twig."""
+    st = tw[1][0]; out = []; ico = np.array([(np.cos(a) * np.sin(b), np.sin(a) * np.sin(b), np.cos(b)) for b in np.linspace(0, np.pi, 7) for a in np.linspace(0, 2 * np.pi, 11)[:-1]]); F = [(i * 10 + j, i * 10 + (j + 1) % 10, (i + 1) * 10 + (j + 1) % 10) for i in range(6) for j in range(10)] + [(i * 10 + j, (i + 1) * 10 + (j + 1) % 10, (i + 1) * 10 + j) for i in range(6) for j in range(10)]
+    c = st.p[rng.integers(len(st.p), size=60)]; c = c[c[:, 1] > .15][:11]
+    for q in c:
+        for _ in range(rng.integers(4, 9)):
+            r = rng.uniform(.0045, .0065); p = q + rng.normal(0, .014, 3) + np.array([0, -.02, .05]); k = rng.uniform(.7, 1.15); out.append(M(p + ico * r, ico, np.zeros((70, 2)), np.tile(np.array([.62, .07, .05]) * k, (70, 1)) * (.6 + .4 * (ico[:, 1:2] * .5 + .5)), F))
+    return tw + [(merge(out), WHITE, None)]
+
 def sprig_branch(rng, sh, L, n, size, angle=.8, bark=(.26, .2, .15), z=.05, fan=False):
     """Conifer branch: needle sprigs along a woody axis (spruce / fir: flat frond, pine: shoots in all directions near the tips)."""
     lv = []; main = curve((0, 0, 0), (0, 1, 0), L * .8, (rng.uniform(-.25, .25), 0, 0), 9); st = [stick(main, .006, .002, bark)]
@@ -129,6 +138,8 @@ def build(raw, out, only=None):
         sh = Sheet(leafset(raw, '016')); atlas(out, 'twig_oak', lambda i: broadleaf_twig(R(10 + i), sh, .6, .115, 7, .040, .8, tilt=.65), .66, (90, 110, 54), .95)
     if go('beech'):
         sh = Sheet(leafset(raw, '024')); atlas(out, 'twig_beech', lambda i: broadleaf_twig(R(20 + i), sh, .6, .085, 9, .034, .8, tilt=.5, bark=(.33, .30, .27)), .66, (88, 113, 52), .95)
+    if go('berry'):
+        sh = Sheet(leafset(raw, '014')); atlas(out, 'twig_berry', lambda i: berries(R(35 + i), broadleaf_twig(R(35 + i), sh, .6, .052, 10, .030, .85, tilt=.7, bark=(.28, .20, .15))), .66, (84, 106, 50), .95)
     if go('birch'):
         sh = Sheet(leafset(raw, '014')); atlas(out, 'twig_birch', lambda i: broadleaf_twig(R(30 + i), sh, .6, .058, 11, .026, .85, tilt=.8, bark=(.25, .17, .13), droop=.1, petiole=.35), .66, (102, 121, 58), .95)
     if go('maple'):

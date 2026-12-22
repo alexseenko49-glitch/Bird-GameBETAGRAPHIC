@@ -21,7 +21,7 @@ void main()
     vec2 s = textureLod(uSource, vec2(0.5), 12.0).rg;
     float avg = exp2(s.x / max(s.y, 1e-4));
     // 70 % adaptation: a dark forest stays darker than a meadow, night stays night
-    float e = clamp(0.62 * pow(0.24 / max(avg, 1e-4), 0.70), 0.28, 2.6) * uBias;
+    float e = clamp(1.38 * pow(0.24 / max(avg, 1e-4), 0.70), 0.5, 4.5) * uBias;
     float last = texture(uLast, vec2(0.5)).r;
     FragColor = vec4(uSpeed >= 1.0 ? e : mix(last, e, uSpeed));
 }

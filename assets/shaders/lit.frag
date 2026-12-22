@@ -1,6 +1,6 @@
 #version 330 core
 // BIRD ENGINE - forward lighting for every surface kind.
-// Variants (defines): default = Lit/Foliage, TERRAIN, WATER, UNLIT, BIRD (see bird.glsl).
+// Variants (defines): default = Lit/Foliage, TERRAIN, WATER, LAVA, HAZE, UNLIT, BIRD (see bird.glsl).
 // Sun: GGX specular + Lambert (energy-conserving split), cascaded shadows, hemisphere ambient,
 // sky specular, foliage translucency, rim light, snow sparkle, height + distance fog.
 in vec3 vWorldPos;
@@ -20,6 +20,7 @@ uniform int uHasOrm;
 uniform sampler2D uTransMap;
 uniform int uHasTrans;
 uniform float uParallax;
+uniform float uFlow;
 uniform int uDetail;          // 0 low, 1 medium, 2 high
 
 uniform vec4 uTint;
@@ -186,6 +187,10 @@ float linearDepth(float d)
 
 uniform mat4 uView;
 uniform mat4 uProj;
+uniform float uWaves;          // sea: wave height in metres, 0 = lake
+uniform float uWaterLevel;     // mean height of this water
+uniform vec3 uWaterScatter;    // colour of deep water
+uniform float uWaterAbsorb;    // 1 = lake water, less = clearer
 
 // Super preset: screen-space reflection against the opaque scene copy. Returns rgb + hit weight in a.
 vec4 traceSSR(vec3 P, vec3 R, float dist)
@@ -276,52 +281,55 @@ void main()
     }
     else
     {
-        // ---- liquid water ----
+        // ---- liquid water: lakes, and the sea when uWaves > 0 ----
+        float deepK = uWaves > 0.0 ? clamp(vColor.r, 0.0, 1.0) : 1.0;       // sea: 0 at the beach, 1 in deep water
         vec2 uv = P.xz;
         vec3 n1 = texture(uWaterNormal, uv * 0.045 + uTime * vec2(0.012, 0.007)).xyz * 2.0 - 1.0;
-        vec3 n2 = texture(uWaterNormal, uv * 0.11 + uTime * vec2(-0.010, 0.016)).xyz * 2.0 - 1.0;
+        vec3 n2 = texture(uWaterNormal, uv * 0.13 + uTime * vec2(-0.016, 0.022)).xyz * 2.0 - 1.0;
         vec3 n3 = texture(uWaterNormal, uv * 0.012 + uTime * vec2(0.003, -0.004)).xyz * 2.0 - 1.0;
-        vec2 slope = n1.xy + n2.xy * 0.6 + n3.xy * 0.9;
-        float fadeN = mix(0.42, 0.08, smoothstep(20.0, 300.0, dist));
-        vec3 N = normalize(vec3(slope.x * fadeN, 1.0, -slope.y * fadeN));
+        vec2 slope = n1.xy + n2.xy * 0.7 + n3.xy * 0.9;
+        // open water is rougher than a pond between trees
+        float calm = uWaves > 0.0 ? 1.0 : 0.45;
+        float fadeN = mix(0.30, 0.10, smoothstep(20.0, 300.0, dist)) * calm;
+        vec3 Nw = uWaves > 0.0 ? normalize(vNormal) : vec3(0.0, 1.0, 0.0);
+        vec3 N = normalize(Nw + vec3(slope.x, 0.0, -slope.y) * fadeN);
+        if (dot(N, V) < 0.02) N = normalize(N + V * (0.02 - dot(N, V)));
         float NoV = max(dot(N, V), 0.0);
         float F = 0.02 + 0.98 * pow(1.0 - NoV, 5.0);
+        loadSkyVis(P, vec3(0.0, 1.0, 0.0));
         vec3 R = reflect(-V, N);
         R.y = abs(R.y);
-        vec3 refl = skyFull(R, false);
-        float ssrFar = uDetail >= 4 ? 520.0 : 260.0;
-        if (uDetail >= 3 && uHasSceneCopy == 1 && dist < ssrFar)
+        // the banks and trees around a lake: less sky, the colour of the leaves instead
+        vec3 refl = skyFull(R, false) * skyVisible(normalize(R + vec3(0.0, 0.15, 0.0))) + gLeaf;
+        if (uDetail >= 3 && uHasSceneCopy == 1 && dist < 420.0)
         {
-            vec3 Rs = normalize(vec3(R.x, R.y, R.z) + vec3(N.x, 0.0, N.z) * (uDetail >= 4 ? 0.1 : 0.15));
-            vec4 ssr = traceSSR(P, Rs, dist);
-            refl = mix(refl, ssr.rgb, ssr.a * (1.0 - smoothstep(ssrFar * 0.7, ssrFar, dist)));
+            vec4 ssr = traceSSR(P, normalize(R + vec3(N.x, 0.0, N.z) * 0.1), dist);
+            refl = mix(refl, ssr.rgb, ssr.a * (1.0 - smoothstep(280.0, 420.0, dist)));
         }
+        // sun: facets too small to see widen the highlight with distance
+        float rough = mix(0.05, 0.16, smoothstep(5.0, 250.0, dist)) * (uWaves > 0.0 ? 1.25 : 1.0);
         vec3 H = normalize(uSunDir + V);
-        float nh = max(dot(N, H), 0.0);
-        float spec = pow(nh, 900.0) * 40.0 + pow(nh, 120.0) * 1.2;
-        if (uDetail >= 4 && dist < 220.0)
-        {
-            // Extreme: sun glints - sparse micro-facets on a fine animated normal field
-            vec2 gp = P.xz * 3.0 + uTime * vec2(0.35, 0.21);
-            vec3 gn = texture(uWaterNormal, gp * 0.25).xyz * 2.0 - 1.0;
-            vec3 Ng2 = normalize(vec3(gn.x * 0.9, 1.0, -gn.y * 0.9));
-            float g = pow(max(dot(reflect(-uSunDir, Ng2), V), 0.0), 2200.0);
-            float cell = step(0.72, hash12(floor(gp * 4.0)));
-            spec += g * cell * 160.0 * (1.0 - smoothstep(120.0, 220.0, dist));
-        }
-        vec3 deep = vec3(0.012, 0.05, 0.06) * (uAmbientSky * 1.2 + uSunColor * 0.12 * max(uSunDir.y, 0.0));
+        float a2 = pow(rough, 4.0), nh = max(dot(N, H), 0.0), dd = nh * nh * (a2 - 1.0) + 1.0;
+        float spec = min(a2 / (dd * dd) * 0.25 * (0.02 + 0.98 * pow(1.0 - max(dot(V, H), 0.0), 5.0)) * smoothstep(0.0, 0.1, dot(N, uSunDir)), 40.0);
+
+        vec3 light = uAmbientSky * skyVisible(vec3(0.0, 1.0, 0.0)) + uSunColor * 0.5 * max(uSunDir.y, 0.0) * mix(0.3, 1.0, shadow);
+        vec3 deep = uWaterScatter * light;
+        // light shining through the thin crest of a wave
+        if (uWaves > 0.0) deep += uWaterScatter * uSunColor * pow(max(dot(-V, uSunDir), 0.0), 3.0) * clamp((P.y - uWaterLevel) / uWaves + 0.2, 0.0, 1.0) * 1.5;
         vec3 refr;
+        float thick = 20.0;
         if (uHasSceneCopy == 1)
         {
             float waterZ = linearDepth(gl_FragCoord.z);
-            float thick = max(linearDepth(texture(uSceneDepth, suv).r) - waterZ, 0.0);
-            vec2 duv = N.xz * 0.05 * clamp(thick * 0.5, 0.0, 1.0) / max(dist * 0.02, 1.0);
+            thick = max(linearDepth(texture(uSceneDepth, suv).r) - waterZ, 0.0);
+            vec2 duv = N.xz * 0.06 * clamp(thick * 0.5, 0.0, 1.0) / max(dist * 0.02, 1.0);
             float thick2 = linearDepth(texture(uSceneDepth, suv + duv).r) - waterZ;
             if (thick2 < 0.0) duv = vec2(0.0); else thick = thick2;
             vec3 bed = texture(uSceneColor, suv + duv).rgb;
-            vec3 absorb = exp(-thick * vec3(0.42, 0.11, 0.075));
+            // red goes first: Beer-Lambert along the way down and back
+            vec3 absorb = exp(-thick * vec3(0.42, 0.11, 0.075) * uWaterAbsorb);
             refr = bed * absorb + deep * (1.0 - absorb);
-            alpha = smoothstep(0.0, 0.25, thick);
+            alpha = smoothstep(0.0, 0.12, thick);
         }
         else
         {
@@ -329,11 +337,85 @@ void main()
             alpha = mix(0.78, 1.0, F);
         }
         col = mix(refr, refl, F) + uSunColor * spec * shadow;
+
+        // foam: a lacy line where the water touches something, breakers and wash at the beach, caps on steep waves
+        float vertical = thick * max(V.y, 0.08);
+        float lace = valueNoise(P.xz * 5.0 + slope * 0.6 + uTime * 0.15) * 0.6 + valueNoise(P.xz * 14.0 - uTime * 0.2) * 0.4;
+        float foam = uHasSceneCopy == 1 ? (1.0 - smoothstep(0.02, uWaves > 0.0 ? 0.30 : 0.07, vertical)) * smoothstep(0.35, 0.65, lace) * (uWaves > 0.0 ? 0.9 : 0.45) : 0.0;
+        if (uWaves > 0.0)
+        {
+            float w = deepK * 3.2 + uTime * 0.13 + valueNoise(P.xz * 0.05) * 0.35;
+            float f = fract(w);
+            float front = smoothstep(0.0, 0.05, f) * (1.0 - smoothstep(0.06, 0.55, f));      // sharp edge towards the beach, wash behind
+            float zone = 1.0 - smoothstep(0.35, 0.75, deepK);
+            foam = max(foam, front * zone * smoothstep(0.55 - front * 0.45, 0.85 - front * 0.3, lace + 0.15));
+            float crest = smoothstep(0.55, 0.95, (P.y - uWaterLevel) / uWaves);
+            foam = max(foam, crest * smoothstep(0.62, 0.82, lace) * 0.8);
+        }
+        vec3 foamCol = vec3(0.78, 0.80, 0.80) * (uSunColor * max(uSunDir.y, 0.05) * shadow + uAmbientSky);
+        col = mix(col, foamCol, clamp(foam, 0.0, 1.0));
+        alpha = max(alpha, foam);
     }
     col = applyFog(col, P);
     FragColor = outputColor(col, alpha * uOpacity);
 }
 
+#elif defined(LAVA)
+// Molten rock: a dark crust that drifts, tears open and glows by temperature. UV in metres, v = direction of flow.
+vec3 glow(float t)     // t 0..1 = about 700..1250 C
+{
+    return vec3(1.0, 0.0, 0.0) * smoothstep(0.0, 0.5, t) * 1.6 + vec3(1.0, 0.36, 0.0) * smoothstep(0.35, 0.85, t) * 4.0 + vec3(1.0, 0.75, 0.28) * smoothstep(0.75, 1.0, t) * 7.0;
+}
+float crust(vec2 p)
+{
+    // distance between the two nearest cells = cracks between plates
+    vec2 c = floor(p), f = fract(p);
+    float d1 = 9.0, d2 = 9.0;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++)
+    {
+        vec2 g = vec2(float(x), float(y)), h = vec2(hash12(c + g), hash12(c + g + 37.0));
+        float d = length(g + 0.15 + h * 0.7 - f);
+        if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+    }
+    return d2 - d1;
+}
+void main()
+{
+    vec3 P = vWorldPos, toCam = uCameraPos - P;
+    float dist = length(toCam);
+    vec3 V = toCam / max(dist, 1e-4), N = normalize(vNormal);
+    vec2 p = vUV * uUVScale;
+    p.y -= uTime * uFlow;
+    p += (vec2(valueNoise(p * 0.7), valueNoise(p * 0.7 + 31.0)) - 0.5) * 1.6;
+    float k = crust(p * 0.55), k2 = crust(p * 1.9 + 7.0);
+    float heat = valueNoise(p * 0.16 + 3.0) * 0.6 + valueNoise(p * 0.45 - uTime * 0.02) * 0.4;
+    float open = smoothstep(0.35, 0.75, heat);
+    float t = max(1.0 - smoothstep(0.0, 0.10 + open * 0.55, k), (1.0 - smoothstep(0.0, 0.06 + open * 0.2, k2)) * 0.65);
+    t = clamp(t * (0.55 + 0.6 * heat) + open * 0.25, 0.0, 1.0);
+    t *= 0.93 + 0.07 * sin(uTime * 1.7 + p.x * 2.0 + p.y);
+    vec3 rock = vec3(0.022, 0.020, 0.020) * (0.6 + 0.8 * valueNoise(p * 6.0));
+    vec3 bump = vec3(valueNoise(p * 5.0 + 0.3) - valueNoise(p * 5.0), 0.0, valueNoise(p * 5.0 + vec2(0.0, 0.3)) - valueNoise(p * 5.0));
+    N = normalize(N + bump * 1.2);
+    float shadow = shadowFactor(P, N);
+    vec3 color = shadeSun(rock, N, V, 0.55, 0.0, shadow, 0.0, 1.0) + ambientLight(rock, N, V, 0.55, 0.0, 1.0);
+    color = color * (1.0 - t * 0.8) + glow(t) * uEmissive;
+    writeAux(vec3(0.0));
+    color = applyFog(color, P);
+    FragColor = outputColor(color, 1.0);
+}
+#elif defined(HAZE)
+// Hot air: bends what is behind it. Vertex alpha = strength (fade it to 0 at the edges of the mesh); UV v = up.
+void main()
+{
+    if (uHasSceneCopy == 0) discard;
+    vec2 suv = gl_FragCoord.xy / uScreenSize;
+    float dist = length(uCameraPos - vWorldPos);
+    vec2 p = vec2(vWorldPos.x + vWorldPos.z, vWorldPos.y) * 1.3;
+    p.y -= uTime * 1.1;
+    vec2 n = vec2(valueNoise(p * 1.4) + valueNoise(p * 3.1 + 5.0) * 0.5, valueNoise(p * 1.4 + 19.0) + valueNoise(p * 3.1 + 23.0) * 0.5) - 0.75;
+    vec2 off = n * vColor.a * uOpacity * 0.012 / max(dist * 0.05, 0.6);
+    FragColor = vec4(texture(uSceneColor, clamp(suv + off, vec2(0.001), vec2(0.999))).rgb, 1.0);
+}
 #elif defined(BIRD)
 #include "bird.glsl"
 #else

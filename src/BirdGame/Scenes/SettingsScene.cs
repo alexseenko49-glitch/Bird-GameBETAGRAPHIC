@@ -65,6 +65,7 @@ namespace BirdGame.Scenes
             var ui = Engine.UI;
             float s = ui.Scale, W = Engine.Width, H = Engine.Height;
             ui.Begin(Engine.Width, Engine.Height);
+            _stage.Draw(ui);
             _gui.Begin(dt);
             UiKit.Dim(ui, W, H, 0.25f);
             if (_panel.Draw(RectF.Centered(new Vector2(W / 2, H / 2 + 10 * s), 1000 * s, 640 * s), dt)) GameApp.Go(_returnTo);

@@ -18,6 +18,14 @@ void main()
         FragColor = texture(uTex, vUV) * vColor;
         return;
     }
+    if (vShape.w > 4.5)
+    {
+        // 5: textured rounded rect (x = radius px, yz = size px); colour xy = position in the rect 0..1, z = brightness, w = alpha
+        vec2 sz = vShape.yz;
+        float dr = roundedBox((vColor.xy - 0.5) * sz, sz * 0.5, min(vShape.x, min(sz.x, sz.y) * 0.5));
+        FragColor = texture(uTex, vUV) * vec4(vec3(vColor.z), vColor.w * (1.0 - smoothstep(-0.75, 0.75, dr)));
+        return;
+    }
     if (vShape.w > 3.5)
     {
         // 4: textured, masked to a circle (x = radius px, yz = center in UI pixels, top-left origin)

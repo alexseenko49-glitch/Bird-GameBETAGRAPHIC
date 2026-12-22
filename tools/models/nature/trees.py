@@ -150,7 +150,7 @@ def build(s, seed):
         leaf = [W(cs, 1.0, 2), W(l1, 1.2, 1), W(l2, 1.55, 1, 1.0)]
     elif s.dead: leaf = [M(), M(), M()]
     else: leaf = [W(cs, 1.0, 1), W([cs[i] for i in order[:int(len(cs) * .42)]], 1.45, 1), W([cs[i] for i in order[:int(len(cs) * .13)]], 2.35, 1)]
-    wood = [merge([T(12, 1), B(g['L1'], 3 if con else 5, 2 if con else 1), B(g['L2'], 3, 1)]), merge([T(8, 2), B(g['L1'], 3, 2, .015)] + ([B(g['L2'], 3, 3, 0)] if s.dead else [])), merge([T(5, 4), B(g['L1'], 3, 6, .02)])]
+    wood = [merge([T(12, 1), B(g['L1'], 3 if con else 5, 2 if con else 1), B(g['L2'], 3, 1)]), merge([T(8, 2), B(g['L1'], 3, 2, .015 if H > 4 else 0)] + ([B(g['L2'], 3, 3, 0)] if s.dead else [])), merge([T(5, 4), B(g['L1'], 3, 6, .02)])]
     return g, leaf, wood
 
 def impostors(s, tex, builds, out, name, cell=256):
@@ -184,6 +184,9 @@ SPECS = {
     'oak': Spec(h=13.5, cb=.24, cr=5.0, r=.36, bark='oak', twig='oak', wob=.45, flare=1.0, n1=19, n2=9, card=.74, dens=.85, pitch=(1.3, .35), up=.45, leader=.86, wind=.2, tags=['tree', 'broadleaf', 'temperate'], tile=1.4),
     'beech': Spec(h=16, cb=.30, cr=4.2, r=.28, bark='beech', twig='beech', wob=.25, flare=1.1, n1=18, n2=8, card=.72, dens=.75, pitch=(1.15, .3), up=.45, leader=.88, wind=.2, parallax=0, tags=['tree', 'broadleaf', 'temperate']),
     'birch': Spec(h=14.5, cb=.32, cr=2.7, r=.13, bark='birch', twig='birch', wob=.25, flare=.5, n1=24, n2=8, card=.74, dens=.8, pitch=(.85, .25), up=.25, droop=.42, leader=.93, shape=birch_shape, wind=.35, parallax=0, branch_tint=(.42, .36, .32), tags=['tree', 'broadleaf', 'temperate']),
+    'bush': Spec(h=1.9, cb=.05, cr=1.15, r=.028, bark='beech', twig='beech', wob=.5, flare=.2, lobes=3, n1=15, n2=4, card=.60, dens=.75, pitch=(1.15, .35), up=.6, leader=.8, wind=.7, parallax=0, tags=['bush', 'temperate'], dist=(10, 26, 60), hvar=.12),
+    'berry': Spec(h=1.5, cb=.05, cr=1.0, r=.024, bark='beech', twig='berry', wob=.5, flare=.2, lobes=3, n1=14, n2=4, card=.58, dens=.75, pitch=(1.2, .35), up=.5, leader=.8, wind=.7, parallax=0, tags=['bush', 'berry', 'temperate'], dist=(12, 28, 60), variants=2),
+    'bush_snow': Spec(h=1.2, cb=.05, cr=1.0, r=.024, bark='spruce', twig='spruce_snow', wob=.4, flare=.2, lobes=3, n1=11, n2=3, card=.62, dens=.6, pitch=(1.3, .4), up=.4, leader=.8, wind=.2, parallax=0, tags=['bush', 'snow'], dist=(10, 26, 60), variants=2),
     'dead': Spec(h=10, cb=.35, cr=2.6, r=.2, bark='oak', dead=True, wob=.4, flare=.9, n1=11, n2=5, pitch=(1.3, .5), up=.3, leader=.95, tags=['tree', 'dead', 'temperate'], variants=2, wind=0),
 }
 def bark_path(assets, b):

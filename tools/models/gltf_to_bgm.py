@@ -1,0 +1,159 @@
+"""Converts scanned CC0 glTF models (rocks, stumps, logs, plants) to the engine's .bgm format with decimated LODs, bakes grass / litter
+cards from scans. Usage: gltf_to_bgm.py <raw dir> <repo assets dir> [names]. Raw layout: see fetch list at the end of the file."""
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'nature'))
+import numpy as np
+from scipy import ndimage
+from common import *
+from twigs import Sheet, leafset
+
+P = 'nature/models/tex/'
+def parts(raw, a): return load_gltf('%s/m/%s/%s.gltf' % (raw, a, a))
+def tx(raw, a, k):
+    for f in ('%s/m/%s/textures/%s_%s_1k.jpg' % (raw, a, a, k),):
+        if os.path.exists(f): return img(f)
+    return None
+
+def solid(raw, A, name, src, node, height=None, size=None, tris=(2600, 750, 190), dist=(14, 38, 90), tags=('rock',), sink=.08, rot=None, tint=(1, 1, 1), col=None, log=False, crop=None):
+    """Closed scan (rock, stump, log)."""
+    g = parts(raw, src); ms = [m for k, v in g.items() if node is None or k.endswith(node) for _, m in v]; m = merge(ms)
+    if rot is not None: m.p = m.p @ rot.T; m.n = m.n @ rot.T
+    ext = np.ptp(m.p, axis=0); s = height / ext[1] if height else size / ext.max() if size else 1; m.p = m.p * s
+    if log and np.ptp(m.p[:, 0]) > np.ptp(m.p[:, 2]): R = rot_y(np.pi / 2); m.p = m.p @ R.T; m.n = m.n @ R.T
+    lo, hi = m.p.min(0), m.p.max(0); m.p -= ((lo[0] + hi[0]) / 2, lo[1] + (hi[1] - lo[1]) * sink, (lo[2] + hi[2]) / 2); lo, hi = m.p.min(0), m.p.max(0)
+    # contact shade at the ground
+    m.c = m.c * np.clip(.62 + .38 * np.maximum(m.p[:, 1:2], 0) / max(.12, hi[1] * .3), .62, 1)
+    texname(raw, A, src); lods = [decimate(m, t) for t in tris]
+    top = m.p[np.argmax(m.p[:, 1] - .3 * np.hypot(m.p[:, 0], m.p[:, 2]))]; r = np.sort(np.hypot(m.p[:, 0], m.p[:, 2]))[int(len(m.p) * .8)]
+    info = dict(tags=tags, radius=float(np.linalg.norm(hi - lo) / 2 if not log else (hi - lo)[2] * .55), height=hi[1], col_r=r if col is None else col, col_h=hi[1], sphere=False, perches=[top + (0, .01, 0)])
+    if log: info['col_r'] = min(hi[0] - lo[0], hi[1]) * .55
+    write_bgm('%s/nature/models/%s.bgm' % (A, name), [dict(name=src, albedo=P + src + '_albedo.jpg', normal=P + src + '_normal.jpg', orm=P + src + '_orm.jpg', rough=.9, tint=tint)], [[(0, l)] for l in lods], list(dist[:-1]) + [dist[-1] if 'boulder' not in tags and 'cliff' not in tags else 9999], info)
+
+done = set()
+def texname(raw, A, src, size=1024):
+    if src in done or os.path.exists('%s/%s%s_albedo.jpg' % (A, P, src)): return
+    done.add(src); save('%s/%s%s_albedo.jpg' % (A, P, src), resize(tx(raw, src, 'diff'), size), 88); save('%s/%s%s_normal.jpg' % (A, P, src), resize(tx(raw, src, 'nor_gl'), size), 88)
+    o = tx(raw, src, 'arm'); r = tx(raw, src, 'rough')
+    if o is None: o = np.ones(r.shape); o[..., 1] = r[..., 0]
+    o[..., 2] = .5; save('%s/%s%s_orm.jpg' % (A, P, src), resize(o, size // 2), 85)
+
+def rgba(raw, src, gain=1.0):
+    a = [f for f in ('%s/alpha/%s_Alpha.png' % (raw, src),) if os.path.exists(f)][0]; al = img(a, 'L'); c = tx(raw, src, 'diff')
+    if al.shape != c.shape[:2]: al = resize(al, c.shape[1])
+    return np.dstack([np.clip(dilate(c, al) * gain, 0, 1), al]), tx(raw, src, 'nor_gl')
+
+def fol(name, cut=.38, wind=.8, rough=.65, transl=.5, shadow=False): return dict(name=name, kind='foliage', albedo=P + name + '_albedo.png', normal=P + name + '_normal.jpg', cutoff=cut, wind=wind, rough=rough, double=True, transl=transl, shadow=shadow)
+
+def upnormals(m, k=.6):
+    """Ground plants are lit like the ground they cover: normals lean up and outwards."""
+    c = m.p.mean(0); m = m.copy(); f = m.n.copy(); f[f[:, 1] < 0] *= -1; o = norm((m.p - [c[0], -.3, c[2]])); m.n = norm(f * (1 - k) + (o * .5 + np.array([0, .8, 0])) * k); return m
+
+def shade(m, h): m.c = m.c * np.clip(.42 + .58 * np.maximum(m.p[:, 1:2] / h, 0) ** .7, .35, 1); return m
+
+def plant(raw, A, name, src, nodes, tris=700, dist=(9, 26), scale=1.0, tags=('plant',), wind=.8, gain=1.0, cards=3, count=1, spread=0, seed=1, shadow=False):
+    """Scanned plant: LOD0 = (decimated) scan, LOD1 = crossed cards baked from it. count > 1 scatters several nodes into one clump."""
+    g = parts(raw, src); t, n = rgba(raw, src, gain); rng = np.random.default_rng(seed); keys = [k for k in g if any(k.endswith(q) or k.endswith(q + '_LOD0') for q in nodes)]; out = []
+    for i in range(count):
+        m = upnormals(merge([q for _, q in g[keys[i % len(keys)]]])); m = decimate(m, int(tris / count)); s = scale * (rng.uniform(.75, 1.1) if count > 1 else 1)
+        a, r = rng.uniform(0, 6.28), spread * np.sqrt(rng.uniform(0, 1)); out.append(transform(m, rot_y(rng.uniform(0, 6.28)), (np.cos(a) * r, 0, np.sin(a) * r) if count > 1 else (0, 0, 0), s))
+    m = merge(out); h = np.percentile(m.p[:, 1], 99.5); shade(m, h); R = np.abs(m.p[:, [0, 2]]).max(); C, Al, N, q = [], [], [], []
+    for k in range(cards):
+        rgb, al, nn, _ = bake([(m, t, n)], rot_y(k * np.pi / cards), -R, R, 0, h * 1.02, 256, 256, 4); C.append(rgb); Al.append(al); N.append(nn); Rm = rot_y(k * np.pi / cards)
+        q.append(M(np.array([(-R, 0, 0), (R, 0, 0), (R, h * 1.02, 0), (-R, h * 1.02, 0)]) @ Rm, norm(np.array([[0, .9, 0]] * 4) + np.array([0, 0, .4]) @ Rm), [((k + .01) / cards, .99), ((k + .99) / cards, .99), ((k + .99) / cards, .01), ((k + .01) / cards, .01)], None, [(0, 1, 2), (0, 2, 3)]))
+    if not os.path.exists('%s/%s%s_albedo.png' % (A, P, src)) or src not in done: done.add(src); save('%s/%s%s_albedo.png' % (A, P, src), t); save('%s/%s%s_normal.jpg' % (A, P, src), resize(n, 512), 88)
+    im = 'card_' + name; save('%s/%s%s_albedo.png' % (A, P, im), np.dstack([np.hstack(C), np.clip(np.hstack(Al) * 1.4, 0, 1)])); save('%s/%s%s_normal.jpg' % (A, P, im), np.hstack(N), 88)
+    write_bgm('%s/nature/models/%s.bgm' % (A, name), [fol(src, wind=wind, shadow=shadow), fol(im, wind=wind, transl=.35)], [[(0, m)], [(1, merge(q))]], dist, dict(tags=tags, radius=R, height=h))
+
+def grass(raw, A):
+    """Grass clump atlas (4x2 cells, 512 px for 0.42 m) baked from the scanned blades; patches of about 1 m2 built from bent cards."""
+    g = parts(raw, 'grass_medium_01'); g2 = parts(raw, 'grass_medium_02'); n = tx(raw, 'grass_medium_01', 'nor_gl'); key = lambda q: merge([m for _, m in g['grass_medium_01_%s_LOD0' % q]]); rng = np.random.default_rng(3)
+    for col, src in (('green', 'grass_green'), ('golden', 'grass_golden')):
+        t = img('%s/nature/foliage/%s_albedo.png' % (A, src), 'RGBA'); C, Al, N = [], [], []
+        for i in range(8):
+            tall = i >= 4; ms = []
+            for j in range(9 if tall else 7):
+                q = key(['tall_a', 'tall_b', 'tall_c', 'large_a'][rng.integers(4)] if tall else ['large_a', 'large_b', 'large_c', 'mid_a', 'mid_c'][rng.integers(5)]); q = q.copy(); q.p[:, 1] *= rng.uniform(.85, 1.25) * (1.25 if tall else 1.3); f = rng.uniform(.62, 1.08); q.c *= f
+                ms.append(transform(upnormals(q, .35), rot_y(rng.uniform(0, 6.28)), (rng.uniform(-.13, .13), 0, rng.uniform(-.12, .12))))
+            m = merge(ms); h = .42; m.c *= np.clip(.38 + .62 * (m.p[:, 1:2] / .2), .38, 1.0); rgb, al, nn, _ = bake([(m, t, n)], np.eye(3), -.24, .24, 0, h, 512, 448, 3, .35); C.append(rgb); Al.append(al); N.append(nn)
+        T = lambda L: np.vstack([np.hstack(L[:4]), np.hstack(L[4:])]); nm = 'grass_' + col; save('%s/%s%s_albedo.png' % (A, P, nm), np.dstack([T(C), np.clip(T(Al) * 1.5, 0, 1)])); save('%s/%s%s_normal.jpg' % (A, P, nm), resize(T(N), 1024, 448), 88)
+        for v, (kind, rows, cnt, hs) in enumerate((('short', 0, 15, .72), ('short', 0, 15, .8), ('tall', 1, 14, 1.25), ('tall', 1, 14, 1.4))):
+            r = np.random.default_rng(50 + v); L0, L1 = [], []
+            for i in range(cnt):
+                # stratified positions inside a 1.15 m tile
+                k = int(np.ceil(np.sqrt(cnt))); x = ((i % k) + r.uniform(.05, .95)) / k - .5; z = ((i // k) + r.uniform(.05, .95)) / k - .5; x *= 1.15; z *= 1.15; a0 = r.uniform(0, 3.14); s = hs * r.uniform(.7, 1.15)
+                for e in range(2):
+                    a = a0 + e * 1.57; d = np.array([np.cos(a), 0, np.sin(a)]); lean = np.array([-d[2], 0, d[0]]) * r.uniform(-.13, .13) * s; w, h = .25 * s, .42 * s; c = r.integers(4); u0 = c / 4; v1 = (rows + 1) / 2 - .002; v0 = rows / 2 + .002; b = np.array([x, -.02, z]); f = r.uniform(.8, 1.05)
+                    nrm = norm(np.array([0, 1, 0]) + lean * .5); q = M([b - d * w, b + d * w, b + d * w + lean + (0, h, 0), b - d * w + lean + (0, h, 0)], np.tile(nrm, (4, 1)), [(u0 + .003, v1), (u0 + .247, v1), (u0 + .247, v0), (u0 + .003, v0)], [(f * .62,) * 3] * 2 + [(f,) * 3] * 2, [(0, 1, 2), (0, 2, 3)])
+                    L0.append(q)
+                    if e == 0 and i % 2 == 0: q2 = q.copy(); q2.p = b + (q2.p - b) * np.array([1.9, 1.12, 1.9]); L1.append(q2)
+            write_bgm('%s/nature/models/grass_%s_%s_%s.bgm' % (A, col, kind, 'ab'[v % 2]), [fol(nm, .34, 1.1, .7, .55)], [[(0, merge(L0))], [(0, merge(L1))]], (16, 60), dict(tags=['grass', col, kind], radius=.8, height=.42 * hs))
+
+def reeds(raw, A):
+    """Lake shore reeds: scanned long blades stretched to 1.9 m, dry and green mixed."""
+    g = parts(raw, 'grass_medium_02'); t = np.dstack([tx(raw, 'grass_medium_02', 'diff'), img('%s/alpha/grass_medium_02_Alpha.png' % raw, 'L')]); n = tx(raw, 'grass_medium_02', 'nor_gl'); rng = np.random.default_rng(8); src = merge([m for v in g.values() for _, m in v]); print('reed nodes', {k: np.ptp(v[0][1].p, axis=0).round(2).tolist() for k, v in g.items()}); keys = list(g); C, Al, N = [], [], []
+    for i in range(4):
+        ms = []
+        for j in range(26):
+            q = upnormals(merge([m for _, m in g[keys[rng.integers(len(keys))]]]), .3); h = q.p[:, 1].max(); s = 1.8 * rng.uniform(.5, 1) / h; q.p = q.p * np.array([min(s, 1.6), s, min(s, 1.6)]); q.c *= np.array([rng.uniform(.8, 1.05), 1, .9]) * rng.uniform(.55, 1.0); ms.append(transform(q, rot_y(rng.uniform(0, 6.28)), (rng.uniform(-.3, .3), 0, rng.uniform(-.25, .25))))
+        m = merge(ms); m.c *= np.clip(.4 + .6 * m.p[:, 1:2] / .8, .4, 1); rgb, al, nn, _ = bake([(m, t, n)], np.eye(3), -.5, .5, 0, 1.9, 512, 1000, 2, .4); C.append(rgb); Al.append(al); N.append(nn)
+    save('%s/%sreeds_albedo.png' % (A, P), np.dstack([np.hstack(C), np.clip(np.hstack(Al) * 1.4, 0, 1)])); save('%s/%sreeds_normal.jpg' % (A, P), resize(np.hstack(N), 1024, 500), 88)
+    for v in range(2):
+        r = np.random.default_rng(90 + v); L0, L1 = [], []
+        for i in range(6):
+            a0 = r.uniform(0, 3.14); b = np.array([r.uniform(-.5, .5), -.05, r.uniform(-.5, .5)]); s = r.uniform(.75, 1.1)
+            for e in range(2):
+                a = a0 + 1.57 * e; d = np.array([np.cos(a), 0, np.sin(a)]); c = r.integers(4); f = r.uniform(.85, 1.05); nm = norm(np.array([-d[2] * .4, .8, d[0] * .4])); q = M([b - d * .5 * s, b + d * .5 * s, b + d * .5 * s + (0, 1.9 * s, 0), b - d * .5 * s + (0, 1.9 * s, 0)], np.tile(nm, (4, 1)), [(c / 4 + .003, .998), (c / 4 + .247, .998), (c / 4 + .247, .002), (c / 4 + .003, .002)], [(f * .7,) * 3] * 2 + [(f,) * 3] * 2, [(0, 1, 2), (0, 2, 3)]); L0.append(q)
+                if i % 2 == 0: L1.append(q)
+        write_bgm('%s/nature/models/reeds_%s.bgm' % (A, 'ab'[v]), [fol('reeds', .36, .5, .7, .5)], [[(0, merge(L0))], [(0, merge(L1))]], (40, 150), dict(tags=['reeds'], radius=1, height=1.9))
+
+def snowrock(raw, A):
+    """Snow-capped copies of the granite set: snow painted into the texture wherever the surface looks up."""
+    src = 'rock_moss_set_02'; g = parts(raw, src); t = tx(raw, src, 'diff'); S = t.shape[0]; w = np.zeros((S, S, 3), np.float32); nr = np.zeros((S, S, 3), np.float32); d = np.full((S, S), -1e9)
+    from common import _raster
+    for k, v in g.items():
+        for _, m in v:
+            q = np.stack([(m.uv[:, 0] % 1.0) * S, (m.uv[:, 1] % 1.0) * S, np.zeros(len(m.p))], 1); up = np.repeat(m.n[:, 1:2], 3, 1) * .5 + .5; h = (m.p[:, 1:2] - m.p[:, 1].min()) / np.ptp(m.p[:, 1]); up[:, 1:2] = h; W = np.ones((2, 2, 4), np.float32); _raster(q, np.zeros((len(m.p), 2)), m.n, up, m.f.astype(np.int64), W, W[..., :3], False, S, S, w, nr, d, .1)
+    w = dilate(w, (d > -1).astype(float)); e = ndimage.gaussian_filter(np.random.default_rng(1).normal(0, 1, (S, S)), 6); e /= e.std(); b = t.mean(2) - ndimage.gaussian_filter(t.mean(2), 8); k = np.clip(((w[..., 0] * 2 - 1) - .52 + e * .10 + b * 1.2) * 6, 0, 1)[..., None]; k *= np.clip(w[..., 1:2] * 4 - .3, 0, 1)
+    save('%s/%srock_snow_albedo.jpg' % (A, P), t * (1 - k) + np.array([.86, .89, .93]) * k, 90); n = tx(raw, src, 'nor_gl'); save('%s/%srock_snow_normal.jpg' % (A, P), n * (1 - k * .7) + np.array([.5, .5, 1]) * k * .7, 88); o = tx(raw, src, 'rough'); o = np.ones(o.shape) * np.array([1, 1, .5]) * np.dstack([np.ones((S, S)), o[..., 0], np.ones((S, S))]); save('%s/%srock_snow_orm.jpg' % (A, P), o, 85); done.add('rock_snow')
+    for i, kk in enumerate(list(g)[:3]):
+        m = merge([q for _, q in g[kk]]); m.p *= 1.9 / np.ptp(m.p, axis=0).max(); lo, hi = m.p.min(0), m.p.max(0); m.p -= ((lo[0] + hi[0]) / 2, lo[1] + (hi[1] - lo[1]) * .15, (lo[2] + hi[2]) / 2); hi = m.p.max(0); r = np.sort(np.hypot(m.p[:, 0], m.p[:, 2]))[int(len(m.p) * .8)]
+        write_bgm('%s/nature/models/rock_snow_%s.bgm' % (A, 'abc'[i]), [dict(name='rock_snow', albedo=P + 'rock_snow_albedo.jpg', normal=P + 'rock_snow_normal.jpg', orm=P + 'rock_snow_orm.jpg')], [[(0, decimate(m, t_))] for t_ in (2400, 700, 180)], (18, 45, 180), dict(tags=['rock', 'snow'], radius=1.2, height=hi[1], col_r=r, col_h=hi[1], perches=[(0, hi[1], 0)]))
+
+def litter(raw, A):
+    """Fallen leaves lying at all angles on the forest floor, 1.2 m tiles."""
+    lv = Sheet(leafset(raw, '012', 1) + leafset(raw, '011')[:6], 256); save('%s/%slitter_albedo.png' % (A, P), lv.t); save('%s/%slitter_normal.jpg' % (A, P), lv.n, 88)
+    for v in range(3):
+        r = np.random.default_rng(70 + v); ms, l1 = [], []
+        for i in range(56):
+            a = r.uniform(0, 6.28); d = np.array([np.cos(a), r.uniform(-.1, .35), np.sin(a)]); d = norm(d); sd = norm(np.cross(d, (r.normal(0, .3), 1, r.normal(0, .3)))); L = r.uniform(.06, .105); k = r.integers(lv.k); q = lv.quad(k, np.array([r.uniform(-.62, .62), r.uniform(.004, .02), r.uniform(-.62, .62)]), d, sd, L, r.uniform(-.25, .3), 1)
+            q.f = np.array([(0, 2, 8), (0, 8, 6), (6, 8, 11), (6, 11, 9)]); q.n[q.n[:, 1] < 0] *= -1; q.c *= r.uniform(.55, 1.05); q = compact(q); q.p[:, 1] = np.maximum(q.p[:, 1], .003); ms.append(q)
+            if i % 3 == 0: q = transform(q, None, (0, 0, 0)); l1.append(q)
+        write_bgm('%s/nature/models/litter_%s.bgm' % (A, 'abc'[v]), [dict(fol('litter', .4, 0, .8, .15))], [[(0, merge(ms))], [(0, merge(l1))]], (8, 20), dict(tags=['litter'], radius=.8, height=.05))
+
+def main(raw, A, only):
+    go = lambda n: not only or any(n.startswith(o) for o in only)
+    B = {'boulder_a': ('boulder_01', None, dict(height=2.3, tags=('rock', 'boulder', 'granite'), dist=(24, 60, 140), tris=(4200, 1100, 260), sink=.12))}
+    for i, k in enumerate(list(parts(raw, 'rock_moss_set_02'))[:3]): B['boulder_' + 'bcd'[i]] = ('rock_moss_set_02', k, dict(size=3.4, tags=('rock', 'boulder', 'granite', 'mossy'), dist=(24, 60, 140), tris=(3400, 900, 220), sink=.15))
+    for i, k in enumerate(list(parts(raw, 'rock_moss_set_01'))[:4]): B['rock_moss_' + 'abcd'[i]] = ('rock_moss_set_01', k, dict(size=1.7, tags=('rock', 'mossy'), tris=(1800, 520, 130), sink=.15))
+    for i, k in enumerate(list(parts(raw, 'rock_moss_set_02'))[3:6]): B['rock_' + 'abc'[i]] = ('rock_moss_set_02', k, dict(size=1.6, tags=('rock', 'granite'), tris=(1800, 520, 130), sink=.15))
+    B['rock_d'] = ('rock_09', None, dict(size=1.9, tags=('rock',), tris=(1800, 520, 130), sink=.1)); B['cliff_a'] = ('rock_face_01', None, dict(tags=('cliff', 'rock'), tris=(5000, 1400, 320), dist=(40, 90, 200), sink=.03)); B['cliff_b'] = ('rock_face_02', None, dict(tags=('cliff', 'rock'), tris=(5000, 1400, 320), dist=(40, 90, 200), sink=.03))
+    for i, k in enumerate(list(parts(raw, 'rock_moss_set_01'))[4:7]): B['stone_' + 'abc'[i]] = ('rock_moss_set_01', k, dict(size=.36, tags=('stone',), tris=(420, 110, 40), dist=(9, 22, 45), sink=.2, col=0))
+    B['stump_a'] = ('tree_stump_01', None, dict(height=.75, tags=('stump', 'deadwood'), tris=(3000, 800, 200), sink=.05, col=.42)); B['stump_b'] = ('tree_stump_02', None, dict(height=.8, tags=('stump', 'deadwood'), tris=(3000, 800, 200), sink=.05, col=.42))
+    B['log_a'] = ('dead_tree_trunk', None, dict(tags=('log', 'deadwood'), size=5.0, log=True, tris=(3200, 900, 220), dist=(18, 48, 130), sink=.12)); B['log_b'] = ('dead_tree_trunk_02', None, dict(tags=('log', 'deadwood'), size=4.6, log=True, tris=(3200, 900, 220), dist=(18, 48, 130), sink=.12))
+    for i, k in enumerate(list(parts(raw, 'dry_branches_medium_01'))[:4]): B['branch_' + 'abcd'[i]] = ('dry_branches_medium_01', k, dict(tags=('branch', 'deadwood'), tris=(700, 220, 60), dist=(10, 24, 45), sink=.06, col=0))
+    for n, (s, k, kw) in B.items():
+        if go(n):
+            try: solid(raw, A, n, s, k, **kw)
+            except Exception as e: print('!!', n, repr(e))
+    if go('fern'):
+        for i, q in enumerate(('a', 'b', 'c')): plant(raw, A, 'fern_' + q, 'fern_02', [q], (800, 1100, 1100)[i], (12, 34), 1.0 if i else 1.25, ('fern', 'plant'), .5)
+    for n, s, nodes, t, sc, c, sp in (('nettle_a', 'nettle_plant', ['a', 'b', 'c', 'd'], 900, 1.0, 3, .22), ('dock_a', 'weed_plant_02', ['a', 'b', 'c'], 700, 1.0, 2, .2), ('periwinkle_a', 'periwinkle_plant', ['_01', '_03', '_05'], 900, 1.0, 2, .2), ('celandine_a', 'celandine_01', ['a', 'b', 'c', 'd'], 900, 1.5, 4, .3), ('dandelion_a', 'dandelion_01', ['a', 'b', 'c', 'd'], 900, 1.2, 3, .3), ('herb_a', 'shrub_03', ['a', 'b', 'c', 'd'], 1000, 1.1, 4, .22), ('herb_b', 'shrub_04', ['shrub_04'], 1000, 1.0, 1, 0)):
+        if go(n):
+            try: plant(raw, A, n, s, nodes, t, (9, 26), sc, ('flower' if s[:4] in ('cela', 'dand', 'peri') else 'plant',), .7, count=c, spread=sp)
+            except Exception as e: print('!!', n, repr(e))
+    if go('grass'): grass(raw, A)
+    if go('litter'): litter(raw, A)
+    if go('reeds'): reeds(raw, A)
+    if go('rock_snow'): snowrock(raw, A)
+
+if __name__ == '__main__': main(sys.argv[1], sys.argv[2], sys.argv[3:])
