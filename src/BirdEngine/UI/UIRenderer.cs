@@ -171,6 +171,17 @@ namespace BirdEngine.UI
 
         public void FillRectGradient(RectF r, Vector4 top, Vector4 bottom) { SetTexture(_white); Quad(r, 0, 0, 1, 1, top, bottom, Vector4.Zero); }
 
+        /// <summary>Horizontal gradient.</summary>
+        public void FillRectGradientH(RectF r, Vector4 left, Vector4 right)
+        {
+            SetTexture(_white);
+            if (_quadCount >= MaxQuads) Flush();
+            int b = _quadCount * 4;
+            Vertex(b, r.X, r.Y, 0, 0, left, Vector4.Zero); Vertex(b + 1, r.Right, r.Y, 1, 0, right, Vector4.Zero);
+            Vertex(b + 2, r.Right, r.Bottom, 1, 1, right, Vector4.Zero); Vertex(b + 3, r.X, r.Bottom, 0, 1, left, Vector4.Zero);
+            _quadCount++;
+        }
+
         /// <summary>Anti-aliased rounded rectangle with a vertical gradient.</summary>
         public void FillRoundedRect(RectF r, float radius, Vector4 top, Vector4 bottom)
         {

@@ -136,6 +136,7 @@ namespace BirdGame.Scenes
             float sw = Ease(_switch), zoom = 1.04f + 0.03f * (float)Math.Sin(_time * 0.12f);
             if (sw < 1f) ui.DrawImage(_preview[_prevSel], full, 0, 1f, _isMinimap[_prevSel] ? 0.6f : 1f, zoom, _isMinimap[_prevSel]);
             ui.DrawImage(_preview[_sel], full, 0, sw, _isMinimap[_sel] ? 0.6f : 1f, zoom, _isMinimap[_sel]);
+            Theme.ScrimLeft(ui, W * 0.62f, H, 0.80f); // white text must also work on the snow maps
             Theme.Scrim(ui, new RectF(0, H * 0.30f, W, H * 0.70f), 0f, 0.93f);
             UiKit.Title(ui, Localization.T("mapselect.title"), W, s);
             ui.DrawTextShadow(Localization.T(_next == "host" ? "mapselect.subtitle_host" : "mapselect.subtitle"), new Vector2(40 * s, 60 * s), Theme.Body * s, Theme.Text);

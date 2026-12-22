@@ -106,7 +106,6 @@ namespace BirdGame.Scenes
                 if (res == DialogResult.Ok) { _confirmNew = false; GameApp.Go("mapselect"); }
                 else if (res == DialogResult.Cancel) _confirmNew = false;
             }
-            UiKit.Footer(ui, W, H, s);
             _gui.End();
             ui.End();
         }

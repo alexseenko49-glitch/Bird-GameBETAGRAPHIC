@@ -226,7 +226,7 @@ namespace BirdGame.Scenes
             if (_lan.Error != null) ui.DrawText(T("net.lan_error") + " " + _lan.Error, new Vector2(panel.X + 14 * s, panel.Bottom - 22 * s), 12 * s, new Vector4(1f, 0.6f, 0.5f, 1), TextAlign.Left, false);
 
             if (UiKit.Back(_gui, H, s)) GameApp.Go("menu");
-            ui.DrawText(T("net.voice_local"), new Vector2(W - 40 * s, H - 30 * s), 12 * s, Gui.TextDim, TextAlign.Right, false);
+            UiKit.Paragraph(ui, T("net.voice_local"), new Vector2(240 * s, H - 64 * s), 12.5f * s, 460 * s, Theme.Faint);
             _gui.End();
             ui.End();
         }

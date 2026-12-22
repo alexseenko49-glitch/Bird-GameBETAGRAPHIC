@@ -59,6 +59,7 @@ namespace BirdGame.UI
                     ui.FillCircle(new Vector2(x * W, H * (0.3f + 0.1f * (i % 3))), (120f + i * 30f) * s, new Vector4(1, 1, 1, 0.025f));
                 }
             }
+            Theme.ScrimLeft(ui, W * 0.62f, H, 0.75f);
             Theme.Scrim(ui, new RectF(0, 0, W, H * 0.25f), 0.5f, 0f);
             Theme.Scrim(ui, new RectF(0, H * 0.4f, W, H * 0.6f), 0f, 0.94f);
             float x0 = 40f * s;

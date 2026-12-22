@@ -65,6 +65,7 @@ namespace BirdGame.UI
         {
             float w = ui.MeasureText(text, 12 * s).X + 16 * s;
             var r = new RectF(x, y, w, 22 * s);
+            ui.FillRoundedRect(r, 6 * s, new Vector4(0, 0, 0, 0.45f * alpha));
             ui.FillRoundedRect(r, 6 * s, new Vector4(1, 1, 1, 0.13f * alpha));
             ui.DrawText(text, new Vector2(r.Center.X, r.Center.Y - ui.LineHeight(12 * s) / 2), 12 * s, Theme.Alpha(Theme.Text, 0.92f * alpha), TextAlign.Center);
             return w;

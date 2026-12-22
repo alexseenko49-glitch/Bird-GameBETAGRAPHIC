@@ -333,12 +333,7 @@ namespace BirdGame.Scenes
                 if (!_opening)
                 {
                     ui.FillRectGradient(new RectF(0, H - 260 * s, stageW, 260 * s - lift + 1), Theme.Alpha(Theme.Ink, 0f), Theme.Ink);
-                    const int n = 28;
-                    for (int i = 0; i < n; i++)
-                    {
-                        float fx = (float)Math.Round(stageW - (n - i) * 4 * s), fx1 = (float)Math.Round(stageW - (n - i - 1) * 4 * s);
-                        ui.FillRect(new RectF(fx, 0, fx1 - fx + (i == n - 1 ? 2 : 0), H), Theme.Alpha(Theme.Ink, (i + 1f) / n));
-                    }
+                    ui.FillRectGradientH(new RectF(stageW - 112 * s, 0, 112 * s + 1, H), Theme.Alpha(Theme.Ink, 0f), Theme.Ink);
                 }
             }
             _gui.Begin(dt);
