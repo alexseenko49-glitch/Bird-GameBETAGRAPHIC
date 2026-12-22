@@ -54,7 +54,7 @@ namespace BirdEngine.Graphics
             cover /= width * height;
             var plain = InternalFormat.Rgba8;
             var packed = normal ? InternalFormat.CompressedRGRgtc2 : alpha ? InternalFormat.CompressedRgbaS3TCDxt5Ext : InternalFormat.CompressedRgbS3TCDxt1Ext;
-            if (!normal && !GLDevice.HasS3tc) packed = plain;
+            if (!GLDevice.HasS3tc) packed = plain;
             for (int attempt = 0; attempt < 2; attempt++)
             {
                 while (gl.GetError() != GLEnum.NoError) { }

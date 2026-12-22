@@ -302,7 +302,7 @@ namespace BirdGame.World
         }
 
         // ---------------------------------------------------------------- graphics
-        protected override Material CreateTerrainMaterial(EnvironmentModels env) { return ExtraLayers ? NatureTerrain.Create(_engineRef, 1, "dry_grass", "fresh_snow", "rock:granite_cliff", "kit:litter", "old_snow") : env.Mat.TerrainWith("grass", "snow_fresh", "rock", "frozen_dirt"); }
+        protected override Material CreateTerrainMaterial(EnvironmentModels env) { return ExtraLayers ? NatureTerrain.Create(_engineRef, 1, "dry_grass", "kit:snow", "rock:granite_cliff", "kit:litter", "kit:snow_wind") : env.Mat.TerrainWith("grass", "snow_fresh", "rock", "frozen_dirt"); }
 
         /// <summary>Snowy Fall uses snow-laden pines (snowy needle cards + thin clumps) instead of Forest Valley's tiered snow pines.</summary>
         protected override string SetName(int type) { return type == (int)PT.SnowPine ? "snow_pine_laden" : base.SetName(type); }

@@ -39,7 +39,9 @@ namespace BirdEngine.Graphics
             gl.GetError();
             try { Renderer = gl.GetStringS(StringName.Renderer) ?? ""; } catch (Exception) { Renderer = ""; }
             string r = Renderer.ToLowerInvariant();
+            // hardware samples BC1-BC5 for free; software renderers decode every texel (measured: twice the frame time)
             IsSoftware = r.Contains("llvmpipe") || r.Contains("softpipe") || r.Contains("gdi generic") || r.Contains("swrast");
+            if (IsSoftware) HasS3tc = false;
         }
 
         public static void CheckError(string where)

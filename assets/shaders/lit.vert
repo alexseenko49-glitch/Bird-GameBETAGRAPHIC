@@ -19,6 +19,7 @@ uniform mat4 uCurVP;       // without the sub-pixel jitter: motion vectors for t
 uniform mat4 uPrevVP;
 uniform mat4 uPrevModel;
 uniform float uPrevTime;
+uniform int uTemporal;
 
 #include "wind.glsl"
 
@@ -80,14 +81,18 @@ void main()
     else world.y += sin(world.x * 0.35 + uTime * 1.3) * 0.015 + cos(world.z * 0.29 + uTime * 1.1) * 0.015;
 #endif
     vWorldPos = world.xyz;
+    vClip = vClipPrev = vec4(0.0, 0.0, 0.0, 1.0);
+    if (uTemporal == 1)
+    {
 #ifdef INSTANCED
-    vec4 prev = model * vec4(local, 1.0);
+        vec4 prev = model * vec4(local, 1.0);
 #else
-    vec4 prev = uPrevModel * vec4(local, 1.0);
+        vec4 prev = uPrevModel * vec4(local, 1.0);
 #endif
-    prev.xyz = applyWind(local, prev.xyz, uPrevTime);
-    vClip = uCurVP * world;
-    vClipPrev = uPrevVP * prev;
+        prev.xyz = applyWind(local, prev.xyz, uPrevTime);
+        vClip = uCurVP * world;
+        vClipPrev = uPrevVP * prev;
+    }
     vNormal = normalize(mat3(model) * aNormal);
 #ifdef WATER
     if (uWaves > 0.0) vNormal = seaN;

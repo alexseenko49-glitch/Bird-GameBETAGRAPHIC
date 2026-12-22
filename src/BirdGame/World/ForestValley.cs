@@ -393,7 +393,7 @@ namespace BirdGame.World
         protected override Material CreateTerrainMaterial(EnvironmentModels env)
         {
             if (!ExtraLayers) return env.Mat.Terrain;
-            return NatureTerrain.Create(_engineRef, 1, "kit:meadow", "old_snow", "rock:granite_cliff", "kit:litter", "kit:undergrowth", "dry_grass");
+            return NatureTerrain.Create(_engineRef, 1, "kit:meadow", "kit:snow", "rock:granite_cliff", "kit:litter", "kit:undergrowth", "dry_grass");
         }
 
         BirdEngine.Core.Engine _engineRef;
@@ -423,12 +423,12 @@ namespace BirdGame.World
         protected override int KitVariant(Inst it, int count)
         {
             uint r = Mix(it.Hash ^ 0x5bd1e995u);
-            if ((PT)it.Type == PT.Pine && count == 5)
+            if ((PT)it.Type == PT.Pine && count == 4)
             {
-                // 0-1 spruce, 2-3 pine, 4 young spruce; pines gather on their own ground
+                // 0-1 spruce, 2 pine, 3 young spruce; pines gather on their own ground
                 float p = S(-0.05f, 0.35f, _nG.Sample(it.X / 85f + 40f, it.Z / 85f));
                 float u = (r >> 8 & 0xFFFF) / 65535f;
-                return u < 0.16f ? 4 : (u < 0.16f + 0.84f * p ? 2 : 0) + (int)(r & 1);
+                return u < 0.16f ? 3 : u < 0.16f + 0.84f * p ? 2 : (int)(r & 1);
             }
             if ((PT)it.Type == PT.Oak && count == 3)
                 return _nG.Sample(it.X / 70f - 17f, it.Z / 70f) > 0.05f ? 2 : (int)(r & 1);
@@ -437,9 +437,9 @@ namespace BirdGame.World
 
         protected override void SetupKit(NatureKit kit, List<CoverLayer> cover)
         {
-            string[] trees = { "spruce_a", "spruce_b", "pine_a", "pine_b", "spruce_young_a" }, oaks = { "oak_a", "oak_b", "beech_a" }, birch = { "birch_a" };
-            string[] bushes = { "bush_a" }, berries = { "berry_a" }, rocks = { "rock_a" }, mossy = { "rock_moss_a" }, boulders = { "boulder_a", "boulder_b" };
-            var all = new List<string> { "stump_a", "stump_b", "log_a", "log_b", "dead_a", "spruce_snow_a", "spruce_snow_b", "bush_snow_a", "rock_snow_a", "rock_snow_b", "reeds_a", "reeds_b" };
+            string[] trees = { "spruce_a", "spruce_b", "pine_a", "spruce_young_a" }, oaks = { "oak_a", "oak_b", "beech_a" }, birch = { "birch_a" };
+            string[] bushes = { "bush_a" }, berries = { "berry_a" }, rocks = { "rock_a" }, mossy = { "rock_moss_a" }, boulders = { "boulder_b" };
+            var all = new List<string> { "stump_a", "log_a", "dead_a", "spruce_snow_a", "spruce_snow_b", "bush_snow_a", "rock_snow_a", "rock_snow_b", "reeds_a" };
             foreach (var a in new[] { trees, oaks, birch, bushes, berries, rocks, mossy, boulders }) all.AddRange(a);
             all.AddRange(TemperateCoverModels);
             kit.Preload(all);
@@ -447,7 +447,7 @@ namespace BirdGame.World
             KitSets[(int)PT.SnowPine] = kit.Set("spruce_snow_a", "spruce_snow_b"); KitSets[(int)PT.SnowBush] = kit.Set("bush_snow_a");
             KitSets[(int)PT.Bush] = kit.Set(bushes); KitSets[(int)PT.Berry] = kit.Set(berries);
             KitSets[(int)PT.Rock] = kit.Set(rocks); KitSets[(int)PT.MossyRock] = kit.Set(mossy); KitSets[(int)PT.Boulder] = kit.Set(boulders); KitSets[(int)PT.SnowRock] = kit.Set("rock_snow_a", "rock_snow_b");
-            KitSets[(int)PT.Log] = kit.Set("log_a", "log_b"); KitSets[(int)PT.Stump] = kit.Set("stump_a", "stump_b"); KitSets[(int)PT.Reeds] = kit.Set("reeds_a", "reeds_b");
+            KitSets[(int)PT.Log] = kit.Set("log_a"); KitSets[(int)PT.Stump] = kit.Set("stump_a"); KitSets[(int)PT.Reeds] = kit.Set("reeds_a");
             foreach (var t in new[] { PT.Grass, PT.TallGrass, PT.Flowers, PT.Mushrooms }) KitSets[(int)t] = new Prefab[0]; // replaced by the ground cover
 
             // ground cover: every density is region weight x canopy / clearing x patch noise, zero on snow, rock faces and water

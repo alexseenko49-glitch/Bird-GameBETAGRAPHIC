@@ -14,7 +14,7 @@ namespace BirdGame.World
     public sealed class AshenPeak : SceneryWorld
     {
         public const string Id = "ashen_peak"; public const float HalfX = 640f, HalfZ = 470f;
-        const float Px = 130f, Pz = -20f, Top = 214f, CraterR = 40f, Reach = 390f; float _lakeY;
+        const float Px = 130f, Pz = -20f, Top = 245f, CraterR = 40f, Reach = 390f; float _lakeY;
 
         public AshenPeak(int seed = 6061) : base(Id, seed, HalfX, HalfZ, 200f)
         {
@@ -49,10 +49,10 @@ namespace BirdGame.World
             float t = Shapes.C01(1f - r / Reach), h = Top * (0.42f * t * t * t + 0.40f * t * t + 0.18f * t), g = _nC.Ridged(a * 5.2f + 11f, r / 260f, 3) * 0.7f + 0.3f * _nC.Ridged(a * 11f, r / 120f + 4f, 2);
             h -= (7f + 6f * t) * g * S(CraterR + 6f, 110f, r) * S(Reach, 230f, r);
             // rim breached where the streams leave
-            float breach = S(0.42f, 0.10f, Math.Abs(Wrap(a - FlowA(0, 50f)))) * 26f + S(0.30f, 0.08f, Math.Abs(Wrap(a - FlowA(1, 50f)))) * 16f, rim = Top * 0.905f + 6f * _nA.Sample(a * 2f, 3f) - breach;
+            float breach = S(0.42f, 0.10f, Math.Abs(Wrap(a - FlowA(0, 50f)))) * 30f + S(0.30f, 0.08f, Math.Abs(Wrap(a - FlowA(1, 50f)))) * 16f, rim = Top * 0.755f + 5f * _nA.Sample((float)Math.Cos(a) * 2f, (float)Math.Sin(a) * 2f) - breach + 7f * (_nC.Ridged((float)Math.Cos(a) * 1.6f + r / 90f, (float)Math.Sin(a) * 1.6f, 3) - 0.5f);
             if (r < CraterR + 14f)
             {
-                float inner = Shapes.Lerp(Top - 58f, rim, Shapes.Terrace((r - 22f) / 20f, 2, 0.3f, 0.25f));
+                float inner = Shapes.Lerp(Top * 0.755f - 44f, rim, Shapes.Terrace((r - 22f) / 20f, 2, 0.3f, 0.25f));
                 h = r < CraterR ? inner : Shapes.Lerp(Math.Min(h, rim), h, S(CraterR, CraterR + 14f, r));
             }
             return h;
@@ -76,23 +76,37 @@ namespace BirdGame.World
         {
             h = Pad(h, _padY, x, z, Home, 88f, 50f, 0.25f);
             float d = FlowD(x, z);
-            if (d < 14f && Shapes.Dist(x, z, Px, Pz) > 30f) { h += 1.9f * S(14f, 5f, d) * S(-1f, 4f, d); h -= 2.8f * S(2.5f, -2.5f, d) + 0.6f * S(-1f, -3f, d); } // levees and channel
+            if (d < 14f && Shapes.Dist(x, z, Px, Pz) > 30f) 
+            {
+                // channel cut to the level of the lava, levees beside it
+                float r, a; Polar(x, z, out r, out a); float y = FlowY(x, z, r, a); h = d < 0.5f ? y - 1.3f : Shapes.Lerp(Math.Max(y + 0.7f, Math.Min(h, y + 2.2f)), h, S(0.5f, 14f, d));
+            }
             return h;
         }
+        /// <summary>Lava level of the nearest stream at distance r from the summit (falls all the way down).</summary>
+        float FlowY(float x, float z, float r, float a) { int i = Math.Abs(Wrap(a - FlowA(0, r))) < Math.Abs(Wrap(a - FlowA(1, r))) ? 0 : 1; float f = Math.Min(r, FlowEnd(i) + 3f) / 2f; int k = Math.Min(_fy[i].Length - 2, (int)f); return Shapes.Lerp(_fy[i][k], _fy[i][k + 1], Math.Min(1f, f - k)); }
+        readonly float[][] _fy = new float[2][];
         float _padY;
-        protected override void PlaceLakes(Rng rng) { _padY = BaseHeight(Home.X, Home.Y); AddLake(-215, 205, 20f, 1.8f, false, rng); AddLake(-520, -150, 26f, 2f, false, rng); AddLake(470, -300, 18f, 1.8f, false, rng); }
+        protected override void PlaceLakes(Rng rng)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                _fy[i] = new float[202]; float low = Top * 0.755f - 44f + 3.2f;
+                for (int k = 0; k < 202; k++) { float r = k * 2f, a = FlowA(i, r); if (r > 40f && r < FlowEnd(i) + 5f) low = Math.Min(low, BaseHeight(Px + (float)Math.Cos(a) * r, Pz + (float)Math.Sin(a) * r) - 0.8f); _fy[i][k] = low; }
+            }
+            _padY = BaseHeight(Home.X, Home.Y); AddLake(-215, 205, 20f, 1.8f, false, rng); AddLake(-520, -150, 26f, 2f, false, rng); AddLake(470, -300, 18f, 1.8f, false, rng); }
 
         public override bool GetHazard(float x, float z, out float y)
         {
             float r = Shapes.Dist(x, z, Px, Pz); if (r < 28f && GetHeight(x, z) < _lakeY) { y = _lakeY; return true; }
-            if (FlowD(x, z) < 0f) { y = GetHeight(x, z) + 1f; return true; }
+            if (FlowD(x, z) < 0f) { y = GetHeight(x, z) + 1.3f; return true; }
             y = 0; return false;
         }
         protected override bool Calm(float x, float z) { return FlowD(x, z) > 5f && Shapes.Dist(x, z, Px, Pz) > CraterR + 6f; }
 
         void AddLava()
         {
-            _lakeY = GetHeight(Px, Pz) + 3.2f; float ly = _lakeY;
+            _lakeY = Top * 0.755f - 44f + 3.2f; float ly = _lakeY;
             Func<float, Material> lava = sp => new Material { Kind = MaterialKind.Lava, FlowSpeed = sp, Emissive = Vector3.One, CastShadows = false };
             Landmarks.Add(new Landmark { Mat = lava(0.10f), Build = () =>
             {
@@ -118,7 +132,7 @@ namespace BirdGame.World
                     {
                         float a = FlowA(f, r), a2 = FlowA(f, r + 1f), hw = FlowW(f, r) + 1.2f;
                         Vector3 c = new Vector3(Px + (float)Math.Cos(a) * r, 0, Pz + (float)Math.Sin(a) * r), t = Vector3.Normalize(new Vector3(Px + (float)Math.Cos(a2) * (r + 1f), 0, Pz + (float)Math.Sin(a2) * (r + 1f)) - c), sd = new Vector3(-t.Z, 0, t.X);
-                        low = Math.Min(low, Math.Min(r < 45f ? ly : float.MaxValue, GetHeight(c.X, c.Z) + 1.25f)); c.Y = low; // lava never runs uphill
+                        low = Math.Min(low, FlowY(c.X, c.Z, r, a)); c.Y = low;
                         if (prev >= 0) v += Vector3.Distance(c, last); last = c; int first = m.VertexCount;
                         for (int k = 0; k <= w; k++) { float s = (float)k / w * 2 - 1; Vector3 p = c + sd * (s * hw); p.Y -= 0.35f * s * s; m.AddVertex(p, Vector3.UnitY, new Vector2(s * hw, v), Vector4.One); }
                         if (prev >= 0) for (int k = 0; k < w; k++) { m.AddTriangle(prev + k, prev + k + 1, first + k + 1); m.AddTriangle(prev + k, first + k + 1, first + k); }
@@ -158,8 +172,8 @@ namespace BirdGame.World
         }
         float Rubble(float x, float z) { return S(0.10f, 0.16f, _nG.Fbm(x / 95f + 7f, z / 95f, 3)); }
         public override Region GetRegion(float x, float z) { return Green(x, z) > 0.55f ? Region.Forest : Region.Volcanic; }
-        protected override string[] Layers { get { return new[] { "volcanic_ash", "lava_rock", "rock:basalt", "kit:undergrowth", "mossy_ground", "rock:basalt" }; } }
-        protected override void TuneTerrain(Material m) { m.LayerUVScale[5] = 0.045f; m.LayerUVScale[1] = 0.30f; m.LayerRelief[5] = 0.12f; }
+        protected override string[] Layers { get { return new[] { "volcanic_ash", "lava_rock", "rock:basalt", "kit:meadow", "mossy_ground", "rock:basalt" }; } }
+        protected override void TuneTerrain(Material m) { m.LayerUVScale[5] = 0.075f; m.LayerUVScale[1] = 0.30f; m.LayerRelief[5] = 0.12f; }
         protected override Vector4 Splat(float x, float z, float h, Vector3 n) { return new Vector4(1, 0, 0, 0); }
 
         protected override Vector2 SplatExtra(float x, float z, float h, Vector3 n, ref Vector4 w)
@@ -173,7 +187,7 @@ namespace BirdGame.World
         protected override void Populate()
         {
             Func<float, float, float> r = (x, z) => Shapes.Dist(x, z, Px, Pz), pad = (x, z) => S(78f, 105f, Shapes.Dist(x, z, Home.X, Home.Y));
-            Scatter(PT.SnowRock, 15f, 1, 6f, 0.55f, 1.35f, 0.55f, 0.35f, (x, z) => 0.65f * S(0.86f, 0.62f, GetNormal(x, z).Y) * S(130f, 210f, r(x, z)));   // columns
+            Scatter(PT.SnowRock, 15f, 1, 6f, 0.55f, 1.35f, 0.8f, 0.05f, (x, z) => (0.75f * CliffFoot(x, z) + 0.25f * S(0.80f, 0.6f, GetNormal(x, z).Y)) * S(130f, 210f, r(x, z)));   // columns
             Scatter(PT.Boulder, 19f, 2, 3f, 0.6f, 1.7f, 0.22f, 0.5f, (x, z) => (0.08f + 0.35f * Rubble(x, z) + 0.4f * S(22f, 6f, FlowD(x, z))) * pad(x, z));
             Scatter(PT.Dead, 10f, 3, 2.2f, 0.65f, 1.15f, 0.15f, 0.72f, (x, z) => { float q = r(x, z); return 0.62f * S(215f, 260f, q) * S(520f, 400f, q) * (1 - Green(x, z)) * C01(0.55f + 1.1f * _nTree.Fbm(x / 55f, z / 55f, 2)) * pad(x, z); });
             Scatter(PT.Pine, 7.5f, 4, 2.2f, 0.7f, 1.15f, 0.12f, 0.76f, (x, z) => 0.62f * S(0.35f, 0.9f, Green(x, z)) * pad(x, z));

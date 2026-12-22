@@ -41,7 +41,7 @@ namespace BirdGame.Content
             BirdGame.Common.Log.Info(string.Format(_valley.MapId + ": generate {0:0} ms, LoadGraphics {1:0} ms, {2} perches, {3} nests, {4} lakes, {5} resource spawns",
                 _genMs, _gpuMs, _valley.Perches.Count, _valley.Nests.Count, _valley.Lakes.Count, _valley.ResourceSpawns.Count));
             _light.TimeOfDay = args.GetFloat("time", 0.42f);
-            string view = args.Get("view", "overview");
+            string view = args.Get("view", "overview"); _noHud = args.Get("hud", "1") == "0";
             _far = args.GetFloat("far", view == "overview" ? 2400f : 0f);
             Vector3 look;
             switch (view)
@@ -146,6 +146,7 @@ namespace BirdGame.Content
                 inst.Draw(r, _birdMat, Matrix4x4.CreateScale(inst.Model.DisplayScale) * Matrix4x4.CreateRotationY(2.6f) * Matrix4x4.CreateTranslation(p), _anims[i]);
             }
             r.End();
+            if (_noHud) return; // --set hud=0: clean pictures for the map cards
             var ui = Engine.UI;
             ui.Begin(Engine.Width, Engine.Height);
             float s = ui.Scale;
@@ -155,6 +156,7 @@ namespace BirdGame.Content
             if (Engine.FrameCount % 120 == 30) BirdGame.Common.Log.Info("Valley frame: draws " + r.DrawCalls + " (shadow " + r.ShadowDrawCalls + "), tris " + r.Triangles + "; valley main pass: draws " + _valley.LastDraws + ", tris " + _valley.LastTriangles + ", prop instances " + _valley.LastPropInstances);
         }
 
+        bool _noHud;
         public override void Exit()
         {
             if (_valley != null) _valley.Dispose();

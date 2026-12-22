@@ -143,7 +143,7 @@ def floor(raw, A):
             o = np.array([r.uniform(-.4, .4), -.01, r.uniform(-.4, .4)]); s = r.uniform(.14, .34); a0 = r.uniform(0, 3)
             for e in range(2): a = a0 + 1.57 * e; d = np.array([np.cos(a), 0, np.sin(a)]) * s * .42; c = r.integers(4); u0, v0 = (c % 2) * .5, (c // 2) * .5; ms.append(M([o - d, o + d, o + d + (0, s, 0), o - d + (0, s, 0)], np.tile(norm(np.array([-d[2], .5, d[0]])), (4, 1)), [(u0 + .04, v0 + .5), (u0 + .46, v0 + .5), (u0 + .46, v0 + .003), (u0 + .04, v0 + .003)], [(.7,) * 3] * 2 + [(1,) * 3] * 2, [(0, 1, 2), (0, 2, 3)]))
         write_bgm('%s/nature/models/seedling_%s.bgm' % (A, 'ab'[v]), [fol('twig_' + tw, .36, .5, .65, .5)], [[(0, merge(ms))]], (30,), dict(tags=['plant', 'seedling'], radius=.6, height=.34))
-    for v, (rx, rz, h) in enumerate(((1.9, 1.1, .34), (1.2, 1.0, .26))): r = np.random.default_rng(850 + v); write_bgm('%s/nature/models/snow_drift_%s.bgm' % (A, 'ab'[v]), [dict(name='snow_drift', albedo='nature/models/tex/ground_fresh_snow_albedo', normal='nature/models/tex/ground_fresh_snow_normal', orm='nature/models/tex/ground_fresh_snow_orm', shadow=False)], [[(0, dome(r, 0, 0, rx, rz, h, n, 1.8, .10, 0, .14))] for n in (6, 3)], (22, 90), dict(tags=['snow', 'drift'], radius=rx, height=h))
+    for v, (rx, rz, h) in enumerate(((1.9, 1.1, .34), (1.2, 1.0, .26))): r = np.random.default_rng(850 + v); write_bgm('%s/nature/models/snow_drift_%s.bgm' % (A, 'ab'[v]), [dict(name='snow_drift', albedo=P + 'snow_drift_albedo.jpg', normal=P + 'snow_drift_normal.jpg', orm=P + 'snow_drift_orm.jpg', shadow=False)], [[(0, dome(r, 0, 0, rx, rz, h, n, 1.8, .10, 0, .14))] for n in (6, 3)], (22, 90), dict(tags=['snow', 'drift'], radius=rx, height=h))
     g = merge([m for v in parts(raw, 'root_cluster_01').values() for _, m in v]); g.p -= (g.p.min(0) + g.p.max(0)) / 2 * np.array([1, 0, 1]) + np.array([0, np.percentile(g.p[:, 1], 35), 0]); g.p *= 2.6 / np.ptp(g.p, axis=0).max(); texname(raw, A, 'root_cluster_01'); write_bgm('%s/nature/models/roots_a.bgm' % A, [T('root_cluster_01')], [[(0, decimate(g, t))] for t in (2600, 700, 200)], (12, 30, 60), dict(tags=['roots', 'deadwood'], radius=1.3, height=float(g.p[:, 1].max())))
 
 def meadow(raw, A):
@@ -152,7 +152,7 @@ def meadow(raw, A):
     g = parts(raw, 'grass_medium_01'); t = img('%s/nature/foliage/grass_green_albedo.png' % A, 'RGBA'); t[..., :3] = lift(t, .36); n = tx(raw, 'grass_medium_01', 'nor_gl'); rng = np.random.default_rng(21); Rm = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float); N = 1024
     f2 = parts(raw, 'weed_plant_02'); w = parts(raw, 'celandine_01'); wt, wn = rgba(raw, 'celandine_01'); wt[..., :3] = lift(wt, .30)
     for name, base, cnt, wc, tall in (('meadow', 'short_grass', 3400, 30, 1.0), ('undergrowth', 'mossy_ground', 900, 60, .8), ('litter', 'forest_floor', 0, 0, 1), ('moss_floor', 'mossy_ground', 0, 0, 1)):
-        if not cnt: d = flatten(resize(img('%s/nature/ground/%s_albedo.jpg' % (A, base)), N)); save('%s/nature/models/ground/%s_albedo.jpg' % (A, name), d, 90); [save('%s/nature/models/ground/%s_%s.jpg' % (A, name, k), (lambda q: np.dstack([q[..., 0], np.clip(q[..., 1], .88, 1), q[..., 2]]) if k == 'orm' else q)(resize(img('%s/nature/ground/%s_%s.jpg' % (A, base, k)), N)), 88) for k in ('normal', 'orm')]; [save('%s/%s%s_ground_%s.jpg' % (A, P, name, k), resize(img('%s/nature/models/ground/%s_%s.jpg' % (A, name, k)), 512), 88) for k in ('albedo', 'normal', 'orm')]; continue
+        if not cnt: d = flatten(resize(img('%s/nature/ground/%s_albedo.jpg' % (A, base)), N)); gr = d.mean(2, keepdims=True); d = gr + (d - gr) * (.78 if name == 'litter' else 1.0); save('%s/nature/models/ground/%s_albedo.jpg' % (A, name), d, 90); [save('%s/nature/models/ground/%s_%s.jpg' % (A, name, k), (lambda q: np.dstack([q[..., 0], np.clip(q[..., 1], .88, 1), q[..., 2]]) if k == 'orm' else q)(resize(img('%s/nature/ground/%s_%s.jpg' % (A, base, k)), N)), 88) for k in ('normal', 'orm')]; [save('%s/%s%s_ground_%s.jpg' % (A, P, name, k), resize(img('%s/nature/models/ground/%s_%s.jpg' % (A, name, k)), 512), 88) for k in ('albedo', 'normal', 'orm')]; continue
         ms, ws = [], []; keys = ['large_a', 'large_b', 'mid_a', 'mid_b', 'mid_c', 'small_a', 'small_b']; src = {k: decimate(merge([m for _, m in g['grass_medium_01_%s_LOD0' % k]]), 420) for k in keys}; wk = [decimate(merge([m for _, m in v]), 400) for v in w.values()]
         def put(lst, m, s):
             x, z = rng.uniform(-1, 1, 2); f = rng.uniform(.75, 1.25) * np.array([rng.uniform(.9, 1.2), 1, .9]); q = transform(m, rot_y(rng.uniform(0, 6.28)), (x, 0, z), s); q.c = np.clip(.45 + .55 * q.p[:, 1:2] / .12, .4, 1) * f
@@ -165,6 +165,16 @@ def meadow(raw, A):
         b = lambda k: resize(img('%s/nature/ground/%s_%s.jpg' % (A, base, k)), N); o = b('orm'); H = .45 * o[..., 2] * (1 - a[..., 0]) + (.4 + .6 * h) * a[..., 0]
         save('%s/nature/models/ground/%s_albedo.jpg' % (A, name), flatten(b('albedo')) * (1 - a) + flatten(c, 60) * a, 90); save('%s/nature/models/ground/%s_normal.jpg' % (A, name), norm((b('normal') * 2 - 1) * (1 - a) + (nn * 2 - 1) * a) * .5 + .5, 88)
         save('%s/nature/models/ground/%s_orm.jpg' % (A, name), np.dstack([np.clip(.45 + .7 * H, 0, 1), np.full((N, N), .92), H]), 85); print('ground', name, 'cover %.2f' % a.mean())
+
+def snow(raw, A):
+    """Clean snow grounds: the fresh-snow scan without its dark pits, and a wind-packed crust with ripples (the old-snow scan shows boot prints)."""
+    N = 1024; rng = np.random.default_rng(5); src = img('%s/nature/ground/fresh_snow_albedo.jpg' % A); c = resize(src, N); g = c.mean(2); d = g - ndimage.gaussian_filter(g, 6, mode='wrap'); d = np.clip(d, -.03, .03)
+    def nz(sx, sy, s): q = ndimage.gaussian_filter(rng.normal(0, 1, (N, N)), (sy, sx), mode='wrap'); return q / q.std() * s
+    warp = nz(60, 60, 26.0); y, x = np.mgrid[0:N, 0:N]
+    for name, h in (('snow', nz(90, 60, .5) + nz(30, 22, .22) + nz(9, 7, .05)), ('snow_wind', nz(110, 70, .35) + ndimage.map_coordinates(nz(46, 9, .5) + nz(20, 4, .22), [(y + warp) % N, x], order=1, mode='wrap') + nz(5, 3, .05))):
+        h = h + d * 4 + nz(1.2, 1.2, .012); gy, gx = np.gradient(np.pad(h, 2, 'wrap')); gy, gx = gy[2:-2, 2:-2], gx[2:-2, 2:-2]; n = norm(np.dstack([-gx * 9, gy * 9, np.ones((N, N))])); h01 = np.clip((h - h.mean()) / (h.std() * 5) + .5, 0, 1); t = .895 + .035 * (h01 - .5) * 2 + d * .8
+        save('%s/nature/models/ground/%s_albedo.jpg' % (A, name), t[..., None] * np.array([.985, .995, 1.01]), 92); save('%s/nature/models/ground/%s_normal.jpg' % (A, name), n * .5 + .5, 92); save('%s/nature/models/ground/%s_orm.jpg' % (A, name), np.dstack([.8 + .2 * h01, np.full((N, N), .68), h01]), 88); print('ground', name)
+    for k in ('albedo', 'normal', 'orm'): save('%s/%ssnow_drift_%s.jpg' % (A, P, k), resize(img('%s/nature/models/ground/snow_%s.jpg' % (A, k)), 512), 90)
 
 def reeds(raw, A):
     """Lake shore reeds: scanned long blades stretched to 1.9 m, dry and green mixed."""
@@ -250,6 +260,7 @@ def main(raw, A, only):
     if go('grass'): grass(raw, A)
     if go('litter'): litter(raw, A)
     if go('meadow'): meadow(raw, A)
+    if go('snow') or go('floor'): snow(raw, A)
     if go('floor'): floor(raw, A)
     if go('reeds'): reeds(raw, A)
     if go('rock_snow'): snowrock(raw, A)

@@ -17,7 +17,7 @@ namespace BirdGame.World
         public CoralCrown(int seed = 8228) : base(Id, seed, HalfX, HalfZ, 180f)
         {
             SeaLevel = 0f; SeaWaves = 0.4f; SeaAbsorb = 0.25f; SeaScatter = new Vector3(0.02f, 0.16f, 0.17f); PondScatter = new Vector3(0.012f, 0.07f, 0.06f); PondAbsorb = 0.6f;
-            Home = new Vector2(-88, 62); MainRegion = Region.Tropics; Generate(); AddFalls(); AddArch(-396, -152, -360, -196, 19f, 8f, 5f, "rock/limestone", seed, 2.2f);
+            Home = new Vector2(-88, 62); MainRegion = Region.Tropics; Generate(); AddFalls(); AddArch(-396, -152, -360, -196, 19f, 8f, 5f, "rock/mossy_rock", seed, 2.2f);
         }
         static float Sin(float a) { return (float)Math.Sin(a); }
         static float Ell(float x, float z, float rx, float rz) { float a = x / rx, b = z / rz; return (float)Math.Sqrt(a * a + b * b); }
@@ -35,7 +35,7 @@ namespace BirdGame.World
             // main island
             float m = (1f - Ell(wx + 18f, wz - 8f, 232f, 178f)) * 200f, land = -4.5f + 5.4f * S(-26f, 6f, m) + 0.055f * Math.Max(0, m) + 2.6f * rough * S(16f, 60f, m);
             float k = Shapes.Dist(x, z, Kx, Kz) + 13f * _nWarp.Fbm(x / 41f, z / 41f, 3); land += 34f * S(150f, 25f, k) + 9f * _nC.Ridged(x / 52f, z / 52f, 3) * S(150f, 90f, k) * S(8f, 30f, m);
-            if (k < 90f) land += (34f + 9f * _nA.Sample(x / 33f, z / 33f)) * Shapes.Crag(66f - k, x, z, 17f, Seed) + 15f * Shapes.Crag(30f - k, x, z, 11f, Seed + 5);
+            if (k < 90f) land += (34f + 9f * _nA.Sample(x / 33f, z / 33f)) * 0.62f * Shapes.Crag(66f - k, x, z, 19f, Seed) + 22f * Shapes.Crag(47f - k + 9f * _nC.Sample(x / 21f, z / 21f), x, z, 14f, Seed + 2) + 17f * Shapes.Crag(27f - k, x, z, 10f, Seed + 5);
             return Math.Max(h, land);
         }
 
@@ -104,23 +104,23 @@ namespace BirdGame.World
 
         float Main(float x, float z) { return S(1.02f, 0.93f, Ell(x + 18f, z - 8f, 232f, 178f)); }
         public override Region GetRegion(float x, float z) { return Main(x, z) > 0.5f ? Region.Tropics : Region.Coast; }
-        protected override string[] Layers { get { return new[] { "coral_sand", "kit:undergrowth", "rock:mossy_rock", "wet_sand", "forest_floor", "rock:mossy_rock" }; } }
-        protected override void TuneTerrain(Material m) { m.LayerUVScale[5] = 0.05f; }
+        protected override string[] Layers { get { return new[] { "coral_sand", "kit:meadow", "rock:mossy_rock", "wet_sand", "kit:undergrowth", "rock:mossy_rock" }; } }
+        protected override void TuneTerrain(Material m) { m.LayerUVScale[5] = 0.075f; m.LayerUVScale[0] = 0.31f; }
         protected override Vector4 Splat(float x, float z, float h, Vector3 n) { return new Vector4(1, 0, 0, 0); }
-        float Green(float x, float z, float h) { return S(1.9f, 3.4f, h + 0.9f * _nB.Fbm(x / 14f, z / 14f, 2)); }
+        float Green(float x, float z, float h) { return Math.Max(0.35f + 0.65f * S(-0.25f, 0.1f, _nG.Fbm(x / 19f, z / 19f, 2)), Main(x, z)) * S(1.9f, 3.4f, h + 0.9f * _nB.Fbm(x / 14f, z / 14f, 2)); }
         protected override Vector2 SplatExtra(float x, float z, float h, Vector3 n, ref Vector4 w)
         {
-            float patch = _nB.Fbm(x / 13f, z / 13f, 2), rock = S(0.76f, 0.58f, n.Y + 0.05f * patch) * S(1f, 4f, h), wet = S(0.75f, 0.2f, h) * S(-1.6f, -0.3f, h), jung = 0.6f * Main(x, z) * S(0f, 0.5f, _nG.Fbm(x / 31f, z / 31f, 2) + 0.25f), cor = h < -0.8f ? 0.8f * S(0.26f, 0.42f, _nC.Fbm(x / 17f, z / 17f, 2)) * (1 - rock) : 0f;
+            float patch = _nB.Fbm(x / 13f, z / 13f, 2), rock = S(0.76f, 0.58f, n.Y + 0.05f * patch) * S(1f, 4f, h), wet = S(0.75f, 0.2f, h) * S(-1.6f, -0.3f, h), jung = 0.45f * Main(x, z) * S(0f, 0.5f, _nG.Fbm(x / 31f, z / 31f, 2) + 0.25f), cor = h < -0.8f ? 0.8f * S(0.26f, 0.42f, _nC.Fbm(x / 17f, z / 17f, 2)) * (1 - rock) : 0f; cor = Math.Max(cor, 0.9f * S(-7f, -14f, h));
             float rest = 1 - rock - cor, gg = rest * Green(x, z, h); rest -= gg; float big = rock * S(-0.3f, 0.3f, _nA.Fbm(x / 25f, z / 25f, 2));
             w = new Vector4(rest * (1 - wet), gg * (1 - jung), rock - big + cor, rest * wet); return new Vector2(gg * jung, big);
         }
 
         protected override void Populate()
         {
-            Func<float, float, float> pad = (x, z) => S(82f, 100f, Shapes.Dist(x, z, Home.X, Home.Y)), hgt = GetHeight, jungle = (x, z) => Main(x, z) * S(3.5f, 7f, GetHeight(x, z)) * pad(x, z);
-            Scatter(PT.Pine, 7.5f, 1, 2.2f, 0.75f, 1.25f, 0.15f, 0.80f, (x, z) => { float h = hgt(x, z); return S(1.4f, 2.4f, h) * (0.62f * S(9f, 5f, h) + 0.14f) * C01(0.75f + 0.9f * _nTree.Fbm(x / 45f, z / 45f, 2)) * (0.1f + 0.9f * pad(x, z)); });   // palms
-            Scatter(PT.Oak, 8f, 2, 3f, 0.75f, 1.2f, 0.15f, 0.66f, (x, z) => 0.72f * jungle(x, z)); Scatter(PT.Bush, 5f, 3, 0f, 0.7f, 1.5f, 0.05f, 0.72f, (x, z) => 0.10f * S(2f, 3f, hgt(x, z)) + 0.45f * jungle(x, z));
-            Scatter(PT.SnowRock, 17f, 4, 5f, 0.45f, 1.0f, 0.5f, 0.35f, (x, z) => 0.35f * S(0.8f, 0.55f, GetNormal(x, z).Y) * S(3f, 8f, hgt(x, z))); Scatter(PT.MossyRock, 9f, 5, 1.2f, 0.5f, 1.5f, 0.15f, 0.5f, (x, z) => 0.14f * jungle(x, z) + 0.05f * S(2.5f, 0.8f, hgt(x, z)));
+            Func<float, float, float> pad = (x, z) => S(82f, 100f, Shapes.Dist(x, z, Home.X, Home.Y)), hgt = GetHeight, jungle = (x, z) => Main(x, z) * S(3f, 5f, GetHeight(x, z)) * pad(x, z);
+            Scatter(PT.Pine, 7.5f, 1, 2.2f, 0.75f, 1.25f, 0.15f, 0.80f, (x, z) => { float h = hgt(x, z); return S(1.4f, 2.4f, h) * (0.62f * S(9f, 5f, h) + 0.14f) * C01(0.75f + 0.9f * _nTree.Fbm(x / 45f, z / 45f, 2)) * (0.16f + 0.84f * pad(x, z)); });   // palms
+            Scatter(PT.Oak, 6.6f, 2, 3f, 0.75f, 1.2f, 0.15f, 0.66f, (x, z) => 0.90f * jungle(x, z)); Scatter(PT.Bush, 5f, 3, 0f, 0.7f, 1.5f, 0.05f, 0.72f, (x, z) => 0.10f * S(2f, 3f, hgt(x, z)) + 0.45f * jungle(x, z));
+            Scatter(PT.SnowRock, 17f, 4, 5f, 0.5f, 1.3f, 1.2f, 0.04f, (x, z) => 0.85f * CliffFoot(x, z) * S(3f, 8f, hgt(x, z))); Scatter(PT.MossyRock, 9f, 5, 1.2f, 0.5f, 1.5f, 0.15f, 0.5f, (x, z) => 0.14f * jungle(x, z) + 0.05f * S(2.5f, 0.8f, hgt(x, z)));
             Scatter(PT.Log, 26f, 6, 2.5f, 0.5f, 0.9f, 0.1f, 0.88f, (x, z) => 0.30f * S(3f, 1.5f, hgt(x, z))); Scatter(PT.Berry, 19f, 7, 1f, 0.8f, 1.1f, 0.05f, 0.8f, (x, z) => 0.4f * S(2.5f, 4f, hgt(x, z)));
         }
 

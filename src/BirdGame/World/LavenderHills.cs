@@ -49,7 +49,7 @@ namespace BirdGame.World
             int j = (int)Math.Floor(wz / D); float sh = 60f * Shapes.H(j, 77), fx = (wx + sh) / W; int i = (int)Math.Floor(fx);
             float u = fx - i, v = wz / D - j, cut = 0.32f + 0.36f * Shapes.H(i * 3 + 1, j * 5); bool split = Shapes.H(i + 9, j - 4) < 0.5f; int k = split && u > cut ? 1 : 0; id = i * 4001 + j * 31 + k * 7; float r = Shapes.H(id, 5);
             kind = r < 0.56f ? 0 : r < 0.76f ? 1 : 2; edge = Math.Min(Math.Min(u, 1 - u) * W, Math.Min(v, 1 - v) * D); if (split) edge = Math.Min(edge, Math.Abs(u - cut) * W);
-            float a = (Shapes.H(id, 11) < 0.5f ? 0.12f : 1.45f) + 0.5f * (Shapes.H(id, 13) - 0.5f); row = wx * (float)Math.Cos(a) + wz * (float)Math.Sin(a);
+            row = z;   // all rows run west-east, so plants, soil texture and far view agree
         }
         float Edge(float x, float z) { int k, id; float r, e; Field(x, z, out k, out r, out e, out id); return e; }
         float Wild(float x, float z) { return Math.Max(Math.Max(S(318f, 340f, z - 24f * Sin(x / 121f)), S(-430f, -455f, z + 20f * Sin(x / 90f))), Math.Max(S(0.32f, 0.38f, _nTree.Fbm(x / 130f + 3f, z / 130f, 2)), S(34f, 28f, Shapes.Dist(x, z, Farm.X, Farm.Y)))); }
@@ -63,12 +63,13 @@ namespace BirdGame.World
 
         public override Region GetRegion(float x, float z) { return Wild(x, z) > 0.5f ? Region.Plains : Region.Lavender; }
         protected override string[] Layers { get { return new[] { "kit:meadow", "kit:lavender", "rock:limestone", "dirt_path", "dry_grass", "savanna_soil" }; } }
+        protected override void TuneTerrain(Material m) { m.LayerUVScale[1] = 1f / 7.6f; m.LayerUVScale[0] = 0.30f; }
         protected override Vector4 Splat(float x, float z, float h, Vector3 n) { return new Vector4(1, 0, 0, 0); }
         protected override Vector2 SplatExtra(float x, float z, float h, Vector3 n, ref Vector4 w)
         {
             int k, id; float r, e; Field(x, z, out k, out r, out e, out id);
             float patch = _nB.Fbm(x / 12f, z / 12f, 2), rock = S(0.80f, 0.64f, n.Y + 0.05f * patch), lane = S(3.4f, 2.0f, LaneD(x, z) + 0.6f * patch), lav = Lav(x, z, false); int li; float q = LakeQ(x, z, out li); lane = Math.Max(lane, 0.8f * S(1.25f, 1.02f, q));
-            float rest = 1 - rock, l = rest * lane; rest -= l; float lv = rest * lav * 0.78f, so = rest * lav * 0.22f; rest -= lv + so;
+            float rest = 1 - rock, l = rest * lane; rest -= l; float lv = rest * lav * 0.92f, so = rest * lav * 0.08f; rest -= lv + so;
             float dry = rest * (k == 1 && Wild(x, z) < 0.5f ? 0.85f : 0.28f + 0.5f * S(-0.1f, 0.5f, _nG.Fbm(x / 41f, z / 41f, 2))); rest -= dry;
             w = new Vector4(rest, lv, rock, l); return new Vector2(dry, so);
         }
@@ -84,19 +85,19 @@ namespace BirdGame.World
                 MarkOcc(px, pz, 2f); Place(PT.GiantPine, px, pz, U(h, 4) * 6.28f, 0.72f + 0.5f * U(h, 5), 0.15f, h);
             }
             // dry stone walls along the borders of the fields, with gates and fallen stretches
-            Jitter(2.2f, 31, -HalfX, HalfX, -HalfZ, HalfZ, (x, z, h) =>
+            Jitter(1.6f, 31, -HalfX, HalfX, -HalfZ, HalfZ, (x, z, h) =>
             {
                 int k, id; float r, e; Field(x, z, out k, out r, out e, out id);
-                if (e > 1.1f || Shapes.H(id, 21) < 0.36f || LaneD(x, z) < 5f || Shapes.Dist(x, z, Home.X, Home.Y) < 88f || _nG.Sample(x / 26f, z / 26f) < -0.42f || Wild(x, z) > 0.4f || Wet(x, z, 4f) || Occupied(x, z, 1.7f)) return;
+                if (e > 1.1f || Shapes.H(id, 21) < 0.36f || LaneD(x, z) < 5f || Shapes.Dist(x, z, Home.X, Home.Y) < 88f || _nG.Sample(x / 26f, z / 26f) < -0.42f || Wild(x, z) > 0.4f || Wet(x, z, 4f) || Occupied(x, z, 1.55f)) return;
                 float ex = Math.Abs(Edge(x + 1.2f, z) - Edge(x - 1.2f, z)), ez = Math.Abs(Edge(x, z + 1.2f) - Edge(x, z - 1.2f)); if (ex < 0.02f && ez < 0.02f) return;
                 // slide onto the border and run along it (wall models lie along X)
                 bool alongZ = ex > ez; float bx = x, bz = z, be = e;
                 for (int c = -4; c <= 4; c++) { float cx = alongZ ? x + c * 0.3f : x, cz = alongZ ? z : z + c * 0.3f, t = Edge(cx, cz); if (t < be) { be = t; bx = cx; bz = cz; } }
-                if (Occupied(bx, bz, 1.7f)) return; MarkOcc(bx, bz, 1.5f); Place(PT.MossyLog, bx, bz, (alongZ ? 1.5708f : 0f) + 0.10f * (U(h, 6) - 0.5f), 0.95f + 0.1f * U(h, 7), 0.10f, h);
+                if (Occupied(bx, bz, 1.75f)) return; MarkOcc(bx, bz, 1.5f); Place(PT.MossyLog, bx, bz, (alongZ ? 1.5708f : 0f) + 0.10f * (U(h, 6) - 0.5f), 0.95f + 0.1f * U(h, 7), 0.10f, h);
             });
             Scatter(PT.Oak, 12f, 1, 4f, 0.65f, 1.05f, 0.12f, 0.8f, (x, z) => (0.55f * S(0.6f, 0.9f, Wild(x, z)) * S(330f, 300f, z) + 0.004f) * pad(x, z));
             Scatter(PT.Pine, 9f, 2, 2.6f, 0.7f, 1.1f, 0.12f, 0.72f, (x, z) => 0.5f * S(315f, 350f, z) * C01(0.6f + _nTree.Fbm(x / 60f, z / 60f, 2)), 120f);
-            Scatter(PT.Boulder, 30f, 3, 3.5f, 0.5f, 1.2f, 0.2f, 0.5f, (x, z) => 0.6f * S(0.9f, 0.75f, GetNormal(x, z).Y) + 0.02f);
+            Scatter(PT.SnowRock, 17f, 21, 7f, 0.5f, 1.3f, 1.6f, 0.04f, (x, z) => 0.85f * CliffFoot(x, z)); Scatter(PT.Boulder, 30f, 3, 3.5f, 0.5f, 1.2f, 0.2f, 0.5f, (x, z) => 0.6f * S(0.9f, 0.75f, GetNormal(x, z).Y) + 0.02f);
             Scatter(PT.Bush, 9f, 4, 0f, 0.6f, 1.2f, 0.06f, 0.8f, (x, z) => 0.30f * Wild(x, z) + 0.01f); Scatter(PT.Berry, 21f, 5, 1f, 0.8f, 1.1f, 0.05f, 0.86f, (x, z) => 0.18f);
             Place(PT.GiantOak, Mill.X, Mill.Y, MillYaw, MillScale, 0.1f, 12345u);
         }
@@ -133,7 +134,7 @@ namespace BirdGame.World
         {
             _sails = kit.Get("windmill_sails"); _millBase = GetHeight(Mill.X, Mill.Y) - 0.1f * MillScale;
             KitSets[(int)PT.GiantOak] = Any(kit, new[] { "windmill" }); KitSets[(int)PT.GiantPine] = Any(kit, new[] { "cypress_a", "cypress_b" }); KitSets[(int)PT.MossyLog] = Any(kit, new[] { "wall_a", "wall_b" });
-            KitSets[(int)PT.Oak] = Any(kit, new[] { "oak_a", "oak_b", "oak_c" }); KitSets[(int)PT.Pine] = Any(kit, new[] { "pine_a", "pine_b", "pine_c" }); KitSets[(int)PT.Boulder] = Any(kit, new[] { "limestone_boulder_a", "limestone_boulder_b" }); KitSets[(int)PT.Bush] = Any(kit, new[] { "bush_a", "bush_c" }); KitSets[(int)PT.Berry] = Any(kit, new[] { "berry_a", "berry_b" });
+            KitSets[(int)PT.Oak] = Any(kit, new[] { "oak_a", "oak_b", "oak_c" }); KitSets[(int)PT.Pine] = Any(kit, new[] { "pine_a", "pine_b", "pine_c" }); KitSets[(int)PT.SnowRock] = Any(kit, new[] { "limestone_cliff_a", "limestone_cliff_b" }); KitSets[(int)PT.Boulder] = Any(kit, new[] { "limestone_boulder_a", "limestone_boulder_b" }); KitSets[(int)PT.Bush] = Any(kit, new[] { "bush_a", "bush_c" }); KitSets[(int)PT.Berry] = Any(kit, new[] { "berry_a", "berry_b" });
             Func<float, float, float, float> patch = (x, z, s) => _nB.Sample(x / s + s, z / s);
             Func<float, float, float> grass = (x, z) => LaneD(x, z) < 3f || GetNormal(x, z).Y < 0.78f || Shapes.Dist(x, z, Mill.X, Mill.Y) < 5f || Wet(x, z, 0.5f) || Lav(x, z, false) > 0 ? 0f : 1f;
             Func<float, float, bool> stub = (x, z) => { int k, id; float r, e; Field(x, z, out k, out r, out e, out id); return k == 1; };

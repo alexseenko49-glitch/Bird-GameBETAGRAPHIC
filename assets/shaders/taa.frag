@@ -33,7 +33,7 @@ vec3 historyAt(vec2 uv)
 void main()
 {
     vec3 cur = texture(uScene, vUV).rgb;
-    if (uHasHistory < 0.5) { FragColor = vec4(cur, 1.0); return; }
+    if (uHasHistory < 0.5) { FragColor = vec4(cur, 0.0); return; }
     vec3 m1 = vec3(0.0), m2 = vec3(0.0), c0 = toY(comp(cur));
     vec3 rec = vec3(0.0); float recW = 0.0;      // this frame, resampled at the pixel centre (its samples sit at uJitter)
     float best = 1.0; vec2 bestUV = vUV;
@@ -55,8 +55,12 @@ void main()
         vel = vUV - (p.xy / p.w * 0.5 + 0.5);
     }
     else vel = texture(uVelocity, bestUV).rg;
+    // alpha of the history = "a moving object was here"; where it has just left, the old picture is of no use
+    vec4 rp = uReproject * vec4(vUV * 2.0 - 1.0, best * 2.0 - 1.0, 1.0);
+    vec2 camVel = vUV - (rp.xy / rp.w * 0.5 + 0.5);
+    float moving = smoothstep(0.7, 2.0, length((vel - camVel) / uTexel));
     vec2 huv = vUV - vel;
-    if (huv.x < 0.0 || huv.y < 0.0 || huv.x > 1.0 || huv.y > 1.0) { FragColor = vec4(cur, 1.0); return; }
+    if (huv.x < 0.0 || huv.y < 0.0 || huv.x > 1.0 || huv.y > 1.0) { FragColor = vec4(cur, moving); return; }
     m1 /= 9.0;
     c0 = rec / recW;
     vec3 sd = sqrt(max(m2 / 9.0 - m1 * m1, vec3(0.0)));
@@ -68,5 +72,6 @@ void main()
     if (over > 1.0) h = m1 + dir / over;
     float speed = length(vel / uTexel);
     float blend = mix(0.07, 0.16, clamp(speed / 24.0, 0.0, 1.0));
-    FragColor = vec4(uncomp(max(fromY(mix(h, c0, blend)), vec3(0.0))), 1.0);
+    blend = max(blend, 0.75 * smoothstep(0.2, 0.5, texture(uHistory, huv).a - moving));
+    FragColor = vec4(uncomp(max(fromY(mix(h, c0, blend)), vec3(0.0))), moving);
 }

@@ -75,7 +75,7 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
     vec2 dpx = dFdx(P.xz), dpy = dFdy(P.xz);
     vec3 Px = dFdx(P), Py = dFdy(P);
     if (uTemporal == 1) { dpx *= 0.55; dpy *= 0.55; Px *= 0.55; Py *= 0.55; }    // the temporal pass resolves almost a mip more
-    bool stochastic = uDetail >= 2 && dist < 70.0;
+    bool stochastic = dist < (uDetail >= 2 ? 90.0 : 60.0);
     vec2 p = P.xz;
 
     // relief: march the strongest layer's height field along the view ray (Super and Extreme, near the camera)
@@ -135,13 +135,13 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
             vec4 f = textureGrad(uTerrainA, vec3((side > 0.5 ? sp : p) * s * 0.17 + 0.31, float(i)), dpx * s * 0.17, dpy * s * 0.17);
             a.rgb = mix(a.rgb, f.rgb, farT * 0.6);
             // mountains: neither scale may show its repeat there; a third one, turned, over the mean colour of the others
-            float vf = smoothstep(220.0, 700.0, dist);
+            float vf = smoothstep(150.0, 450.0, dist);
             if (vf > 0.0)
             {
                 vec2 q = mat2(0.829, 0.559, -0.559, 0.829) * (side > 0.5 ? sp : p) * s * 0.029;
                 vec3 g = textureGrad(uTerrainA, vec3(q, float(i)), dpx * s * 0.029, dpy * s * 0.029).rgb;
-                vec3 mean = textureLod(uTerrainA, vec3(0.5, 0.5, float(i)), 20.0).rgb;
-                a.rgb = mix(a.rgb, g * (0.55 + 0.45 * a.rgb / max(mean, vec3(0.05))), vf);
+                vec2 mq = side > 0.5 ? sp : p;
+                a.rgb = mix(a.rgb, g * (0.80 + 0.25 * valueNoise(mq * 0.017) + 0.15 * valueNoise(mq * 0.005 + 5.0)), vf);
             }
         }
         A[i] = a; B[i] = b;
@@ -161,7 +161,7 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
     t.snow = snow / tot;
     // macro variation: damp hollows, drier rises
     float m1 = valueNoise(P.xz * 0.011) * 0.6 + valueNoise(P.xz * 0.047) * 0.4;
-    float m2 = valueNoise(P.xz * 0.23 + 9.0);
+    float m2 = mix(valueNoise(P.xz * 0.23 + 9.0), 0.5, smoothstep(60.0, 220.0, dist));       // finer than a pixel beyond that
     alb *= mix(1.0, mix(0.82, 1.10, m1) * mix(0.94, 1.05, m2), 1.0 - t.snow * 0.7);
     alb = mix(alb, alb * vec3(1.05, 1.0, 0.90), (1.0 - t.snow) * smoothstep(0.45, 0.8, m1) * 0.6);
     t.albedo = alb;

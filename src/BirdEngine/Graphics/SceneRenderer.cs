@@ -322,19 +322,21 @@ namespace BirdEngine.Graphics
             if (_clouds3D == null) _clouds3D = new CloudDome(_gl);
             _gl.ActiveTexture(TextureUnit.Texture0 + UnitSkyLut); _gl.BindTexture(TextureTarget.Texture2D, _atmo.Texture);
             int q = Settings.EffectsQuality;
-            _clouds3D.Update(_cloudShader, _emptyVao, q >= 4 ? 1536 : q >= 3 ? 1024 : q >= 2 ? 768 : 512, q >= 4 ? 48 : q >= 3 ? 36 : 22,
+            _clouds3D.Update(_cloudShader, _emptyVao, q >= 4 ? 1536 : q >= 3 ? 1024 : 768, q >= 4 ? 48 : q >= 3 ? 40 : 28,
                 Lighting.CloudCoverage * Math.Min(1f, Lighting.CloudOpacity), _cloudOffset * CloudDome.DriftScale, SetCommon);
             _domeThisFrame = _clouds3D.Ready;
             _gl.Enable(EnableCap.DepthTest); _gl.DepthMask(true); _gl.Enable(EnableCap.CullFace);
         }
 
         /// <summary>Extinction of the air per metre and ground mist. Lighting.FogDensity 0.0025 = clear day, 35-40 km visibility; twice that = 9 km.</summary>
+        float _mist;
         Vector4 AirParams()
         {
             var L = Lighting;
             float k = L.FogDensity / 0.0025f, beta = Math.Max(6e-5f, 1.05e-4f * k * k);
             // the default ground mist belongs to the morning; what a map adds on top stays all day
             float t = L.TimeOfDay, mist = 0.03f + 0.97f * Smooth(0.19f, 0.25f, t) * (1f - Smooth(0.28f, 0.37f, t)) + 0.2f * Smooth(0.72f, 0.80f, t);
+            _mist = Math.Min(1f, mist);
             float h = Math.Max(0f, L.FogHeightDensity - 0.0012f) + Math.Min(L.FogHeightDensity, 0.0012f) * Math.Min(1f, mist);
             return new Vector4(beta, h, L.FogHeightFalloff, L.FogBaseHeight);
         }
@@ -682,7 +684,7 @@ namespace BirdEngine.Graphics
                     _airShader.Use();
                     SetCommon(_airShader);
                     _airShader.Set("uInvViewProj", inv);
-                    _airShader.Set("uShafts", Lighting.LightShafts);
+                    _airShader.Set("uShafts", Lighting.LightShafts * (0.25f + 0.75f * _mist)); // clear midday air shows no beams
                     _airShader.Set("uFrame", (float)(_frame % 64));
                     _airShader.Set("uSteps", Settings.EffectsQuality >= 4 ? 24 : 14);
                     _gl.BindVertexArray(_emptyVao);

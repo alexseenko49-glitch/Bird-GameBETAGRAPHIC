@@ -160,7 +160,7 @@ namespace BirdGame.World
             for (int i = 0; i < t.Items.Length; i++)
             {
                 var L = _layers[t.Items[i].Layer];
-                if (L.Thin && t.Items[i].Rank > density) continue;
+                if (L.Thin && t.Items[i].Rank > density || L.Distance * q < 10f) continue; // tiny pieces are not worth a draw call on the lower presets
                 float md = L.Distance * q * (.75f + .25f * t.Items[i].Rank), d = Vector3.Distance(cp, t.Items[i].P);
                 if (d > md) continue;
                 var pf = _prefabs[t.Items[i].Prefab];

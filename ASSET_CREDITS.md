@@ -111,3 +111,5 @@ Surface scans used by the 3D loot cases and item icons (list with processing: `a
 | cases/wood_light | [ambientCG Wood092](https://ambientcg.com/view?id=Wood092) | ambientCG (Lennart Demes) | CC0-1.0 |
 | cases/fabric_weave | [ambientCG Fabric061](https://ambientcg.com/view?id=Fabric061) | ambientCG (Lennart Demes) | CC0-1.0 |
 | cases/fabric_velvet | [ambientCG Fabric030](https://ambientcg.com/view?id=Fabric030) | ambientCG (Lennart Demes) | CC0-1.0 |
+
+- Nature models and their textures (`assets/nature/models/**`): CC0 scans from Poly Haven and ambientCG, or procedural trees built from such scans; the 43 sources with author and URL are listed in `assets/nature/models/SOURCES.json`.

@@ -62,31 +62,32 @@ namespace BirdGame.World
         }
 
         /// <summary>
-        /// Natural rock arch: a tube along a path with an uneven, layered surface (hard bands stand out, soft ones are worn back). UVs in metres.
-        /// radius(u) = half thickness; flat = height / width of the section.
+        /// Closed rock surface d(p) = 0 (d in metres, negative inside) as a mesh: surface nets on a grid of cell metres. Handles overhangs and holes that a
+        /// heightfield or a tube cannot. tint(p) = weathering colour; textures are box-mapped with uv repeats per metre.
         /// </summary>
-        public static MeshData RockTube(IList<Vector3> path, Func<float, float> radius, float flat, float rough, float band, int seed, int sides = 22)
+        public static MeshData Solid(Func<Vector3, float> d, Vector3 min, Vector3 max, float cell, float uv, Func<Vector3, Vector3, Vector4> tint)
         {
-            var m = new MeshData(); var nz = new Noise(seed); int n = path.Count; Vector3 ab = path[n - 1] - path[0], ah = Vector3.Normalize(new Vector3(ab.X, 0, ab.Z)), ac = new Vector3(-ah.Z, 0, ah.X);
-            for (int i = 0; i < n; i++)
+            int nx = (int)((max.X - min.X) / cell) + 2, ny = (int)((max.Y - min.Y) / cell) + 2, nz = (int)((max.Z - min.Z) / cell) + 2; var f = new float[nx * ny * nz]; var id = new int[nx * ny * nz]; var m = new MeshData(); var c = new Vector3[8]; var e = new float[8];
+            Func<int, int, int, int> at = (x, y, z) => x + nx * (y + ny * z); Func<int, int, int, Vector3> pos = (x, y, z) => min + new Vector3(x, y, z) * cell;
+            for (int z = 0; z < nz; z++) for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) { f[at(x, y, z)] = d(pos(x, y, z)); id[at(x, y, z)] = -1; }
+            for (int z = 0; z < nz - 1; z++) for (int y = 0; y < ny - 1; y++) for (int x = 0; x < nx - 1; x++)
             {
-                Vector3 t = Vector3.Normalize(path[Math.Min(n - 1, i + 1)] - path[Math.Max(0, i - 1)]);
-                Vector3 side = ac, up = Vector3.Normalize(Vector3.Cross(ac, t));
-                float r = radius((float)i / (n - 1));
-                for (int j = 0; j <= sides; j++)
-                {
-                    float a = (j % sides) * 6.2831853f / sides, c = (float)Math.Cos(a), s = (float)Math.Sin(a);
-                    // squarish section: joints break sandstone into blocks
-                    float q = 1f / (float)Math.Pow(Math.Pow(Math.Abs(c), 3.2) + Math.Pow(Math.Abs(s), 3.2), 1 / 3.2);
-                    Vector3 d = side * c + up * (s * flat), p = path[i] + d * (r * q);
-                    float w = nz.Fbm(p.X * 0.13f + p.Y * 0.21f, p.Z * 0.13f + p.Y * 0.17f, 4), strata = (float)Math.Sin(p.Y * 6.2831853f / band + 2.5f * nz.Sample(p.X * 0.03f, p.Z * 0.03f));
-                    p += Vector3.Normalize(side * c + up * s) * r * (rough * w + 0.06f * Math.Sign(strata) * Math.Min(1f, Math.Abs(strata) * 2.2f));
-                    m.AddVertex(p, Vector3.UnitY, new Vector2(Vector3.Dot(p, ah) + 0.5f * Vector3.Dot(p, ac), -p.Y + 0.35f * Vector3.Dot(p, ac)) * 0.13f, Vector4.One);
-                }
+                int inside = 0; for (int k = 0; k < 8; k++) { int a = k & 1, b = (k >> 1) & 1, g = k >> 2; c[k] = pos(x + a, y + b, z + g); e[k] = f[at(x + a, y + b, z + g)]; if (e[k] < 0) inside++; }
+                if (inside == 0 || inside == 8) continue; Vector3 sum = Vector3.Zero; int n = 0;
+                for (int k = 0; k < 8; k++) for (int b = 1; b < 8; b <<= 1) { int o = k | b; if (o == k || (e[k] < 0) == (e[o] < 0)) continue; sum += Vector3.Lerp(c[k], c[o], e[k] / (e[k] - e[o])); n++; }
+                id[at(x, y, z)] = m.AddVertex(sum / n, Vector3.Zero, Vector2.Zero, Vector4.One);
             }
-            for (int i = 0; i < n - 1; i++) for (int j = 0; j < sides; j++) { int a = i * (sides + 1) + j, b = a + sides + 1; m.AddTriangle(a, b + 1, b); m.AddTriangle(a, a + 1, b + 1); }
-            Smooth(m, sides + 1);
-            return BoxMapped(m, 0.13f);
+            Action<int, int, int, int, bool> quad = (a, b, g, h, flip) => { if (a < 0 || b < 0 || g < 0 || h < 0) return; if (flip) { m.AddTriangle(a, g, b); m.AddTriangle(a, h, g); } else { m.AddTriangle(a, b, g); m.AddTriangle(a, g, h); } };
+            for (int z = 1; z < nz - 1; z++) for (int y = 1; y < ny - 1; y++) for (int x = 1; x < nx - 1; x++)
+            {
+                bool s = f[at(x, y, z)] < 0;
+                if (s != f[at(x + 1, y, z)] < 0) quad(id[at(x, y - 1, z - 1)], id[at(x, y, z - 1)], id[at(x, y, z)], id[at(x, y - 1, z)], !s);
+                if (s != f[at(x, y + 1, z)] < 0) quad(id[at(x - 1, y, z - 1)], id[at(x - 1, y, z)], id[at(x, y, z)], id[at(x, y, z - 1)], !s);
+                if (s != f[at(x, y, z + 1)] < 0) quad(id[at(x - 1, y - 1, z)], id[at(x, y - 1, z)], id[at(x, y, z)], id[at(x - 1, y, z)], !s);
+            }
+            for (int i = 0; i < m.Indices.Count; i += 3) { int a = (int)m.Indices[i], b = (int)m.Indices[i + 1], g = (int)m.Indices[i + 2]; var n = Vector3.Cross(m.Positions[b] - m.Positions[a], m.Positions[g] - m.Positions[a]); m.Normals[a] += n; m.Normals[b] += n; m.Normals[g] += n; }
+            for (int i = 0; i < m.VertexCount; i++) { m.Normals[i] = m.Normals[i].LengthSquared() > 1e-12f ? Vector3.Normalize(m.Normals[i]) : Vector3.UnitY; m.Colors[i] = tint(m.Positions[i], m.Normals[i]); }
+            return BoxMapped(m, uv);
         }
 
         /// <summary>Splits the triangles and maps each along its dominant axis: level beds on walls, no stretching on top; smooth normals stay.</summary>
@@ -167,7 +168,7 @@ namespace BirdGame.World
         protected Region MainRegion;
 
         // ------------------------------------------------------------------ landmarks
-        protected sealed class Landmark { public Func<MeshData> Build; public string Look; public Vector4 Tint = Vector4.One; public float Rough = 0.9f; public Vector3 Glow; public bool TwoSided; public Material Mat; }
+        protected sealed class Landmark { public Func<MeshData> Build; public string Look = ""; public Vector4 Tint = Vector4.One; public float Rough = 0.9f; public Vector3 Glow; public bool TwoSided; public Material Mat; }
         /// <summary>Meshes built on load; Look = texture set, e.g. "rock/red_sandstone" or "bark/oak" ("" = plain colour).</summary>
         protected readonly List<Landmark> Landmarks = new List<Landmark>();
         struct Ball { public Vector3 C; public float R; }
@@ -181,17 +182,26 @@ namespace BirdGame.World
         /// <summary>An arch between two feet on the ground: collision along it, perches on top.</summary>
         protected void AddArch(float x0, float z0, float x1, float z1, float rise, float thick, float skew, string look, int seed, float band = 3.2f)
         {
-            Vector3 a = new Vector3(x0, GetHeight(x0, z0) - thick * 0.7f, z0), b = new Vector3(x1, GetHeight(x1, z1) - thick * 0.7f, z1); float top = Math.Max(a.Y, b.Y) + rise; const int n = 40;
-            Vector3 ab = b - a, across = Vector3.Normalize(new Vector3(-ab.Z, 0, ab.X)); var path = new List<Vector3>();
-            for (int i = 0; i <= n; i++)
+            float ya = GetHeight(x0, z0), yb = GetHeight(x1, z1), y0 = Math.Min(ya, yb) - thick * 0.4f, top = Math.Max(ya, yb) + rise - y0, half = Shapes.Dist(x0, z0, x1, z1) * 0.5f, hw = Math.Max(3f, half - thick * 0.45f), hh = top - thick * 0.95f, ow = half + thick * 0.75f;
+            Vector3 c = new Vector3((x0 + x1) * 0.5f, y0, (z0 + z1) * 0.5f), ax = Vector3.Normalize(new Vector3(x1 - x0, 0, z1 - z0)), ac = new Vector3(-ax.Z, 0, ax.X); var nz = new Noise(seed);
+            // a wall of rock with a worn-through opening: uneven outline, beds that stand out or are cut back, joints, thicker feet
+            Func<Vector3, float> d = p =>
             {
-                float t = (float)i / n, h = 1f - (float)Math.Pow(Math.Abs(2 * t - 1), 2.6f), s = 0.5f - 0.5f * (float)Math.Cos(t * Math.PI);
-                s = t + (s - t) * 0.55f; Vector3 p = a + ab * s; p.Y = Shapes.Lerp(Shapes.Lerp(a.Y, b.Y, t), top - thick * 0.5f, h); p += across * (skew * (float)Math.Sin(t * Math.PI * 1.6f)); path.Add(p);
-            }
-            Func<float, float> rad = u => thick * (0.5f + 0.42f * (float)Math.Pow(Math.Abs(2 * u - 1), 1.7f) + 0.06f * (float)Math.Sin(u * 17f + seed));
-            for (int i = 0; i <= n; i += 2) Solid(path[i], rad((float)i / n) * 0.95f);
-            for (int i = n / 2 - 6; i <= n / 2 + 6; i += 6) ExtraPerches.Add(new Perch { Position = path[i] + Vector3.UnitY * rad((float)i / n) * 1.02f, Yaw = i, High = true });
-            Landmarks.Add(new Landmark { Look = look, Build = () => Shapes.RockTube(path, rad, 1.12f, 0.34f, band, seed) });
+                float y = p.Y - y0, u = Vector3.Dot(p - c, ax), k = nz.Fbm(p.X * 1.1f / thick + 3f, p.Z * 1.1f / thick + p.Y * 0.8f / thick, 3), v = Vector3.Dot(p - c, ac) - skew * (float)Math.Sin(u / half * 2.2f); u += thick * 0.45f * nz.Sample(y / thick * 0.9f, 3f) + thick * 0.12f * k; float yy = Math.Max(0, y + thick * 0.30f * nz.Sample(u / thick * 0.7f, 9f));
+                float hole = (float)Math.Sqrt(u * u / (hw * hw) + yy * yy / (hh * hh)) - 1f, o = Math.Abs(u) / ow, oy = yy / top, outer = (float)Math.Pow(o * o * o + oy * oy * oy, 1f / 3f) - 1f, bed = 1.9f * nz.Fbm(p.Y * 1.5f / band + 0.4f * nz.Sample(p.X * 0.05f, p.Z * 0.05f), 31f + u * 0.02f, 2);
+                float th = thick * (0.44f + 0.20f * o * o + 0.16f * (1 - oy)) * (1f + 0.30f * nz.Sample(u / thick * 0.6f + 20f, y / thick * 0.6f)), r = Math.Max(Math.Max(outer * top, -hole * Math.Min(hw, hh)), Math.Abs(v) - th);
+                return r - thick * (0.24f * k + (band > 3.9f ? 0.02f : 0.05f) * Math.Max(-1f, Math.Min(1f, bed * 1.8f)));
+            };
+            for (int i = 0; i <= 16; i++) { float an = 3.14159265f * i / 16f, u = -(float)Math.Cos(an); Solid(c + ax * (u * (hw + thick * 0.55f)) + ac * (skew * (float)Math.Sin(u * 2.2f)) + Vector3.UnitY * ((float)Math.Sin(an) * (hh + thick * 0.45f)), thick * 0.58f); }
+            for (int i = -1; i <= 1; i++) { float u = i * hw * 0.3f; Vector3 p = c + ax * u + ac * (skew * (float)Math.Sin(u / half * 2.2f)) + Vector3.UnitY * (top + thick * 0.4f); for (int k = 0; k < 40 && d(p) > 0; k++) p.Y -= 0.25f; ExtraPerches.Add(new Perch { Position = p, Yaw = i, High = true }); }
+            Func<Vector3, Vector3, Vector4> tint = (p, n) => { float bed = 0.92f + 0.18f * nz.Sample(p.Y * 0.45f, 11f), run = 1f - 0.42f * Shapes.S(0.10f, 0.45f, nz.Fbm(Vector3.Dot(p, ax) * 0.5f, Vector3.Dot(p, ac) * 0.5f + p.Y * 0.02f, 2)) * (1 - Math.Abs(n.Y)), s = bed * run * (0.90f + 0.10f * n.Y); return new Vector4(s, s * (0.97f + 0.03f * run), s * (0.94f + 0.06f * run), 1); };
+            Landmarks.Add(new Landmark { Look = look, Build = () =>
+            {
+                // the grid is aligned with the arch: work in local axes, then turn the result
+                float w = thick * 1.1f + Math.Abs(skew), cell = Math.Max(0.55f, thick * 0.085f); Func<Vector3, Vector3> world = q => c + ax * q.X + Vector3.UnitY * q.Y + ac * q.Z;
+                var m = Shapes.Solid(q => d(world(q)), new Vector3(-ow - thick * 0.6f, -thick * 0.5f, -w), new Vector3(ow + thick * 0.6f, top + thick * 0.6f, w), cell, 0.10f, (q, n) => tint(world(q), n));
+                for (int i = 0; i < m.VertexCount; i++) { m.Positions[i] = world(m.Positions[i]); Vector3 n = m.Normals[i]; m.Normals[i] = ax * n.X + Vector3.UnitY * n.Y + ac * n.Z; } return m;
+            } });
         }
 
         public override bool ResolveCollision(ref Vector3 position, float radius)
@@ -401,6 +411,30 @@ namespace BirdGame.World
         protected void Place(PT type, float x, float z, float yaw, float scale, float sink, uint hash)
         {
             _inst.Add(new Inst { Type = (byte)type, Var = (byte)(Mix(hash + 5u) % (uint)TypeVariants[(int)type]), X = x, Z = z, Y = GetHeight(x, z) - sink * scale, Yaw = yaw, S = scale, Hash = hash });
+        }
+
+        /// <summary>Copies of the prefabs with another leaf colour (crimson and gold maples from one model).</summary>
+        protected static Prefab[] Tinted(Prefab[] src, Vector4 tint)
+        {
+            var mats = new Dictionary<Material, Material>();
+            return Array.ConvertAll(src, p =>
+            {
+                var q = new Prefab { Name = p.Name, LodDistances = p.LodDistances, BoundRadius = p.BoundRadius, Height = p.Height, CollisionRadius = p.CollisionRadius, CollisionHeight = p.CollisionHeight, SphereCollision = p.SphereCollision, Lods = new PropLod[p.Lods.Length] }; q.Perches.AddRange(p.Perches); q.NestSpots.AddRange(p.NestSpots);
+                for (int i = 0; i < p.Lods.Length; i++)
+                {
+                    var l = new PropLod { Triangles = p.Lods[i].Triangles };
+                    foreach (var a in p.Lods[i].Parts) { Material m; if (!mats.TryGetValue(a.Material, out m)) { m = a.Material.Clone(); if (m.Kind != MaterialKind.Lit) m.Tint *= tint; mats[a.Material] = m; } l.Parts.Add(new PropPart { Mesh = a.Mesh, Material = m, Data = a.Data }); }
+                    q.Lods[i] = l;
+                }
+                return q;
+            });
+        }
+
+        /// <summary>1 where a rock face stands on fairly level ground: cliff models need a foot, on the open wall they would hang in the air.</summary>
+        protected float CliffFoot(float x, float z)
+        {
+            Vector3 n = GetNormal(x, z); float l = (float)Math.Sqrt(n.X * n.X + n.Z * n.Z); if (l < 0.02f) return 0f; float dx = n.X / l, dz = n.Z / l, h = GetHeight(x, z);
+            return GetHeight(x - dx * 6f, z - dz * 6f) - h > 5f && h - GetHeight(x + dx * 5f, z + dz * 5f) < 3.5f ? 1f : 0f;
         }
 
         /// <summary>First set that exists in the kit; later ones are placeholders until the real models are delivered.</summary>

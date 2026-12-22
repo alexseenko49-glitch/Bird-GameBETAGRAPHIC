@@ -7,30 +7,39 @@ uniform sampler3D uNoise;      // r = low, g = high frequency billows, tileable
 uniform vec2 uDrift;           // metres
 uniform float uCoverage;
 uniform int uSteps;
+uniform float uSeed;
+uniform float uBlend;
+uniform sampler2D uPrev;
+uniform vec2 uPrevShift;
 out vec4 FragColor;
 const float R0 = 6360000.0, H0 = 1300.0, H1 = 2700.0;
 
 float hitShell(float y, float h) { float b = R0 * y; return -b + sqrt(b * b + 2.0 * R0 * h + h * h); }
 
+float low(vec3 p) { return clamp((texture(uNoise, p).r - 0.26) * 2.6, 0.0, 1.0); }
+
 float density(vec3 p, float h, bool fine)
 {
     vec3 q = p + vec3(uDrift.x, 0.0, uDrift.y);
-    // where clouds are: large patches with clear lanes
-    float w = texture(uNoise, vec3(q.x / 23000.0, 0.37, q.z / 23000.0)).r * 0.55 + texture(uNoise, vec3(q.z / 9000.0, 0.71, q.x / 9000.0)).r * 0.45;
-    float cov = clamp((w - mix(0.62, 0.28, uCoverage)) * 5.0, 0.0, 1.0);        // the noise runs from 0.34 to 0.57 (10 % .. 90 %)
-    if (cov <= 0.0) return 0.0;
-    // flat base, round top; strong patches grow taller
-    float top = 0.35 + 0.65 * cov;
-    float shape = smoothstep(0.0, 0.10, h) * (1.0 - smoothstep(top * 0.45, top, h));
-    float b = clamp((texture(uNoise, q / vec3(5200.0, 3600.0, 5200.0)).r - 0.26) * 2.6, 0.0, 1.0);
-    float d = b * shape - (1.0 - cov) * 0.55 - 0.16;
+    // weather: groups of clouds 5-15 km across with clear sky between them; the middle of a group carries the big ones
+    float w = low(vec3(q.x / 61000.0, 0.37, q.z / 61000.0)) * 0.6 + low(vec3(q.z / 27000.0, 0.71, q.x / 27000.0)) * 0.4;
+    float group = clamp((w - mix(0.86, 0.06, uCoverage)) * 2.2, 0.0, 1.0);
+    if (group <= 0.0) return 0.0;
+    // sizes from 300 m to 3 km: three scales, the large one pushed around so that no two look alike
+    vec3 warp = vec3(low(q.zyx / 17000.0) - 0.5, 0.0, low(q.zyx / 17000.0 + 0.43) - 0.5) * 2600.0;
+    float b = low((q + warp) / vec3(12500.0, 9000.0, 12500.0)) * 0.58 + low((q - warp) / vec3(5100.0, 4300.0, 5100.0)) * 0.42;
+    float tall = 0.30 + 0.70 * group * smoothstep(0.35, 0.75, b);
+    float shape = smoothstep(0.0, 0.05, h) * (1.0 - smoothstep(tall * 0.35, tall, h));        // flat base, domed top
+    float cut = 1.0 - (0.30 + 0.32 * group) * shape;
+    float d = (b - cut) / 0.30;
     if (d <= 0.0) return 0.0;
     if (fine)
     {
-        float e = texture(uNoise, q / vec3(1050.0, 900.0, 1050.0)).g * 0.65 + texture(uNoise, q / vec3(330.0, 300.0, 330.0)).g * 0.35;
-        d -= clamp((0.72 - e) * 1.6, 0.0, 1.0) * 0.26 * (1.0 - smoothstep(0.0, 0.5, d));
+        // turrets and wisps eat into the thin parts, less at the base
+        float e = texture(uNoise, q / vec3(1900.0, 1500.0, 1900.0)).g * 0.6 + texture(uNoise, q / vec3(560.0, 500.0, 560.0)).g * 0.4;
+        d -= clamp((0.74 - e) * 1.7, 0.0, 1.0) * 0.62 * (1.0 - smoothstep(0.0, 1.1, d)) * mix(0.45, 1.0, smoothstep(0.0, 0.3, h));
     }
-    return clamp(d * 3.2, 0.0, 1.0);
+    return clamp(d * 1.6, 0.0, 1.0);
 }
 
 float hg(float c, float g) { return (1.0 - g * g) / (12.566 * pow(1.0 + g * g - 2.0 * g * c, 1.5)); }
@@ -42,12 +51,12 @@ void main()
     if (r2 > 1.03) { FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
     vec3 rd = normalize(vec3(2.0 * s.x, max(1.0 - r2, 0.012), 2.0 * s.y));
     float t0 = hitShell(rd.y, H0), t1 = min(hitShell(rd.y, H1), t0 + 9000.0);
-    float dt = (t1 - t0) / float(uSteps), t = t0 + dt * hash12(gl_FragCoord.xy);
+    float dt = (t1 - t0) / float(uSteps), t = t0 + dt * fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uSeed, vec2(0.06711056, 0.00583715))));
     float cosT = dot(rd, uSunDir), T = 1.0;
     vec3 L = vec3(0.0), E = uSunColor * PI;
     float ph0 = mix(hg(cosT, 0.80), hg(cosT, -0.25), 0.30), ph1 = mix(hg(cosT, 0.40), 0.0796, 0.4);
     float dist = 0.0, wsum = 0.0;
-    const float SIGMA = 0.045;
+    const float SIGMA = 0.032;
     for (int i = 0; i < 64; i++)
     {
         if (i >= uSteps || T < 0.02) break;
@@ -68,10 +77,10 @@ void main()
             }
             od *= SIGMA;
             // single scattering + two broader, deeper octaves for the many bounces inside a cloud
-            float sun = exp(-od) * ph0 + exp(-od * 0.35) * 0.55 * ph1 + exp(-od * 0.10) * 0.30 * 0.0796;
-            float powder = 1.0 - 0.55 * exp(-od * 2.0 - d * 2.0);
-            vec3 amb = mix(uAmbientGround * 0.6 + uAmbientSide * 0.5, uAmbientSky * 1.15, clamp(hh * 1.2, 0.0, 1.0)) * (0.35 + 0.65 * exp(-d * 1.2));
-            vec3 S = E * sun * powder * 1.9 + amb * 0.75;
+            float sun = exp(-od) * ph0 + exp(-od * 0.30) * 0.60 * ph1 + (exp(-od * 0.08) * 0.42 + 0.10) * 0.0796;
+            float powder = 1.0 - 0.45 * exp(-od * 2.0 - d * 2.0);
+            vec3 amb = mix(uAmbientGround * 0.7 + uAmbientSide * 0.9 + uBounce * 0.5, uAmbientSky * 1.25, clamp(hh * 1.2, 0.0, 1.0)) * (0.6 + 0.4 * exp(-d * 1.2));
+            vec3 S = E * sun * powder * 1.9 + amb;
             float a = 1.0 - exp(-d * SIGMA * dt);
             L += S * a * T; dist += t * a * T; wsum += a * T;
             T *= 1.0 - a;
@@ -83,9 +92,9 @@ void main()
     float tc = hitShell(rd.y, 8000.0);
     vec2 c = rd.xz * tc + uDrift * 1.6;
     vec2 warp = vec2(texture(uNoise, vec3(c / 26000.0, 0.2)).r, texture(uNoise, vec3(c / 26000.0, 0.6)).r) - 0.5;
-    c += warp * 9000.0;
+    c += warp * 4200.0;
     float f = texture(uNoise, vec3(c.x / 34000.0, c.y / 5200.0, 0.45)).r * 0.6 + texture(uNoise, vec3(c.x / 12000.0, c.y / 1700.0, 0.8)).g * 0.4;
-    float ci = smoothstep(0.52, 0.95, f) * smoothstep(0.35, 0.75, texture(uNoise, vec3(c / 60000.0, 0.1)).r + uCoverage * 0.25) * 0.55;
+    float ci = smoothstep(0.36, 0.80, f) * smoothstep(0.38, 0.62, texture(uNoise, vec3(c / 60000.0, 0.1)).r + uCoverage * 0.10) * 0.45;
     vec3 ciL = E * (hg(cosT, 0.6) * 0.6 + 0.05) + uAmbientSky * 0.6;
     L += ciL * ci * T;
     T *= 1.0 - ci * 0.8;
@@ -95,5 +104,13 @@ void main()
     vec3 sky = skyLut(rd) * uHazeTint;
     L = L * air + sky * (1.0 - T) * (1.0 - air);
     float hor = smoothstep(0.012, 0.05, rd.y);
-    FragColor = vec4(L * hor, mix(1.0, T, hor));
+    vec4 now = vec4(L * hor, mix(1.0, T, hor));
+    if (uBlend < 1.0)
+    {
+        // average with the last picture, moved along with the wind: the noise of the coarse march settles
+        vec2 hp = rd.xz * (1700.0 / max(rd.y, 0.02)) + uPrevShift;
+        vec3 pd = normalize(vec3(hp.x, 1700.0, hp.y));
+        now = mix(texture(uPrev, pd.xz / (1.0 + pd.y) * 0.5 + 0.5), now, uBlend);
+    }
+    FragColor = now;
 }

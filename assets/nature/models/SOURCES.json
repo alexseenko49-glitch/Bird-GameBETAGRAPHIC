@@ -378,6 +378,34 @@
     "Lennart Demes (ambientCG)"
    ],
    "license": "CC0-1.0"
+  },
+  {
+   "asset": "moss_01",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/moss_01",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "root_cluster_01",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/root_cluster_01",
+   "authors": [
+    "Jenelle van Heerden",
+    "Rico Cilliers"
+   ],
+   "license": "CC0-1.0"
+  },
+  {
+   "asset": "LeafSet017",
+   "source": "ambientCG",
+   "url": "https://ambientcg.com/a/LeafSet017",
+   "authors": [
+    "Lennart Demes (ambientCG)"
+   ],
+   "license": "CC0-1.0"
   }
  ]
 }
