@@ -60,7 +60,8 @@ namespace BirdEngine.Graphics
             }
             else
             {
-                gl.DrawBuffer(DrawBufferMode.None);
+                var none = DrawBufferMode.None;
+                gl.DrawBuffers(1, &none); // glDrawBuffer does not exist in OpenGL ES
                 gl.ReadBuffer(ReadBufferMode.None);
             }
             if (depth)

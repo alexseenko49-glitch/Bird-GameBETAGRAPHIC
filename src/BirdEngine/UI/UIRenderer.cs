@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using BirdEngine.Assets;
 using BirdEngine.Graphics;
+using BirdGame.Common;
 using Silk.NET.OpenGL;
 
 namespace BirdEngine.UI
@@ -32,7 +33,22 @@ namespace BirdEngine.UI
         public int Width { get; private set; }
         public int Height { get; private set; }
         /// <summary>UI scale relative to a 720p reference layout.</summary>
-        public float Scale { get { return Math.Max(0.5f, Height / 720f); } }
+        public float Scale { get { return Math.Max(0.5f, Height / (Platform.Mobile ? PhoneHeight : 720f)); } }
+        /// <summary>Phones: the tallest panel is 640 units, so the layout can be this much larger than on a monitor.</summary>
+        public const float PhoneHeight = 656f;
+
+        /// <summary>Phones: the soft keyboard covers this many pixels; the picture slides up until the focused field is above it.</summary>
+        public float Pan { get; private set; }
+        float _panWanted;
+        public void Reveal(float bottom) { if (Platform.KeyboardHeight > 0) _panWanted = Math.Max(0f, bottom + 12f * Scale - (Height - Platform.KeyboardHeight)); }
+
+        /// <summary>Phones: text made for a monitor (11-16 units) is too small in the hand.</summary>
+        float Readable(float size)
+        {
+            if (!Platform.Mobile) return size;
+            float limit = 19f * Scale;
+            return size < limit ? size + (limit - size) * 0.38f : size;
+        }
 
         /// <summary>Asset manager the UI was created with (icons for widgets such as the minimap).</summary>
         public AssetManager Assets { get; private set; }
@@ -71,6 +87,7 @@ namespace BirdEngine.UI
         public void Begin(int width, int height)
         {
             Width = width; Height = height;
+            Platform.PanY = Pan = _panWanted; _panWanted = 0f;
             _quadCount = 0; _currentTex = null;
             _clips.Clear();
             _gl.Disable(EnableCap.DepthTest);
@@ -93,11 +110,14 @@ namespace BirdEngine.UI
             if (_quadCount == 0) return;
             _shader.Use();
             _shader.Set("uScreen", new Vector2(Width, Height));
+            if (Platform.Mobile) _shader.Set("uPan", Pan);
             _shader.Set("uTex", 0);
             (_currentTex ?? _white).Bind(0);
             _gl.BindVertexArray(_vao);
             _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
-            fixed (float* p = _verts) _gl.BufferSubData(BufferTargetARB.ArrayBuffer, 0, (nuint)(_quadCount * 4 * FloatsPerVertex * 4), p);
+            nuint bytes = (nuint)(_quadCount * 4 * FloatsPerVertex * 4);
+            // phone drivers copy the whole buffer when a part that is still being drawn is overwritten: hand them a new one
+            fixed (float* p = _verts) if (Platform.Gles) _gl.BufferData(BufferTargetARB.ArrayBuffer, bytes, p, BufferUsageARB.StreamDraw); else _gl.BufferSubData(BufferTargetARB.ArrayBuffer, 0, bytes, p);
             _gl.DrawElements(PrimitiveType.Triangles, (uint)(_quadCount * 6), DrawElementsType.UnsignedInt, (void*)0);
             _quadCount = 0;
         }
@@ -300,7 +320,7 @@ namespace BirdEngine.UI
             if (_clips.Count == 0) { _gl.Disable(EnableCap.ScissorTest); return; }
             var r = _clips.Peek();
             _gl.Enable(EnableCap.ScissorTest);
-            _gl.Scissor((int)r.X, (int)(Height - r.Bottom), (uint)Math.Max(0, r.W), (uint)Math.Max(0, r.H));
+            _gl.Scissor((int)r.X, (int)(Height - r.Bottom + Pan), (uint)Math.Max(0, r.W), (uint)Math.Max(0, r.H));
         }
 
         // ---------------- Text ----------------
@@ -317,6 +337,7 @@ namespace BirdEngine.UI
         public void DrawTextEx(string text, Vector2 pos, float size, Vector4 top, Vector4 bottom, TextAlign align = TextAlign.Left, bool bold = false, float tracking = 0f)
         {
             if (string.IsNullOrEmpty(text)) return;
+            size = Readable(size);
             var font = bold ? Bold : Regular;
             var atlas = font.Get(size);
             float k = size / atlas.PixelSize;
@@ -395,6 +416,7 @@ namespace BirdEngine.UI
         public Vector2 MeasureText(string text, float size, bool bold = false)
         {
             if (string.IsNullOrEmpty(text)) return Vector2.Zero;
+            size = Readable(size);
             var font = bold ? Bold : Regular;
             var atlas = font.Get(size);
             float k = size / atlas.PixelSize;
@@ -406,6 +428,7 @@ namespace BirdEngine.UI
 
         public float LineHeight(float size, bool bold = false)
         {
+            size = Readable(size);
             var atlas = (bold ? Bold : Regular).Get(size);
             float k = size / atlas.PixelSize;
             return (atlas.Ascent - atlas.Descent + atlas.LineGap) * k;

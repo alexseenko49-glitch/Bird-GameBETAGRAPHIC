@@ -20,6 +20,8 @@ namespace BirdEngine.Graphics
             _gl = gl; Name = name;
             string header = "";
             if (defines != null) foreach (var d in defines) header += "#define " + d.Key + " " + d.Value + "\n";
+            string cacheFile = null;
+            if (Platform.Gles && ProgramCache.TryLoad(gl, name, header + vertexSrc + fragmentSrc, out uint cached, out cacheFile)) { Handle = cached; return; }
             uint vs = Compile(ShaderType.VertexShader, Inject(vertexSrc, header));
             uint fs = Compile(ShaderType.FragmentShader, Inject(fragmentSrc, header));
             Handle = gl.CreateProgram();
@@ -33,12 +35,18 @@ namespace BirdEngine.Graphics
             gl.BindAttribLocation(Handle, 5, "aInstance1");
             gl.BindAttribLocation(Handle, 6, "aInstance2");
             gl.BindAttribLocation(Handle, 7, "aInstance3");
+            if (cacheFile != null) gl.ProgramParameter(Handle, ProgramParameterPName.BinaryRetrievableHint, 1);
             gl.LinkProgram(Handle);
             int ok; gl.GetProgram(Handle, ProgramPropertyARB.LinkStatus, out ok);
             if (ok == 0) throw new Exception("Shader link failed (" + name + "): " + gl.GetProgramInfoLog(Handle));
             gl.DetachShader(Handle, vs); gl.DetachShader(Handle, fs);
             gl.DeleteShader(vs); gl.DeleteShader(fs);
+            if (cacheFile != null) ProgramCache.Save(gl, Handle, cacheFile);
         }
+
+        /// <summary>GLSL ES 3.00 has everything the game uses of 3.30; only the precision must be written down.</summary>
+        const string EsHeader = "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler3D;\nprecision highp samplerCube;\n" +
+            "precision highp sampler2DShadow;\nprecision highp sampler2DArray;\nprecision highp sampler2DArrayShadow;";
 
         static string Inject(string src, string header)
         {
@@ -51,6 +59,7 @@ namespace BirdEngine.Graphics
         uint Compile(ShaderType type, string src)
         {
             uint s = _gl.CreateShader(type);
+            if (Platform.Gles) src = src.Replace("#version 330 core", EsHeader);
             // GL drivers expect ASCII; Silk passes the length in chars, so strip non-ASCII (e.g. comment dashes).
             var sb = new System.Text.StringBuilder(src.Length);
             foreach (char ch in src) sb.Append(ch < 128 ? ch : ' ');

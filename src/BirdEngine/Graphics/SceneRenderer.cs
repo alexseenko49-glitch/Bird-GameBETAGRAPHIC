@@ -110,13 +110,13 @@ namespace BirdEngine.Graphics
         /// <summary>Submit terrain chunks, sea and landmarks up to this distance.</summary>
         public float LandDistance { get { return Camera != null ? Camera.DrawFar : Settings.ViewDistance; } }
         /// <summary>Density factor for optional detail (grass, small props, ambient particles): 0.4 low, 0.7 medium, 1 high.</summary>
-        public float DetailDensity { get { return Settings.EffectsQuality <= 0 ? 0.4f : Settings.EffectsQuality == 1 ? 0.7f : Settings.EffectsQuality == 2 ? 1f : 1f; } }
+        public float DetailDensity { get { return Phone(0.75f) * (Settings.EffectsQuality <= 0 ? 0.4f : Settings.EffectsQuality == 1 ? 0.7f : Settings.EffectsQuality == 2 ? 1f : 1f); } }
         /// <summary>Generation-time multiplier for grass/detail instance counts (world builds this many times more detail instances; DetailDensity stays a 0..1 fraction): 1, Super 1.5.</summary>
         public float DetailSpawnScale { get { return Settings == null ? 1f : Settings.EffectsQuality >= 4 ? 2.2f : Settings.EffectsQuality >= 3 ? 1.5f : 1f; } }
         /// <summary>Suggested max distance for small detail (grass, pebbles, flowers) in metres.</summary>
-        public float DetailDistance { get { return Settings.EffectsQuality <= 0 ? 45f : Settings.EffectsQuality == 1 ? 75f : Settings.EffectsQuality == 2 ? 110f : Settings.EffectsQuality == 3 ? 170f : 260f; } }
+        public float DetailDistance { get { return Phone(0.7f) * (Settings.EffectsQuality <= 0 ? 45f : Settings.EffectsQuality == 1 ? 75f : Settings.EffectsQuality == 2 ? 110f : Settings.EffectsQuality == 3 ? 170f : 260f); } }
         /// <summary>Multiplier for world LOD switch distances: 0.75 (Low) .. 1 (Medium/High) .. 1.25 (Ultra) .. 1.6 (Super). World code multiplies its LOD distances by this.</summary>
-        public float LodDistanceScale { get { var s = Settings; if (s == null) return 1f; return s.EffectsQuality >= 4 ? 2.6f : s.EffectsQuality >= 3 ? 1.6f : s.ShadowQuality >= 3 ? 1.25f : s.EffectsQuality <= 0 ? 0.75f : 1f; } }
+        public float LodDistanceScale { get { var s = Settings; if (s == null) return 1f; return Phone(0.7f) * (s.EffectsQuality >= 4 ? 2.6f : s.EffectsQuality >= 3 ? 1.6f : s.ShadowQuality >= 3 ? 1.25f : s.EffectsQuality <= 0 ? 0.75f : 1f); } }
         /// <summary>True on the Super preset (EffectsQuality 3): the world may use its highest-detail model tier.</summary>
         public bool SuperDetail { get { return Settings != null && Settings.EffectsQuality >= 3; } }
 
@@ -124,6 +124,7 @@ namespace BirdEngine.Graphics
         {
             _gl = gl; _assets = assets; Settings = settings;
             _assets.TextureQuality = settings.TextureQuality;
+            if (Platform.Mobile) ShaderLibrary.FixedDetail = DetailLevel(settings);
             _emptyVao = gl.GenVertexArray();
             CompileShaders();
             _shadow = new ShadowMap(gl);
@@ -133,6 +134,8 @@ namespace BirdEngine.Graphics
             LoadEnvironmentTextures();
             Particles.Configure(settings.EffectsQuality);
         }
+
+        static int DetailLevel(GraphicsSettings s) { return s.EffectsQuality <= 0 ? 0 : s.EffectsQuality >= 4 ? 4 : s.EffectsQuality >= 3 ? 3 : s.EffectsQuality >= 2 || s.TextureQuality >= 2 ? 2 : 1; }
 
         void CompileShaders()
         {
@@ -234,7 +237,19 @@ namespace BirdEngine.Graphics
             _post.Configure(Width, Height, settings);
         }
 
-        public void Resize(int w, int h) { Width = w; Height = h; }
+        public void Resize(int w, int h) { OutWidth = w; OutHeight = h; SetScale(_scale); }
+
+        /// <summary>Phones: resolution of the 3D picture relative to the screen.</summary>
+        public void SetScale(float k)
+        {
+            _scale = k;
+            Width = Math.Max(1, (int)Math.Round(OutWidth * k)); Height = Math.Max(1, (int)Math.Round(OutHeight * k));
+        }
+        float _scale = 1f;
+        /// <summary>Size of the finished picture (Width / Height = size the scene is drawn at).</summary>
+        public int OutWidth { get; private set; }
+        public int OutHeight { get; private set; }
+        static float Phone(float k) { return Platform.Mobile ? k : 1f; }
 
         /// <summary>The bird a third-person camera follows: plants between it and the camera dissolve. Set after Begin, every frame; 0 = off.</summary>
         public Vector3 FocusPosition;
@@ -645,7 +660,7 @@ namespace BirdEngine.Graphics
             if (_atmo != null) { _gl.ActiveTexture(TextureUnit.Texture0 + UnitSkyLut); _gl.BindTexture(TextureTarget.Texture2D, _atmo.Texture); }
 
             if (_postThisFrame) _post.BeginScene(true);
-            else { _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0); _gl.Viewport(0, 0, (uint)Width, (uint)Height); }
+            else { _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0); _gl.Viewport(0, 0, (uint)OutWidth, (uint)OutHeight); }
             _gl.DepthMask(true);
             _gl.ClearColor(0f, 0f, 0f, 1f);
             _gl.Clear(_postThisFrame ? (ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit) : ClearBufferMask.DepthBufferBit);
@@ -735,13 +750,13 @@ namespace BirdEngine.Graphics
                     _gl.DrawArrays(PrimitiveType.Triangles, 0, 3);
                 }
                 _post.Night = _night;
-                _post.Finish(Lighting, Width, Height, Camera, air, inv * _prevVP, _jitter, _frame, _dt);
+                _post.Finish(Lighting, OutWidth, OutHeight, Camera, air, inv * _prevVP, _jitter, _frame, _dt);
                 DrawCalls += 3 + _post.BloomLevels * 2 + (_temporal ? 4 : 0);
             }
             _prevVP = _curVP; _lastTime = Time;
             // leave a clean state for the UI
             _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
-            _gl.Viewport(0, 0, (uint)Width, (uint)Height);
+            _gl.Viewport(0, 0, (uint)OutWidth, (uint)OutHeight);
             _gl.DepthMask(true);
             _gl.Disable(EnableCap.Blend);
             _gl.Enable(EnableCap.CullFace);
@@ -880,7 +895,7 @@ namespace BirdEngine.Graphics
             if (_glows > 0) { s.Set("uGlowPos", _glowPos, 8); s.Set("uGlowColor", _glowCol, 8); }
             s.Set("uMipBias", !_temporal ? 0f : Settings.EffectsQuality >= 4 ? -1f : -0.8f);
             s.Set("uCloudDetail", Settings.EffectsQuality >= 4 ? 2 : Settings.EffectsQuality >= 3 ? 1 : 0);
-            s.Set("uDetail", Settings.EffectsQuality <= 0 ? 0 : Settings.EffectsQuality >= 4 ? 4 : Settings.EffectsQuality >= 3 ? 3 : Settings.EffectsQuality >= 2 || Settings.TextureQuality >= 2 ? 2 : 1);
+            s.Set("uDetail", DetailLevel(Settings));
             s.Set("uSoftParticles", _softDepthThisFrame ? 1 : 0);
             // shadows
             if (_shadowsThisFrame)

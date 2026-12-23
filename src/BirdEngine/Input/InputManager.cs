@@ -12,7 +12,7 @@ namespace BirdEngine.Input
     /// Keyboard + mouse state with per-frame "pressed"/"released" edges and rebindable named actions
     /// (see ControlSettings.KeyBindings). Supports injected input for automated tests and screenshots.
     /// </summary>
-    public sealed class InputManager
+    public sealed partial class InputManager
     {
         readonly IInputContext _ctx;
         readonly IKeyboard _kb;
@@ -40,9 +40,19 @@ namespace BirdEngine.Input
         public InputManager(IWindow window, GameSettings settings)
         {
             _settings = settings;
-            _ctx = window.CreateInput();
-            _kb = _ctx.Keyboards.FirstOrDefault();
-            _mouse = _ctx.Mice.FirstOrDefault();
+            if (window != null)
+            {
+                _ctx = window.CreateInput();
+                _kb = _ctx.Keyboards.FirstOrDefault();
+                _mouse = _ctx.Mice.FirstOrDefault();
+            }
+            if (_mouse != null && Platform.Mobile) // phone interface on a PC: the mouse is finger 0
+            {
+                _mouse.MouseDown += (m, b) => { if (b == MouseButton.Left) HostTouch(0, 0, m.Position.X, m.Position.Y); };
+                _mouse.MouseUp += (m, b) => { if (b == MouseButton.Left) HostTouch(2, 0, m.Position.X, m.Position.Y); };
+                _mouse.MouseMove += (m, p) => HostTouch(1, 0, p.X, p.Y);
+                _mouse = null;
+            }
             if (_kb != null)
             {
                 _kb.KeyDown += (k, key, code) => { if (key == Key.Unknown) return; if (_down.Add(key)) _pressed.Add(key); LastKeyPressed = key; };
@@ -72,6 +82,7 @@ namespace BirdEngine.Input
         {
             _mouseDelta = _pendingDelta; _pendingDelta = Vector2.Zero;
             _scroll = _pendingScroll; _pendingScroll = 0;
+            if (Platform.Mobile) BeginTouch();
         }
 
         internal void EndFrame()
@@ -81,6 +92,7 @@ namespace BirdEngine.Input
             LastKeyPressed = Key.Unknown;
             foreach (var k in _injected) { _down.Remove(k); _released.Add(k); }
             _injected.Clear();
+            if (Platform.Mobile) EndTouch();
         }
 
         internal List<char> TakeTypedChars()
@@ -155,13 +167,14 @@ namespace BirdEngine.Input
         }
 
         // Actions may be bound to a key or to a mouse button ("MouseLeft"/"MouseRight"/"MouseMiddle").
-        public bool ActionDown(string action) { int m = MouseButtonFor(action); if (m >= 0) return _mouseDown[m]; Key k = KeyFor(action); return k != Key.Unknown && IsDown(k); }
-        public bool ActionPressed(string action) { int m = MouseButtonFor(action); if (m >= 0) return _mousePressed[m]; Key k = KeyFor(action); return k != Key.Unknown && WasPressed(k); }
-        public bool ActionReleased(string action) { int m = MouseButtonFor(action); if (m >= 0) return _mouseReleased[m]; Key k = KeyFor(action); return k != Key.Unknown && WasReleased(k); }
+        public bool ActionDown(string action) { if (_vDown.Contains(action)) return true; int m = MouseButtonFor(action); if (m >= 0) return _mouseDown[m]; Key k = KeyFor(action); return k != Key.Unknown && IsDown(k); }
+        public bool ActionPressed(string action) { if (_vPressed.Contains(action)) return true; int m = MouseButtonFor(action); if (m >= 0) return _mousePressed[m]; Key k = KeyFor(action); return k != Key.Unknown && WasPressed(k); }
+        public bool ActionReleased(string action) { if (_vReleased.Contains(action)) return true; int m = MouseButtonFor(action); if (m >= 0) return _mouseReleased[m]; Key k = KeyFor(action); return k != Key.Unknown && WasReleased(k); }
 
         /// <summary>WASD as a vector: X = right, Y = forward. Length is at most 1.</summary>
         public Vector2 MoveVector()
         {
+            if (MoveOverride.HasValue) return MoveOverride.Value;
             var v = new Vector2((ActionDown("MoveRight") ? 1 : 0) - (ActionDown("MoveLeft") ? 1 : 0),
                                 (ActionDown("MoveForward") ? 1 : 0) - (ActionDown("MoveBack") ? 1 : 0));
             return v.LengthSquared() > 1 ? Vector2.Normalize(v) : v;

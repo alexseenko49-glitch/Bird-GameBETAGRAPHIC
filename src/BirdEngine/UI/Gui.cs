@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using BirdGame.Common;
 using BirdEngine.Audio;
 using BirdEngine.Input;
 using BirdEngine.MathUtil;
@@ -513,6 +514,13 @@ namespace BirdEngine.UI
             bool hover = Hit(r);
             if (hover && _input.MousePressed(0)) FocusedTextField = id;
             bool focused = FocusedTextField == id;
+            if (focused)
+            {
+                _input.KeepKeyboard();
+                // the soft keyboard covers the lower part: tap elsewhere = done; the picture moves up so that the field stays visible
+                if (Platform.Mobile && !hover && _input.MousePressed(0)) { FocusedTextField = null; focused = false; }
+                else _ui.Reveal(r.Bottom);
+            }
             _ui.FillRoundedRect(r, Theme.Radius * s, Theme.Well);
             if (focused) Theme.Frame(_ui, r, Theme.Radius * s, 1.5f * s, Theme.Accent);
             else _ui.StrokeRoundedRect(r, Theme.Radius * s, Theme.Alpha(Theme.Line, hover ? 2f : 1.2f));

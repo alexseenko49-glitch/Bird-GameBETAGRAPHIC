@@ -59,7 +59,8 @@ namespace BirdEngine.Graphics
             _fbo = _gl.GenFramebuffer();
             _gl.BindFramebuffer(FramebufferTarget.Framebuffer, _fbo);
             _gl.FramebufferTextureLayer(FramebufferTarget.Framebuffer, FramebufferAttachment.DepthAttachment, _tex, 0, 0);
-            _gl.DrawBuffer(DrawBufferMode.None);
+            var none = DrawBufferMode.None;
+            _gl.DrawBuffers(1, &none);
             _gl.ReadBuffer(ReadBufferMode.None);
             var status = _gl.CheckFramebufferStatus(FramebufferTarget.Framebuffer);
             _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);

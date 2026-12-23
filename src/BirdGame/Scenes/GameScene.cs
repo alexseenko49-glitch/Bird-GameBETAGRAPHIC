@@ -217,7 +217,7 @@ namespace BirdGame.Scenes
 
             _ach = new Achievements(Profile);
             _session = new LocalSession(Multiplayer ? GameApp.Instance.PlayerName : T(_species.NameKey));
-            if (!Multiplayer && GameArgs.Current.Get("quiet") != "1") _session.PostSystem(T("net.chat_local"), 0); // quiet=1: trailer footage without the notice and pop-ups
+            if (!Multiplayer && !Phone && GameArgs.Current.Get("quiet") != "1") _session.PostSystem(T("net.chat_local"), 0); // quiet=1: trailer footage without the notice and pop-ups
 
             // NPCs: Local Mode density follows the effects quality; multiplayer always uses 1.0 so host and clients spawn the same birds
             int fx = Engine.Settings.Graphics.EffectsQuality;
@@ -464,6 +464,7 @@ namespace BirdGame.Scenes
             _time += dt;
             RunTimed();
             var input = Engine.Input;
+            UpdateTouch(input);
 
             // ---------- overlay keys ----------
             if (_player.Stats.IsDead && _overlay != Overlay.Dead && !InMatch) EnterDeath();
@@ -473,7 +474,7 @@ namespace BirdGame.Scenes
                 case Overlay.None:
                     if (input.ActionPressed("Pause")) OpenOverlay(Overlay.Pause);
                     else if (input.ActionPressed("Inventory") && !InMatch) OpenOverlay(Overlay.Inventory);
-                    else if (InMatch && _server != null && input.WasPressed(Key.Enter) && _server.CanStartMatch) _server.StartMatch();
+                    else if (InMatch && _server != null && (input.WasPressed(Key.Enter) || input.ActionPressed("StartMatch")) && _server.CanStartMatch) _server.StartMatch();
                     else if (input.ActionPressed("Chat")) { OpenOverlay(Overlay.Chat); _chatText = ""; _chatJustOpened = true; }
                     else if (input.WasPressed(Key.F3)) _debug = !_debug;
                     else if (input.WasPressed(Key.F1)) _hudVisible = !_hudVisible;

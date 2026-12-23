@@ -106,6 +106,7 @@ namespace BirdGame.Scenes
         void DrawHud(UIRenderer ui, float s, float W, float H)
         {
             var st = _player.Stats;
+            _promptRect = default(RectF); _promptAction = "Interact";
             DrawCombatHud(ui, s, W, H);
             DrawShieldAndFire(ui, s, W, H);
             if (InMatch) DrawFighterTags(ui, s, W, H);
@@ -114,38 +115,28 @@ namespace BirdGame.Scenes
             if (mm.W > 0) DrawMinimap(ui, s, mm, false);
             if (InMatch)
             {
-                DrawMatchStats(ui, s, W, H);
-                DrawAbility(ui, s, W, H);
-                DrawCombatButtons(ui, s, W, H, W - 112 * s - 10 * s);
+                if (Phone) { DrawPhoneStats(ui, s); DrawTouch(ui, s, W, H); }
+                else
+                {
+                    DrawMatchStats(ui, s, W, H);
+                    DrawAbility(ui, s, W, H);
+                    DrawCombatButtons(ui, s, W, H, W - 112 * s - 10 * s);
+                }
                 DrawMatchHud(ui, s, W, H);
                 _toasts.Draw(ui, W / 2, H * 0.78f, s);
                 DrawChatLog(ui, s, H - 130 * s, false);
                 return;
             }
-            // ---- survival bars (bottom-left) ----
-            var panel = new RectF(16 * s, H - 198 * s, 272 * s, 182 * s);
-            Theme.Surface(ui, panel, 0.78f);
-            float y = panel.Y + 12 * s;
-            StatRow(ui, s, panel.X + 14 * s, ref y, -1, st.Hp / st.MaxHp, new Vector4(0.9f, 0.2f, 0.22f, 1), T("stat.hp"), ((int)Math.Ceiling(st.Hp)) + "/" + (int)st.MaxHp, st.Hp < st.MaxHp * 0.25f);
-            StatRow(ui, s, panel.X + 14 * s, ref y, (int)ResourceKind.Berries, st.Hunger / 100f, new Vector4(0.95f, 0.6f, 0.2f, 1), T("stat.hunger"), ((int)st.Hunger) + "%", st.Hunger < 15);
-            StatRow(ui, s, panel.X + 14 * s, ref y, (int)ResourceKind.Water, st.Thirst / 100f, new Vector4(0.25f, 0.6f, 1f, 1), T("stat.thirst"), ((int)st.Thirst) + "%", st.Thirst < 15);
-            StatRow(ui, s, panel.X + 14 * s, ref y, (int)ResourceKind.Feathers, st.Stamina / st.MaxStamina, _player.Exhausted ? new Vector4(0.6f, 0.6f, 0.6f, 1) : new Vector4(0.55f, 0.9f, 0.3f, 1), T("stat.stamina"), _player.Exhausted ? T("hud.tired") : ((int)st.Stamina).ToString(), _player.Exhausted);
-            var warmCol = Vector4.Lerp(new Vector4(0.35f, 0.7f, 1f, 1), new Vector4(1f, 0.6f, 0.25f, 1), MathX.Clamp01(st.Warmth / 70f));
-            string trend = st.TargetWarmth > st.Warmth + 1 ? " ▲" : st.TargetWarmth < st.Warmth - 1 ? " ▼" : "";
-            string wl = st.IsFreezing ? T("hud.freezing") : st.IsCold ? T("hud.cold_short") : st.Warmth < 50 ? T("hud.cool") : T("hud.warm");
-            StatRow(ui, s, panel.X + 14 * s, ref y, -2, st.Warmth / 100f, warmCol, T("stat.temperature"), wl + trend, st.IsCold);
-
-            // ---- ability + combat buttons (bottom-right) ----
-            DrawAbility(ui, s, W, H);
-            DrawCombatButtons(ui, s, W, H, W - 112 * s - 10 * s);
+            if (Phone) { DrawPhoneStats(ui, s); DrawTouch(ui, s, W, H); }
+            else DrawSurvivalAndButtons(ui, s, W, H);
 
             // ---- compass + region/clock (top) ----
-            DrawCompass(ui, s, W);
+            if (!Phone) DrawCompass(ui, s, W);
             string info = T(RegionKey(_region)) + "  •  " + Localization.Format("hud.day", _clock.Day) + "  •  " + _clock.ClockText;
             if (Multiplayer) info = Localization.Format("net.players_short", PlayerCountNet) + "  •  " + info;
             // the top-right info column moves below the minimap when the minimap is on the right
             float ry = mm.W > 0 && mm.X > W / 2 ? mm.Bottom + 26 * s : 12 * s;
-            ui.DrawTextShadow(info, new Vector2(W - 16 * s, ry), 16 * s, Vector4.One, TextAlign.Right, true, 1.5f * s);
+            ui.DrawTextShadow(info, new Vector2(Phone ? PhoneRight : W - 16 * s, Phone ? PhoneMapRect(s).Bottom + 4 * s : ry), 16 * s, Vector4.One, TextAlign.Right, true, 1.5f * s);
             if (_voiceActive)
             {
                 var mr = new RectF(W - 170 * s, ry + 28 * s, 154 * s, 28 * s);
@@ -178,9 +169,12 @@ namespace BirdGame.Scenes
             else if (_nearSea) prompt = T("hud.sea_water");
             if (prompt != null)
             {
+                if (Phone) prompt = PhoneText(prompt);
                 var m = ui.MeasureText(prompt, 17 * s, true);
                 var pr = RectF.Centered(new Vector2(W / 2, H * 0.7f), m.X + 40 * s, 40 * s);
+                if (Phone && !_nearSea) { pr = pr.Inflate(6 * s); _promptRect = pr; }
                 Theme.Surface(ui, pr, 1f, 10f);
+                if (_promptRect.W > 0) Theme.Frame(ui, pr, 10 * s, 1.5f * s, Theme.Accent);
                 ui.DrawTextShadow(prompt, new Vector2(W / 2, pr.Center.Y - m.Y / 2), 17 * s, Theme.Text, TextAlign.Center, true, 1.5f * s);
             }
             float wy = H * 0.7f - 50 * s;
@@ -196,14 +190,35 @@ namespace BirdGame.Scenes
             if (_hintTimer > 0 && _overlay == Overlay.None)
             {
                 float a = MathX.Clamp01(_hintTimer);
-                string hint = T(_species.CanFly ? "hud.controls_hint" : "hud.controls_hint_ground");
+                string hint = T(Phone ? "hud.touch_hint" : _species.CanFly ? "hud.controls_hint" : "hud.controls_hint_ground");
                 string wrapped = ui.Wrap(hint, 14 * s, 330 * s);
                 var sz = ui.MeasureText(wrapped, 14 * s);
-                float hy = mm.W > 0 && mm.X < W / 2 ? mm.Bottom + 28 * s : 16 * s;
-                var hr = new RectF(16 * s, hy, sz.X + 24 * s, sz.Y + 16 * s);
+                float hy = Phone ? 104 * s : mm.W > 0 && mm.X < W / 2 ? mm.Bottom + 28 * s : 16 * s;
+                var hr = new RectF(Phone ? PhoneLeft : 16 * s, hy, sz.X + 24 * s, sz.Y + 16 * s);
                 Theme.Surface(ui, hr, 0.8f * a, 8f);
                 ui.DrawTextShadow(wrapped, new Vector2(hr.X + 12 * s, hr.Y + 8 * s), 14 * s, new Vector4(1, 1, 1, a), TextAlign.Left, false, 1f);
             }
+        }
+
+        /// <summary>PC: survival bars bottom left, ability and combat buttons bottom right.</summary>
+        void DrawSurvivalAndButtons(UIRenderer ui, float s, float W, float H)
+        {
+            var st = _player.Stats;
+            var panel = new RectF(16 * s, H - 198 * s, 272 * s, 182 * s);
+            Theme.Surface(ui, panel, 0.78f);
+            float y = panel.Y + 12 * s;
+            StatRow(ui, s, panel.X + 14 * s, ref y, -1, st.Hp / st.MaxHp, new Vector4(0.9f, 0.2f, 0.22f, 1), T("stat.hp"), ((int)Math.Ceiling(st.Hp)) + "/" + (int)st.MaxHp, st.Hp < st.MaxHp * 0.25f);
+            StatRow(ui, s, panel.X + 14 * s, ref y, (int)ResourceKind.Berries, st.Hunger / 100f, new Vector4(0.95f, 0.6f, 0.2f, 1), T("stat.hunger"), ((int)st.Hunger) + "%", st.Hunger < 15);
+            StatRow(ui, s, panel.X + 14 * s, ref y, (int)ResourceKind.Water, st.Thirst / 100f, new Vector4(0.25f, 0.6f, 1f, 1), T("stat.thirst"), ((int)st.Thirst) + "%", st.Thirst < 15);
+            StatRow(ui, s, panel.X + 14 * s, ref y, (int)ResourceKind.Feathers, st.Stamina / st.MaxStamina, _player.Exhausted ? new Vector4(0.6f, 0.6f, 0.6f, 1) : new Vector4(0.55f, 0.9f, 0.3f, 1), T("stat.stamina"), _player.Exhausted ? T("hud.tired") : ((int)st.Stamina).ToString(), _player.Exhausted);
+            var warmCol = Vector4.Lerp(new Vector4(0.35f, 0.7f, 1f, 1), new Vector4(1f, 0.6f, 0.25f, 1), MathX.Clamp01(st.Warmth / 70f));
+            string trend = st.TargetWarmth > st.Warmth + 1 ? " ▲" : st.TargetWarmth < st.Warmth - 1 ? " ▼" : "";
+            string wl = st.IsFreezing ? T("hud.freezing") : st.IsCold ? T("hud.cold_short") : st.Warmth < 50 ? T("hud.cool") : T("hud.warm");
+            StatRow(ui, s, panel.X + 14 * s, ref y, -2, st.Warmth / 100f, warmCol, T("stat.temperature"), wl + trend, st.IsCold);
+
+            // ---- ability + combat buttons (bottom-right) ----
+            DrawAbility(ui, s, W, H);
+            DrawCombatButtons(ui, s, W, H, W - 112 * s - 10 * s);
         }
 
         /// <summary>Spawn protection as a small timer above the bars; a warning while the bird burns.</summary>
@@ -219,7 +234,7 @@ namespace BirdGame.Scenes
             float left = _combat.IFrames;
             if (left < 0.45f || _combat.Dodging || _player.Stats.IsDead) return; // hits and dodges only give a blink of it
             string text = T("hud.protected") + "  " + left.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
-            var r = new RectF(16 * s, H - (InMatch ? 176 : 238) * s, ui.MeasureText(text, 13.5f * s, true).X + 48 * s, 32 * s);
+            var r = new RectF(Phone ? PhoneLeft + 216 * s : 16 * s, Phone ? 12 * s : H - (InMatch ? 176 : 238) * s, ui.MeasureText(text, 13.5f * s, true).X + 48 * s, 32 * s);
             Theme.Surface(ui, r, 0.9f, 8f);
             // shield: a square top on a pointed bottom
             var c = new Vector2(r.X + 20 * s, r.Center.Y);
@@ -396,7 +411,8 @@ namespace BirdGame.Scenes
             if (GameArgs.Current.Get("quiet") == "1") return;
             var msgs = _session.Messages;
             int maxLines = open ? 10 : 5;
-            float y = H - 280 * s, x = 16 * s, fs = 14 * s;
+            float y = H - (Phone && !open ? 215 : Phone ? 365 : 280) * s, x = Phone ? PhoneLeft : 16 * s, fs = 14 * s;
+            if (Phone && !open) maxLines = 3;
             int start = Math.Max(0, msgs.Count - maxLines);
             for (int i = msgs.Count - 1; i >= start; i--)
             {
@@ -407,7 +423,7 @@ namespace BirdGame.Scenes
                 string line = ui.Wrap(m.System ? m.Text : m.Sender + ": " + m.Text, fs, 420 * s);
                 var size = ui.MeasureText(line, fs);
                 y -= size.Y + 10 * s;
-                if (open && y < H - 520 * s) break;
+                if (open && y < H - (Phone ? 575 : 520) * s) break;
                 if (!open) ui.FillRoundedRect(new RectF(x, y, size.X + 20 * s, size.Y + 7 * s), 6 * s, new Vector4(0.043f, 0.052f, 0.062f, 0.62f * a));
                 ui.DrawTextShadow(line, new Vector2(x + 10 * s, y + 3 * s), fs, Theme.Alpha(m.System ? Theme.Dim : Theme.Text, a), TextAlign.Left, false, 1f);
             }
@@ -415,15 +431,18 @@ namespace BirdGame.Scenes
 
         void DrawChatInput(UIRenderer ui, float s, float W, float H)
         {
-            var box = new RectF(12 * s, H - 570 * s, 548 * s, 300 * s);
+            float cx = Phone ? PhoneLeft : 12 * s, up = Phone ? 70 * s : 0f; // phones: higher, the keyboard is below
+            var box = new RectF(cx, H - 570 * s - up, 548 * s, 300 * s);
             Theme.Surface(ui, box);
             ui.DrawTextShadow(T("chat.title"), new Vector2(box.X + 10 * s, box.Y + 6 * s), 16 * s, Gui.Accent, TextAlign.Left, true, 1f);
             ui.DrawTextShadow(T(Multiplayer ? "net.chat_online" : "net.chat_local"), new Vector2(box.X + 10 * s, box.Y + 28 * s), 12 * s, Gui.TextDim, TextAlign.Left, false, 1f);
             DrawChatLog(ui, s, H, true);
-            var field = new RectF(12 * s, H - 262 * s, 548 * s, 38 * s);
+            var field = new RectF(cx, H - 262 * s - up, 548 * s, 38 * s);
             _gui.FocusedTextField = "chat";
             bool enter = _gui.TextField(field, "chat", ref _chatText, T("chat.placeholder"));
-            ui.DrawTextShadow(T("chat.hint"), new Vector2(field.X, field.Bottom + 4 * s), 12 * s, Gui.TextDim, TextAlign.Left, false, 1f);
+            if (Phone && _gui.Button(new RectF(field.Right + 10 * s, field.Y, 130 * s, 38 * s), T("touch.send"), ButtonStyle.Green)) enter = true;
+            if (Phone && _gui.Button(new RectF(field.Right + 10 * s, box.Y, 130 * s, 38 * s), T("touch.close"))) CloseOverlay();
+            if (!Phone) ui.DrawTextShadow(T("chat.hint"), new Vector2(field.X, field.Bottom + 4 * s), 12 * s, Gui.TextDim, TextAlign.Left, false, 1f);
             if (enter)
             {
                 if (!string.IsNullOrWhiteSpace(_chatText))
@@ -467,7 +486,8 @@ namespace BirdGame.Scenes
                 ui.DrawTextShadow(T(d.NameKey) + ":  " + EffectText(d), new Vector2(panel.Center.X, ty), 16 * s, Gui.Accent, TextAlign.Center, true, 1f);
             }
             else ui.DrawTextShadow(T(_inv.TotalItems == 0 ? "inv.empty_hint" : "inv.use"), new Vector2(panel.Center.X, ty), 15 * s, Gui.TextDim, TextAlign.Center, false, 1f);
-            ui.DrawTextShadow(T("inv.close_hint"), new Vector2(panel.Center.X, panel.Bottom - 26 * s), 13 * s, Gui.TextDim, TextAlign.Center, false, 1f);
+            if (Phone) { if (_gui.Button(new RectF(panel.Right - 150 * s, panel.Y + 12 * s, 134 * s, 40 * s), T("touch.close"))) CloseOverlay(); }
+            else ui.DrawTextShadow(T("inv.close_hint"), new Vector2(panel.Center.X, panel.Bottom - 26 * s), 13 * s, Gui.TextDim, TextAlign.Center, false, 1f);
         }
 
         string EffectText(ItemDef d)
@@ -486,7 +506,7 @@ namespace BirdGame.Scenes
         void DrawPause(UIRenderer ui, float s, float W, float H)
         {
             UiKit.Dim(ui, W, H, 0.5f);
-            var panel = RectF.Centered(new Vector2(W / 2 - 170 * s, H / 2), 400 * s, 380 * s);
+            var panel = RectF.Centered(new Vector2(W / 2 - (Phone ? 0 : 170 * s), H / 2), 400 * s, 380 * s);
             _gui.Panel(panel, T("menu.paused"));
             float x = panel.X + 30 * s, w = panel.W - 60 * s, y = panel.Y + 70 * s;
             if (_gui.Button(new RectF(x, y, w, 58 * s), T("menu.resume"), ButtonStyle.Green)) CloseOverlay();
@@ -505,6 +525,7 @@ namespace BirdGame.Scenes
             }
             if (!InMatch) ui.DrawTextShadow(Localization.Format("pause.autosave", (int)AutosaveInterval / 60), new Vector2(panel.Center.X, panel.Bottom - 36 * s), 13 * s, Gui.TextDim, TextAlign.Center, false, 1f);
 
+            if (Phone) return;
             // controls help
             var help = new RectF(panel.Right + 20 * s, panel.Y, 340 * s, 380 * s);
             _gui.Panel(help, T("pause.controls"));

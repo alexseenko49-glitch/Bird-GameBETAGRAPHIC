@@ -24,10 +24,15 @@ namespace BirdGame.Common
         /// <summary>0 = low, 1 = medium, 2 = high, 3 = super, 4 = extreme (grass density, particles, post-processing, SSAO, light shafts...).</summary>
         public int EffectsQuality { get; set; } = 1;
         public float FieldOfView { get; set; } = 70f;
+        /// <summary>Phones: resolution of the 3D picture as a share of the screen (the interface is always sharp); lowered further while the phone is too slow.</summary>
+        public float RenderScale { get; set; } = 1f;
+        /// <summary>Phones: 30 or 60 pictures per second.</summary>
+        public int FpsLimit { get; set; } = 60;
 
         public void ApplyPreset(GraphicsPreset preset)
         {
             Preset = preset;
+            if (Platform.Mobile) { ApplyPhonePreset(preset); return; }
             switch (preset)
             {
                 case GraphicsPreset.Low:
@@ -45,8 +50,32 @@ namespace BirdGame.Common
             }
         }
 
+        /// <summary>Phones have three presets. Low and Medium look like Low and Medium on a PC with shorter grass and tree distances.</summary>
+        void ApplyPhonePreset(GraphicsPreset preset)
+        {
+            switch (preset)
+            {
+                case GraphicsPreset.Low:
+                    ShadowQuality = 0; TextureQuality = 0; ViewDistance = 220f; AntiAliasing = 0; EffectsQuality = 0; RenderScale = 0.7f; break;
+                case GraphicsPreset.Medium:
+                    ShadowQuality = 1; TextureQuality = 1; ViewDistance = 320f; AntiAliasing = 1; EffectsQuality = 1; RenderScale = 0.75f; break;
+                case GraphicsPreset.Custom: break;
+                default:
+                    Preset = GraphicsPreset.High;
+                    ShadowQuality = 2; TextureQuality = 1; ViewDistance = 450f; AntiAliasing = 1; EffectsQuality = 2; RenderScale = 0.9f; break;
+            }
+        }
+
         public void Clamp()
         {
+            if (!(RenderScale >= 0.5f && RenderScale <= 1f)) RenderScale = 1f;
+            FpsLimit = FpsLimit == 30 ? 30 : 60;
+            if (Platform.Mobile)
+            {
+                ShadowQuality = Math.Min(2, ShadowQuality); TextureQuality = Math.Min(1, TextureQuality); EffectsQuality = Math.Min(2, EffectsQuality);
+                ViewDistance = Math.Min(600f, ViewDistance); if (AntiAliasing > 1) AntiAliasing = 1;
+                if (Preset > GraphicsPreset.High && Preset != GraphicsPreset.Custom) Preset = GraphicsPreset.High;
+            }
             ResolutionWidth = Math.Max(640, Math.Min(7680, ResolutionWidth));
             ResolutionHeight = Math.Max(480, Math.Min(4320, ResolutionHeight));
             ShadowQuality = Math.Max(0, Math.Min(5, ShadowQuality));

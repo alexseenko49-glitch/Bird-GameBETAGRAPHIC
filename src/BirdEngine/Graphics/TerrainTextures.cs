@@ -73,7 +73,14 @@ namespace BirdEngine.Graphics
                         int s = Math.Max(1, Size >> l);
                         fixed (byte* p = buf)
                         {
-                            gl.GetTexImage(TextureTarget.Texture2D, l, PixelFormat.Rgba, PixelType.UnsignedByte, p);
+                            if (!Platform.Gles) gl.GetTexImage(TextureTarget.Texture2D, l, PixelFormat.Rgba, PixelType.UnsignedByte, p);
+                            else
+                            {
+                                gl.BindFramebuffer(FramebufferTarget.Framebuffer, fbo);
+                                gl.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0, TextureTarget.Texture2D, tmp, l);
+                                gl.ReadPixels(0, 0, (uint)s, (uint)s, PixelFormat.Rgba, PixelType.UnsignedByte, p);
+                                gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
+                            }
                             gl.TexSubImage3D(TextureTarget.Texture2DArray, l, 0, 0, i, (uint)s, (uint)s, 1, PixelFormat.Rgba, PixelType.UnsignedByte, p);
                         }
                         if (l == mips - 1 && pass == 0) MeanAlbedo[i] = new Vector3(Lin(buf[0]), Lin(buf[1]), Lin(buf[2]));

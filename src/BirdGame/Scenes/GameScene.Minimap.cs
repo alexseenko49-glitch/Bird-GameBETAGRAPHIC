@@ -24,6 +24,7 @@ namespace BirdGame.Scenes
 
         RectF MinimapRect(float s, float W)
         {
+            if (Phone) return Engine.Settings.Interface.MinimapPosition == MinimapPosition.Off ? new RectF(0, 0, 0, 0) : PhoneMapRect(s);
             return Minimap.CornerRect(Engine.UI, Engine.Settings.Interface.MinimapPosition);
         }
 
@@ -70,7 +71,7 @@ namespace BirdGame.Scenes
             if (!EnsureMinimap()) return;
             var set = Engine.Settings.Interface;
             Minimap.Draw(ui, rect, _minimapImg, _player.Position, _player.Yaw, set.MinimapRotate, set.MinimapZoom, GatherMapMarkers(false));
-            ui.DrawTextShadow(Engine.Input.BindingName("Minimap") + " " + T("hud.map"), new Vector2(rect.Right - 4 * s, rect.Bottom + 2 * s), 11 * s, new Vector4(0.8f, 0.9f, 1f, 0.8f), TextAlign.Right, false, 1f);
+            if (!Phone) ui.DrawTextShadow(Engine.Input.BindingName("Minimap") + " " + T("hud.map"), new Vector2(rect.Right - 4 * s, rect.Bottom + 2 * s), 11 * s, new Vector4(0.8f, 0.9f, 1f, 0.8f), TextAlign.Right, false, 1f);
         }
 
         void DrawBigMap(UIRenderer ui, float s, float W, float H)

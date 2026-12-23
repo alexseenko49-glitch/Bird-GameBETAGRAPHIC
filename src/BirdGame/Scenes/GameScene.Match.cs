@@ -509,11 +509,11 @@ namespace BirdGame.Scenes
             DrawTeamMarkers(ui, s, sb);
 
             // ---- kill feed (top right, below the info line) ----
-            float ky = 120 * s;
+            float ky = (Phone ? 172 : 120) * s;
             for (int i = 0; i < _killFeed.Count; i++)
             {
                 float a = MathX.Clamp01(_killFeedTime[i]);
-                ui.DrawTextShadow(_killFeed[i], new Vector2(W - 16 * s, ky), 14 * s, new Vector4(1f, 0.9f, 0.8f, a), TextAlign.Right, true, 1f);
+                ui.DrawTextShadow(_killFeed[i], new Vector2(Phone ? PhoneRight : W - 16 * s, ky), 14 * s, new Vector4(1f, 0.9f, 0.8f, a), TextAlign.Right, true, 1f);
                 ky += 20 * s;
             }
 
@@ -549,9 +549,12 @@ namespace BirdGame.Scenes
                 string w = _server != null
                     ? (_server.CanStartMatch ? T("match.host_start_hint") : Localization.Format("match.need_players", _server.TeamCount(0), _server.TeamCount(1)))
                     : T("match.waiting_host");
+                bool start = Phone && _server != null && _server.CanStartMatch;
+                if (start) w = T("touch.start_match");
                 var sz = ui.MeasureText(w, 18 * s, true);
                 var wr = RectF.Centered(new Vector2(W / 2, H * 0.74f), sz.X + 40 * s, 42 * s);
                 Theme.Surface(ui, wr, 1f, 10f);
+                if (start) { _promptRect = wr; _promptAction = "StartMatch"; Theme.Frame(ui, wr, 10 * s, 2 * s, Theme.Accent); }
                 ui.DrawTextShadow(w, new Vector2(W / 2, wr.Y + 10 * s), 18 * s, Vector4.One, TextAlign.Center, true, 1.5f * s);
             }
             if (!LocalNpcMatch && m.Running && !MeInRound)

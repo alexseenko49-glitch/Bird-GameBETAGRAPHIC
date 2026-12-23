@@ -66,6 +66,8 @@ namespace BirdEngine.Core
         float _fpsAccum; int _fpsFrames;
         readonly Stopwatch _clock = new Stopwatch();
         double _lastTime;
+        float _realFrame, _renderScale = 1f;
+        public readonly AutoResolution AutoResolution = new AutoResolution();
 
         public Scene CurrentScene { get { return _scene; } }
 
@@ -87,15 +89,18 @@ namespace BirdEngine.Core
             o.VSync = Options.VSync;
             o.Samples = Options.Samples;
             o.IsVisible = !Options.Hidden;
-            o.API = new GraphicsAPI(ContextAPI.OpenGL, ContextProfile.Core, ContextFlags.ForwardCompatible, new APIVersion(3, 3));
+            o.API = Platform.Gles ? new GraphicsAPI(ContextAPI.OpenGLES, ContextProfile.Core, ContextFlags.Default, new APIVersion(3, 0))
+                : new GraphicsAPI(ContextAPI.OpenGL, ContextProfile.Core, ContextFlags.ForwardCompatible, new APIVersion(3, 3));
             o.PreferredDepthBufferBits = 24;
             o.PreferredStencilBufferBits = 8;
             o.FramesPerSecond = 0;
             o.UpdatesPerSecond = 0;
             o.ShouldSwapAutomatically = true;
 
+#if !ANDROID
             Silk.NET.Windowing.Glfw.GlfwWindowing.RegisterPlatform();
             Silk.NET.Input.Glfw.GlfwInput.RegisterPlatform();
+#endif
             Window = Silk.NET.Windowing.Window.Create(o);
             Window.Load += OnLoad;
             Window.Render += OnRender;
@@ -108,17 +113,35 @@ namespace BirdEngine.Core
         void OnLoad()
         {
             GL = GL.GetApi(Window);
+            var fb = Window.FramebufferSize;
+            Start(fb.X, fb.Y, () => new InputManager(Window, Settings));
+        }
+
+        // ---------------- hosted mode: another program part owns the window and the GL context (the Android activity) ----------------
+        /// <summary>Call on the GL thread with the context current.</summary>
+        public void HostStart(GL gl, int width, int height)
+        {
+            GL = gl;
+            Start(width, height, () => new InputManager(null, Settings));
+        }
+        public void HostResize(int width, int height) { if (width != Width || height != Height) OnResize(new Vector2D<int>(width, height)); }
+        /// <summary>One frame. False once the game wants to close.</summary>
+        public bool HostFrame() { OnRender(0); return !_quitRequested; }
+        /// <summary>The app was in the background: the time in between does not count as one long frame.</summary>
+        public void HostResumed() { _lastTime = _clock.Elapsed.TotalSeconds; }
+
+        void Start(int width, int height, Func<InputManager> input)
+        {
             GLDevice.Init(GL);
             GpuRenderer = GL.GetStringS(StringName.Renderer);
             GlVersion = GL.GetStringS(StringName.Version);
             Log.Info("OpenGL: " + GlVersion + " on " + GpuRenderer + " (" + GL.GetStringS(StringName.Vendor) + ")");
 
-            var fb = Window.FramebufferSize;
-            Width = Math.Max(1, fb.X); Height = Math.Max(1, fb.Y);
+            Width = Math.Max(1, width); Height = Math.Max(1, height);
 
             Assets = new AssetManager(GamePaths.FindAssetsDirectory());
             Log.Info("Assets: " + Assets.Root);
-            Input = new InputManager(Window, Settings);
+            Input = input();
             Audio = new AudioEngine(Assets, Settings.Audio);
             UI = new UIRenderer(GL, Assets);
             Renderer = new SceneRenderer(GL, Assets, Settings.Graphics);
@@ -142,6 +165,7 @@ namespace BirdEngine.Core
             double now = _clock.Elapsed.TotalSeconds;
             float dt = Options.FixedTimestep > 0 ? Options.FixedTimestep : (float)(now - _lastTime);
             _lastTime = now;
+            _realFrame = dt;
             if (dt > 0.1f) dt = 0.1f;
             if (dt < 0f) dt = 0f;
             DeltaTime = dt;
@@ -164,6 +188,14 @@ namespace BirdEngine.Core
             Input.BeginFrame();
             foreach (char c in Input.TakeTypedChars()) if (_scene != null) _scene.OnTextInput(c);
 
+            if (Platform.Mobile)
+            {
+                Input.ScreenHeight = Height;
+                var g = Settings.Graphics;
+                if (Options.FixedTimestep <= 0) AutoResolution.Update(_realFrame, 1f / g.FpsLimit, Platform.Hot);
+                float k = Math.Max(0.4f, g.RenderScale * AutoResolution.Factor);
+                if (Math.Abs(k - _renderScale) > 0.01f) { _renderScale = k; Renderer.SetScale(k); }
+            }
             if (_scene != null) _scene.Update(dt);
             Audio.Update(dt);
 
@@ -175,7 +207,7 @@ namespace BirdEngine.Core
             if (PostFrame != null) PostFrame(dt);
             Input.EndFrame();
 
-            if (_quitRequested) Window.Close();
+            if (_quitRequested && Window != null) Window.Close();
         }
 
         void OnClosing()

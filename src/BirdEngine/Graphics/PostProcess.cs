@@ -69,7 +69,7 @@ namespace BirdEngine.Graphics
         /// <summary>Creates/recreates targets for the current size and settings. Returns whether post-processing is active.</summary>
         public bool Configure(int w, int h, GraphicsSettings s)
         {
-            bool wantPost = !_allFailed && (s.EffectsQuality >= 1 || s.AntiAliasing >= 1);
+            bool wantPost = !_allFailed && (s.EffectsQuality >= 1 || s.AntiAliasing >= 1 || Platform.Mobile); // phones: the scene is smaller than the screen
             bool hdr = s.EffectsQuality >= 1 && !_floatFailed;
             bool extreme = hdr && s.EffectsQuality >= 4;
             bool temporal = hdr && s.EffectsQuality >= 3 && !_temporalFailed;
@@ -193,6 +193,13 @@ namespace BirdEngine.Graphics
             _gl.Disable(EnableCap.CullFace);
             _gl.Disable(EnableCap.Blend);
             if (_msaa != null) _msaa.BlitTo(_scene, true, false);
+            if (Platform.Gles && !_temporal)
+            {
+                // phone chips draw in tiles: say that the depth is not needed any more, so it is never written to memory
+                var depth = InvalidateFramebufferAttachment.DepthAttachment;
+                _gl.BindFramebuffer(FramebufferTarget.Framebuffer, _scene.Fbo);
+                _gl.InvalidateFramebuffer(FramebufferTarget.Framebuffer, 1, &depth);
+            }
             RenderTarget final = _scene;
             if (_temporal)
             {

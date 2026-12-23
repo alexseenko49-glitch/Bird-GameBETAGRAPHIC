@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using BirdGame.Common;
 using Silk.NET.OpenGL;
 
 namespace BirdEngine.Graphics
@@ -127,7 +128,8 @@ namespace BirdEngine.Graphics
                     _instanceCapacity = Math.Max(count, _instanceCapacity * 2);
                     _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(_instanceCapacity * 64), null, BufferUsageARB.DynamicDraw);
                 }
-                _gl.BufferSubData(BufferTargetARB.ArrayBuffer, 0, (nuint)(count * 64), p);
+                if (Platform.Gles) _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(count * 64), p, BufferUsageARB.StreamDraw); // see UIRenderer.Flush
+                else _gl.BufferSubData(BufferTargetARB.ArrayBuffer, 0, (nuint)(count * 64), p);
             }
             _gl.DrawElementsInstanced(PrimitiveType.Triangles, (uint)IndexCount, DrawElementsType.UnsignedInt, (void*)0, (uint)count);
         }

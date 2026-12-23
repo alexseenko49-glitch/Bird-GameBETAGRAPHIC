@@ -125,6 +125,7 @@ namespace BirdGame.UI
         // ---------------- Graphics ----------------
         void DrawGraphics(RectF c, float s)
         {
+            if (Platform.Mobile) { DrawPhoneGraphics(c, s); return; }
             var g = S.Graphics;
             float rowH = 40 * s, colW = (c.W - 40 * s) / 2f;
             float x0 = c.X, x1 = c.X + colW + 40 * s, y = c.Y;
@@ -197,9 +198,44 @@ namespace BirdGame.UI
             }
         }
 
+        /// <summary>Phones: three presets, frame rate and sharpness; no window, no presets that only a PC can draw.</summary>
+        void DrawPhoneGraphics(RectF c, float s)
+        {
+            var g = S.Graphics;
+            float rowH = 52 * s, h = 42 * s, colW = (c.W - 40 * s) / 2f, x0 = c.X, x1 = c.X + colW + 40 * s, y = c.Y;
+            bool changed = false;
+            int fxBefore = g.EffectsQuality, txBefore = g.TextureQuality;
+            string[] lmh = { L("set.low"), L("set.medium"), L("set.high") }, off = { L("set.off"), L("set.low"), L("set.medium") };
+            int cur = g.Preset == GraphicsPreset.Custom ? 3 : Math.Min(2, (int)g.Preset);
+            int p = _gui.Selector(new RectF(x0, y, colW, h), L("set.preset"), cur, new[] { lmh[0], lmh[1], lmh[2], L("set.custom") });
+            if (p != cur) { if (p == 3) g.Preset = GraphicsPreset.Custom; else g.ApplyPreset((GraphicsPreset)p); _engine.Renderer.ApplySettings(g); }
+            int fps = _gui.Selector(new RectF(x1, y, colW, h), L("set.fps_limit"), g.FpsLimit == 30 ? 0 : 1, new[] { "30", "60" });
+            if (fps != (g.FpsLimit == 30 ? 0 : 1)) { g.FpsLimit = fps == 0 ? 30 : 60; if (Platform.DisplayChanged != null) Platform.DisplayChanged(g); }
+            y += rowH;
+            float rs = _gui.Slider(new RectF(x0, y, colW, h), L("set.render_scale"), g.RenderScale, 0.5f, 1f, (int)Math.Round(g.RenderScale * 100) + "%");
+            rs = (float)Math.Round(rs * 20f) / 20f;
+            if (Math.Abs(rs - g.RenderScale) > 0.01f) { g.RenderScale = rs; changed = true; }
+            float vd = _gui.Slider(new RectF(x1, y, colW, h), L("set.view_distance"), g.ViewDistance, 150f, 600f, ((int)g.ViewDistance) + " m");
+            if (Math.Abs(vd - g.ViewDistance) > 0.5f) { g.ViewDistance = (float)Math.Round(vd / 10f) * 10f; changed = true; }
+            y += rowH;
+            int sh = _gui.Selector(new RectF(x0, y, colW, h), L("set.shadows"), g.ShadowQuality, off);
+            if (sh != g.ShadowQuality) { g.ShadowQuality = sh; changed = true; }
+            int fx = _gui.Selector(new RectF(x1, y, colW, h), L("set.effects"), g.EffectsQuality, lmh);
+            if (fx != g.EffectsQuality) { g.EffectsQuality = fx; changed = true; }
+            y += rowH;
+            int tq = _gui.Selector(new RectF(x0, y, colW, h), L("set.textures"), g.TextureQuality, new[] { lmh[0], lmh[2] });
+            if (tq != g.TextureQuality) { g.TextureQuality = tq; changed = true; }
+            float fov = _gui.Slider(new RectF(x1, y, colW, h), L("set.fov"), g.FieldOfView, 50f, 100f, ((int)g.FieldOfView) + "°");
+            if (Math.Abs(fov - g.FieldOfView) > 0.4f) { g.FieldOfView = (float)Math.Round(fov); _engine.Renderer.ApplySettings(g); }
+            y += rowH + 6 * s;
+            UiKit.Paragraph(_engine.UI, L("set.phone_note") + "  (" + (int)Math.Round(_engine.Fps) + " FPS)", new Vector2(x0, y), 14 * s, c.W, Gui.TextDim);
+            if (fxBefore != g.EffectsQuality || txBefore != g.TextureQuality) _needsRestart = true; // shaders and textures are made for one level
+            if (changed) { g.Preset = GraphicsPreset.Custom; g.Clamp(); _engine.Renderer.ApplySettings(g); }
+        }
+
         void ApplyWindow()
         {
-            if (!_windowDirty) return;
+            if (!_windowDirty || _engine.Window == null) return;
             _windowDirty = false;
             var g = S.Graphics;
             try
@@ -329,6 +365,13 @@ namespace BirdGame.UI
             var ctl = S.Controls;
             var ui = _engine.UI;
             float half = (c.W - 30 * s) / 2f;
+            if (Platform.Mobile)
+            {
+                ctl.MouseSensitivity = _gui.Slider(new RectF(c.X, c.Y, half, 42 * s), L("set.look_sensitivity"), ctl.MouseSensitivity, 0.1f, 3f, ctl.MouseSensitivity.ToString("0.00"));
+                ctl.InvertY = _gui.Toggle(new RectF(c.X + half + 30 * s, c.Y, half, 42 * s), L("set.invert_y"), ctl.InvertY);
+                UiKit.Paragraph(ui, L("set.touch_help"), new Vector2(c.X, c.Y + 66 * s), 17 * s, c.W, Theme.Text);
+                return;
+            }
             ctl.MouseSensitivity = _gui.Slider(new RectF(c.X, c.Y, half, 34 * s), L("set.mouse_sensitivity"), ctl.MouseSensitivity, 0.1f, 3f, ctl.MouseSensitivity.ToString("0.00"));
             ctl.InvertY = _gui.Toggle(new RectF(c.X + half + 30 * s, c.Y, half, 34 * s), L("set.invert_y"), ctl.InvertY);
             float y = c.Y + 44 * s;

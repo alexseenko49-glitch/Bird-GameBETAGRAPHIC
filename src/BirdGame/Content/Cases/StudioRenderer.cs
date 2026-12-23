@@ -126,7 +126,7 @@ namespace BirdGame.Content.Cases
 
             var dst = _ms ?? _hdr;
             dst.Bind(); _gl.ClearColor(0, 0, 0, 0); _gl.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
-            if (_ms != null) _gl.Enable(EnableCap.Multisample);
+            if (_ms != null && !BirdGame.Common.Platform.Gles) _gl.Enable(EnableCap.Multisample);
             _s.Use(); _s.Set("uViewProj", vp); _s.Set("uCam", v.Eye); _s.Set("uKeyDir", KeyDir); _s.Set("uKeyColor", KeyColor); _s.Set("uShadowMat", lv); _s.Set("uShadowSize", (float)sm);
             _s.Set("uInner", Inner); _s.Set("uInnerPos", InnerPos); _s.Set("uDim", Dim);
             _shadow.BindDepth(3);
@@ -189,7 +189,7 @@ namespace BirdGame.Content.Cases
             s.Set("uFogParams", new Vector4(0, 0, 0.03f, 0)); s.Set("uFarDistance", 1e6f); s.Set("uTime", 0f); s.Set("uExposure", 1f); s.Set("uDirectOut", 0); s.Set("uNight", 0f);
             s.Set("uShadowCount", 0); s.Set("uDetail", 3); s.Set("uAerial", 0); s.Set("uAO", 1f); s.Set("uWind", 0f); s.Set("uNormalStrength", 1f);
             s.Set("uAlphaToCoverage", _ms != null ? 1 : 0);
-            if (_ms != null) { _gl.Enable(EnableCap.SampleAlphaToCoverage); _gl.Enable(EnableCap.SampleAlphaToOne); }
+            if (_ms != null) { _gl.Enable(EnableCap.SampleAlphaToCoverage); if (!BirdGame.Common.Platform.Gles) _gl.Enable(EnableCap.SampleAlphaToOne); }
             foreach (var it in _items)
             {
                 if (it.Bird == null) continue; var m = it.Bird;
@@ -197,7 +197,7 @@ namespace BirdGame.Content.Cases
                 s.Set("uTint", m.Tint); s.Set("uRoughness", m.Roughness); s.Set("uMetallic", m.Metallic); s.Set("uUVScale", m.UVScale); s.Set("uEmissive", m.Emissive * 0.6f); s.Set("uOpacity", 1f);
                 s.Set("uHasPattern", m.Albedo != null ? 1 : 0); s.Set("uPatternScale", m.PatternScale); s.Set("uModel", it.World); it.Mesh.Draw();
             }
-            if (_ms != null) { _gl.Disable(EnableCap.SampleAlphaToCoverage); _gl.Disable(EnableCap.SampleAlphaToOne); }
+            if (_ms != null) { _gl.Disable(EnableCap.SampleAlphaToCoverage); if (!BirdGame.Common.Platform.Gles) _gl.Disable(EnableCap.SampleAlphaToOne); }
         }
 
         public void Dispose()

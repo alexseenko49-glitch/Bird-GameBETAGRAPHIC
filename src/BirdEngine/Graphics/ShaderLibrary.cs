@@ -12,6 +12,9 @@ namespace BirdEngine.Graphics
     /// </summary>
     public static class ShaderLibrary
     {
+        /// <summary>uDetail as a constant (phones, set by SceneRenderer), -1 = uniform.</summary>
+        public static int FixedDetail = -1;
+
         public static string Load(AssetManager assets, string path)
         {
             var sb = new StringBuilder();
@@ -52,7 +55,10 @@ namespace BirdEngine.Graphics
                 d = new Dictionary<string, string>();
                 foreach (var def in defines) d[def] = "1";
             }
-            return new ShaderProgram(gl, name, Load(assets, vertPath), Load(assets, fragPath), d);
+            string frag = Load(assets, fragPath);
+            // a phone gets a program without the branches of the higher presets
+            if (FixedDetail >= 0) frag = frag.Replace("uniform int uDetail;", "const int uDetail = " + FixedDetail + ";");
+            return new ShaderProgram(gl, name, Load(assets, vertPath), frag, d);
         }
     }
 }
