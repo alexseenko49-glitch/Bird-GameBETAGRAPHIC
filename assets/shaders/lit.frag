@@ -198,7 +198,7 @@ void loadSkyVis(vec3 P, vec3 N)
     vec3 e = min(g, 1.0 - g);
     float inside = smoothstep(0.0, 0.12, min(e.x, min(e.y * 2.0, e.z)));
     // beyond the grid: open sky; crowns out there still hide part of it from each other and from themselves (Extreme)
-    vec4 open = uFoliage == 1 && uDetail >= 4 ? vec4(0.0, 0.36, 0.0, 0.58) : vec4(0.0, 0.5, 0.0, 1.0);
+    vec4 open = uFoliage == 1 && uDetail >= 4 ? uFrozen > 0.5 ? vec4(0.0, 0.36, 0.0, 0.58) : vec4(0.0, 0.44, 0.0, 0.84) : vec4(0.0, 0.5, 0.0, 1.0);
     gVis = mix(open, texture(uSkyVis0, g), inside);
     gLeaf = texture(uSkyVis1, g).rgb * inside;
 }
@@ -583,10 +583,10 @@ vec3 leafColor(vec3 c, vec3 vary, float tuft)
     float hi = max(c.r, max(c.g, c.b)), sat = (hi - min(c.r, min(c.g, c.b))) / max(hi, 1e-4);
     float plant = smoothstep(0.12, 0.45, sat) * (1.0 - smoothstep(0.80, 1.05, c.b / max(c.g, 1e-4))), green = plant * smoothstep(0.90, 1.12, c.g / max(c.r, 1e-4));
     float red = (plant - green) * (1.0 - tuft);          // violet and blue flowers count as neither and stay as they are
-    c *= mix(vec3(1.0), mix(vec3(0.52, 0.45, 0.28), vec3(0.78, 0.70, 0.50), tuft), green);
+    c *= mix(vec3(1.0), mix(vec3(0.68, 0.60, 0.36), vec3(0.78, 0.70, 0.50), tuft), green);
     // autumn leaves: from russet to gold and mostly brown, not one signal red
     float y = dot(c, vec3(0.30, 0.59, 0.11)), gold = clamp((vary.r - vary.b) / max(vary.g, 0.1) * 0.9 + 0.45, 0.0, 1.0);
-    c = mix(c, y * mix(vec3(1.95, 0.72, 0.24), vec3(1.55, 0.96, 0.22), gold) * 1.12, red * 0.46);
+    c = mix(c, y * mix(vec3(1.95, 0.72, 0.24), vec3(1.55, 0.96, 0.22), gold) * 1.35, red * 0.46);
     // dry blades are straw, the scans and tints come out orange in low sun
     c = mix(c, y * vec3(1.20, 1.02, 0.60), (plant - green) * tuft * 0.85);
     return c * mix(vec3(1.0), vary, plant * mix(0.6, 1.0, green));
@@ -719,16 +719,17 @@ void main()
 
     // shadows use the geometric normal facing the light (works for double-sided leaves)
     vec3 Ns = dot(Ng, uSunDir) < 0.0 && uFoliage == 1 ? -Ng : Ng;
-    float shadow;
+    float shadow, through = 0.0;       // through: sun that reaches the far side of an impostor crown and glows in its edge
 #ifdef PLANTS
     if (imp)
     {
         // what other trees and hills shade: looked up in front of the crown. The crown's own shade: which side of it this is
         shadow = shadowFactor(P + uSunDir * vSheet.z * 1.6, uSunDir);
+        through = shadow * 0.55;
         vec2 c = vUV * 2.0 - 1.0;
         vec3 r = normalize(vec3(V.z, 0.0, -V.x) + vec3(1e-4, 0.0, 0.0)), blob = r * c.x + cross(V, r) * c.y * 0.55 + V * sqrt(max(1.0 - dot(c, c) * 0.8, 0.05));
         shadow *= smoothstep(-0.45, 0.60, dot(normalize(blob), uSunDir)) * mix(0.25, 1.0, open);
-        ao *= open * mix(0.40, 1.0, smoothstep(0.0, 0.55, vUV.y));
+        ao *= mix(0.25, 1.0, open) * mix(0.60, 1.0, smoothstep(0.0, 0.55, vUV.y));
         rough = 0.75;
     }
     else
@@ -739,7 +740,7 @@ void main()
     {
         open = smoothstep(0.25, 0.95, vColor.g);                  // baked occlusion of the crown
         open = mix(open, 1.0, max(tuft * 0.6, snowy * 0.8));
-        ao *= mix(0.30, 1.0, open);
+        ao *= mix(0.42, 1.0, open);
         rough = clamp(rough + (fract(vary.g * 91.7) - 0.6) * 0.3 - (luma(tex.rgb) - 0.35) * 0.30, 0.48, 0.95);
     }
 #endif
@@ -762,7 +763,7 @@ void main()
         if (lushLeaf) leaf = leafColor(leaf * uTint.rgb, vary, tuft) * mix(0.06, imp ? 0.60 : 0.55, open);
 #endif
         vec3 trans = leaf * uSunColor * (back + fwd * 0.45) * uTranslucency;
-        color += trans * shadow;
+        color += trans * max(shadow, through);
         // and the sky on the other side of it
         vec3 through = leaf * hemiAmbient(-N) * ao * 0.3 * uTranslucency;
         ambient += through;

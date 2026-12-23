@@ -139,6 +139,7 @@ namespace BirdGame.World
 
         // ---- lavender hedges: one long cushion per row, silver-green below and violet on top; the plants of the ground cover stand on them near the camera
         readonly List<Mesh> _rows = new List<Mesh>(); Material _rowMat;
+        bool _photoRows;     // Super / Extreme: colours and uneven cut rows, render only
         MeshData Rows(float x0, float z0, float size)
         {
             var m = new MeshData(); const float st = 2.4f; int nx = (int)(size / st); int r0 = (int)Math.Ceiling(z0 / RowGap - 0.5f), r1 = (int)Math.Ceiling((z0 + size) / RowGap - 0.5f);
@@ -150,10 +151,12 @@ namespace BirdGame.World
                 {
                     float x = x0 + i * size / nx; if (Lav(x, zc, false) <= 0f) { prev = -1; continue; }
                     int k, id; float a, e; Field(x, zc, out k, out a, out e, out id); bool cut = Harvested(id); float h1 = Shapes.H(r, (int)(x * 5f)), tone = 0.80f + 0.4f * Shapes.H(r, id), tall = (cut ? 0.55f : 0.86f + 0.34f * h1) * (h1 < 0.02f ? 0.3f : 1f), wide = 0.86f + 0.26f * Shapes.H((int)(x * 5f), r + 9), greener = cut ? 1f : C01(0.10f + 0.50f * _nB.Fbm(x / 19f, zc / 9f, 2) + 0.35f * (Shapes.H(id, 41) - 0.5f)); int first = m.VertexCount;
+                    if (_photoRows && cut) { tall *= 0.45f + 0.95f * Shapes.H((int)(x * 5f), r + 27); wide *= 0.62f + 0.55f * Shapes.H((int)(x * 5f), r + 51); }
                     Vector3 low = new Vector3(0.17f, 0.19f, 0.12f), side = new Vector3(0.42f, 0.48f, 0.30f), top = Vector3.Lerp(new Vector3(0.50f, 0.38f, 0.78f), cut ? new Vector3(0.50f, 0.52f, 0.34f) : new Vector3(0.40f, 0.42f, 0.36f), greener);
                     for (int j = 0; j < 5; j++)
                     {
                         float z = zc + off[j] * wide + 0.10f * (h1 - 0.5f); Vector3 c = (j == 2 ? top : j == 1 || j == 3 ? Vector3.Lerp(side, top, 0.38f) : low) * tone;
+                        if (_photoRows) c *= cut ? new Vector3(0.66f, 0.74f, 0.52f) : new Vector3(0.97f, 0.86f, 0.99f);
                         m.AddVertex(new Vector3(x, GetHeight(x, z) + up[j] * tall, z), Vector3.Normalize(new Vector3(0.5f * (Shapes.H(r + 3, (int)(x * 5f)) - 0.5f), j == 2 ? 1f : 0.55f, off[j] * 1.5f)), new Vector2(x, zc + off[j] * 1.5f) * 0.55f, new Vector4(c, 1));
                     }
                     if (prev >= 0) for (int j = 0; j < 4; j++) { m.AddTriangle(prev + j, prev + j + 1, first + j + 1); m.AddTriangle(prev + j, first + j + 1, first + j); }
@@ -166,8 +169,8 @@ namespace BirdGame.World
         {
             if (_rowMat != null) return; base.LoadGraphics(engine); Func<string, bool, Texture2D> tex = (n, srgb) => engine.Assets.OptionalTexture("nature/models/ground/lavender_" + n + ".jpg", true, false);
             _rowMat = new Material { Kind = MaterialKind.Lit, Albedo = tex("albedo", true), Normal = tex("normal", false), Orm = tex("orm", false), Roughness = 0.9f, CastShadows = false };
-            // the plants cover the cushions near the camera: between them it is dim, not a smooth violet sheet
-            if (engine.Renderer != null && engine.Renderer.SuperDetail) _rowMat.Tint = new Vector4(0.62f, 0.66f, 0.55f, 1f);
+            // past the plants of the ground cover these cushions are the field: the violet of the flowers, not the grey of the scan's stems
+            _photoRows = engine.Renderer != null && engine.Renderer.SuperDetail;
             const float size = 192f; for (float z = -HalfZ - 60; z < HalfZ + 60; z += size) for (float x = -HalfX - 60; x < HalfX + 60; x += size) { var d = Rows(x, z, size); if (d.VertexCount > 0) _rows.Add(new Mesh(engine.GL, d)); }
         }
         public override void Dispose() { foreach (var m in _rows) m.Dispose(); _rows.Clear(); base.Dispose(); }
