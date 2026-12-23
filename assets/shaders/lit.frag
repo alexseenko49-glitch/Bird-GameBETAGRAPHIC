@@ -363,7 +363,7 @@ void main()
         }
         // open water is rougher than a pond; gusts darken and roughen patches of a few hundred metres
         float gust = sea ? 0.6 + 0.8 * valueNoise(uv * 0.0043 + uTime * 0.008) * valueNoise(uv * 0.017 + 7.0 - uTime * 0.02) * 2.0 : 1.0;
-        float calm = (sea ? (photo ? 0.60 : 0.26) : photo ? 0.19 : 0.13) * gust;
+        float calm = (sea ? (photo ? 0.50 : 0.26) : photo ? 0.19 : 0.13) * gust;
         slope *= calm; lost *= calm;
         if (sea)
         {
@@ -385,6 +385,7 @@ void main()
         vec3 N = normalize(vec3(-slope.x, 1.0, -slope.y));
         if (dot(N, V) < 0.02) N = normalize(N + V * (0.02 - dot(N, V)));
         float NoV = max(dot(N, V), 0.0);
+        if (photo) NoV = max(NoV, V.y * 0.55);      // wavelets that turn away are hidden behind the next one, they do not mirror the zenith
         float F = 0.02 + 0.98 * pow(1.0 - NoV, 5.0) / (1.0 + lost * 6.0);     // a rough far sea mirrors less at the horizon
         loadSkyVis(P, vec3(0.0, 1.0, 0.0));
         vec3 R = reflect(-V, N);
@@ -427,7 +428,7 @@ void main()
                 bed *= 1.0 + (net * 1.5 - 0.22) * smoothstep(0.05, 0.5, thick) * (1.0 - smoothstep(1.5, 4.0, thick)) * (1.0 - smoothstep(45.0, 90.0, dist)) * shadow * smoothstep(0.1, 0.4, uSunDir.y);
             }
             // red goes first: Beer-Lambert along the way down and back
-            vec3 absorb = exp(-thick * vec3(0.42, 0.11, 0.075) * uWaterAbsorb);
+            vec3 absorb = exp(-thick * (photo && !sea ? vec3(0.44, 0.145, 0.19) : vec3(0.42, 0.11, 0.075)) * uWaterAbsorb);
             refr = bed * absorb + deep * (1.0 - absorb);
             alpha = smoothstep(0.0, 0.12, thick);
         }
@@ -660,11 +661,12 @@ void main()
     }
     if (sparkleMask > 0.001 && uDetail >= 1 && dist < 60.0)
     {
-        vec3 cell = floor(P * 28.0);
+        bool fine = uDetail >= 3;       // more and smaller crystals
+        vec3 cell = floor(P * (fine ? 52.0 : 28.0));
         vec3 rnd = hash33(cell);
-        if (rnd.x > 0.82)
+        if (rnd.x > (fine ? 0.55 : 0.82))
         {
-            vec3 cn = normalize(N + (rnd - 0.5) * 1.6);
+            vec3 cn = normalize(N + (rnd - 0.5) * (fine ? 1.35 : 1.6));
             float g = pow(max(dot(reflect(-uSunDir, cn), V), 0.0), 600.0);
             color += uSunColor * g * 30.0 * sparkleMask * shadow * (1.0 - smoothstep(30.0, 60.0, dist));
         }
@@ -675,7 +677,7 @@ void main()
     if (uDetail >= 3)
     {
         // sun soaks into snow and comes out around it: lit softly even at a low sun, and it stays the brightest thing in the picture
-        color += base * uSunColor * shadow * ts.snow * 0.10 * smoothstep(-0.15, 0.25, dot(Ng, uSunDir));
+        color += base * uSunColor * shadow * ts.snow * 0.06 * smoothstep(-0.15, 0.25, dot(Ng, uSunDir));
         lum = luma(color);
         if (lum > 1.1) color *= mix(1.0, (1.1 + (lum - 1.1) / (1.0 + (lum - 1.1) * 0.35)) / lum, ts.snow);
     }

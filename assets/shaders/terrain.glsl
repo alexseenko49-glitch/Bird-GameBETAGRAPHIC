@@ -148,7 +148,7 @@ vec3 groundRipples(vec3 P, float px, float dist, float snow, float sand, inout f
             // trodden and blown: a field of shallow pits
             vec4 a = noised(vec3(P.x, 0.0, P.z) / 0.62 + 3.1), b = k2 > 0.0 ? noised(vec3(P.z, 0.0, -P.x) / 0.27) : vec4(0.5, 0.0, 0.0, 0.0);
             float pits = 0.35 + 0.65 * smoothstep(0.35, 0.65, valueNoise(P.xz * 0.11));
-            g.xz += (a.yw * 0.26 * k1 + vec2(-b.w, b.y) * 0.17 * k2) * pits * sand;
+            g.xz += (a.yw * 0.52 * k1 + vec2(-b.w, b.y) * 0.32 * k2) * pits * sand;
             ao *= 1.0 - sand * pits * k1 * 0.5 * smoothstep(0.42, 0.15, a.x);
             // ripples, a hand wide, where the wind had the sand to itself
             float k3 = (1.0 - smoothstep(0.10, 0.28, px / 0.14)) * (1.0 - pits) * 1.5;
@@ -168,9 +168,9 @@ vec3 groundRipples(vec3 P, float px, float dist, float snow, float sand, inout f
         float field = smoothstep(0.30, 0.70, valueNoise(P.xz * 0.045 + 2.0));
         float k1 = 1.0 - smoothstep(0.10, 0.32, px / 0.75), k2 = 1.0 - smoothstep(0.10, 0.32, px / 0.24);
         vec4 a = noised(vec3(along / 3.4, 0.0, across / 0.75));
-        g.xz += (s * a.w + d * a.y * 0.22) * k1 * snow * (0.09 + 0.26 * field);
+        g.xz += (s * a.w + d * a.y * 0.22) * k1 * snow * (0.45 + 1.05 * field);
         vec4 b = k2 > 0.0 ? noised(vec3(along / 0.55, 4.0, across / 0.24)) : vec4(0.5, 0.0, 0.0, 0.0);
-        g.xz += (s * b.w + d * b.y * 0.4) * k2 * snow * (0.05 + 0.09 * field);
+        g.xz += (s * b.w + d * b.y * 0.4) * k2 * snow * (0.32 + 0.34 * field);
         ao *= 1.0 - snow * k1 * 0.22 * field * smoothstep(0.45, 0.1, a.x);
     }
     return g;
@@ -394,16 +394,16 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
         float earth = earthW * (1.0 - 0.7 * trees);
         if (earth > 0.04)
         {
-            float wl = 1.45, drift = 0.10 * smoothstep(-0.15, 0.25, mc.mid + mc.big) + 0.05 * smoothstep(0.97, 0.80, Ng.y);
+            float steep = smoothstep(0.97, 0.80, Ng.y), wl = mix(0.52, 1.35, step(0.5, steep)), drift = 0.10 * smoothstep(-0.15, 0.25, mc.mid + mc.big) + 0.05 * steep;
             for (int i = 0; i < 3; i++)
             {
                 float keep = 1.0 - smoothstep(0.14, 0.42, px / wl);
                 if (keep <= 0.0) break;
                 vec4 n = noised(vec3(P.x, P.y * 0.8, P.z) / wl + float(i) * 11.3);
-                float edge0 = 0.83 - drift, st = smoothstep(edge0, edge0 + 0.07, n.x) * keep * earth;
+                float edge0 = 0.84 - drift + (i == 0 ? 0.10 * (1.0 - abs(2.0 * steep - 1.0)) : 0.0), st = smoothstep(edge0, edge0 + 0.07, n.x) * keep * earth;
                 float rim = smoothstep(edge0 - 0.10, edge0, n.x) * (1.0 - smoothstep(edge0, edge0 + 0.05, n.x)) * keep * earth;
-                t.albedo = mix(t.albedo, mix(t.albedo, vec3(dot(t.albedo, vec3(0.34))), 0.35) * (1.22 + 0.5 * (hash12(floor(P.xz / wl)) - 0.5)), st * 0.8);
-                t.albedo *= 1.0 - rim * 0.30;
+                t.albedo = mix(t.albedo, mix(t.albedo, vec3(dot(t.albedo, vec3(0.34))), 0.30) * (1.12 + 0.5 * (hash12(floor(P.xz / wl)) - 0.5)), st * 0.8);
+                t.albedo *= 1.0 - rim * 0.18;
                 g -= n.yzw * (st + rim * 0.6) * 0.42;
                 wl *= 0.42;
             }
