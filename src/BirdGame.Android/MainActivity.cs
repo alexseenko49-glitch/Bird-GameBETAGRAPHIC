@@ -28,7 +28,7 @@ namespace BirdGame.Droid
     /// touches, the soft keyboard and the back button are handed to the InputManager.
     /// </summary>
     [Activity(Label = "Bird Game 1", MainLauncher = true, Exported = true, Theme = "@android:style/Theme.Material.NoActionBar.Fullscreen",
-        ScreenOrientation = ScreenOrientation.SensorLandscape, LaunchMode = LaunchMode.SingleTask, WindowSoftInputMode = SoftInput.AdjustResize,
+        ScreenOrientation = ScreenOrientation.SensorLandscape, ResizeableActivity = false, LaunchMode = LaunchMode.SingleTask, WindowSoftInputMode = SoftInput.AdjustResize,
         ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.SmallestScreenSize | ConfigChanges.ScreenLayout | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden | ConfigChanges.Navigation | ConfigChanges.UiMode | ConfigChanges.Density)]
     public sealed class MainActivity : Activity, ViewTreeObserver.IOnGlobalLayoutListener
     {
@@ -249,15 +249,30 @@ namespace BirdGame.Droid
         protected override void OnPause()
         {
             base.OnPause();
+            _paused = true;
             AndroidAudioOutput.Paused = true;
             _view.QueueEvent(() => { var e = Engine.Instance; if (EngineStarted && e != null) e.HostSuspend(); });
             _view.OnPause();
             if (_lan != null) { try { _lan.Release(); } catch (Exception) { } _lan = null; }
         }
 
+        /// <summary>Coming back from an upright home screen Android sometimes does not turn the screen again: ask once more, a few times.</summary>
+        void CheckLandscape(int tries)
+        {
+            _ui.PostDelayed(() =>
+            {
+                if (_paused || Window.DecorView.Width >= Window.DecorView.Height) return;
+                Log.Info("Screen is still upright, asking again");
+                RequestedOrientation = ScreenOrientation.Landscape;
+                _ui.PostDelayed(() => { RequestedOrientation = ScreenOrientation.SensorLandscape; if (tries > 1) CheckLandscape(tries - 1); }, 1500);
+            }, 1000);
+        }
+        bool _paused;
+
         protected override void OnResume()
         {
             base.OnResume();
+            _paused = false; CheckLandscape(5);
             Immersive();
             AndroidAudioOutput.Paused = false;
             _view.OnResume();
@@ -281,7 +296,7 @@ namespace BirdGame.Droid
         const int MaxHeight = 1080; // sharper is not visible at this size, but costs time and battery
         readonly MainActivity _a;
         Engine _engine;
-        int _w, _h, _frames;
+        int _w, _h, _frames, _upright;
         bool _failed;
         /// <summary>Picture pixels per screen pixel.</summary>
         public volatile float Ratio = 1f;
@@ -300,8 +315,8 @@ namespace BirdGame.Droid
         protected override void OnSizeChanged(int w, int h, int ow, int oh)
         {
             base.OnSizeChanged(w, h, ow, oh);
-            if (w <= 0 || h <= 0 || w < h) return; // turned on its way to landscape
-            Ratio = Math.Min(1f, MaxHeight / (float)h);
+            if (w <= 0 || h <= 0) return;
+            Ratio = Math.Min(1f, MaxHeight / (float)Math.Min(w, h));
             if (Ratio < 1f) Holder.SetFixedSize((int)(w * Ratio), (int)(h * Ratio)); else Holder.SetSizeFromLayout();
         }
 
@@ -318,7 +333,9 @@ namespace BirdGame.Droid
 
         public void OnDrawFrame(Javax.Microedition.Khronos.Opengles.IGL10 gl)
         {
-            if (_failed || !_a.AssetsReady || _w < _h) { GLES20.GlClearColor(0.043f, 0.05f, 0.063f, 1f); GLES20.GlClear(GLES20.GlColorBufferBit); Thread.Sleep(15); return; }
+            // upright for a moment while the screen turns: wait, but never for good
+            if (_w >= _h) _upright = 0; else if (_a.AssetsReady && _upright < 400) _upright++;
+            if (_failed || !_a.AssetsReady || (_w < _h && _upright < 400)) { GLES20.GlClearColor(0.043f, 0.05f, 0.063f, 1f); GLES20.GlClear(GLES20.GlColorBufferBit); Thread.Sleep(15); return; }
             try
             {
                 if (_engine == null) { _engine = _a.StartEngine(_w, _h); return; }
