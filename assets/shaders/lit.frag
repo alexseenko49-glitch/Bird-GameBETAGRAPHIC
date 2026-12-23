@@ -109,7 +109,11 @@ void clearView(vec3 P, float dist)
 float cutNoise()
 {
     if (uTemporal == 0) return 0.5;
-    return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(uFrameIndex, 32.0), vec2(0.06711056, 0.00583715)))) * 0.9 + 0.05;
+    float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(uFrameIndex, 32.0), vec2(0.06711056, 0.00583715))));
+#ifndef BIRD
+    if (uDetail >= 4) return n * 0.5 + 0.25;     // Extreme: jitter alone softens the edge, small leaves stay leaves instead of a veil
+#endif
+    return n * 0.9 + 0.05;
 }
 
 // Tangent frame from screen-space derivatives (no tangent attribute needed).
@@ -193,7 +197,9 @@ void loadSkyVis(vec3 P, vec3 N)
     vec3 g = (P + N * 1.2 - uVisOrigin) / uVisExtent;
     vec3 e = min(g, 1.0 - g);
     float inside = smoothstep(0.0, 0.12, min(e.x, min(e.y * 2.0, e.z)));
-    gVis = mix(vec4(0.0, 0.5, 0.0, 1.0), texture(uSkyVis0, g), inside);
+    // beyond the grid: open sky; crowns out there still hide part of it from each other and from themselves (Extreme)
+    vec4 open = uFoliage == 1 && uDetail >= 4 ? vec4(0.0, 0.36, 0.0, 0.58) : vec4(0.0, 0.5, 0.0, 1.0);
+    gVis = mix(open, texture(uSkyVis0, g), inside);
     gLeaf = texture(uSkyVis1, g).rgb * inside;
 }
 
@@ -230,7 +236,9 @@ vec3 ambientLight(vec3 base, vec3 N, vec3 V, float rough, float metal, float ao)
     vec3 env = R.y > 0.0 ? skyGradient(R) * skyVisible(R) + gLeaf : (uAmbientGround + uBounce) * mix(0.3, 1.0, max(gVis.a, 0.0));
     env = mix(env, hemi, rough);
     vec3 diffuse = base * hemi * (1.0 - metal) * (1.0 - Fr);
-    vec3 spec = env * Fr * (1.0 - rough * 0.75) * (uFoliage == 1 && uHasOrm == 0 ? (uDetail >= 3 ? 0.10 : 0.25) : 1.0);
+    vec3 spec = env * Fr * (1.0 - rough * 0.75) * (uFoliage == 1 && uHasOrm == 0 ? (uDetail == 3 ? 0.10 : 0.25) : 1.0);
+    // leaves stand among other leaves: a grazing one mirrors its neighbours, not the open sky (that sheen lay over crowns like fog)
+    if (uFoliage == 1 && uDetail >= 4) spec *= 0.30;
     return diffuse * ao + spec * specularOcclusion(NoV, ao, rough);
 }
 
@@ -541,8 +549,8 @@ vec3 leafColor(vec3 c, vec3 vary, float tuft)
     float hi = max(c.r, max(c.g, c.b)), sat = (hi - min(c.r, min(c.g, c.b))) / max(hi, 1e-4);
     float plant = smoothstep(0.12, 0.45, sat), green = plant * smoothstep(0.90, 1.12, c.g / max(c.r, 1e-4));
     float red = (plant - green) * (1.0 - tuft);
-    c *= mix(vec3(1.0), mix(vec3(0.62, 0.55, 0.36), vec3(0.88, 0.80, 0.62), tuft), green);
-// autumn leaves: from russet to gold and mostly brown, not one signal red
+    c *= mix(vec3(1.0), mix(vec3(0.52, 0.45, 0.28), vec3(0.78, 0.70, 0.50), tuft), green);
+    // autumn leaves: from russet to gold and mostly brown, not one signal red
     float y = dot(c, vec3(0.30, 0.59, 0.11)), gold = clamp((vary.r - vary.b) / max(vary.g, 0.1) * 0.9 + 0.45, 0.0, 1.0);
     c = mix(c, y * mix(vec3(1.95, 0.72, 0.24), vec3(1.55, 0.96, 0.22), gold) * 1.12, red * 0.46);
     return c * mix(vec3(1.0), vary, plant * mix(0.6, 1.0, green));
@@ -703,7 +711,7 @@ void main()
         float fwd = pow(max(dot(-V, uSunDir), 0.0), 6.0) * max(NoLt + 0.3, 0.0);
         vec3 leaf = uHasTrans == 1 ? toLinear(texture(uTransMap, muv).rgb) : base * vec3(0.9, 1.0, 0.55);
 #ifndef TERRAIN
-        if (lushLeaf) leaf = leafColor(leaf * uTint.rgb, vary, tuft) * mix(0.12, imp ? 0.6 : 0.8, open);
+        if (lushLeaf) leaf = leafColor(leaf * uTint.rgb, vary, tuft) * mix(0.06, imp ? 0.45 : 0.55, open);
 #endif
         vec3 trans = leaf * uSunColor * (back + fwd * 0.45) * uTranslucency;
         color += trans * shadow;
@@ -731,7 +739,7 @@ void main()
 #ifdef TERRAIN
     // sunlit snow: compress by luminance instead of clipping, so drifts, tracks and sparkle keep their relief
     float lum = luma(color);
-    if (lum > 0.45) color *= mix(1.0, (0.45 + (lum - 0.45) / (1.0 + (lum - 0.45) * 0.45)) / lum, ts.snow);
+    if (lum > 0.45 && uDetail < 3) color *= mix(1.0, (0.45 + (lum - 0.45) / (1.0 + (lum - 0.45) * 0.45)) / lum, ts.snow);
 #endif
     color += uEmissive;
     writeAux(albedo.rgb * (1.0 - uMetallic));

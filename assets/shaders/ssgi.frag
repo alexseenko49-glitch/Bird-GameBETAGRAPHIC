@@ -8,6 +8,7 @@ uniform vec4 uProj;        // near, far, tan(fovX/2), tan(fovY/2)
 uniform vec2 uTexel;       // 1 / depth texture size
 uniform int uSamples;
 uniform float uFrame;
+uniform float uReach;      // 1 = Extreme: trees and rocks out to 420 m keep their contact with the ground
 out vec4 FragColor;
 
 float linearDepth(float d) { float z = d * 2.0 - 1.0; return uProj.x * uProj.y / (uProj.y - z * (uProj.y - uProj.x)); }
@@ -22,7 +23,7 @@ void main()
     vec3 py = viewPos(vUV + vec2(0.0, uTexel.y)) - P, ny = P - viewPos(vUV - vec2(0.0, uTexel.y));
     vec3 N = normalize(cross(abs(px.z) < abs(nx.z) ? px : nx, abs(py.z) < abs(ny.z) ? py : ny));
     float dist = -P.z;
-    float fade = 1.0 - smoothstep(70.0, 160.0, dist);
+    float fade = 1.0 - smoothstep(mix(70.0, 260.0, uReach), mix(160.0, 420.0, uReach), dist);
     if (fade <= 0.0) { FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
     // two scales in one pattern: contact (cm) to room size (m)
     float R = 2.2 * (1.0 + dist * 0.015);

@@ -11,6 +11,7 @@ uniform mat4 uReproject;    // current clip -> previous clip (camera only)
 uniform float uHasHistory;
 uniform float uExposure;
 uniform vec2 uNearFar;
+uniform float uSharp;       // 1 = Extreme: narrower resampling, wider history limits where the picture itself is finely textured
 uniform vec2 uJitter;       // sample position in pixels relative to the pixel centre
 out vec4 FragColor;
 
@@ -47,7 +48,7 @@ void main()
         vec3 s = toY(comp(texture(uScene, uv).rgb));
         m1 += s; m2 += s * s;
         vec2 o = vec2(float(x), float(y)) + uJitter;
-        float rw = exp(-2.6 * dot(o, o));
+        float rw = exp(-mix(2.6, 4.2, uSharp) * dot(o, o));
         rec += s * rw; recW += rw;
         float d = texture(uDepth, uv).r;
         if (d < best) { best = d; bestUV = uv; }
