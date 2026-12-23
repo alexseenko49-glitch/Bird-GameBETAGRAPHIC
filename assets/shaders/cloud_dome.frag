@@ -170,6 +170,7 @@ void main()
     // straight along the high wind, only slightly bent; soft veils carry finer streaks
     c = mat2(0.86, 0.51, -0.51, 0.86) * c;
     c.y += (texture(uNoise, vec3(c / 90000.0, 0.2)).r - 0.45) * 6000.0;
+    if (uFine == 1) c.y += (textureLod(uNoise, vec3(c.yx / 47000.0, 0.63), 0.0).r - 0.45) * 9000.0 + (textureLod(uNoise, vec3(c / 16000.0, 0.9), 0.0).g - 0.45) * 1700.0;    // no ruler-straight rays
     float veil = smoothstep(0.42, 0.66, texture(uNoise, vec3(c.x / 95000.0, c.y / 42000.0, 0.1)).r + uCoverage * 0.06);
     float f = texture(uNoise, vec3(c.x / 120000.0, c.y / 9000.0, 0.45)).r * 0.65 + texture(uNoise, vec3(c.x / 60000.0, c.y / 3600.0, 0.8)).g * 0.35;
     float ci = veil * (0.35 + 0.65 * smoothstep(0.30, 0.75, f)) * 0.16;

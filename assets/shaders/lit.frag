@@ -101,7 +101,10 @@ float cutNoise()
 {
     if (uTemporal == 0) return 0.5;
     float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(uFrameIndex, 32.0), vec2(0.06711056, 0.00583715))));
-    return uDetail >= 4 ? n * 0.5 + 0.25 : n * 0.9 + 0.05;     // Extreme: jitter alone softens the edge, small leaves stay leaves instead of a veil
+#ifndef BIRD
+    if (uDetail >= 4) return n * 0.5 + 0.25;     // Extreme: jitter alone softens the edge, small leaves stay leaves instead of a veil
+#endif
+    return n * 0.9 + 0.05;
 }
 
 // Tangent frame from screen-space derivatives (no tangent attribute needed).
@@ -184,7 +187,9 @@ void loadSkyVis(vec3 P, vec3 N)
     vec3 g = (P + N * 1.2 - uVisOrigin) / uVisExtent;
     vec3 e = min(g, 1.0 - g);
     float inside = smoothstep(0.0, 0.12, min(e.x, min(e.y * 2.0, e.z)));
-    gVis = mix(vec4(0.0, 0.5, 0.0, 1.0), texture(uSkyVis0, g), inside);
+    // beyond the grid: open sky; crowns out there still hide part of it from each other and from themselves (Extreme)
+    vec4 open = uFoliage == 1 && uDetail >= 4 ? vec4(0.0, 0.36, 0.0, 0.58) : vec4(0.0, 0.5, 0.0, 1.0);
+    gVis = mix(open, texture(uSkyVis0, g), inside);
     gLeaf = texture(uSkyVis1, g).rgb * inside;
 }
 
