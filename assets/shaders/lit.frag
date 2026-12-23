@@ -359,6 +359,9 @@ void main()
         float lost = 0.0, scale = 0.145, amp = 0.55;
         vec2 q = uv;
         int octaves = uDetail >= 2 ? 5 : 4;
+        // Super / Extreme: a real surface is steepest in its smallest waves; long swell only bends the reflection a little
+        bool photo = uDetail >= 3;
+        if (photo) { scale = 0.33; amp = 0.62; }
         for (int i = 0; i < 5; i++)
         {
             if (i >= octaves) break;
@@ -374,11 +377,11 @@ void main()
                 slope += s * amp * keep;
             }
             lost += amp * (1.0 - keep);
-            scale *= 0.43; amp *= 0.92;
+            scale *= photo ? 0.47 : 0.43; amp *= photo ? 0.90 : 0.92;
         }
         // open water is rougher than a pond; gusts darken and roughen patches of a few hundred metres
         float gust = sea ? 0.6 + 0.8 * valueNoise(uv * 0.0043 + uTime * 0.008) * valueNoise(uv * 0.017 + 7.0 - uTime * 0.02) * 2.0 : 1.0;
-        float calm = (sea ? 0.26 : 0.13) * gust;
+        float calm = (sea ? (photo ? 0.50 : 0.26) : photo ? 0.19 : 0.13) * gust;
         slope *= calm; lost *= calm;
         if (sea)
         {
@@ -400,6 +403,7 @@ void main()
         vec3 N = normalize(vec3(-slope.x, 1.0, -slope.y));
         if (dot(N, V) < 0.02) N = normalize(N + V * (0.02 - dot(N, V)));
         float NoV = max(dot(N, V), 0.0);
+        if (photo) NoV = max(NoV, V.y * 0.55);      // wavelets that turn away are hidden behind the next one, they do not mirror the zenith
         float F = 0.02 + 0.98 * pow(1.0 - NoV, 5.0) / (1.0 + lost * 6.0);     // a rough far sea mirrors less at the horizon
         loadSkyVis(P, vec3(0.0, 1.0, 0.0));
         vec3 R = reflect(-V, N);
@@ -433,8 +437,16 @@ void main()
             float thick2 = linearDepth(texture(uSceneDepth, suv + duv).r) - waterZ;
             if (thick2 < 0.0) duv = vec2(0.0); else thick = thick2;
             vec3 bed = texture(uSceneColor, suv + duv).rgb;
+            if (photo && thick < 4.0 && dist < 90.0)
+            {
+                // the ripples focus the sun into a moving net on the bottom
+                vec2 b = P.xz - V.xz * thick * 0.75 + slope * 0.4;
+                float n1 = abs(2.0 * valueNoise(b * 2.1 + vec2(uTime * 0.35, uTime * 0.21)) - 1.0), n2 = abs(2.0 * valueNoise(b.yx * 2.9 - vec2(uTime * 0.27, uTime * 0.4) + n1 * 0.6) - 1.0);
+                float net = pow(1.0 - min(n1, 1.0) * 0.6 - n2 * 0.4, 5.0);
+                bed *= 1.0 + (net * 1.5 - 0.22) * smoothstep(0.05, 0.5, thick) * (1.0 - smoothstep(1.5, 4.0, thick)) * (1.0 - smoothstep(45.0, 90.0, dist)) * shadow * smoothstep(0.1, 0.4, uSunDir.y);
+            }
             // red goes first: Beer-Lambert along the way down and back
-            vec3 absorb = exp(-thick * vec3(0.42, 0.11, 0.075) * uWaterAbsorb);
+            vec3 absorb = exp(-thick * (photo && !sea ? vec3(0.44, 0.145, 0.19) : vec3(0.42, 0.11, 0.075)) * uWaterAbsorb);
             refr = bed * absorb + deep * (1.0 - absorb);
             alpha = smoothstep(0.0, 0.12, thick);
         }
@@ -448,8 +460,30 @@ void main()
         // foam: a lacy line where the water touches something, breakers and wash at the beach, caps on steep waves
         float vertical = thick * max(V.y, 0.08);
         float lace = valueNoise(P.xz * 5.0 + slope * 0.6 + uTime * 0.15) * 0.6 + valueNoise(P.xz * 14.0 - uTime * 0.2) * 0.4;
-        float foam = uHasSceneCopy == 1 ? (1.0 - smoothstep(0.02, uWaves > 0.0 ? 0.30 : 0.07, vertical)) * smoothstep(0.35, 0.65, lace) * (uWaves > 0.0 ? 0.9 : 0.12) : 0.0;
-        if (uWaves > 0.0)
+        float foam = photo && sea ? 0.0 : uHasSceneCopy == 1 ? (1.0 - smoothstep(0.02, uWaves > 0.0 ? 0.30 : 0.07, vertical)) * smoothstep(0.35, 0.65, lace) * (uWaves > 0.0 ? 0.9 : 0.12) : 0.0;
+        if (photo && uWaves > 0.0)
+        {
+            // foam is a net of torn bubbles: the web of two warped ridge fields, thick at the breaking edge, thinning out behind it
+            vec2 f0 = P.xz + slope * 1.2 + (vec2(valueNoise(P.xz * 0.9), valueNoise(P.xz * 0.9 + 31.0)) - 0.5) * 1.3;
+            float w1 = abs(2.0 * valueNoise(f0 * 1.15 + uTime * 0.06) - 1.0), w2 = abs(2.0 * valueNoise(f0 * 2.9 - uTime * 0.09) - 1.0), w3 = valueNoise(P.xz * 11.0 + uTime * 0.2);
+            float web = 1.0 - min(w1, w2 * 0.8 + 0.12) * 1.25 - (w3 - 0.5) * 0.35;      // 1 on the strands
+            float far = smoothstep(0.10, 0.45, px);                                       // strands finer than a pixel become a tone
+            float len = valueNoise(P.xz * 0.021 + 3.0), brk = valueNoise(P.xz * 0.055 + vec2(uTime * 0.03, 0.0)) * 0.65 + valueNoise(P.xz * 0.21) * 0.35;
+            float w = deepK * 2.6 + uTime * 0.11 + len * 1.5 + (brk - 0.5) * 0.22;
+            float f = fract(w);
+            float alive = smoothstep(0.30, 0.52, brk + 0.18 * (hash12(vec2(floor(w), 3.0)) - 0.5)) * (1.0 - smoothstep(0.26, 0.52, deepK));
+            float edge = smoothstep(0.0, 0.03, f) * (1.0 - smoothstep(0.05, 0.16, f)), wash = smoothstep(0.02, 0.06, f) * (1.0 - smoothstep(0.08, 0.55, f));
+            float cover = alive * max(edge * 0.95, wash * 0.50);
+            // the last thin sheet running up the beach
+            float swash = (1.0 - smoothstep(0.015, 0.05 + 0.13 * brk, vertical)) * smoothstep(0.30, 0.55, brk) * 0.55;
+            // around rocks and piles the water is churned
+            cover = max(cover, swash);
+            float crest = smoothstep(0.80, 1.20, (P.y - uWaterLevel) / uWaves) * smoothstep(0.45, 0.70, valueNoise(P.xz * 0.16 + uTime * 0.05));
+            cover = max(cover, crest * 0.55);
+            foam = mix(smoothstep(1.0 - cover * 0.95, 1.18 - cover * 0.55, web), min(cover * 1.05, 1.0), far) * step(0.001, cover);
+            foam *= 0.92;
+        }
+        else if (uWaves > 0.0)
         {
             float w = deepK * 3.2 + uTime * 0.13 + valueNoise(P.xz * 0.05) * 0.35;
             float f = fract(w);
@@ -606,13 +640,14 @@ void main()
     vec2 muv = vUV * uUVScale;
 
 #if defined(TERRAIN)
-    TerrainSurf ts = terrainSurface(P, Ng, V, dist, vColor, vUV);
+    TerrainSurf ts = terrainSurface(P, Ng, V, dist, vColor, vUV, clamp(vFade, 0.0, 1.0));
     albedo = vec4(ts.albedo, 1.0);
     N = ts.N; rough = ts.rough; ao *= ts.ao;
     sparkleMask = max(uSparkle, 1.0) * ts.snow;
     // ground cover is a stack of blades and crumbs, not a smooth plane: only smooth (wet, icy) ground keeps the full sun lobe
     gloss = mix(0.15, 1.0, smoothstep(0.80, 0.45, rough));
 #else
+    if (uFlow > 0.0) muv.y -= fract(uTime * uFlow);
     if (uHasOrm == 1 && uParallax > 0.0 && uDetail >= 3 && dist < 14.0) muv = parallaxUV(P, Ng, V, muv, dist);
     vec4 tex;
 #ifdef PLANTS
@@ -738,11 +773,12 @@ void main()
     }
     if (sparkleMask > 0.001 && uDetail >= 1 && dist < 60.0)
     {
-        vec3 cell = floor(P * 28.0);
+        bool fine = uDetail >= 3;       // more and smaller crystals
+        vec3 cell = floor(P * (fine ? 52.0 : 28.0));
         vec3 rnd = hash33(cell);
-        if (rnd.x > 0.82)
+        if (rnd.x > (fine ? 0.55 : 0.82))
         {
-            vec3 cn = normalize(N + (rnd - 0.5) * 1.6);
+            vec3 cn = normalize(N + (rnd - 0.5) * (fine ? 1.35 : 1.6));
             float g = pow(max(dot(reflect(-uSunDir, cn), V), 0.0), 600.0);
             color += uSunColor * g * 30.0 * sparkleMask * shadow * (1.0 - smoothstep(30.0, 60.0, dist));
         }

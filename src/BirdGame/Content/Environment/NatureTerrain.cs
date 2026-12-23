@@ -18,7 +18,7 @@ namespace BirdGame.Content.Environment
         {
             int n = sets.Length;
             var m = new Material { Kind = MaterialKind.Terrain, Roughness = 0.9f, SnowLayer = snowLayer };
-            m.Layers = new Texture2D[n]; m.LayerNormals = new Texture2D[n]; m.LayerOrms = new Texture2D[n]; m.LayerUVScale = new float[n]; m.LayerRelief = new float[n];
+            m.Layers = new Texture2D[n]; m.LayerNormals = new Texture2D[n]; m.LayerOrms = new Texture2D[n]; m.LayerUVScale = new float[n]; m.LayerRelief = new float[n]; m.LayerKind = new float[n]; m.LayerGrade = new System.Numerics.Vector4[n];
             string[] kinds = { "_albedo.jpg", "_normal.jpg", "_orm.jpg" };
             var paths = new List<string>();
             for (int i = 0; i < n; i++) foreach (var k in kinds) paths.Add(Base(sets[i]) + k);
@@ -28,9 +28,36 @@ namespace BirdGame.Content.Environment
                 bool rock = Base(sets[i]).StartsWith("nature/rock/", StringComparison.Ordinal);
                 m.Layers[i] = t[i * 3] ?? e.Assets.MissingTexture; m.LayerNormals[i] = t[i * 3 + 1]; m.LayerOrms[i] = t[i * 3 + 2];
                 m.LayerUVScale[i] = rock ? 0.22f : 0.45f;
+                m.LayerKind[i] = i == snowLayer ? 4f : KindOf(Base(sets[i])); System.Numerics.Vector4 g; Grade.TryGetValue(sets[i], out g); m.LayerGrade[i] = g;
                 m.LayerRelief[i] = rock ? 0.10f : i == snowLayer ? 0.03f : 0.045f;
             }
             return m;
+        }
+
+        /// <summary>Super / Extreme: mean colours (linear albedo) and contrast as in photographs of such ground; the scans were lit and graded differently.</summary>
+        static readonly Dictionary<string, System.Numerics.Vector4> Grade = new Dictionary<string, System.Numerics.Vector4>
+        {
+            { "coral_sand", new System.Numerics.Vector4(.51f, .445f, .36f, .32f) }, { "sand_beach", new System.Numerics.Vector4(.47f, .395f, .305f, .7f) }, { "wet_sand", new System.Numerics.Vector4(.21f, .175f, .13f, 1f) },
+            { "red_sand", new System.Numerics.Vector4(.44f, .262f, .142f, 1.6f) }, { "savanna_soil", new System.Numerics.Vector4(.32f, .195f, .12f, 1f) }, { "cracked_earth", new System.Numerics.Vector4(.33f, .245f, .165f, 1.1f) },
+            { "rock:red_sandstone", new System.Numerics.Vector4(.45f, .225f, .108f, .9f) }, { "kit:golden_grass", new System.Numerics.Vector4(.205f, .155f, .072f, 1.1f) }, { "volcanic_ash", new System.Numerics.Vector4(.052f, .049f, .046f, 3f) },
+            { "kit:jungle", new System.Numerics.Vector4(.030f, .040f, .016f, 1.1f) }, { "kit:undergrowth", new System.Numerics.Vector4(.041f, .049f, .020f, 1.1f) },
+            { "kit:meadow", new System.Numerics.Vector4(.066f, .074f, .024f, 1.1f) }, { "kit:snow", new System.Numerics.Vector4(.87f, .88f, .90f, .8f) }, { "kit:snow_wind", new System.Numerics.Vector4(.82f, .835f, .86f, 1f) },
+        };
+
+        static float KindOf(string path)
+        {
+            string n = path.Substring(path.LastIndexOf('/') + 1);
+            if (path.StartsWith("nature/rock/", StringComparison.Ordinal)) return n == "red_sandstone" || n == "limestone" ? 2f : 1f;
+            if (n.StartsWith("canopy", StringComparison.Ordinal)) return 6f;
+            if (n.StartsWith("snow", StringComparison.Ordinal) || n.EndsWith("snow", StringComparison.Ordinal)) return 4f;
+            switch (n)
+            {
+                case "coral_sand": case "sand_beach": case "red_sand": return 3f;
+                case "wet_sand": return 8f;
+                case "meadow": case "undergrowth": case "jungle": case "golden_grass": case "lavender": case "moss_floor": case "short_grass": case "mossy_ground": return 5f;
+                case "litter": case "forest_floor": case "autumn_leaves": return 7f;
+                default: return 0f;
+            }
         }
 
         static string Base(string set) { return set.StartsWith("kit:", StringComparison.Ordinal) ? "nature/models/ground/" + set.Substring(4) : set.StartsWith("rock:", StringComparison.Ordinal) ? "nature/rock/" + set.Substring(5) : "nature/ground/" + set; }

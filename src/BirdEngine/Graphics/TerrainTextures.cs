@@ -19,12 +19,14 @@ namespace BirdEngine.Graphics
         public uint B { get; private set; }
         public int Layers { get; private set; }
         public int Size { get; private set; }
+        /// <summary>Packed with the natural mean colours of Material.LayerGrade (Super / Extreme).</summary>
+        public readonly bool Graded;
         /// <summary>Mean linear albedo per layer (light bounced off the ground).</summary>
         public readonly Vector3[] MeanAlbedo = new Vector3[MaxLayers];
 
-        public TerrainTextures(GL gl, ShaderProgram pack, uint vao, Material m, Texture2D white, Texture2D flat, int size, int quality)
+        public TerrainTextures(GL gl, ShaderProgram pack, uint vao, Material m, Texture2D white, Texture2D flat, int size, int quality, bool graded)
         {
-            _gl = gl;
+            _gl = gl; Graded = graded;
             Layers = Math.Max(1, Math.Min(MaxLayers, m.Layers.Length));
             int largest = 64;
             for (int i = 0; i < Layers; i++) if (m.Layers[i] != null) largest = Math.Max(largest, Math.Max(m.Layers[i].Width, m.Layers[i].Height));
@@ -53,6 +55,7 @@ namespace BirdEngine.Graphics
                 (orm ?? white).Bind(2);
                 pack.Set("uHasOrm", orm != null ? 1 : 0);
                 pack.Set("uDefaultRough", i == m.SnowLayer ? 0.55f : 0.92f);
+                pack.Set("uGrade", graded && m.LayerGrade != null && i < m.LayerGrade.Length ? m.LayerGrade[i] : Vector4.Zero);
                 for (int pass = 0; pass < 2; pass++)
                 {
                     gl.BindFramebuffer(FramebufferTarget.Framebuffer, fbo);

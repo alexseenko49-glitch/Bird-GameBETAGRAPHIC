@@ -74,6 +74,11 @@ namespace BirdEngine.Graphics
         public float[] LayerUVScale = { 0.08f, 0.06f, 0.05f, 0.08f };
         /// <summary>Relief height in metres per layer (Super / Extreme near the camera; pebbles 0.03, litter 0.05, rock 0.10). Null = 0.04 with an Orm, else 0.</summary>
         public float[] LayerRelief;
+        /// <summary>Terrain: what a layer is (0 soil, 1 massive rock, 2 bedded rock, 3 dry sand, 4 snow, 5 plants, 6 forest canopy seen from above, 7 litter, 8 wet sand). Steers
+        /// ripples, strata, outcrops and borders on Super / Extreme; null = all soil.</summary>
+        public float[] LayerKind;
+        /// <summary>Terrain: natural mean colour per layer (linear rgb) and contrast factor for Super / Extreme; w = 0 keeps the scan as it is.</summary>
+        public System.Numerics.Vector4[] LayerGrade;
         /// <summary>Which layer is snow (glitters, compressed in full sun); -1 = none.</summary>
         public int SnowLayer = 1;
         internal TerrainTextures Packed;
@@ -93,6 +98,8 @@ namespace BirdEngine.Graphics
         public float SmokeGlowHeight = 20f;
         /// <summary>Lava: metres per second along UV v.</summary>
         public float FlowSpeed = 0.15f;
+        /// <summary>Lit: the textures run along +v by this many repeats per second (falling water); 0 = still.</summary>
+        public float UVFlow;
         /// <summary>Water: 0 = liquid, 1 = frozen ice.</summary>
         public float Frozen = 0f;
         /// <summary>Extra per-draw transparency (0..1) — e.g. Raven's Shadow Flight.</summary>

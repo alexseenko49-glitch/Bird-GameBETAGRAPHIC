@@ -146,6 +146,37 @@ namespace BirdGame.World
                     foreach (var part in _slopePrefabs[b / 4].Lods[b % 4].Parts) { r.DrawInstanced(part.Mesh, part.Material, _slopeBuf[b], _slopeCnt[b]); tris += part.Mesh.IndexCount / 3 * _slopeCnt[b]; draws++; }
         }
 
+        /// <summary>Render only: how densely trees stand at each height field vertex, 0..1 (crown discs added up, soft edges). It travels to the
+        /// terrain shader as the length of the normal minus 1: litter and shade under the canopy at any distance.</summary>
+        float[] TreeShade()
+        {
+            var d = new float[_nx * _nz];
+            Action<float, float, float, float> disc = (x, z, r, a) =>
+            {
+                int i0 = Math.Max(0, (int)((x - r - GX0) / CellSize)), i1 = Math.Min(_nx - 1, (int)((x + r - GX0) / CellSize) + 1), j0 = Math.Max(0, (int)((z - r - GZ0) / CellSize)), j1 = Math.Min(_nz - 1, (int)((z + r - GZ0) / CellSize) + 1);
+                for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++)
+                {
+                    float dx = GX0 + i * CellSize - x, dz = GZ0 + j * CellSize - z, q = (dx * dx + dz * dz) / (r * r);
+                    if (q < 1f) d[j * _nx + i] += a * (1f - q);
+                }
+            };
+            foreach (var it in _inst)
+            {
+                float r = 0f;
+                switch ((PT)it.Type)
+                {
+                    case PT.Pine: case PT.SnowPine: case PT.SnowSpruce: case PT.FrostPine: r = 4.2f; break;
+                    case PT.Oak: case PT.Birch: case PT.IvyTree: r = 5.5f; break;
+                    case PT.GiantOak: case PT.GiantPine: r = 9f; break;
+                    case PT.Bush: case PT.Berry: case PT.SnowBush: r = 1.9f; break;
+                }
+                if (r > 0f && it.S > 0.05f) disc(it.X, it.Z, Math.Max(2.2f, r * it.S), 0.75f);
+            }
+            foreach (var c in _slope) foreach (var p in c.P) disc(p.X, p.Z, 4.2f, 0.6f);
+            for (int i = 0; i < d.Length; i++) d[i] = Math.Min(1f, d[i]);
+            return d;
+        }
+
         /// <summary>Terrain splat weights (layer0, snow, rock, layer3) at a heightfield vertex.</summary>
         protected abstract Vector4 Splat(float x, float z, float h, Vector3 n);
 
@@ -182,6 +213,9 @@ namespace BirdGame.World
                     if (splat2 != null) splat2[k] = SplatExtra(GX0 + i * CellSize, GZ0 + j * CellSize, _h[k], n, ref splat[k]);
                 }
             });
+            BuildSlopeForest();
+            var shade = TreeShade();
+            for (int k = 0; k < normals.Length; k++) normals[k] *= 1f + shade[k];
             int ncx = (_nx - 1) / ChunkCells, ncz = (_nz - 1) / ChunkCells;
             _chunks = new Mesh[ncz, ncx][];
             _chunkMin = new Vector3[ncz, ncx]; _chunkMax = new Vector3[ncz, ncx];
@@ -305,7 +339,6 @@ namespace BirdGame.World
             _buf = new Matrix4x4[keys * 4][];
             _cnt = new int[keys * 4];
 
-            BuildSlopeForest();
             // ---------------- nests
             _nestPrefab = _env.NestPrefab;
             _nestMats = new Matrix4x4[Nests.Count];

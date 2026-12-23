@@ -96,9 +96,29 @@ namespace BirdGame.World
             if (foam) Shapes.Smooth(m, 0);
             return m;
         }
+        /// <summary>Super / Extreme: strands and veils of falling water, open between them, running down.</summary>
+        static Material FallMaterial(BirdEngine.Core.Engine e)
+        {
+            const int w = 256, h = 512; var px = new byte[w * h * 4];
+            Func<int, int, int, float> cell = (x, y, s) => { uint q = (uint)(x * 374761393 + y * 668265263 + s * 974711); q = (q ^ (q >> 13)) * 1274126177u; return ((q ^ (q >> 16)) & 0xFFFF) / 65535f; };
+            // value noise that repeats at the edges: nx cells across, ny along the fall
+            Func<float, float, int, int, int, float> noise = (u, v, nx, ny, s) =>
+            {
+                float x = u * nx, y = v * ny; int i = (int)x, j = (int)y; x -= i; y -= j; x = x * x * (3 - 2 * x); y = y * y * (3 - 2 * y);
+                float a = cell(i % nx, j % ny, s), b = cell((i + 1) % nx, j % ny, s), c = cell(i % nx, (j + 1) % ny, s), d = cell((i + 1) % nx, (j + 1) % ny, s);
+                return (a + (b - a) * x) * (1 - y) + (c + (d - c) * x) * y;
+            };
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
+            {
+                float u = (x + 0.5f) / w, v = (y + 0.5f) / h, sway = u + 0.03f * noise(u, v, 4, 5, 9); sway -= (float)Math.Floor(sway);
+                float n = 0.56f * noise(sway, v, 5, 2, 1) + 0.27f * noise(sway, v, 23, 5, 2) + 0.17f * noise(sway, v, 61, 19, 3), l = 0.45f + 0.95f * (n - 0.25f) + 0.12f * noise(sway, v, 90, 40, 4); int o = (y * w + x) * 4;
+                px[o] = (byte)(Shapes.C01(l * 0.97f) * 255); px[o + 1] = (byte)(Shapes.C01(l * 0.99f) * 255); px[o + 2] = (byte)(Shapes.C01(l) * 255); px[o + 3] = (byte)(Shapes.C01(0.5f + (n - 0.46f) * 3.2f) * 255);
+            }
+            return new Material { Kind = MaterialKind.Lit, Albedo = new Texture2D(e.GL, w, h, px), Roughness = 0.45f, DoubleSided = true, AlphaCutoff = 0.45f, UVFlow = 2.2f };
+        }
         void AddFalls() { for (int b = 0; b < 2; b++) { int i = b; Landmarks.Add(new Landmark { Look = "", Rough = 0.35f, Tint = new Vector4(0.88f, 0.94f, 0.96f, 1), TwoSided = true, Build = () => Ribbon(i, true) }); } }
         readonly List<Mesh> _brooks = new List<Mesh>();
-        public override void LoadGraphics(BirdEngine.Core.Engine engine) { if (_brooks.Count > 0) return; base.LoadGraphics(engine); for (int i = 0; i < 2; i++) _brooks.Add(new Mesh(engine.GL, Ribbon(i, false))); }
+        public override void LoadGraphics(BirdEngine.Core.Engine engine) { if (_brooks.Count > 0) return; if (engine.Renderer != null && engine.Renderer.Settings.EffectsQuality >= 3) { var fall = FallMaterial(engine); foreach (var l in Landmarks) if (l.TwoSided && l.Rough == 0.35f) l.Mat = fall; } base.LoadGraphics(engine); for (int i = 0; i < 2; i++) _brooks.Add(new Mesh(engine.GL, Ribbon(i, false))); }
         public override void Render(SceneRenderer r, Camera camera, float time) { base.Render(r, camera, time); if (r != null && camera != null) foreach (var m in _brooks) r.Draw(m, LakeWater, Matrix4x4.Identity); }
         public override void Dispose() { foreach (var m in _brooks) m.Dispose(); _brooks.Clear(); base.Dispose(); }
 
