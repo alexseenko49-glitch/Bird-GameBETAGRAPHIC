@@ -26,7 +26,7 @@ Never commit a keystore.
 | Vegetation | density x0.75, distance x0.7 |
 | Textures | ETC2, half size; files only Super / Extreme use are left out |
 | Shaders | compiled programs are kept in `data/shadercache`, so later starts are faster |
-| Voice chat | listening / sending needs a microphone back end, not available on Android |
+| Microphone | "scare birds with your voice" is not available on Android |
 | Not touched | world generation, rules, bots and the network protocol: phone and PC share servers |
 
 Leaving the app saves Local Mode and pauses it. If Android threw away the graphics context meanwhile, the game starts again from the menu.

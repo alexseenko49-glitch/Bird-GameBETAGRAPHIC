@@ -147,7 +147,8 @@ namespace BirdGame.Scenes
                 if (!searching)
                 {
                     ui.DrawTextShadow(T("net.no_servers_hint"), new Vector2(panel.Center.X, y + 94 * s), 14 * s, Gui.TextDim, TextAlign.Center, false, 1f);
-                    if (_gui.Button(RectF.Centered(new Vector2(panel.Center.X, y + 170 * s), 340 * s, 50 * s), T("net.create_own"), ButtonStyle.Green, true, 17)) CreateServer();
+                    // low screens (phones): no room, the button under the list does the same
+                    if (y + 195 * s < panel.Bottom && _gui.Button(RectF.Centered(new Vector2(panel.Center.X, y + 170 * s), 340 * s, 50 * s), T("net.create_own"), ButtonStyle.Green, true, 17)) CreateServer();
                 }
             }
             ui.PushClip(new RectF(panel.X, y, panel.W, panel.Bottom - y - 8 * s));
