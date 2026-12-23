@@ -46,7 +46,7 @@ namespace BirdGame.Content.Cases
         readonly Engine _e; readonly GL _gl;
         readonly List<Item> _items = new List<Item>();
         ShaderProgram _s, _depth, _final, _bird; uint _vao;
-        RenderTarget _ms, _hdr, _shadow; int _w, _h, _samples = 4;
+        RenderTarget _ms, _hdr, _shadow; int _w, _h, _samples = BirdGame.Common.Platform.Mobile ? 2 : 4;
         readonly Dictionary<string, Texture2D[]> _tex = new Dictionary<string, Texture2D[]>();
         readonly Lighting _light = new Lighting();
 
@@ -105,6 +105,8 @@ namespace BirdGame.Content.Cases
         public void Render(Texture2D target, StudioView v, float scale = 1f)
         {
             Init();
+            // phones: whole-screen pictures behind the menus at 720 lines at most, the interface on top stays sharp
+            if (BirdGame.Common.Platform.Mobile && scale == 1f && target.Height > 720) scale = 720f / target.Height;
             int w = Math.Max(8, (int)(target.Width * scale)), h = Math.Max(8, (int)(target.Height * scale));
             Resize(w, h);
             Matrix4x4 view = Matrix4x4.CreateLookAt(v.Eye, v.Target, Vector3.UnitY), proj = Matrix4x4.CreatePerspectiveFieldOfView(v.Fov * (float)Math.PI / 180f, (float)w / h, 0.05f, 60f), vp = view * proj;
@@ -118,7 +120,7 @@ namespace BirdGame.Content.Cases
             lv = lv * new Matrix4x4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, -1, 1);
 
             _gl.Disable(EnableCap.Blend); _gl.Disable(EnableCap.CullFace); _gl.Disable(EnableCap.ScissorTest); _gl.Enable(EnableCap.DepthTest); _gl.DepthMask(true); _gl.DepthFunc(DepthFunction.Lequal); _gl.ColorMask(true, true, true, true);
-            const int sm = 1536;
+            int sm = BirdGame.Common.Platform.Mobile ? 1024 : 1536;
             if (_shadow == null) { _shadow = new RenderTarget(_gl, sm, sm, TargetFormat.Rgba8, false, true); _shadow.BindDepth(3); _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)GLEnum.Linear); _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)GLEnum.Linear); }
             _shadow.Bind(); _gl.Clear(ClearBufferMask.DepthBufferBit);
             _depth.Use(); _depth.Set("uViewProj", lv);
