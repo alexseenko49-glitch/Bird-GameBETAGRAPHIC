@@ -44,6 +44,7 @@ vec3 toneMapPhoto(vec3 c)
                               -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
     c = toAgx * clamp(c, vec3(0.0), vec3(64.0));
     c = pow(c, vec3(1.38)) / (pow(c, vec3(1.34826)) * 1.03524 + 0.54445);
-    c = clamp(fromAgx * min(c, vec3(1.0)), 0.0, 1.0);
+    c = fromAgx * min(c, vec3(1.0));
+    c = clamp(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 0.86), 0.0, 1.0);     // saturation of the reference photos
     return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
 }
