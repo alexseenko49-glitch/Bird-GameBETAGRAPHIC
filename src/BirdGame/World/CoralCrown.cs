@@ -111,8 +111,8 @@ namespace BirdGame.World
             for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
             {
                 float u = (x + 0.5f) / w, v = (y + 0.5f) / h, sway = u + 0.03f * noise(u, v, 4, 5, 9); sway -= (float)Math.Floor(sway);
-                float n = 0.40f * noise(sway, v, 7, 2, 1) + 0.33f * noise(sway, v, 23, 5, 2) + 0.27f * noise(sway, v, 61, 19, 3), l = 0.60f + 0.55f * (n - 0.25f) + 0.12f * noise(sway, v, 90, 40, 4); int o = (y * w + x) * 4;
-                px[o] = (byte)(Shapes.C01(l * 0.97f) * 255); px[o + 1] = (byte)(Shapes.C01(l * 0.99f) * 255); px[o + 2] = (byte)(Shapes.C01(l) * 255); px[o + 3] = (byte)(Shapes.C01(0.5f + (n - 0.40f) * 3.2f) * 255);
+                float n = 0.56f * noise(sway, v, 5, 2, 1) + 0.27f * noise(sway, v, 23, 5, 2) + 0.17f * noise(sway, v, 61, 19, 3), l = 0.45f + 0.95f * (n - 0.25f) + 0.12f * noise(sway, v, 90, 40, 4); int o = (y * w + x) * 4;
+                px[o] = (byte)(Shapes.C01(l * 0.97f) * 255); px[o + 1] = (byte)(Shapes.C01(l * 0.99f) * 255); px[o + 2] = (byte)(Shapes.C01(l) * 255); px[o + 3] = (byte)(Shapes.C01(0.5f + (n - 0.46f) * 3.2f) * 255);
             }
             return new Material { Kind = MaterialKind.Lit, Albedo = new Texture2D(e.GL, w, h, px), Roughness = 0.45f, DoubleSided = true, AlphaCutoff = 0.45f, UVFlow = 2.2f };
         }

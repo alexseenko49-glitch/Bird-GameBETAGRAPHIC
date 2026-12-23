@@ -229,7 +229,7 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
                 // sand rests on ledges only, on a wall it would be paint
                 float k = kindIs(i, 3.0) || kindIs(i, 8.0) ? smoothstep(0.80, 0.62, Ng.y - mc.edge * 0.10) : bare * (kindIs(i, 6.0) ? 0.35 : kindIs(i, 4.0) ? 0.0 : kindIs(i, 5.0) ? 0.75 : 0.92);
                 // snow lies in the chutes and slips off ribs and faces, on far summits too, where the mesh is one even slope
-                if (kindIs(i, 4.0)) k = 0.94 * smoothstep(0.02, 0.26, (0.90 - Ng.y) * 1.5 + mc.edge * 0.75 + mc.big * 0.55 - 0.10);
+                if (kindIs(i, 4.0)) k = 0.94 * smoothstep(0.02, 0.26, (0.90 - Ng.y) * 1.5 + mc.edge * 0.75 + mc.big * 0.55 - 0.10) * smoothstep(0.985, 0.93, Ng.y);
                 moved += w[i] * k; w[i] *= 1.0 - k;
             }
             w[rockI] += moved;

@@ -37,7 +37,7 @@ namespace BirdGame.Content.Environment
         /// <summary>Super / Extreme: mean colours (linear albedo) and contrast as in photographs of such ground; the scans were lit and graded differently.</summary>
         static readonly Dictionary<string, System.Numerics.Vector4> Grade = new Dictionary<string, System.Numerics.Vector4>
         {
-            { "coral_sand", new System.Numerics.Vector4(.62f, .545f, .445f, .32f) }, { "sand_beach", new System.Numerics.Vector4(.47f, .395f, .305f, .7f) }, { "wet_sand", new System.Numerics.Vector4(.21f, .175f, .13f, 1f) },
+            { "coral_sand", new System.Numerics.Vector4(.51f, .445f, .36f, .32f) }, { "sand_beach", new System.Numerics.Vector4(.47f, .395f, .305f, .7f) }, { "wet_sand", new System.Numerics.Vector4(.21f, .175f, .13f, 1f) },
             { "red_sand", new System.Numerics.Vector4(.44f, .262f, .142f, 1.6f) }, { "savanna_soil", new System.Numerics.Vector4(.32f, .195f, .12f, 1f) }, { "cracked_earth", new System.Numerics.Vector4(.33f, .245f, .165f, 1.1f) },
             { "rock:red_sandstone", new System.Numerics.Vector4(.45f, .225f, .108f, .9f) }, { "kit:golden_grass", new System.Numerics.Vector4(.205f, .155f, .072f, 1.1f) }, { "volcanic_ash", new System.Numerics.Vector4(.052f, .049f, .046f, 3f) },
             { "kit:jungle", new System.Numerics.Vector4(.030f, .040f, .016f, 1.1f) }, { "kit:undergrowth", new System.Numerics.Vector4(.041f, .049f, .020f, 1.1f) },
