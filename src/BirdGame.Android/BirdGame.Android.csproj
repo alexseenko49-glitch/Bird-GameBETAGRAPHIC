@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Phone version. Compiles the sources of the game directly. Not part of BirdGame.sln: it needs "dotnet workload install android",
+       an Android SDK and JDK 17. How to build: docs/ANDROID.md -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>BirdGame.Droid</RootNamespace>
+    <AssemblyName>BirdGameAndroid</AssemblyName>
+    <ApplicationId>game.bird.one</ApplicationId>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.3</ApplicationDisplayVersion>
+    <ApplicationTitle>Bird Game 1</ApplicationTitle>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <RuntimeIdentifiers Condition="'$(BirdAbi)' == ''">android-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifiers Condition="'$(BirdAbi)' != ''">$(BirdAbi)</RuntimeIdentifiers>
+    <AndroidStoreUncompressedFileExtensions>.zip</AndroidStoreUncompressedFileExtensions>
+    <!-- settings, saves and network messages are read by reflection -->
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RunAOTCompilation Condition="'$(RunAOTCompilation)' == ''">true</RunAOTCompilation>
+    <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\BirdGame.Common\**\*.cs;..\BirdEngine\**\*.cs;..\BirdGame\**\*.cs"
+             Exclude="..\*\obj\**;..\*\bin\**;..\BirdGame\Program.cs;..\BirdGame\Core\GlProbe.cs" LinkBase="Game" />
+    <TrimmerRootAssembly Include="System.Text.Json" RootMode="All" />
+    <TrimmerRootAssembly Include="System.Collections" RootMode="All" />
+    <TrimmerRootAssembly Include="System.Private.CoreLib" RootMode="All" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Silk.NET.OpenGL" Version="2.22.0" />
+    <PackageReference Include="Silk.NET.Windowing.Common" Version="2.22.0" />
+    <PackageReference Include="Silk.NET.Input.Common" Version="2.22.0" />
+    <PackageReference Include="StbImageSharp" Version="2.30.15" />
+    <PackageReference Include="StbTrueTypeSharp" Version="1.26.12" />
+    <PackageReference Include="StbImageWriteSharp" Version="1.16.7" />
+    <PackageReference Include="NVorbis" Version="0.10.5" />
+    <PackageReference Include="NAudio.Core" Version="2.2.1" />
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
+  </ItemGroup>
+</Project>

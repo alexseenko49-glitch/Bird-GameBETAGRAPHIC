@@ -63,7 +63,11 @@ namespace BirdEngine.Audio
             {
                 _pump = new StreamPump();
                 _mixer.Pump = _pump;
+#if ANDROID
+                if (_mode == AudioOutputMode.Auto) _output = AndroidAudioOutput.TryCreate(_mixer);
+#else
                 if (_mode == AudioOutputMode.Auto) _output = WaveOutAudioOutput.TryCreate(_mixer, false);
+#endif
                 if (_output == null) _output = new NullAudioOutput(_mixer);
                 OutputAvailable = _output.IsRealDevice;
                 Log.Info("Audio output: " + _output.Name + ", mixer " + AudioMixer.SampleRate + " Hz stereo, " + _mixer.MaxVoices + " voices, sounds in " + root);
@@ -463,7 +467,11 @@ namespace BirdEngine.Audio
                     {
                         try
                         {
+#if ANDROID
+                            var dev = AndroidAudioOutput.TryCreate(mixer);
+#else
                             var dev = WaveOutAudioOutput.TryCreate(mixer, true);
+#endif
                             if (dev != null)
                             {
                                 if (_disposed) dev.Dispose();

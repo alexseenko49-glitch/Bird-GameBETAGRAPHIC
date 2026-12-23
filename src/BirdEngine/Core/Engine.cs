@@ -130,6 +130,10 @@ namespace BirdEngine.Core
         /// <summary>The app was in the background: the time in between does not count as one long frame.</summary>
         public void HostResumed() { _lastTime = _clock.Elapsed.TotalSeconds; }
 
+        /// <summary>The app leaves the screen and may never come back.</summary>
+        public void HostSuspend() { if (_scene != null) { try { _scene.Suspend(); } catch (Exception ex) { Log.Error("Suspend failed", ex); } } }
+        public void HostStop() { OnClosing(); Dispose(); }
+
         void Start(int width, int height, Func<InputManager> input)
         {
             GLDevice.Init(GL);

@@ -371,6 +371,12 @@ namespace BirdGame.Scenes
             }
         }
 
+        public override void Suspend()
+        {
+            SaveNow(false);
+            if (_loaded && !Multiplayer && _overlay == Overlay.None) OpenOverlay(Overlay.Pause);
+        }
+
         void SaveNow(bool showToast)
         {
             if (!_loaded || _player.Stats.IsDead || Multiplayer || _net != null || InMatch) return; // multiplayer and matches never touch the Local Mode save

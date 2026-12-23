@@ -11,3 +11,8 @@ obj/
 __pycache__/
 *.pyc
 TestResults/
+
+# phone version: made by tools/mobile/pack.py
+/src/BirdGame.Android/Assets/
+*.keystore
+*.jks

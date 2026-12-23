@@ -16,6 +16,8 @@ namespace BirdEngine.Core
         public abstract void Render(float dt);
         /// <summary>Called when the framebuffer size changes.</summary>
         public virtual void Resize(int width, int height) { }
+        /// <summary>Phones: the app goes to the background; save now.</summary>
+        public virtual void Suspend() { }
         /// <summary>Unicode text typed by the user (for chat / text fields).</summary>
         public virtual void OnTextInput(char c) { }
     }
