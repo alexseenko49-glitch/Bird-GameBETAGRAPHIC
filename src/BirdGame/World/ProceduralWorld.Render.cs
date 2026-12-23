@@ -613,8 +613,10 @@ namespace BirdGame.World
             if (_cover != null) { _cover.Render(r, camera); tris += _cover.LastTriangles; draws += _cover.LastDraws; total += _cover.LastInstances; }
             LastPropInstances = total;
             LastTriangles = tris; LastDraws = draws;
+if (DBG++ < 4) BirdGame.Common.Log.Info("DBG tris main " + tris + " prev total " + r.Triangles);
         }
 
+        int DBG;
         public override void Dispose()
         {
             if (_chunks != null) foreach (var arr in _chunks) foreach (var m in arr) if (m != null) m.Dispose();

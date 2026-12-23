@@ -540,9 +540,11 @@ vec3 leafColor(vec3 c, vec3 vary, float tuft)
 {
     float hi = max(c.r, max(c.g, c.b)), sat = (hi - min(c.r, min(c.g, c.b))) / max(hi, 1e-4);
     float plant = smoothstep(0.12, 0.45, sat), green = plant * smoothstep(0.90, 1.12, c.g / max(c.r, 1e-4));
-    float red = plant - green;
+    float red = (plant - green) * (1.0 - tuft);
     c *= mix(vec3(1.0), mix(vec3(0.62, 0.55, 0.36), vec3(0.88, 0.80, 0.62), tuft), green);
-    c.g *= mix(1.0, clamp(1.0 + (vary.r - vary.b) * 0.55, 0.6, 1.5), red);     // autumn: from red to gold
+// autumn leaves: from russet to gold and mostly brown, not one signal red
+    float y = dot(c, vec3(0.30, 0.59, 0.11)), gold = clamp((vary.r - vary.b) / max(vary.g, 0.1) * 0.9 + 0.45, 0.0, 1.0);
+    c = mix(c, y * mix(vec3(1.95, 0.72, 0.24), vec3(1.55, 0.96, 0.22), gold) * 1.12, red * 0.46);
     return c * mix(vec3(1.0), vary, plant * mix(0.6, 1.0, green));
 }
 
@@ -635,12 +637,16 @@ void main()
 #else
 
     float open = 1.0;            // plants: light that gets in between the leaves
+#ifndef TERRAIN
+    float hiC = max(base.r, max(base.g, base.b)), snowy = lushLeaf ? (1.0 - smoothstep(0.10, 0.30, (hiC - min(base.r, min(base.g, base.b))) / max(hiC, 1e-4))) * smoothstep(0.06, 0.22, hiC) : 0.0;
+    base *= 1.0 + 0.55 * snowy;  // snow on the branches: brighter than any leaf and never deep inside the crown
+#endif
 #ifdef PLANTS
     if (imp)
     {
         vec4 t = textureGrad(uNormalMap, muv, impG.xy, impG.zw);
         N = normalize(cotangentFrame(Ng, P, vec2(vUV.x, 1.0 - vUV.y)) * decodeNormal(t, 1.0));
-        open = t.b;
+        open = mix(t.b, 1.0, snowy * 0.7);
     }
     else
 #endif
@@ -676,7 +682,7 @@ void main()
     if (lushLeaf && !imp)
     {
         open = smoothstep(0.25, 0.95, vColor.g);                  // baked occlusion of the crown
-        open = mix(open, 1.0, tuft * 0.6);
+        open = mix(open, 1.0, max(tuft * 0.6, snowy * 0.8));
         ao *= mix(0.30, 1.0, open);
         rough = clamp(rough + (fract(vary.g * 91.7) - 0.6) * 0.3 - (luma(tex.rgb) - 0.35) * 0.30, 0.48, 0.95);
     }

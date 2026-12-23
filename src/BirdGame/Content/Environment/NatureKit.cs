@@ -202,7 +202,7 @@ namespace BirdGame.Content.Environment
             }
             last.Parts.Add(new PropPart { Mesh = mesh, Material = mat }); last.Triangles += 2;
             // the coarse LOD2 has leaves of more than twice the size, which read as brush strokes: the fine LODs reach further and the impostor follows directly
-            float near = p.LodDistances[0] * 1.2f, mid = p.LodDistances[1] * 1.4f;
+            float near = p.LodDistances[0] * 1.3f, mid = p.LodDistances[1] * 1.7f;
             p.LodDistances = new[] { near, mid, mid, p.LodDistances[3] };
         }
         readonly Dictionary<Material, Material> _casters = new Dictionary<Material, Material>();
@@ -220,7 +220,8 @@ namespace BirdGame.Content.Environment
                 : m.CollisionRadius <= 0.125f && Array.Exists(m.Tags, t => t == "tree" || t == "bush" || t == "plant" || t == "branch" || t == "roots" || t == "flower" || t == "fern") ? 0f : -1f;
             // Super / Extreme: thin branches stand in the shade of their own leaves, pale twigs would shine through every bush
             if (PlantShadows && (Array.IndexOf(m.Tags, "bush") >= 0 || Array.IndexOf(m.Tags, "young") >= 0))
-                foreach (var t in m.Materials) if (!t.Foliage) t.Tint *= .55f;
+                foreach (var w in m.Materials) if (!w.Foliage) w.Tint *= .55f;
+            else if (PlantShadows && Array.IndexOf(m.Tags, "broadleaf") >= 0) foreach (var w in m.Materials) if (w.Name == "bark_beech") w.Tint *= .82f;
             for (int l = 0; l < m.Lods.Length; l++)
             {
                 var lod = new PropLod();
