@@ -35,6 +35,12 @@ occlusion out to 420 m; crowns beyond the sky-visibility grid see 58 % of the sk
 with the mist); narrower resampling and alpha dither in the temporal pass, mip bias -1 and a ring-free `restore` of local contrast in `composite.frag`.
 All of it is gated by the temporal chain or `uDetail` / `uFine`; High was checked pixel by pixel and is unchanged.
 
+**Plants (Super / Extreme).** Distant trees are view-dependent impostors: one quad per tree that turns to the camera (`impostorVertex` in `wind.glsl`,
+`Material.Wind = -1`), with 8 directions x 2 heights per variant in `assets/nature/models/tex/sheet_*` (albedo; normal + gap occlusion in blue), baked from
+LOD0 by `tools/models/nature/impostors.py` and dissolved into each other. The old crossed cards only cast the shadow. `leafColor` in `lit.frag` darkens the
+greens to photo values and gives each plant its own colour from a position hash (`vVary` in `lit.vert`, render only). `NatureKit.Lush` is the C# gate;
+`NatureKit.ScanColours` (foliage `Material.Frozen = 1`) switches all of it off for one map: Amber Canyon. High was checked pixel by pixel and is unchanged.
+
 If a temporal target or shader is not supported, Super and Extreme run like Ultra.
 
 **Air:** `Lighting.FogDensity` 0.0025 = clear day (about 37 km visibility), extinction grows with its square (0.005 = 9 km). The default ground mist
