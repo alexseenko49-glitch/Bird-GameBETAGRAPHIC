@@ -1,0 +1,54 @@
+name: Build BIRD GAME 1 (Android)
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-build:
+    name: Build APK (arm64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      DOTNET_NOLOGO: 1
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Use the .NET 8 SDK
+        run: |
+          printf '{"sdk":{"version":"8.0.100","rollForward":"latestFeature"}}' > "$GITHUB_WORKSPACE/global.json"
+          dotnet workload install android
+
+      - name: Pack the assets for phones
+        run: |
+          pip install pillow numpy etcpak==0.9.15
+          python tools/mobile/pack.py
+
+      - name: Build
+        run: dotnet build src/BirdGame.Android -c Release -p:AndroidSdkDirectory="$ANDROID_HOME" -p:JavaSdkDirectory="$JAVA_HOME"
+
+      - name: Collect
+        run: mkdir -p out && cp src/BirdGame.Android/bin/Release/net8.0-android/game.bird.one-Signed.apk out/BirdGame1-0.3-android.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BirdGame1-0.3-android
+          path: out/BirdGame1-0.3-android.apk
+          compression-level: 0

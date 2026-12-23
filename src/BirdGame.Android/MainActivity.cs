@@ -127,6 +127,8 @@ namespace BirdGame.Droid
                     File.WriteAllText(mark, want);
                 }
                 System.Environment.SetEnvironmentVariable("BIRDGAME_ASSETS_DIR", dir);
+                // tests: am start --es worldhash 1 writes the fingerprint of all maps, to compare with a PC (multiplayer needs the same world)
+                if (Intent.GetStringExtra("worldhash") != null) { World.WorldFingerprint.WriteAll(System.IO.Path.Combine(GamePaths.DataDirectory, "world.txt")); Log.Info("World hash written"); }
                 Progress(1f, Pick("Loading", "Загрузка", "Завантаження"));
                 AssetsReady = true;
             }
