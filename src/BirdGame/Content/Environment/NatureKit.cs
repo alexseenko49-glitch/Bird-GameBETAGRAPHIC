@@ -145,6 +145,11 @@ namespace BirdGame.Content.Environment
 
         Texture2D Tex(string p) { Texture2D t; return p.Length > 0 && _tex.TryGetValue(p, out t) ? t : null; }
 
+        /// <summary>Super / Extreme: the plants of this map keep the colours of the scans and the plain impostors (Amber Canyon). Set before the first model is loaded.</summary>
+        public bool ScanColours;
+        /// <summary>Super / Extreme plants: view-dependent impostors, darker wood, leaf colours of lit.frag.</summary>
+        public bool Lush { get { return PlantShadows && !ScanColours; } }
+
         /// <summary>Herbs, ferns and grass cards cast shadows on Super and Extreme only (they exist near the camera only). The blade geometry never
         /// does: it would cost as many triangles again in every cascade for shadows a few pixels long.</summary>
         bool PlantShadows { get { return _e.Renderer != null && _e.Renderer.SuperDetail; } }
@@ -159,7 +164,8 @@ namespace BirdGame.Content.Environment
                 Kind = t.Foliage ? MaterialKind.Foliage : MaterialKind.Lit,
                 Albedo = Tex(t.Albedo), Normal = Tex(t.Normal), Orm = Tex(t.Orm), Parallax = t.Parallax,
                 AlphaCutoff = t.Cutoff, Wind = t.Wind, Roughness = t.Roughness, Translucency = t.Translucency,
-                Transmission = t.Foliage ? Tex(t.Albedo.Replace("_albedo", "_trans")) : null, DoubleSided = t.DoubleSided, CastShadows = (t.CastShadows && (PlantShadows || !t.Name.StartsWith("imp_", StringComparison.Ordinal))) || (PlantShadows && t.Foliage && !t.Name.StartsWith("litter", StringComparison.Ordinal) && t.Name != "turf"), Tint = new Vector4(t.Tint, 1f)
+                Transmission = t.Foliage ? Tex(t.Albedo.Replace("_albedo", "_trans")) : null, DoubleSided = t.DoubleSided, CastShadows = (t.CastShadows && (PlantShadows || !t.Name.StartsWith("imp_", StringComparison.Ordinal))) || (PlantShadows && t.Foliage && !t.Name.StartsWith("litter", StringComparison.Ordinal) && t.Name != "turf"), Tint = new Vector4(t.Tint, 1f),
+                Frozen = t.Foliage && ScanColours ? 1f : 0f
             };
             _mats[key] = m;
             return m;
@@ -169,7 +175,7 @@ namespace BirdGame.Content.Environment
         string SheetOf(BgmModel m)
         {
             int k = m.Name.LastIndexOf('_');
-            if (!PlantShadows || k < 0 || k != m.Name.Length - 2 || m.Lods.Length != 4) return null;
+            if (!Lush || k < 0 || m.Name.StartsWith("dry_shrub", StringComparison.Ordinal) || k != m.Name.Length - 2 || m.Lods.Length != 4) return null;
             string p = "nature/models/tex/sheet_" + m.Name.Substring(0, k) + "_";
             return _e.Assets.Exists(p + "albedo.btx") && _e.Assets.Exists(p + "normal.btx") ? p : null;
         }
@@ -221,11 +227,11 @@ namespace BirdGame.Content.Environment
             float core = Array.IndexOf(m.Tags, "tree") >= 0 && m.CollisionRadius > 0.125f ? m.CollisionRadius * 1.6f + 0.1f
                 : m.CollisionRadius <= 0.125f && Array.Exists(m.Tags, t => t == "tree" || t == "bush" || t == "plant" || t == "branch" || t == "roots" || t == "flower" || t == "fern") ? 0f : -1f;
             // Super / Extreme: thin branches stand in the shade of their own leaves, pale twigs would shine through every bush
-            if (PlantShadows && (Array.IndexOf(m.Tags, "bush") >= 0 || Array.IndexOf(m.Tags, "young") >= 0))
+            if (Lush && !m.Name.StartsWith("dry_shrub", StringComparison.Ordinal) && (Array.IndexOf(m.Tags, "bush") >= 0 || Array.IndexOf(m.Tags, "young") >= 0))
             { foreach (var b in m.Materials) if (!b.Foliage) b.Tint *= .55f; }
-            else if (PlantShadows && Array.IndexOf(m.Tags, "broadleaf") >= 0) { foreach (var b in m.Materials) if (b.Name == "bark_beech") b.Tint *= .82f; }
-            else if (PlantShadows && Array.IndexOf(m.Tags, "conifer") >= 0) { foreach (var b in m.Materials) if (b.Name == "bark_spruce") b.Tint *= .62f; }
-            if (PlantShadows && m.Name.StartsWith("palm", StringComparison.Ordinal)) foreach (var b in m.Materials) if (b.Foliage) b.Tint *= PalmGreen;
+            else if (Lush && Array.IndexOf(m.Tags, "broadleaf") >= 0) { foreach (var b in m.Materials) if (b.Name == "bark_beech") b.Tint *= .82f; }
+            else if (Lush && Array.IndexOf(m.Tags, "conifer") >= 0) { foreach (var b in m.Materials) if (b.Name == "bark_spruce") b.Tint *= .62f; }
+            if (Lush && m.Name.StartsWith("palm", StringComparison.Ordinal)) foreach (var b in m.Materials) if (b.Foliage) b.Tint *= PalmGreen;
             for (int l = 0; l < m.Lods.Length; l++)
             {
                 var lod = new PropLod();

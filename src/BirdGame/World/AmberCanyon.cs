@@ -118,6 +118,7 @@ namespace BirdGame.World
 
         protected override void SetupKit(NatureKit kit, List<CoverLayer> cover)
         {
+            kit.ScanColours = true;
             KitSets[(int)PT.Boulder] = Any(kit, new[] { "sandstone_boulder_a", "sandstone_boulder_b" }); KitSets[(int)PT.Rock] = Any(kit, new[] { "desert_rock_a" }); KitSets[(int)PT.SnowRock] = Any(kit, new[] { "sandstone_cliff_a", "sandstone_pillar_a" });
             KitSets[(int)PT.Birch] = Any(kit, new[] { "saguaro_a", "saguaro_c" }); KitSets[(int)PT.Dead] = Any(kit, new[] { "dead_a" });
             KitSets[(int)PT.Bush] = Any(kit, new[] { "dry_shrub_a", "dry_shrub_b", "barrel_a" }); KitSets[(int)PT.Berry] = Any(kit, new[] { "prickly_pear_a", "prickly_pear_b" });

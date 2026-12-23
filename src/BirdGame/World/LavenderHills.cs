@@ -166,6 +166,8 @@ namespace BirdGame.World
         {
             if (_rowMat != null) return; base.LoadGraphics(engine); Func<string, bool, Texture2D> tex = (n, srgb) => engine.Assets.OptionalTexture("nature/models/ground/lavender_" + n + ".jpg", true, false);
             _rowMat = new Material { Kind = MaterialKind.Lit, Albedo = tex("albedo", true), Normal = tex("normal", false), Orm = tex("orm", false), Roughness = 0.9f, CastShadows = false };
+            // the plants cover the cushions near the camera: between them it is dim, not a smooth violet sheet
+            if (engine.Renderer != null && engine.Renderer.SuperDetail) _rowMat.Tint = new Vector4(0.62f, 0.66f, 0.55f, 1f);
             const float size = 192f; for (float z = -HalfZ - 60; z < HalfZ + 60; z += size) for (float x = -HalfX - 60; x < HalfX + 60; x += size) { var d = Rows(x, z, size); if (d.VertexCount > 0) _rows.Add(new Mesh(engine.GL, d)); }
         }
         public override void Dispose() { foreach (var m in _rows) m.Dispose(); _rows.Clear(); base.Dispose(); }
@@ -180,7 +182,7 @@ namespace BirdGame.World
             Func<float, float, float> grass = (x, z) => LaneD(x, z) < 3f || GetNormal(x, z).Y < 0.78f || Shapes.Dist(x, z, Mill.X, Mill.Y) < 5f || Wet(x, z, 0.5f) || Lav(x, z, false) > 0 ? 0f : 1f;
             SlopeTrees = new[] { "oak_a", "pine_a", "oak_b" }; TreeLine = 170f;
             Func<float, float, bool> stub = (x, z) => { int k, id; float r, e; Field(x, z, out k, out r, out e, out id); return k == 1; };
-            cover.Add(new CoverLayer { Prefabs = Tinted(Any(kit, new[] { "lavender_a" }), new Vector4(1.04f, 1.12f, 0.92f, 1)), Spacing = 0.50f, Distance = 75f, ScaleMin = .95f, ScaleMax = 1.4f, Align = .5f, Density = (x, z) => Lav(x, z, true) });
+            cover.Add(new CoverLayer { Prefabs = Tinted(Any(kit, new[] { "lavender_a" }), new Vector4(1.04f, 1.12f, 0.92f, 1)), Spacing = kit.Lush ? 0.41f : 0.50f, Distance = kit.Lush ? 64f : 75f, ScaleMin = .95f, ScaleMax = 1.4f, Align = .5f, Density = (x, z) => Lav(x, z, true) });
             // meadows and field margins in real grass, brambles on the banks and under the oaks
             Turf(kit, cover, false, Vector4.One, 1f, .68f, (x, z) => grass(x, z) * (stub(x, z) ? .12f : C01(1f + .4f * patch(x, z, 7f))));
             Turf(kit, cover, true, Vector4.One, 1f, .95f, (x, z) => grass(x, z) * (stub(x, z) ? .95f : C01(.3f + .8f * patch(x, z, 12f))));
