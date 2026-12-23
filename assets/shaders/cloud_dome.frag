@@ -8,6 +8,7 @@ uniform vec2 uDrift;           // metres
 uniform float uCoverage;
 uniform int uSteps;
 uniform float uSeed;
+uniform int uFine;             // 1 = Extreme: adaptive steps, torn edges, brighter sun side
 uniform float uBlend;
 uniform sampler2D uPrev;
 uniform vec2 uPrevShift;
@@ -42,6 +43,40 @@ float density(vec3 p, float h, bool fine)
     return clamp(d * 1.6, 0.0, 1.0);
 }
 
+// Extreme: the same clouds (shape and place), but the surface is torn on every scale down to 15 m: wisps drawn out below, billows on top.
+float bodyAt(vec3 q, float h, out float group)
+{
+    float w = low(vec3(q.x / 61000.0, 0.37, q.z / 61000.0)) * 0.6 + low(vec3(q.z / 27000.0, 0.71, q.x / 27000.0)) * 0.4;
+    group = clamp((w - mix(0.86, 0.06, uCoverage)) * 2.2, 0.0, 1.0);
+    if (group <= 0.0) return -1.0;
+    vec3 warp = vec3(low(q.zyx / 17000.0) - 0.5, 0.0, low(q.zyx / 17000.0 + 0.43) - 0.5) * 2600.0;
+    float b = low((q + warp) / vec3(12500.0, 9000.0, 12500.0)) * 0.58 + low((q - warp) / vec3(5100.0, 4300.0, 5100.0)) * 0.42;
+    float tall = 0.30 + 0.70 * group * smoothstep(0.35, 0.75, b);
+    float shape = smoothstep(0.0, 0.05, h) * (1.0 - smoothstep(tall * 0.35, tall, h));
+    float cut = 1.0 - (0.30 + 0.32 * group) * shape;
+    return (b - cut) / 0.30;
+}
+
+float torn(vec3 p, float h, int octaves)
+{
+    if (h <= 0.0 || h >= 1.0) return 0.0;
+    vec3 q = p + vec3(uDrift.x, 0.0, uDrift.y);
+    float group;
+    float d = bodyAt(q, h, group);
+    if (d <= 0.0) return 0.0;
+    if (octaves == 0) return clamp(d * 1.6, 0.0, 1.0);
+    // turbulence pulls the detail out of round
+    vec3 c = vec3(textureLod(uNoise, q / 3100.0, 0.0).g, textureLod(uNoise, q.yzx / 2700.0 + 0.31, 0.0).g, textureLod(uNoise, q.zxy / 3300.0 + 0.67, 0.0).g) - 0.45;
+    vec3 k = q + c * vec3(520.0, 260.0, 520.0);
+    float e = textureLod(uNoise, k / vec3(1900.0, 1500.0, 1900.0), 0.0).g * 0.40, n = 0.40;
+    if (octaves >= 2) { e += textureLod(uNoise, k.zyx / vec3(610.0, 520.0, 610.0), 0.0).g * 0.33; n += 0.33; }
+    if (octaves >= 3) { e += textureLod(uNoise, k / 197.0, 0.0).g * 0.27; n += 0.27; }
+    e = clamp((e / n - 0.30) * 2.5, 0.0, 1.0);                         // 1 = heart of a billow, 0 = crease between billows
+    e = mix(1.0 - 0.8 * e, e, smoothstep(0.02, 0.28, h));             // wisps at the base
+    d -= (1.0 - e) * 1.55 * (1.0 - smoothstep(0.2, 2.4, d));
+    return clamp(d * 1.7, 0.0, 1.0);
+}
+
 float hg(float c, float g) { return (1.0 - g * g) / (12.566 * pow(1.0 + g * g - 2.0 * g * c, 1.5)); }
 
 void main()
@@ -57,7 +92,48 @@ void main()
     float ph0 = mix(hg(cosT, 0.80), hg(cosT, -0.25), 0.30), ph1 = mix(hg(cosT, 0.40), 0.0796, 0.4);
     float dist = 0.0, wsum = 0.0;
     const float SIGMA = 0.032;
-    for (int i = 0; i < 64; i++)
+    if (uFine == 1)
+    {
+        // long steps through clear air, short ones inside
+        float s0 = max((t1 - t0) / 170.0, 12.0), jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uSeed, vec2(0.06711056, 0.00583715))));
+        t = t0 + s0 * 4.0 * jit;
+        int empty = 9;
+        vec3 below = vec3(dot(uAmbientGround * 0.55 + uAmbientSide * 0.55 + uBounce * 0.35, vec3(0.25, 0.55, 0.20))) * vec3(0.88, 0.98, 1.16);
+        for (int i = 0; i < 230; i++)
+        {
+            if (t > t1 || T < 0.015) break;
+            vec3 p = rd * t;
+            float hh = (p.y + (p.x * p.x + p.z * p.z) / (2.0 * R0) - H0) / (H1 - H0);
+            if (empty >= 8)
+            {
+                if (torn(p, hh, 0) > 0.0) { empty = 0; t -= s0 * 3.0; } else t += s0 * 4.0;
+                continue;
+            }
+            float d = torn(p, hh, 3);
+            if (d <= 0.0) { empty++; t += s0; continue; }
+            empty = 0;
+            float od = 0.0, ls = 28.0;
+            vec3 lp = p;
+            for (int k = 0; k < 6; k++)
+            {
+                lp += uSunDir * ls;
+                float lh = (lp.y + (lp.x * lp.x + lp.z * lp.z) / (2.0 * R0) - H0) / (H1 - H0);
+                if (lh > 1.0 || lh < 0.0) break;
+                od += torn(lp, lh, k < 2 ? 2 : k < 4 ? 1 : 0) * ls;
+                ls *= 1.9;
+            }
+            od *= SIGMA;
+            float sun = exp(-od) * ph0 + exp(-od * 0.30) * 0.60 * ph1 + (exp(-od * 0.08) * 0.42 + 0.06) * 0.0796;
+            float powder = 1.0 - 0.22 * exp(-od * 2.0 - d * 2.0);
+            vec3 amb = mix(below, uAmbientSky * 1.15, smoothstep(0.0, 0.7, hh)) * (0.55 + 0.45 * exp(-d * 1.2)) * (1.0 - 0.5 * uNight);
+            vec3 S = E * sun * powder * 2.25 + amb;
+            float a = 1.0 - exp(-d * SIGMA * s0);
+            L += S * a * T; dist += t * a * T; wsum += a * T;
+            T *= 1.0 - a;
+            t += s0;
+        }
+    }
+    else for (int i = 0; i < 64; i++)
     {
         if (i >= uSteps || T < 0.02) break;
         vec3 p = rd * t;
@@ -102,7 +178,7 @@ void main()
     T *= 1.0 - ci * 0.8;
     // air between here and the cloud
     float far = wsum > 0.0 ? dist / wsum : tc;
-    float air = exp(-far * 0.000042);
+    float air = exp(-far * (uFine == 1 ? 0.000032 : 0.000042));
     vec3 sky = skyGradient(rd);
     L *= 1.0 - 0.70 * uNight;      // nothing below lights them at night: dark bodies, silver only towards the moon
     L = L * air + sky * (1.0 - T) * (1.0 - air);

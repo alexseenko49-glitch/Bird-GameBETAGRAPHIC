@@ -100,7 +100,8 @@ void clearView(vec3 P, float dist)
 float cutNoise()
 {
     if (uTemporal == 0) return 0.5;
-    return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(uFrameIndex, 32.0), vec2(0.06711056, 0.00583715)))) * 0.9 + 0.05;
+    float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(uFrameIndex, 32.0), vec2(0.06711056, 0.00583715))));
+    return uDetail >= 4 ? n * 0.5 + 0.25 : n * 0.9 + 0.05;     // Extreme: jitter alone softens the edge, small leaves stay leaves instead of a veil
 }
 
 // Tangent frame from screen-space derivatives (no tangent attribute needed).
@@ -221,6 +222,8 @@ vec3 ambientLight(vec3 base, vec3 N, vec3 V, float rough, float metal, float ao)
     env = mix(env, hemi, rough);
     vec3 diffuse = base * hemi * (1.0 - metal) * (1.0 - Fr);
     vec3 spec = env * Fr * (1.0 - rough * 0.75) * (uFoliage == 1 && uHasOrm == 0 ? 0.25 : 1.0);
+    // leaves stand among other leaves: a grazing one mirrors its neighbours, not the open sky (that sheen lay over crowns like fog)
+    if (uFoliage == 1 && uDetail >= 4) spec *= 0.30;
     return diffuse * ao + spec * specularOcclusion(NoV, ao, rough);
 }
 
@@ -639,7 +642,7 @@ void main()
 #ifdef TERRAIN
     // sunlit snow: compress by luminance instead of clipping, so drifts, tracks and sparkle keep their relief
     float lum = luma(color);
-    if (lum > 0.45) color *= mix(1.0, (0.45 + (lum - 0.45) / (1.0 + (lum - 0.45) * 0.45)) / lum, ts.snow);
+    if (lum > 0.45 && uDetail < 3) color *= mix(1.0, (0.45 + (lum - 0.45) / (1.0 + (lum - 0.45) * 0.45)) / lum, ts.snow);
 #endif
     color += uEmissive;
     writeAux(albedo.rgb * (1.0 - uMetallic));
