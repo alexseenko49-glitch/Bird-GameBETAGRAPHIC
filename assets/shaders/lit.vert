@@ -106,6 +106,9 @@ void main()
     vWorldPos = world.xyz;
     // what lies on the ground hides nothing and stays, or the player would see holes in the undergrowth
     vFade = uFadeCore < 0.0 ? 0.0 : (0.25 + 0.75 * smoothstep(0.06, 0.20, local.y)) * (uFadeCore > 0.0 ? smoothstep(uFadeCore, uFadeCore * 1.4, length(local.xz)) : 1.0);
+#ifdef TERRAIN
+    vFade = length(aNormal) - 1.0;      // how densely trees stand here, 0..1 (ProceduralWorld.TreeShade)
+#endif
     vClip = vClipPrev = vec4(0.0, 0.0, 0.0, 1.0);
     if (uTemporal == 1)
     {

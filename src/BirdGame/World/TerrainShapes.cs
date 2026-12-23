@@ -359,7 +359,7 @@ namespace BirdGame.World
                 }
                 _lmMesh.Add(new Mesh(gl, l.Build()));
                 if (l.Mat != null) { _lmMat.Add(l.Mat); continue; }
-                _lmMat.Add(new Material { Kind = MaterialKind.Lit, Albedo = t[0], Normal = t[1], Orm = t[2], Tint = l.Tint, Roughness = l.Rough, Emissive = l.Glow, DoubleSided = l.TwoSided });
+                _lmMat.Add(new Material { Kind = MaterialKind.Lit, Albedo = t[0], Normal = t[1], Orm = t[2], Tint = l.Look == "rock/red_sandstone" && engine.Renderer != null && engine.Renderer.Settings.EffectsQuality >= 3 ? l.Tint * new Vector4(.97f, 1.04f, 1.20f, 1f) : l.Tint, Roughness = l.Rough, Emissive = l.Glow, DoubleSided = l.TwoSided });
             }
             if (HasSea) BuildSea(gl);
         }

@@ -426,7 +426,7 @@ namespace BirdEngine.Graphics
             return (float)Math.Sqrt(Math.Max(a, Math.Max(b, c)));
         }
 
-        readonly float[] _layerUV = new float[TerrainTextures.MaxLayers], _layerRelief = new float[TerrainTextures.MaxLayers];
+        readonly float[] _layerUV = new float[TerrainTextures.MaxLayers], _layerRelief = new float[TerrainTextures.MaxLayers], _layerKind = new float[TerrainTextures.MaxLayers];
         readonly Vector4[] _waterBody = new Vector4[4];
         readonly float[] _waterDist = new float[4];
         int _waterBodies;
@@ -455,7 +455,7 @@ namespace BirdEngine.Graphics
         {
             if (_packShader == null) _packShader = ShaderLibrary.Create(_gl, _assets, "terrain_pack", "shaders/post.vert", "shaders/terrain_pack.frag");
             int size = Settings.TextureQuality <= 0 ? 512 : Settings.TextureQuality >= 3 && Environment.Is64BitProcess ? 2048 : 1024;
-            m.Packed = new TerrainTextures(_gl, _packShader, _emptyVao, m, _assets.White, _assets.FlatNormal, size, Settings.TextureQuality);
+            m.Packed = new TerrainTextures(_gl, _packShader, _emptyVao, m, _assets.White, _assets.FlatNormal, size, Settings.TextureQuality, Settings.EffectsQuality >= 3);
             _packed.Add(m.Packed);
             _gl.Viewport(0, 0, (uint)Math.Max(1, Width), (uint)Math.Max(1, Height));
         }
@@ -570,6 +570,7 @@ namespace BirdEngine.Graphics
         {
             if (mat.Kind == MaterialKind.Terrain)
             {
+                if (mat.Packed != null && mat.LayerGrade != null && mat.Packed.Graded != Settings.EffectsQuality >= 3) { _packed.Remove(mat.Packed); mat.Packed.Dispose(); mat.Packed = null; }     // preset changed
                 if (mat.Packed == null) PackTerrain(mat);
                 if (inst == null) AddGround(mesh, mat, c, r);
             }
@@ -1056,6 +1057,8 @@ namespace BirdEngine.Graphics
                     _layerRelief[i] = m.LayerRelief != null ? (i < m.LayerRelief.Length ? m.LayerRelief[i] : 0f)
                         : m.LayerOrms != null && i < m.LayerOrms.Length && m.LayerOrms[i] != null ? 0.04f : 0f;
                 }
+                for (int i = 0; i < TerrainTextures.MaxLayers; i++) _layerKind[i] = m.LayerKind != null && i < m.LayerKind.Length ? m.LayerKind[i] : i == m.SnowLayer ? 4f : 0f;
+                s.Set("uLayerKind", _layerKind, TerrainTextures.MaxLayers);
                 s.Set("uLayerUV", _layerUV, TerrainTextures.MaxLayers);
                 s.Set("uLayerRelief", _layerRelief, TerrainTextures.MaxLayers);
                 s.Set("uWaterCount", _waterBodies);
