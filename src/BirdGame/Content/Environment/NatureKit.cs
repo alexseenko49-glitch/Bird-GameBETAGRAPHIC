@@ -220,7 +220,7 @@ namespace BirdGame.Content.Environment
                 : m.CollisionRadius <= 0.125f && Array.Exists(m.Tags, t => t == "tree" || t == "bush" || t == "plant" || t == "branch" || t == "roots" || t == "flower" || t == "fern") ? 0f : -1f;
             // Super / Extreme: thin branches stand in the shade of their own leaves, pale twigs would shine through every bush
             if (PlantShadows && (Array.IndexOf(m.Tags, "bush") >= 0 || Array.IndexOf(m.Tags, "young") >= 0))
-                foreach (var b in m.Materials) if (!b.Foliage) b.Tint *= .55f;
+            { foreach (var b in m.Materials) if (!b.Foliage) b.Tint *= .55f; }
             else if (PlantShadows && Array.IndexOf(m.Tags, "broadleaf") >= 0) foreach (var b in m.Materials) if (b.Name == "bark_beech") b.Tint *= .82f;
             for (int l = 0; l < m.Lods.Length; l++)
             {
