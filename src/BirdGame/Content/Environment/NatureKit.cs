@@ -191,6 +191,7 @@ namespace BirdGame.Content.Environment
             {
                 float tr = .4f; foreach (var t in m.Materials) if (t.Name.StartsWith("imp_", StringComparison.Ordinal)) tr = t.Translucency;
                 _mats[sheet] = mat = new Material { Kind = MaterialKind.Foliage, Albedo = Tex(sheet + "albedo"), Normal = Tex(sheet + "normal"), AlphaCutoff = .36f, Wind = -1f, Roughness = .75f, Translucency = tr, DoubleSided = true, CastShadows = false };
+                if (m.Name.StartsWith("palm", StringComparison.Ordinal)) mat.Tint = new Vector4(PalmGreen, 1f);
             }
             var mesh = new Mesh(_e.GL, d); _meshes.Add(mesh);
             var last = p.Lods[3];
@@ -205,6 +206,7 @@ namespace BirdGame.Content.Environment
             float near = p.LodDistances[0] * 1.3f, mid = p.LodDistances[1] * 1.7f;
             p.LodDistances = new[] { near, mid, mid, p.LodDistances[3] };
         }
+        static readonly Vector3 PalmGreen = new Vector3(1.10f, 1.32f, 1.9f);
         readonly Dictionary<Material, Material> _casters = new Dictionary<Material, Material>();
 
         Prefab Build(BgmModel m)
@@ -221,7 +223,9 @@ namespace BirdGame.Content.Environment
             // Super / Extreme: thin branches stand in the shade of their own leaves, pale twigs would shine through every bush
             if (PlantShadows && (Array.IndexOf(m.Tags, "bush") >= 0 || Array.IndexOf(m.Tags, "young") >= 0))
             { foreach (var b in m.Materials) if (!b.Foliage) b.Tint *= .55f; }
-            else if (PlantShadows && Array.IndexOf(m.Tags, "broadleaf") >= 0) foreach (var b in m.Materials) if (b.Name == "bark_beech") b.Tint *= .82f;
+            else if (PlantShadows && Array.IndexOf(m.Tags, "broadleaf") >= 0) { foreach (var b in m.Materials) if (b.Name == "bark_beech") b.Tint *= .82f; }
+            else if (PlantShadows && Array.IndexOf(m.Tags, "conifer") >= 0) { foreach (var b in m.Materials) if (b.Name == "bark_spruce") b.Tint *= .62f; }
+            if (PlantShadows && m.Name.StartsWith("palm", StringComparison.Ordinal)) foreach (var b in m.Materials) if (b.Foliage) b.Tint *= PalmGreen;
             for (int l = 0; l < m.Lods.Length; l++)
             {
                 var lod = new PropLod();

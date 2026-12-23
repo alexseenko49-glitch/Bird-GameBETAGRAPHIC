@@ -179,7 +179,7 @@ vec3 shadeSun(vec3 base, vec3 N, vec3 V, float rough, float metal, float shadow,
     vec3 kd = (1.0 - F) * (1.0 - metal);
     float wrap = uDetail >= 3 ? 0.2 : 0.4;                    // Super / Extreme: the shade side of a crown stays dark
     float diff = foliage > 0.5 ? max((NoL + wrap) / (1.0 + wrap), 0.0) : nl;
-    if (foliage > 0.5) spec *= uHasOrm == 1 ? 0.8 : 0.15;     // measured roughness: waxy leaves may glint
+    if (foliage > 0.5) spec *= uHasOrm == 1 ? 0.8 : uDetail >= 3 ? 0.04 : 0.15;     // measured roughness: waxy leaves may glint
     return (kd * base * diff + spec * gloss) * uSunColor * shadow;
 }
 
@@ -626,6 +626,17 @@ void main()
     else albedo = tex * vColor;
 #endif
 
+#ifdef PLANTS
+    if (imp)
+    {
+        // the sheet holds a texel per 4 cm at best: tufts of leaves bring back the ragged edge and the grain of a crown
+        vec2 m = vUV * vec2(2.0 * vSheet.z, 2.6 * vSheet.z) + vSheet.w;
+        float px = max(length(dFdx(m)), length(dFdy(m))), a = 1.0 - smoothstep(0.35, 0.80, px / 0.30), b = 1.0 - smoothstep(0.35, 0.80, px / 0.85);
+        float n = (valueNoise(m / 0.30) - 0.5) * a + (valueNoise(m / 0.85 + 9.1) - 0.5) * 0.7 * b;
+        albedo.a += n * 0.75 * (1.0 - smoothstep(0.75, 1.0, albedo.a)) - 0.05;
+        albedo.rgb *= clamp(1.0 + n * 0.55, 0.6, 1.5);
+    }
+#endif
     albedo *= uTint;
     if (uAlphaCutoff > 0.0)
     {
