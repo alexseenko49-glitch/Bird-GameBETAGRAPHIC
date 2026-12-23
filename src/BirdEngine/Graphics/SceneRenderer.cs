@@ -343,8 +343,8 @@ namespace BirdEngine.Graphics
             if (_clouds3D == null) _clouds3D = new CloudDome(_gl);
             if (_atmo != null) { _gl.ActiveTexture(TextureUnit.Texture0 + UnitSkyLut); _gl.BindTexture(TextureTarget.Texture2D, _atmo.Texture); }
             int q = Settings.EffectsQuality;
-            _clouds3D.Update(_cloudShader, _emptyVao, q >= 4 ? 1536 : q >= 3 ? 1024 : 768, q >= 4 ? 48 : q >= 3 ? 40 : 28,
-                Lighting.CloudCoverage * Math.Min(1f, Lighting.CloudOpacity), _cloudOffset * CloudDome.DriftScale, SetCommon);
+            _clouds3D.Update(_cloudShader, _emptyVao, q >= 4 ? 2048 : q >= 3 ? 1024 : 768, q >= 4 ? 48 : q >= 3 ? 40 : 28,
+                Lighting.CloudCoverage * Math.Min(1f, Lighting.CloudOpacity), _cloudOffset * CloudDome.DriftScale, SetCommon, q >= 4);
             _domeThisFrame = _clouds3D.Ready;
             _gl.Enable(EnableCap.DepthTest); _gl.DepthMask(true); _gl.Enable(EnableCap.CullFace);
         }
@@ -728,7 +728,7 @@ namespace BirdEngine.Graphics
                     _airShader.Use();
                     SetCommon(_airShader);
                     _airShader.Set("uInvViewProj", inv);
-                    _airShader.Set("uShafts", Lighting.LightShafts * (0.25f + 0.75f * _mist)); // clear midday air shows no beams
+                    _airShader.Set("uShafts", Lighting.LightShafts * (Settings.EffectsQuality >= 4 ? 0.07f + 0.93f * _mist : 0.25f + 0.75f * _mist)); // clear midday air shows no beams
                     _airShader.Set("uFrame", (float)(_frame % 64));
                     _airShader.Set("uSteps", Settings.EffectsQuality >= 4 ? 24 : 14);
                     _gl.BindVertexArray(_emptyVao);
@@ -878,7 +878,7 @@ namespace BirdEngine.Graphics
             s.Set("uHasSea", _sea ? 1 : 0); s.Set("uFarSea", _farSea);
             s.Set("uGlowCount", _glows);
             if (_glows > 0) { s.Set("uGlowPos", _glowPos, 8); s.Set("uGlowColor", _glowCol, 8); }
-            s.Set("uMipBias", _temporal ? -0.8f : 0f);
+            s.Set("uMipBias", !_temporal ? 0f : Settings.EffectsQuality >= 4 ? -1f : -0.8f);
             s.Set("uCloudDetail", Settings.EffectsQuality >= 4 ? 2 : Settings.EffectsQuality >= 3 ? 1 : 0);
             s.Set("uDetail", Settings.EffectsQuality <= 0 ? 0 : Settings.EffectsQuality >= 4 ? 4 : Settings.EffectsQuality >= 3 ? 3 : Settings.EffectsQuality >= 2 || Settings.TextureQuality >= 2 ? 2 : 1);
             s.Set("uSoftParticles", _softDepthThisFrame ? 1 : 0);
@@ -999,7 +999,7 @@ namespace BirdEngine.Graphics
             s.Set("uWind", m.Wind);
             s.Set("uUVScale", m.UVScale);
             s.Set("uEmissive", m.Emissive);
-            if (m.Kind == MaterialKind.Lava) s.Set("uFlow", m.FlowSpeed);
+            s.Set("uFlow", m.Kind == MaterialKind.Lava ? m.FlowSpeed : m.UVFlow);
             if (m.Kind == MaterialKind.Smoke)
             {
                 s.Set("uSmoke", new Vector4(m.SmokeHeight, m.SmokeDrift, Math.Max(1f, m.SmokePeriod), 0f));

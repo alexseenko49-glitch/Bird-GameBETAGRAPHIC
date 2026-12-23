@@ -24,9 +24,16 @@ no `layout(binding)`, no GL 4.x calls, ASCII-only shaders. Also runs on Mesa llv
    frame, averaged with the previous picture and moved with the wind in between; also seen in water. Then a colour + depth copy, **water / heat haze / translucent** (back to front), particles.
 6. Super / Extreme: **screen-space light** (`ssgi.frag`, half size: occlusion 0-2 m and one bounce of what is visible), **sun-lit air** (`air.frag`,
    half size: the view ray marched through the shadow cascades), both applied in `resolve.frag`; then **temporal anti-aliasing** (`taa.frag`,
-   16 sub-pixel offsets, variance clipping, no sharpening). It replaces MSAA; the alpha test of leaves and feathers is spread over frames.
+   16 sub-pixel offsets, variance clipping). It replaces MSAA; the alpha test of leaves and feathers is spread over frames.
 7. High and up: automatic exposure (70 % adaptation). Bloom = 4-5 % of the light, no threshold. **AgX** display transform (`tone.glsl`, all presets).
-   FXAA / MSAA on Medium to Ultra. No vignette, grain, chromatic aberration or sharpening.
+   FXAA / MSAA on Medium to Ultra. No vignette, grain, chromatic aberration; sharpening only as the mild `restore` on Extreme.
+
+**Photo light (Super / Extreme).** `toneMapPhoto` in `tone.glsl` replaces the flat AgX base: mid grey 0.18 -> code 106, 1.0 -> 209, 8 = white, saturation
+taken from reference photos; exposure adapts by 55 % (snow stays white, a forest dark), bloom is 1.75 % of the light, sunlit snow is no longer compressed.
+Extreme only: clouds 2048 px in 96 strips, marched with adaptive steps (`torn()` in `cloud_dome.frag`: edges torn down to 15 m, neutral blue-grey bases);
+occlusion out to 420 m; crowns beyond the sky-visibility grid see 58 % of the sky; leaves mirror 30 % of the sky; no visible beams at midday (they come
+with the mist); narrower resampling and alpha dither in the temporal pass, mip bias -1 and a ring-free `restore` of local contrast in `composite.frag`.
+All of it is gated by the temporal chain or `uDetail` / `uFine`; High was checked pixel by pixel and is unchanged.
 
 If a temporal target or shader is not supported, Super and Extreme run like Ultra.
 

@@ -6,6 +6,7 @@ uniform sampler2D uLast;
 uniform int uPass;
 uniform float uSpeed;      // 1 = take over at once
 uniform float uBias;
+uniform float uPhoto;      // 1 = Super / Extreme: less adaptation - snow is white, a forest is dark
 out vec4 FragColor;
 void main()
 {
@@ -22,6 +23,7 @@ void main()
     float avg = exp2(s.x / max(s.y, 1e-4));
     // 70 % adaptation: a dark forest stays darker than a meadow, night stays night
     float e = clamp(1.16 * pow(0.24 / max(avg, 1e-4), 0.70), 0.5, 4.5) * uBias;
+    if (uPhoto > 0.5) e = clamp(0.93 * pow(0.24 / max(avg, 1e-4), 0.55), 0.45, 4.0) * uBias;
     float last = texture(uLast, vec2(0.5)).r;
     FragColor = vec4(uSpeed >= 1.0 ? e : mix(last, e, uSpeed));
 }

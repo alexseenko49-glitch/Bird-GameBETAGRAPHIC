@@ -203,6 +203,7 @@ namespace BirdEngine.Graphics
                 _ssgi.Set("uDepth", 0); _ssgi.Set("uScene", 1);
                 _ssgi.Set("uProj", new Vector4(cam.Near, cam.DrawFar, tanY * cam.Aspect, tanY));
                 _ssgi.Set("uTexel", new Vector2(1f / _scene.Width, 1f / _scene.Height));
+                _ssgi.Set("uReach", _extreme ? 1f : 0f);
                 _ssgi.Set("uSamples", _extreme ? 16 : 10);
                 _ssgi.Set("uFrame", (float)(frame % 64));
                 Fullscreen();
@@ -225,7 +226,7 @@ namespace BirdEngine.Graphics
                 _taa.Set("uTexel", new Vector2(1f / _lit.Width, 1f / _lit.Height));
                 _taa.Set("uReproject", reproject);
                 _taa.Set("uHasHistory", _historyValid ? 1f : 0f);
-                _taa.Set("uExposure", 0.6f);
+                _taa.Set("uExposure", 0.6f); _taa.Set("uSharp", _extreme ? 1f : 0f);
                 _taa.Set("uJitter", jitter);
                 _taa.Set("uNearFar", new Vector2(cam.Near, cam.DrawFar));
                 Fullscreen();
@@ -244,7 +245,7 @@ namespace BirdEngine.Graphics
                 _lum.BindColor(0); _gl.GenerateMipmap(TextureTarget.Texture2D);
                 _expB.BindColor(1);
                 _exposure.Set("uPass", 1);
-                _exposure.Set("uBias", L.ExposureBias);
+                _exposure.Set("uBias", L.ExposureBias); _exposure.Set("uPhoto", _temporal ? 1f : 0f);
                 _exposure.Set("uSpeed", _exposureValid ? Math.Min(0.99f, 1f - (float)Math.Exp(-dt * 1.4f)) : 1f);
                 Fullscreen();
                 _exposureValid = true;
@@ -292,7 +293,7 @@ namespace BirdEngine.Graphics
             _composite.Set("uBloom", 1);
             _composite.Set("uHasBloom", bloom ? 1 : 0);
             _composite.Set("uBloomNorm", 1f / Math.Max(1, _bloom.Length));
-            _composite.Set("uBloomStrength", Math.Min(0.2f, L.BloomStrength * 0.8f));
+            _composite.Set("uBloomStrength", Math.Min(0.2f, L.BloomStrength * (_temporal ? 0.35f : 0.8f)));
             if (_autoExposure) _expA.BindColor(2);
             _composite.Set("uExposureTex", 2);
             _composite.Set("uAutoExposure", _autoExposure ? 1 : 0);
@@ -303,6 +304,9 @@ namespace BirdEngine.Graphics
             _composite.Set("uLift", L.GradeLift);
             _composite.Set("uSaturation", L.Saturation);
             _composite.Set("uContrast", L.Contrast);
+            _composite.Set("uPhoto", _temporal ? 1f : 0f);
+            _composite.Set("uTexel", new Vector2(1f / _scene.Width, 1f / _scene.Height));
+            _composite.Set("uRestore", _temporal && _extreme ? 0.45f : 0f);
             Fullscreen();
 
             if (_fxaaOn)

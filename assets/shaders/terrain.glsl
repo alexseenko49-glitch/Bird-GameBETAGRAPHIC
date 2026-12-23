@@ -227,7 +227,9 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
             {
                 if (isRock(i)) continue;
                 // sand rests on ledges only, on a wall it would be paint
-                float k = kindIs(i, 3.0) || kindIs(i, 8.0) ? smoothstep(0.80, 0.62, Ng.y - mc.edge * 0.10) : bare * (kindIs(i, 6.0) ? 0.35 : kindIs(i, 4.0) ? 0.42 : kindIs(i, 5.0) ? 0.75 : 0.92);
+                float k = kindIs(i, 3.0) || kindIs(i, 8.0) ? smoothstep(0.80, 0.62, Ng.y - mc.edge * 0.10) : bare * (kindIs(i, 6.0) ? 0.35 : kindIs(i, 4.0) ? 0.0 : kindIs(i, 5.0) ? 0.75 : 0.92);
+                // snow lies in the chutes and slips off ribs and faces, on far summits too, where the mesh is one even slope
+                if (kindIs(i, 4.0)) k = 0.94 * smoothstep(0.02, 0.26, (0.90 - Ng.y) * 1.5 + mc.edge * 0.75 + mc.big * 0.55 - 0.10);
                 moved += w[i] * k; w[i] *= 1.0 - k;
             }
             w[rockI] += moved;
@@ -346,6 +348,9 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
                 float l = dot(a.rgb, vec3(0.299, 0.587, 0.114));
                 float dry = clamp(0.30 - mc.big * 1.5 - mc.mid * 0.9 + 0.45 * smoothstep(0.75, 0.30, w[i]), 0.0, 1.0);
                 a.rgb = mix(a.rgb * vec3(0.80, 0.86, 0.80), l * vec3(1.30, 1.12, 0.74) * 1.06, dry * 0.72);
+                // under trees: dead leaves between clumps of shade plants, lit and dark in turn
+                a.rgb = mix(a.rgb, l * vec3(1.42, 1.10, 0.74), trees * 0.75 * smoothstep(-0.02, 0.22, mc.edge2 - mc.mid * 0.4));
+                a.rgb *= 1.0 + mc.mid * (0.35 + 1.1 * trees);
             }
             else if (!kindIs(i, 4.0)) a.rgb *= (kindIs(i, 3.0) ? mix(vec3(0.74, 0.70, 0.62), vec3(1.0), smoothstep(0.25, 0.80, w[i] + rockW)) : vec3(1.0)) * (kindIs(i, 8.0) && uHasSea == 1 ? 1.0 + 0.30 * smoothstep(0.1, 0.6, uFarSea.w - P.y) : 1.0) * (1.0 + mc.big * 0.42 + mc.mid * (kindIs(i, 3.0) || kindIs(i, 8.0) ? 0.10 : 0.34));
         }
@@ -388,7 +393,7 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
     if (photo)
     {
         // relief from a metre to a hillside; the slope of a height h along the surface tilts the normal by -grad h
-        vec3 g = mc.crag * rockW * 0.56 + mc.soft * ((1.0 - rockW) * mix(0.16, 0.07, max(t.snow, sandW)) + plantW * 0.10);
+        vec3 g = mc.crag * rockW * 0.56 + mc.soft * ((1.0 - rockW) * mix(0.16, 0.07, max(t.snow, sandW)) + plantW * (0.10 + 0.16 * trees));
         if (rockW > 0.02) g.y += beds.y * rockW * 0.22 * smoothstep(0.9, 0.6, Ng.y);
         // loose stones on bare earth: from fist to boulder size, in drifts
         float earth = earthW * (1.0 - 0.7 * trees);

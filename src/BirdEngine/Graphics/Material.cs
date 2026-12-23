@@ -98,6 +98,8 @@ namespace BirdEngine.Graphics
         public float SmokeGlowHeight = 20f;
         /// <summary>Lava: metres per second along UV v.</summary>
         public float FlowSpeed = 0.15f;
+        /// <summary>Lit: the textures run along +v by this many repeats per second (falling water); 0 = still.</summary>
+        public float UVFlow;
         /// <summary>Water: 0 = liquid, 1 = frozen ice.</summary>
         public float Frozen = 0f;
         /// <summary>Extra per-draw transparency (0..1) — e.g. Raven's Shadow Flight.</summary>

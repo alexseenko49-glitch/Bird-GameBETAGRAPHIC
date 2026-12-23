@@ -12,13 +12,14 @@ namespace BirdEngine.Graphics
     /// </summary>
     sealed unsafe class CloudDome : IDisposable
     {
-        const int N = 64, Strips = 48;
+        const int N = 64;
+        int Strips = 48;
         /// <summary>Metres of drift per unit of Lighting.CloudSpeed.</summary>
         public const float DriftScale = 4000f;
         readonly GL _gl;
         uint _noise;
         RenderTarget _front, _back;
-        int _strip = Strips, _size, _seed;
+        int _strip = 48, _size, _seed;
         Vector2 _frontDrift, _backDrift;
         Task<byte[]> _gen;
         public bool Ready { get; private set; }
@@ -29,7 +30,7 @@ namespace BirdEngine.Graphics
         public Vector2 Shift(Vector2 drift) { return drift - _frontDrift; }
 
         /// <summary>Draws the next strip (everything the first time). prepare sets the common uniforms of the program.</summary>
-        public void Update(ShaderProgram s, uint vao, int size, int steps, float coverage, Vector2 drift, Action<ShaderProgram> prepare)
+        public void Update(ShaderProgram s, uint vao, int size, int steps, float coverage, Vector2 drift, Action<ShaderProgram> prepare, bool fine)
         {
             if (_noise == 0) Upload();
             if (size != _size)
@@ -37,15 +38,16 @@ namespace BirdEngine.Graphics
                 if (_front != null) { _front.Dispose(); _back.Dispose(); }
                 _front = new RenderTarget(_gl, size, size, TargetFormat.Rgba16F, true, false, 0);
                 _back = new RenderTarget(_gl, size, size, TargetFormat.Rgba16F, true, false, 0);
-                _size = size; Ready = false; _strip = Strips;
+                _size = size; Ready = false; Strips = fine ? 96 : 48; _strip = Strips;
             }
             if (!_front.Valid || !_back.Valid) return;
             // the first picture is averaged from several passes at once, later ones refine it strip by strip
-            for (int pass = Ready ? 3 : 0; pass < 4; pass++) Strip(s, vao, size, steps, coverage, drift, prepare, pass);
+            int passes = fine ? 2 : 4; // short steps leave little noise
+            for (int pass = Ready ? passes - 1 : 0; pass < passes; pass++) Strip(s, vao, size, steps, coverage, drift, prepare, fine, pass);
             Ready = true;
         }
 
-        void Strip(ShaderProgram s, uint vao, int size, int steps, float coverage, Vector2 drift, Action<ShaderProgram> prepare, int pass)
+        void Strip(ShaderProgram s, uint vao, int size, int steps, float coverage, Vector2 drift, Action<ShaderProgram> prepare, bool fine, int pass)
         {
             if (_strip >= Strips) { _strip = 0; _backDrift = drift; _seed++; }
             int first = _strip, count = Ready ? 1 : Strips;
@@ -59,8 +61,8 @@ namespace BirdEngine.Graphics
             _gl.ActiveTexture(TextureUnit.Texture0); _gl.BindTexture(TextureTarget.Texture3D, _noise);
             _front.BindColor(1);
             s.Set("uPrev", 1); s.Set("uPrevShift", _backDrift - _frontDrift); s.Set("uSeed", (float)(_seed % 64));
-            s.Set("uBlend", Ready ? 0.3f : 1f / (pass + 1));
-            s.Set("uNoise", 0); s.Set("uDrift", _backDrift); s.Set("uCoverage", coverage); s.Set("uSteps", steps);
+            s.Set("uBlend", Ready ? (fine ? 0.45f : 0.3f) : 1f / (pass + 1));
+            s.Set("uNoise", 0); s.Set("uDrift", _backDrift); s.Set("uCoverage", coverage); s.Set("uSteps", steps); s.Set("uFine", fine ? 1 : 0);
             _gl.BindVertexArray(vao);
             _gl.DrawArrays(PrimitiveType.Triangles, 0, 3);
             _gl.Disable(EnableCap.ScissorTest);

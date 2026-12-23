@@ -100,7 +100,11 @@ void clearView(vec3 P, float dist)
 float cutNoise()
 {
     if (uTemporal == 0) return 0.5;
-    return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(uFrameIndex, 32.0), vec2(0.06711056, 0.00583715)))) * 0.9 + 0.05;
+    float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(uFrameIndex, 32.0), vec2(0.06711056, 0.00583715))));
+#ifndef BIRD
+    if (uDetail >= 4) return n * 0.5 + 0.25;     // Extreme: jitter alone softens the edge, small leaves stay leaves instead of a veil
+#endif
+    return n * 0.9 + 0.05;
 }
 
 // Tangent frame from screen-space derivatives (no tangent attribute needed).
@@ -183,7 +187,9 @@ void loadSkyVis(vec3 P, vec3 N)
     vec3 g = (P + N * 1.2 - uVisOrigin) / uVisExtent;
     vec3 e = min(g, 1.0 - g);
     float inside = smoothstep(0.0, 0.12, min(e.x, min(e.y * 2.0, e.z)));
-    gVis = mix(vec4(0.0, 0.5, 0.0, 1.0), texture(uSkyVis0, g), inside);
+    // beyond the grid: open sky; crowns out there still hide part of it from each other and from themselves (Extreme)
+    vec4 open = uFoliage == 1 && uDetail >= 4 ? vec4(0.0, 0.36, 0.0, 0.58) : vec4(0.0, 0.5, 0.0, 1.0);
+    gVis = mix(open, texture(uSkyVis0, g), inside);
     gLeaf = texture(uSkyVis1, g).rgb * inside;
 }
 
@@ -221,6 +227,8 @@ vec3 ambientLight(vec3 base, vec3 N, vec3 V, float rough, float metal, float ao)
     env = mix(env, hemi, rough);
     vec3 diffuse = base * hemi * (1.0 - metal) * (1.0 - Fr);
     vec3 spec = env * Fr * (1.0 - rough * 0.75) * (uFoliage == 1 && uHasOrm == 0 ? 0.25 : 1.0);
+    // leaves stand among other leaves: a grazing one mirrors its neighbours, not the open sky (that sheen lay over crowns like fog)
+    if (uFoliage == 1 && uDetail >= 4) spec *= 0.30;
     return diffuse * ao + spec * specularOcclusion(NoV, ao, rough);
 }
 
@@ -596,6 +604,7 @@ void main()
     // ground cover is a stack of blades and crumbs, not a smooth plane: only smooth (wet, icy) ground keeps the full sun lobe
     gloss = mix(0.15, 1.0, smoothstep(0.80, 0.45, rough));
 #else
+    if (uFlow > 0.0) muv.y -= fract(uTime * uFlow);
     if (uHasOrm == 1 && uParallax > 0.0 && uDetail >= 3 && dist < 14.0) muv = parallaxUV(P, Ng, V, muv, dist);
     vec4 tex = texture(uAlbedo, muv, uMipBias);
     if (uHasOrm == 1) { vec3 orm = texture(uOrm, muv, uMipBias).rgb; ao *= orm.r; rough = orm.g; }
@@ -674,14 +683,7 @@ void main()
 #ifdef TERRAIN
     // sunlit snow: compress by luminance instead of clipping, so drifts, tracks and sparkle keep their relief
     float lum = luma(color);
-    if (uDetail >= 3)
-    {
-        // sun soaks into snow and comes out around it: lit softly even at a low sun, and it stays the brightest thing in the picture
-        color += base * uSunColor * shadow * ts.snow * 0.06 * smoothstep(-0.15, 0.25, dot(Ng, uSunDir));
-        lum = luma(color);
-        if (lum > 1.1) color *= mix(1.0, (1.1 + (lum - 1.1) / (1.0 + (lum - 1.1) * 0.35)) / lum, ts.snow);
-    }
-    else if (lum > 0.45) color *= mix(1.0, (0.45 + (lum - 0.45) / (1.0 + (lum - 0.45) * 0.45)) / lum, ts.snow);
+    if (lum > 0.45 && uDetail < 3) color *= mix(1.0, (0.45 + (lum - 0.45) / (1.0 + (lum - 0.45) * 0.45)) / lum, ts.snow);
 #endif
     color += uEmissive;
     writeAux(albedo.rgb * (1.0 - uMetallic));
