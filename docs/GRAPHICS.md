@@ -38,6 +38,7 @@ All of it is gated by the temporal chain or `uDetail` / `uFine`; High was checke
 **Plants (Super / Extreme).** Distant trees are view-dependent impostors: one quad per tree that turns to the camera (`impostorVertex` in `wind.glsl`,
 `Material.Wind = -1`), with 8 directions x 2 heights per variant in `assets/nature/models/tex/sheet_*` (albedo; normal + gap occlusion in blue), baked from
 LOD0 by `tools/models/nature/impostors.py` and dissolved into each other. The old crossed cards only cast the shadow. `leafColor` in `lit.frag` darkens the
+- Lavender Hills on Super / Extreme: past the ground cover the row cushions carry the violet of the flowers (vertex colours, `LavenderHills.Rows`), cut rows are uneven. Amber Canyon keeps its approved look (`NatureKit.ScanColours`, `uFrozen` in `lit.frag`): compare `m_canyon` when shared plant or light code changes.
 greens to photo values and gives each plant its own colour from a position hash (`vVary` in `lit.vert`, render only). `NatureKit.Lush` is the C# gate;
 `NatureKit.ScanColours` (foliage `Material.Frozen = 1`) switches all of it off for one map: Amber Canyon. High was checked pixel by pixel and is unchanged.
 
