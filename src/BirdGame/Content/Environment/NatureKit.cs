@@ -103,6 +103,11 @@ namespace BirdGame.Content.Environment
                         foreach (var p in new[] { t.Albedo, t.Normal, _e.Assets.TextureQuality <= 0 ? "" : t.Orm })
                             if (p.Length > 0 && !_tex.ContainsKey(p) && !paths.Contains(p)) paths.Add(p);
                     }
+            foreach (var m in models)
+            {
+                string sh = m == null ? null : SheetOf(m);
+                if (sh != null) foreach (var p in new[] { sh + "albedo", sh + "normal" }) if (!_tex.ContainsKey(p) && !paths.Contains(p)) paths.Add(p);
+            }
             LoadTextures(paths);
             for (int i = 0; i < todo.Count; i++)
             {
@@ -160,6 +165,48 @@ namespace BirdGame.Content.Environment
             return m;
         }
 
+        /// <summary>Texture prefix of the view-dependent impostors of a tree (tools/models/nature/impostors.py), Super and Extreme only; else null.</summary>
+        string SheetOf(BgmModel m)
+        {
+            int k = m.Name.LastIndexOf('_');
+            if (!PlantShadows || k < 0 || k != m.Name.Length - 2 || m.Lods.Length != 4) return null;
+            string p = "nature/models/tex/sheet_" + m.Name.Substring(0, k) + "_";
+            return _e.Assets.Exists(p + "albedo.btx") && _e.Assets.Exists(p + "normal.btx") ? p : null;
+        }
+
+        /// <summary>One quad that turns to the camera (wind.glsl, impostorVertex) in place of the crossed cards, which stay as shadow casters.</summary>
+        void UseSheet(BgmModel m, Prefab p, string sheet)
+        {
+            // same size as in the bake: everything in LOD0
+            float h = 0, r = 0;
+            foreach (var part in m.Lods[0]) foreach (var v in part.Data.Positions) { h = Math.Max(h, v.Y); r = Math.Max(r, v.X * v.X + v.Z * v.Z); }
+            h *= 1.01f; r = (float)Math.Sqrt(r) * 1.02f;
+            int variants = 0;
+            while (variants < 4 && _e.Assets.Exists(Dir + m.Name.Substring(0, m.Name.Length - 1) + (char)('a' + variants) + ".bgm")) variants++;
+            var d = new MeshData(); var uv = new Vector2((m.Name[m.Name.Length - 1] - 'a') * 2, variants * 2);
+            d.AddVertex(new Vector3(-r, 0, h), Vector3.UnitY, uv, Vector4.One); d.AddVertex(new Vector3(r, 0, h), Vector3.UnitY, uv, Vector4.One);
+            d.AddVertex(new Vector3(r, h, h), Vector3.UnitY, uv, Vector4.One); d.AddVertex(new Vector3(-r, h, h), Vector3.UnitY, uv, Vector4.One); d.AddQuad(0, 1, 2, 3);
+            Material mat;
+            if (!_mats.TryGetValue(sheet, out mat))
+            {
+                float tr = .4f; foreach (var t in m.Materials) if (t.Name.StartsWith("imp_", StringComparison.Ordinal)) tr = t.Translucency;
+                _mats[sheet] = mat = new Material { Kind = MaterialKind.Foliage, Albedo = Tex(sheet + "albedo"), Normal = Tex(sheet + "normal"), AlphaCutoff = .36f, Wind = -1f, Roughness = .75f, Translucency = tr, DoubleSided = true, CastShadows = false };
+            }
+            var mesh = new Mesh(_e.GL, d); _meshes.Add(mesh);
+            var last = p.Lods[3];
+            foreach (var part in last.Parts)
+            {
+                Material caster;
+                if (!_casters.TryGetValue(part.Material, out caster)) { caster = part.Material.Clone(); caster.ShadowOnly = true; _casters[part.Material] = caster; }
+                part.Material = caster;
+            }
+            last.Parts.Add(new PropPart { Mesh = mesh, Material = mat }); last.Triangles += 2;
+            // the coarse LOD2 has leaves of more than twice the size, which read as brush strokes: the fine LODs reach further and the impostor follows directly
+            float near = p.LodDistances[0] * 1.2f, mid = p.LodDistances[1] * 1.4f;
+            p.LodDistances = new[] { near, mid, mid, p.LodDistances[3] };
+        }
+        readonly Dictionary<Material, Material> _casters = new Dictionary<Material, Material>();
+
         Prefab Build(BgmModel m)
         {
             var p = new Prefab
@@ -171,6 +218,9 @@ namespace BirdGame.Content.Environment
             // wood that may dissolve in front of the camera: twigs and thin stems; trunks over 25 cm, logs, cacti and all stone stay
             float core = Array.IndexOf(m.Tags, "tree") >= 0 && m.CollisionRadius > 0.125f ? m.CollisionRadius * 1.6f + 0.1f
                 : m.CollisionRadius <= 0.125f && Array.Exists(m.Tags, t => t == "tree" || t == "bush" || t == "plant" || t == "branch" || t == "roots" || t == "flower" || t == "fern") ? 0f : -1f;
+            // Super / Extreme: thin branches stand in the shade of their own leaves, pale twigs would shine through every bush
+            if (PlantShadows && (Array.IndexOf(m.Tags, "bush") >= 0 || Array.IndexOf(m.Tags, "young") >= 0))
+                foreach (var t in m.Materials) if (!t.Foliage) t.Tint *= .55f;
             for (int l = 0; l < m.Lods.Length; l++)
             {
                 var lod = new PropLod();
@@ -183,6 +233,8 @@ namespace BirdGame.Content.Environment
                 }
                 p.Lods[l] = lod;
             }
+            string sheet = SheetOf(m);
+            if (sheet != null && Tex(sheet + "albedo") != null) UseSheet(m, p, sheet);
             return p;
         }
 
@@ -209,7 +261,7 @@ namespace BirdGame.Content.Environment
         {
             foreach (var m in _meshes) m.Dispose();
             foreach (var t in _tex.Values) if (t != null) t.Dispose();
-            _meshes.Clear(); _tex.Clear(); _mats.Clear(); _prefabs.Clear();
+            _meshes.Clear(); _tex.Clear(); _mats.Clear(); _casters.Clear(); _prefabs.Clear();
         }
     }
 }

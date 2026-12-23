@@ -7,6 +7,14 @@ in vec3 vWorldPos;
 in vec3 vNormal;
 in vec2 vUV;
 in vec4 vColor;
+#if defined(INSTANCED) && !defined(TERRAIN)
+#define PLANTS
+#endif
+#ifdef PLANTS
+flat in vec4 vViews;            // tree impostors and plant variation, see lit.vert
+flat in vec4 vSheet;
+flat in vec4 vVary;
+#endif
 
 #include "common.glsl"
 #include "shadows.glsl"
@@ -42,6 +50,7 @@ uniform float uAO;
 uniform int uVertexAO;
 uniform float uNormalStrength;
 uniform float uTranslucency;
+uniform float uWind;
 
 uniform sampler2D uWaterNormal;
 uniform sampler2D uSceneColor;
@@ -164,7 +173,8 @@ vec3 shadeSun(vec3 base, vec3 N, vec3 V, float rough, float metal, float shadow,
     float vis = 0.5 / max(nl * (NoV * (1.0 - a) + a) + NoV * (nl * (1.0 - a) + a), 1e-4);
     vec3 spec = D * vis * F * nl * PI;
     vec3 kd = (1.0 - F) * (1.0 - metal);
-    float diff = foliage > 0.5 ? max((NoL + 0.4) / 1.4, 0.0) : nl;
+    float wrap = uDetail >= 3 ? 0.2 : 0.4;                    // Super / Extreme: the shade side of a crown stays dark
+    float diff = foliage > 0.5 ? max((NoL + wrap) / (1.0 + wrap), 0.0) : nl;
     if (foliage > 0.5) spec *= uHasOrm == 1 ? 0.8 : 0.15;     // measured roughness: waxy leaves may glint
     return (kd * base * diff + spec * gloss) * uSunColor * shadow;
 }
@@ -220,7 +230,7 @@ vec3 ambientLight(vec3 base, vec3 N, vec3 V, float rough, float metal, float ao)
     vec3 env = R.y > 0.0 ? skyGradient(R) * skyVisible(R) + gLeaf : (uAmbientGround + uBounce) * mix(0.3, 1.0, max(gVis.a, 0.0));
     env = mix(env, hemi, rough);
     vec3 diffuse = base * hemi * (1.0 - metal) * (1.0 - Fr);
-    vec3 spec = env * Fr * (1.0 - rough * 0.75) * (uFoliage == 1 && uHasOrm == 0 ? 0.25 : 1.0);
+    vec3 spec = env * Fr * (1.0 - rough * 0.75) * (uFoliage == 1 && uHasOrm == 0 ? (uDetail >= 3 ? 0.10 : 0.25) : 1.0);
     return diffuse * ao + spec * specularOcclusion(NoV, ao, rough);
 }
 
@@ -513,6 +523,29 @@ void main()
 #ifdef TERRAIN
 #include "terrain.glsl"
 #else
+#ifdef PLANTS
+// One of the baked views of a tree (8 around it, 2 heights); neighbouring views dissolve into each other. Returns the sheet uv, gradients in g.
+vec2 impostorUV(vec2 card, out vec4 g)
+{
+    vec2 q = vec2(card.x, 1.0 - card.y), grid = vec2(8.0, vSheet.y), size = vec2(textureSize(uAlbedo, 0)) / grid, shrink = (size - 8.0) / size;
+    vec2 n = fract(vec2(hash12(gl_FragCoord.xy), hash12(gl_FragCoord.yx + 57.3)) + float(uTemporal) * mod(uFrameIndex, 32.0) * vec2(0.618034, 0.754878));
+    vec2 cell = vec2(n.x < vViews.z ? vViews.y : vViews.x, vSheet.x + (n.y < vViews.w ? 1.0 : 0.0));
+    g = vec4(dFdx(q), dFdy(q)) * (shrink / grid).xyxy * exp2(uMipBias);
+    return (cell + 4.0 / size + clamp(q, 0.0, 1.0) * shrink) / grid;
+}
+#endif
+
+// Leaves on Super / Extreme: chlorophyll reflects a darker, more olive green than the scans were lit for; this one plant's own colour on top.
+vec3 leafColor(vec3 c, vec3 vary, float tuft)
+{
+    float hi = max(c.r, max(c.g, c.b)), sat = (hi - min(c.r, min(c.g, c.b))) / max(hi, 1e-4);
+    float plant = smoothstep(0.12, 0.45, sat), green = plant * smoothstep(0.90, 1.12, c.g / max(c.r, 1e-4));
+    float red = plant - green;
+    c *= mix(vec3(1.0), mix(vec3(0.62, 0.55, 0.36), vec3(0.88, 0.80, 0.62), tuft), green);
+    c.g *= mix(1.0, clamp(1.0 + (vary.r - vary.b) * 0.55, 0.6, 1.5), red);     // autumn: from red to gold
+    return c * mix(vec3(1.0), vary, plant * mix(0.6, 1.0, green));
+}
+
 // Relief of bark and rock: the height map is marched along the view ray in texture space.
 vec2 parallaxUV(vec3 P, vec3 N, vec3 V, vec2 uv, float dist)
 {
@@ -545,6 +578,14 @@ void main()
 #endif
     vec3 Ng = normalize(vNormal);
     if (!gl_FrontFacing) Ng = -Ng;
+    bool lushLeaf = uFoliage == 1 && uDetail >= 3;       // Super / Extreme plants
+    vec3 vary = vec3(1.0);
+    float tuft = uFoliage == 1 && uWind > -0.5 && uRoughness > 0.64 ? 1.0 : 0.0;   // grass and herbs, not trees and bushes
+    bool imp = false;
+#ifdef PLANTS
+    vary = vVary.rgb;
+    if (vVary.a > 0.5) { imp = true; Ng = normalize(vNormal); }
+#endif
     vec3 N = Ng;
     vec4 albedo;
     float ao = uAO;
@@ -563,7 +604,13 @@ void main()
     gloss = mix(0.15, 1.0, smoothstep(0.80, 0.45, rough));
 #else
     if (uHasOrm == 1 && uParallax > 0.0 && uDetail >= 3 && dist < 14.0) muv = parallaxUV(P, Ng, V, muv, dist);
-    vec4 tex = texture(uAlbedo, muv, uMipBias);
+    vec4 tex;
+#ifdef PLANTS
+    vec4 impG = vec4(0.0);
+    if (imp) { muv = impostorUV(vUV, impG); tex = textureGrad(uAlbedo, muv, impG.xy, impG.zw); }
+    else
+#endif
+    tex = texture(uAlbedo, muv, uMipBias);
     if (uHasOrm == 1) { vec3 orm = texture(uOrm, muv, uMipBias).rgb; ao *= orm.r; rough = orm.g; }
     if (uVertexAO == 1) { albedo = vec4(tex.rgb * vColor.rgb, tex.a); ao *= vColor.a; }
     else albedo = tex * vColor;
@@ -572,10 +619,13 @@ void main()
     albedo *= uTint;
     if (uAlphaCutoff > 0.0)
     {
-        float cov = uDetail >= 1 ? (albedo.a - uAlphaCutoff) / max(fwidth(albedo.a), 0.02) + 0.5 : albedo.a - uAlphaCutoff + 0.5;
+        float cov = uDetail >= 1 ? (albedo.a - uAlphaCutoff) / max(imp ? 0.16 : fwidth(albedo.a), 0.02) + 0.5 : albedo.a - uAlphaCutoff + 0.5;
         if (cov < cutNoise()) discard;
     }
     vec3 base = toLinear(albedo.rgb);
+#ifndef TERRAIN
+    if (lushLeaf) base = leafColor(base, vary, tuft);
+#endif
 
 #ifdef UNLIT
     vec3 color = base + uEmissive;
@@ -584,6 +634,16 @@ void main()
     FragColor = outputColor(color, uOpacity);
 #else
 
+    float open = 1.0;            // plants: light that gets in between the leaves
+#ifdef PLANTS
+    if (imp)
+    {
+        vec4 t = textureGrad(uNormalMap, muv, impG.xy, impG.zw);
+        N = normalize(cotangentFrame(Ng, P, vec2(vUV.x, 1.0 - vUV.y)) * decodeNormal(t, 1.0));
+        open = t.b;
+    }
+    else
+#endif
 #ifndef TERRAIN
     if (uHasNormalMap == 1)
     {
@@ -593,11 +653,34 @@ void main()
     }
 #endif
     float foliage = float(uFoliage);
-    if (uFoliage == 1) N = normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.35));
+    if (uFoliage == 1) N = normalize(mix(N, vec3(0.0, 1.0, 0.0), lushLeaf && uWind < 0.6 ? 0.12 : 0.35));
 
     // shadows use the geometric normal facing the light (works for double-sided leaves)
     vec3 Ns = dot(Ng, uSunDir) < 0.0 && uFoliage == 1 ? -Ng : Ng;
-    float shadow = shadowFactor(P, Ns);
+    float shadow;
+#ifdef PLANTS
+    if (imp)
+    {
+        // what other trees and hills shade: looked up in front of the crown. The crown's own shade: which side of it this is
+        shadow = shadowFactor(P + uSunDir * vSheet.z * 1.6, uSunDir);
+        vec2 c = vUV * 2.0 - 1.0;
+        vec3 r = normalize(vec3(V.z, 0.0, -V.x) + vec3(1e-4, 0.0, 0.0)), blob = r * c.x + cross(V, r) * c.y * 0.55 + V * sqrt(max(1.0 - dot(c, c) * 0.8, 0.05));
+        shadow *= smoothstep(-0.45, 0.60, dot(normalize(blob), uSunDir)) * mix(0.25, 1.0, open);
+        ao *= open * mix(0.40, 1.0, smoothstep(0.0, 0.55, vUV.y));
+        rough = 0.75;
+    }
+    else
+#endif
+    shadow = shadowFactor(P, Ns);
+#ifndef TERRAIN
+    if (lushLeaf && !imp)
+    {
+        open = smoothstep(0.25, 0.95, vColor.g);                  // baked occlusion of the crown
+        open = mix(open, 1.0, tuft * 0.6);
+        ao *= mix(0.30, 1.0, open);
+        rough = clamp(rough + (fract(vary.g * 91.7) - 0.6) * 0.3 - (luma(tex.rgb) - 0.35) * 0.30, 0.48, 0.95);
+    }
+#endif
 
     rough = clamp(rough, 0.04, 1.0);
     loadSkyVis(P, Ng);
@@ -613,6 +696,9 @@ void main()
         float back = max((NoLt + 0.25) / 1.25, 0.0) * 0.95;
         float fwd = pow(max(dot(-V, uSunDir), 0.0), 6.0) * max(NoLt + 0.3, 0.0);
         vec3 leaf = uHasTrans == 1 ? toLinear(texture(uTransMap, muv).rgb) : base * vec3(0.9, 1.0, 0.55);
+#ifndef TERRAIN
+        if (lushLeaf) leaf = leafColor(leaf * uTint.rgb, vary, tuft) * mix(0.12, imp ? 0.6 : 0.8, open);
+#endif
         vec3 trans = leaf * uSunColor * (back + fwd * 0.45) * uTranslucency;
         color += trans * shadow;
         // and the sky on the other side of it

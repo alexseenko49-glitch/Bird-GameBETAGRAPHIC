@@ -57,6 +57,19 @@ out vec3 vWorldPos;
 out vec3 vNormal;
 out vec2 vUV;
 out vec4 vColor;
+#ifdef INSTANCED
+uniform int uFoliage;
+uniform int uDetail;
+uniform float uRoughness;
+#ifndef WATER
+uniform vec3 uCamPosV;
+#endif
+flat out vec4 vViews;        // impostor: two view columns, blend between them, blend to the steeper row
+flat out vec4 vSheet;        // impostor: first row, rows, crown radius, height of the tree centre
+flat out vec4 vVary;         // plants on Super / Extreme: colour of this one tree or tuft (rgb), 1 = impostor
+float vhash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vnoise(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(vhash(i), vhash(i + vec2(1.0, 0.0)), f.x), mix(vhash(i + vec2(0.0, 1.0)), vhash(i + vec2(1.0, 1.0)), f.x), f.y); }
+#endif
 out vec4 vClip;
 #ifdef SMOKE
 out vec2 vPuff;
@@ -85,6 +98,25 @@ void main()
     vec3 local = aPosition;
     vec4 world = model * vec4(local, 1.0);
     world.xyz = applyWind(local, world.xyz, uTime);
+#ifdef INSTANCED
+    vViews = vec4(0.0); vSheet = vec4(0.0); vVary = vec4(1.0, 1.0, 1.0, 0.0);
+    vec2 card = aUV;
+    bool imp = IMPOSTOR;
+    if (imp)
+    {
+        world.xyz = impostorVertex(model, aPosition, uCamPosV, card, vViews);
+        vSheet = vec4(aUV, abs(aPosition.x) * length(model[0].xyz), model[3].y + aPosition.z * 0.5 * length(model[1].xyz));
+    }
+    if (uFoliage == 1 && uDetail >= 3)
+    {
+        // no two plants have the same green: older, drier, better watered ones, in groves of 40 m and one by one
+        vec2 o = model[3].xz;
+        float grove = vnoise(o * 0.024 + 7.3), one = vhash(floor(o * 8.0)), two = vhash(floor(o * 8.0) + 91.7);
+        float warm = (grove - 0.5) * 0.7 + (one - 0.5) * 0.8;                 // -0.75 blue green .. 0.75 yellow green
+        vVary.rgb = vec3(1.0 + 0.40 * warm, 1.0 + 0.06 * warm, 1.0 - 0.28 * warm) * exp2((two - 0.5) * (uRoughness > 0.64 && !imp ? 0.45 : 0.95) + (vnoise(o * 0.051 - 31.0) - 0.5) * 0.7);
+    }
+    vVary.a = imp ? 1.0 : 0.0;
+#endif
 #ifdef WATER
     vec3 seaN = vec3(0.0, 1.0, 0.0);
     if (uWaves > 0.0) world.xyz = seaWave(world.xyz, aColor, seaN);
@@ -115,6 +147,9 @@ void main()
         vec4 prev = uPrevModel * vec4(local, 1.0);
 #endif
         prev.xyz = applyWind(local, prev.xyz, uPrevTime);
+#ifdef INSTANCED
+        if (imp) prev = world;
+#endif
         vClip = uCurVP * world;
         vClipPrev = uPrevVP * prev;
     }
@@ -124,6 +159,9 @@ void main()
 #endif
     vUV = aUV;
     vColor = aColor;
+#ifdef INSTANCED
+    if (imp) { vUV = card; vFade = 0.0; vNormal = normalize(uCamPosV - world.xyz); }
+#endif
 #ifdef BIRD
     vLocal = aPosition;
     vSurface = aColor.a;
