@@ -11,7 +11,7 @@ namespace BirdGame.Content.Environment
     public sealed class BtxImage
     {
         int _w, _h;
-        bool _bc3, _rgba;
+        bool _bc3, _etc, _rgba; // _bc3: 16-byte blocks with alpha; _etc: ETC2 blocks (phone assets, tools/mobile/pack.py)
         byte[][] _mips;
         public long Bytes { get; private set; }
 
@@ -23,7 +23,9 @@ namespace BirdGame.Content.Environment
             {
                 if (r.ReadUInt32() != 0x31585442) throw new InvalidDataException("Not a BTX1 file");
                 var t = new BtxImage { _w = r.ReadUInt16(), _h = r.ReadUInt16(), _rgba = unpack };
-                t._bc3 = r.ReadByte() == 3;
+                int format = r.ReadByte();
+                t._etc = format >= 4; t._bc3 = format == 3 || format == 5;
+                if (t._etc) t._rgba = unpack = false;
                 int n = r.ReadByte();
                 var len = new int[n];
                 for (int i = 0; i < n; i++) len[i] = r.ReadInt32();
@@ -60,7 +62,7 @@ namespace BirdGame.Content.Environment
             {
                 fixed (byte* p = _mips[i])
                     if (_rgba) gl.TexImage2D(TextureTarget.Texture2D, i, InternalFormat.Rgba8, (uint)w, (uint)h, 0, PixelFormat.Rgba, PixelType.UnsignedByte, p);
-                    else gl.CompressedTexImage2D(TextureTarget.Texture2D, i, _bc3 ? InternalFormat.CompressedRgbaS3TCDxt5Ext : InternalFormat.CompressedRgbS3TCDxt1Ext, (uint)w, (uint)h, 0, (uint)_mips[i].Length, p);
+                    else gl.CompressedTexImage2D(TextureTarget.Texture2D, i, _etc ? (_bc3 ? InternalFormat.CompressedRgba8Etc2Eac : InternalFormat.CompressedRgb8Etc2) : _bc3 ? InternalFormat.CompressedRgbaS3TCDxt5Ext : InternalFormat.CompressedRgbS3TCDxt1Ext, (uint)w, (uint)h, 0, (uint)_mips[i].Length, p);
                 w = Math.Max(1, w / 2); h = Math.Max(1, h / 2);
             }
             gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMaxLevel, _mips.Length - 1);
