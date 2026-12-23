@@ -92,7 +92,7 @@ Macro macroField(vec3 P, float px)
     Macro m;
     m.big = m.mid = m.edge = m.edge2 = m.cavity = 0.0; m.soft = vec3(0.0); m.crag = vec3(0.0);
     float wl = 92.0;
-    vec3 q = P;
+    vec3 q = P * vec3(1.0, 0.72, 1.0);        // steep faces break into upright ribs rather than round lumps
     for (int i = 0; i < 7; i++)
     {
         float keep = 1.0 - smoothstep(0.16, 0.42, px / wl);       // an octave ends before it is finer than two pixels
@@ -106,9 +106,10 @@ Macro macroField(vec3 P, float px)
         if (i < 3) m.big += v * (i == 0 ? 0.40 : 0.36); else m.mid += v * (i < 5 ? 0.42 : 0.26);
         if (i >= 2) { m.edge += v * (i == 2 ? 0.9 : 0.75); m.edge2 += (g.x - g.z) * (i == 2 ? 0.22 : 0.18); }
         m.soft += g * (i < 3 ? 1.0 : 0.8);
-        float ridge = 1.0 - abs(2.0 * n.x - 1.0);
-        m.crag -= sign(n.x - 0.5) * g * (i < 2 ? 0.55 : i < 5 ? 1.0 : 0.75);
-        if (i >= 1) m.cavity += smoothstep(0.80, 1.0, ridge) * keep * (i < 4 ? 0.34 : 0.26);
+        q += n.yzw * wl * 0.16;                                    // bends the next octave: no worm lines, no even scales
+        float ridge = 1.0 - abs(2.0 * n.x - 1.0), calm = i < 2 ? 1.0 : clamp(0.62 + m.big * 2.6 + (i > 3 ? m.mid * 1.2 : 0.0), 0.12, 1.25);
+        m.crag -= sign(n.x - 0.5) * g * calm * (i < 2 ? 0.70 : i < 5 ? 1.0 : 0.75);
+        if (i >= 1) m.cavity += smoothstep(0.86, 1.0, ridge) * keep * calm * (i < 4 ? 0.26 : 0.24);
         wl *= 0.41;
     }
     m.cavity = min(m.cavity, 1.0);
@@ -167,9 +168,9 @@ vec3 groundRipples(vec3 P, float px, float dist, float snow, float sand, inout f
         float field = smoothstep(0.30, 0.70, valueNoise(P.xz * 0.045 + 2.0));
         float k1 = 1.0 - smoothstep(0.10, 0.32, px / 0.75), k2 = 1.0 - smoothstep(0.10, 0.32, px / 0.24);
         vec4 a = noised(vec3(along / 3.4, 0.0, across / 0.75));
-        g.xz += (s * a.w + d * a.y * 0.22) * k1 * snow * (0.05 + 0.17 * field);
+        g.xz += (s * a.w + d * a.y * 0.22) * k1 * snow * (0.09 + 0.26 * field);
         vec4 b = k2 > 0.0 ? noised(vec3(along / 0.55, 4.0, across / 0.24)) : vec4(0.5, 0.0, 0.0, 0.0);
-        g.xz += (s * b.w + d * b.y * 0.4) * k2 * snow * (0.025 + 0.05 * field);
+        g.xz += (s * b.w + d * b.y * 0.4) * k2 * snow * (0.05 + 0.09 * field);
         ao *= 1.0 - snow * k1 * 0.22 * field * smoothstep(0.45, 0.1, a.x);
     }
     return g;
@@ -226,7 +227,7 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
             {
                 if (isRock(i)) continue;
                 // sand rests on ledges only, on a wall it would be paint
-                float k = kindIs(i, 3.0) || kindIs(i, 8.0) ? smoothstep(0.80, 0.62, Ng.y - mc.edge * 0.10) : bare * (kindIs(i, 6.0) ? 0.35 : kindIs(i, 4.0) ? 0.70 : kindIs(i, 5.0) ? 0.75 : 0.92);
+                float k = kindIs(i, 3.0) || kindIs(i, 8.0) ? smoothstep(0.80, 0.62, Ng.y - mc.edge * 0.10) : bare * (kindIs(i, 6.0) ? 0.35 : kindIs(i, 4.0) ? 0.42 : kindIs(i, 5.0) ? 0.75 : 0.92);
                 moved += w[i] * k; w[i] *= 1.0 - k;
             }
             w[rockI] += moved;
@@ -238,7 +239,7 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
             for (int i = 0; i < 6; i++)
             {
                 if (i == litterI || isRock(i) || kindIs(i, 0.0)) continue;
-                float s = k * (kindIs(i, 4.0) ? 0.30 : 1.0);
+                float s = kindIs(i, 4.0) ? trees * 0.85 * smoothstep(0.16, 0.42, mc.edge) : k;      // through snow only where the wind and the crowns kept it thin
                 moved += w[i] * s; w[i] *= 1.0 - s;
             }
             w[litterI] += moved;
@@ -346,7 +347,7 @@ TerrainSurf terrainSurface(vec3 P, vec3 Ng, vec3 V, float dist, vec4 c03, vec2 c
                 float dry = clamp(0.30 - mc.big * 1.5 - mc.mid * 0.9 + 0.45 * smoothstep(0.75, 0.30, w[i]), 0.0, 1.0);
                 a.rgb = mix(a.rgb * vec3(0.80, 0.86, 0.80), l * vec3(1.30, 1.12, 0.74) * 1.06, dry * 0.72);
             }
-            else if (!kindIs(i, 4.0)) a.rgb *= (kindIs(i, 8.0) && uHasSea == 1 ? 1.0 + 0.30 * smoothstep(0.1, 0.6, uFarSea.w - P.y) : 1.0) * (1.0 + mc.big * 0.42 + mc.mid * (kindIs(i, 3.0) || kindIs(i, 8.0) ? 0.10 : 0.34));
+            else if (!kindIs(i, 4.0)) a.rgb *= (kindIs(i, 3.0) ? mix(vec3(0.74, 0.70, 0.62), vec3(1.0), smoothstep(0.25, 0.80, w[i] + rockW)) : vec3(1.0)) * (kindIs(i, 8.0) && uHasSea == 1 ? 1.0 + 0.30 * smoothstep(0.1, 0.6, uFarSea.w - P.y) : 1.0) * (1.0 + mc.big * 0.42 + mc.mid * (kindIs(i, 3.0) || kindIs(i, 8.0) ? 0.10 : 0.34));
         }
         A[i] = a; B[i] = b;
         hw[i] = w[i] + a.a * 0.35 * min(w[i] * 6.0, 1.0);    // stones stand out of the sand that fills the gaps

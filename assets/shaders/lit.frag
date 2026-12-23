@@ -363,7 +363,7 @@ void main()
         }
         // open water is rougher than a pond; gusts darken and roughen patches of a few hundred metres
         float gust = sea ? 0.6 + 0.8 * valueNoise(uv * 0.0043 + uTime * 0.008) * valueNoise(uv * 0.017 + 7.0 - uTime * 0.02) * 2.0 : 1.0;
-        float calm = (sea ? (photo ? 0.48 : 0.26) : photo ? 0.19 : 0.13) * gust;
+        float calm = (sea ? (photo ? 0.60 : 0.26) : photo ? 0.19 : 0.13) * gust;
         slope *= calm; lost *= calm;
         if (sea)
         {
@@ -672,7 +672,14 @@ void main()
 #ifdef TERRAIN
     // sunlit snow: compress by luminance instead of clipping, so drifts, tracks and sparkle keep their relief
     float lum = luma(color);
-    if (lum > 0.45) color *= mix(1.0, (0.45 + (lum - 0.45) / (1.0 + (lum - 0.45) * 0.45)) / lum, ts.snow);
+    if (uDetail >= 3)
+    {
+        // sun soaks into snow and comes out around it: lit softly even at a low sun, and it stays the brightest thing in the picture
+        color += base * uSunColor * shadow * ts.snow * 0.10 * smoothstep(-0.15, 0.25, dot(Ng, uSunDir));
+        lum = luma(color);
+        if (lum > 1.1) color *= mix(1.0, (1.1 + (lum - 1.1) / (1.0 + (lum - 1.1) * 0.35)) / lum, ts.snow);
+    }
+    else if (lum > 0.45) color *= mix(1.0, (0.45 + (lum - 0.45) / (1.0 + (lum - 0.45) * 0.45)) / lum, ts.snow);
 #endif
     color += uEmissive;
     writeAux(albedo.rgb * (1.0 - uMetallic));
