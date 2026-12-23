@@ -153,7 +153,7 @@ namespace BirdGame.Scenes
             if (_abilityIcons[_index] != null) ui.DrawTexture(_abilityIcons[_index], iconR.Inflate(-3 * s), Vector4.One);
             float ax = iconR.Right + 12 * s;
             ui.DrawText(T(species.AbilityKey), new Vector2(ax, y + 2 * s), 16 * s, Theme.Text, TextAlign.Left, true);
-            ui.DrawText("Q  •  " + Localization.Format("select.cooldown", ability.Cooldown.ToString("0")), new Vector2(ax, y + 23 * s), 12 * s, Theme.Faint);
+            ui.DrawText((Platform.Mobile ? "" : "Q  •  ") + Localization.Format("select.cooldown", ability.Cooldown.ToString("0")), new Vector2(ax, y + 23 * s), 12 * s, Theme.Faint);
             y += 52 * s;
             y += UiKit.Clamped(ui, T(species.AbilityDescKey), new Vector2(x, y), 13 * s, w, 3, Theme.Dim) + 11 * s;
             if (species.SecondAbility.HasValue)
@@ -171,7 +171,7 @@ namespace BirdGame.Scenes
 
             // ---- bottom row ----
             float cx = (view.Right + panel.X) * 0.5f;
-            ui.DrawTextShadow(T("select.drag_hint"), new Vector2(cx, H - 56 * s), 13 * s, Theme.Text, TextAlign.Center);
+            if (!Platform.Mobile) ui.DrawTextShadow(T("select.drag_hint"), new Vector2(cx, H - 56 * s), 13 * s, Theme.Text, TextAlign.Center);
             if (UiKit.Back(_gui, H, s)) GameApp.Go(BackScene);
             var sb = new RectF(W - 300 * s, H - 72 * s, 260 * s, 48 * s);
             if (BirdEconomy.Owns(prof, species.Id)) { if (_gui.Button(sb, T("menu.start"), ButtonStyle.Green, true, 18)) Start(); }

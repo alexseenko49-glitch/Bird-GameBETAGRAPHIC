@@ -9,6 +9,7 @@ namespace BirdGame.Common
         {
             { "hud.touch_hint", new[] { "Left thumb: move, push further to sprint. Right thumb: drag to look. Hold the up arrow to fly. Tap the map to open it.", "Левый палец: движение, сдвинь дальше для ускорения. Правый палец: обзор. Держи стрелку вверх, чтобы лететь. Нажми на карту, чтобы открыть её.", "Лівий палець: рух, посунь далі для прискорення. Правий палець: огляд. Тримай стрілку вгору, щоб летіти. Натисни на мапу, щоб відкрити її." } },
             { "touch.send", new[] { "Send", "Отправить", "Надіслати" } },
+            { "touch.map_close", new[] { "Tap to close", "Нажмите, чтобы закрыть", "Натисніть, щоб закрити" } },
             { "touch.close", new[] { "Close", "Закрыть", "Закрити" } },
             { "touch.start_match", new[] { "START MATCH", "НАЧАТЬ МАТЧ", "ПОЧАТИ МАТЧ" } },
             { "set.fps_limit", new[] { "Frame rate", "Частота кадров", "Частота кадрів" } },

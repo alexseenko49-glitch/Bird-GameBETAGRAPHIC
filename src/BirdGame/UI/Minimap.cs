@@ -354,7 +354,7 @@ namespace BirdGame.UI
                 LegendRow(ui, ref ly, lx, s, MinimapMarkerKind.Water, "minimap.legend.water");
                 LegendRow(ui, ref ly, lx, s, MinimapMarkerKind.Objective, "minimap.legend.objective");
             }
-            ui.DrawTextShadow(Localization.T("minimap.close_hint"), new Vector2(area.Center.X, area.Bottom + 24f * s), 16f * s, new Vector4(1, 1, 1, 0.8f), TextAlign.Center, false, 1.2f * s);
+            ui.DrawTextShadow(Localization.T(Platform.Mobile ? "touch.map_close" : "minimap.close_hint"), new Vector2(area.Center.X, area.Bottom + 24f * s), 16f * s, new Vector4(1, 1, 1, 0.8f), TextAlign.Center, false, 1.2f * s);
         }
 
         static void LegendRow(UIRenderer ui, ref float y, float x, float s, MinimapMarkerKind kind, string key)

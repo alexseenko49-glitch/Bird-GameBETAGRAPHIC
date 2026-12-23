@@ -187,7 +187,7 @@ namespace BirdGame.Scenes
             }
 
             if (UiKit.Back(_gui, H, s)) Back();
-            ui.DrawText(Localization.T("mapselect.hint"), new Vector2(W * 0.5f, H - 56 * s), 13 * s, Theme.Faint, TextAlign.Center);
+            if (!Platform.Mobile) ui.DrawText(Localization.T("mapselect.hint"), new Vector2(W * 0.5f, H - 56 * s), 13 * s, Theme.Faint, TextAlign.Center);
             if (_gui.Button(new RectF(W - 300 * s, H - 72 * s, 260 * s, 48 * s), Localization.T(_next == "host" ? "mapselect.host" : "mapselect.play"), ButtonStyle.Green, true, 18)) Confirm();
 
             if (_leaving) ui.FillRect(full, new Vector4(0, 0, 0, Math.Min(1f, _leave)));
