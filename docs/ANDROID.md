@@ -23,6 +23,9 @@ Never commit a keystore.
 | Presets | Low / Medium / High for phones, chosen by memory at the first start; no Ultra, Super, Extreme |
 | Resolution | screen at most 1080 lines; the 3D picture gets less sharp by itself when the phone is too slow or hot, the interface stays sharp |
 | Frame rate | 60 or 30 per second |
+| Shading | Low and Medium use `mobile.vert` / `mobile.frag` (light per vertex); High uses the shaders of the PC |
+| Menus | below 20 pictures per second the 3D background stands still |
+| Speed report | Settings, Graphics: copies where the time of a frame goes (also in `data/birdgame.log`, lines "Speed") |
 | Vegetation | density x0.75, distance x0.7 |
 | Textures | ETC2, half size; files only Super / Extreme use are left out |
 | Shaders | compiled programs are kept in `data/shadercache`, so later starts are faster |

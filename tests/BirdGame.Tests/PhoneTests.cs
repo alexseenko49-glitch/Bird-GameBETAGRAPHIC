@@ -90,6 +90,10 @@ namespace BirdGame.Tests
             for (float t = 0; t < 120; t += 0.03f) { b.Update(0.03f, 1f / 60, false); all++; if (b.Factor > 0.95f) sharp++; }
             Assert.True(sharp / all > 0.8f);
             b.Update(0.016f, 1f / 60, true); Assert.True(b.Factor <= 0.8f);
+            // 2 pictures per second: the resolution falls within seconds and the menus stop redrawing; a pause of the game does neither
+            var c = new AutoResolution(); c.Update(9f, 1f / 60, false); Assert.False(c.TooSlow); Assert.Equal(1f, c.Factor);
+            for (float t = 0; t < 12f;) { float f = 0.5f * c.Factor * c.Factor; c.Update(f, 1f / 60, false); t += f; }
+            Assert.True(c.TooSlow); Assert.InRange(c.Factor, 0.4f, 0.65f);
         }
     }
 }
