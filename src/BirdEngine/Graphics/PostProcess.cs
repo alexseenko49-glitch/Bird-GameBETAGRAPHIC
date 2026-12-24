@@ -67,10 +67,11 @@ namespace BirdEngine.Graphics
         }
 
         /// <summary>Creates/recreates targets for the current size and settings. Returns whether post-processing is active.</summary>
+        (int, int, bool, int, int, bool, bool) _asked;
         public bool Configure(int w, int h, GraphicsSettings s)
         {
             bool wantPost = !_allFailed && (s.EffectsQuality >= 1 || s.AntiAliasing >= 1 || Platform.Mobile); // phones: the scene is smaller than the screen
-            bool hdr = s.EffectsQuality >= 1 && !_floatFailed;
+            bool hdr = s.EffectsQuality >= (Platform.Mobile ? 2 : 1) && !_floatFailed;
             bool extreme = hdr && s.EffectsQuality >= 4;
             bool temporal = hdr && s.EffectsQuality >= 3 && !_temporalFailed;
             bool autoExp = hdr && s.EffectsQuality >= 2 && _exposure != null;
@@ -79,6 +80,10 @@ namespace BirdEngine.Graphics
             bool fxaa = s.AntiAliasing == 1 && !temporal;
             int bloomLevels = s.EffectsQuality >= 4 ? 7 : s.EffectsQuality >= 2 ? 6 : s.EffectsQuality == 1 ? 4 : 0;
             if (!hdr) bloomLevels = 0;
+            // compared as asked for: a driver that refuses one of the targets must not make them all again in every frame
+            var asked = (w, h, wantPost, s.EffectsQuality, s.AntiAliasing, _floatFailed, _temporalFailed);
+            if (Platform.Mobile && Active && asked.Equals(_asked)) return true;
+            _asked = asked;
             if (extreme != _extreme || temporal != _temporal || autoExp != _autoExposure) { _extreme = extreme; _temporal = temporal; _autoExposure = autoExp; _w = -1; }
             if (w == _w && h == _h && wantPost == _wantPost && hdr == _hdr && samples == _samples && fxaa == _fxaaOn && bloomLevels == _bloomLevels && (Active || !wantPost))
                 return Active;
@@ -152,6 +157,8 @@ namespace BirdEngine.Graphics
             Log.Info("Post-processing: " + (hdr ? "HDR16F" : "LDR8") + ", MSAA " + _samples + ", FXAA " + _fxaaOn + ", bloom levels " + _bloomLevels + (_temporal ? ", temporal AA + screen-space light" : "") + (_autoExposure ? ", auto exposure" : "") + " (" + w + "x" + h + ")");
             return true;
         }
+
+        public bool Has(int w, int h) { return _w == w && _h == h; }
 
         /// <summary>Binds the framebuffer the scene is rendered into; aux = opaque surfaces also write motion vectors and albedo.</summary>
         public void BeginScene(bool aux = false)

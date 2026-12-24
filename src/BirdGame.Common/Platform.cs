@@ -17,6 +17,8 @@ namespace BirdGame.Common
         public static Action<bool> Keyboard;
         /// <summary>A short tick for a hit (milliseconds).</summary>
         public static Action<int> Vibrate;
+        /// <summary>Puts text on the clipboard.</summary>
+        public static Action<string> CopyText;
         /// <summary>GraphicsSettings.RenderHeight or FpsLimit changed.</summary>
         public static Action<GraphicsSettings> DisplayChanged;
         /// <summary>Pixels at the bottom covered by the on-screen keyboard.</summary>

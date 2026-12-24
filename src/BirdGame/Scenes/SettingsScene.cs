@@ -47,7 +47,7 @@ namespace BirdGame.Scenes
             else if (tab == "language") _panel.Current = SettingsPanel.Tab.Language;
             _stage = new MenuStage(Engine);
             _stage.SetBird(GameApp.Instance.SelectedBird, Gameplay.ShopService.AppearanceFor(GameApp.Instance.Profile, GameApp.Instance.SelectedBird));
-            _stage.ScreenOffset = 0.85f;
+            _stage.ScreenOffset = 0.85f; _stage.Still = true;
             Engine.Input.CursorLocked = false;
         }
 

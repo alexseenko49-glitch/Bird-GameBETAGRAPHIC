@@ -4,6 +4,7 @@ using BirdEngine.Core;
 using BirdEngine.Graphics;
 using BirdEngine.MathUtil;
 using BirdEngine.UI;
+using BirdGame.Common;
 using BirdGame.Content.Cases;
 using BirdGame.Content.Models;
 
@@ -55,9 +56,20 @@ namespace BirdGame.Rendering
             _bird.Update(dt, new BirdAnimParams { Mode = Pose, FlapRate = 1f, HeadYaw = (float)Math.Sin(_time * 0.7f) * 0.4f });
         }
 
+        BirdModelData _shown; float _still; int _turn;
+        /// <summary>Phones: one picture is enough, the bird hardly shows behind the panel (settings).</summary>
+        public bool Still;
         public void Render()
         {
             int w = Math.Max(16, _engine.Width), h = Math.Max(16, _engine.Height);
+            // a phone that cannot keep up: the picture stands still, it is only made again for another bird or place
+            if (Platform.Mobile && (Still || _engine.AutoResolution.TooSlow))
+            {
+                float key = ScreenOffset * 7f + ScreenRise * 31f + Zoom * 101f + (float)Pose * 1009f;
+                if (_texture != null && _texture.Width == w && _texture.Height == h && _shown == _bird.Model && _still == key) return;
+                _still = key; _shown = _bird.Model;
+            }
+            else if (Platform.Mobile && (_turn++ & 1) == 1 && _texture != null && _texture.Width == w && _texture.Height == h) return;     // every other frame is enough here
             if (_texture == null || _texture.Width != w || _texture.Height != h)
             {
                 if (_texture != null) _texture.Dispose();

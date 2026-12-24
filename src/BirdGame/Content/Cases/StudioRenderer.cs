@@ -46,7 +46,7 @@ namespace BirdGame.Content.Cases
         readonly Engine _e; readonly GL _gl;
         readonly List<Item> _items = new List<Item>();
         ShaderProgram _s, _depth, _final, _bird; uint _vao;
-        RenderTarget _ms, _hdr, _shadow; int _w, _h, _samples = BirdGame.Common.Platform.Mobile ? 2 : 4;
+        RenderTarget _ms, _hdr, _shadow; int _w, _h, _samples = 4;
         readonly Dictionary<string, Texture2D[]> _tex = new Dictionary<string, Texture2D[]>();
         readonly Lighting _light = new Lighting();
 
@@ -59,14 +59,16 @@ namespace BirdGame.Content.Cases
         public float Burst; public Vector3 BurstColor = new Vector3(1f, 0.8f, 0.5f), BurstPos; public float Time;
         public Vector3 KeyDir = Vector3.Normalize(new Vector3(-0.55f, 0.95f, 0.62f)), KeyColor = new Vector3(1f, 0.94f, 0.86f) * 2.3f;
 
-        public StudioRenderer(Engine e) { _e = e; _gl = e.GL; _vao = _gl.GenVertexArray(); }
+        public StudioRenderer(Engine e) { _e = e; _gl = e.GL; _vao = _gl.GenVertexArray(); if (BirdGame.Common.Platform.Mobile) _samples = Simple ? 0 : 2; }
+        /// <summary>Phones on Low and Medium: light shaders, no multisampling, fewer lines.</summary>
+        bool Simple { get { return BirdGame.Common.Platform.Mobile && _e.Settings.Graphics.EffectsQuality <= 1; } }
 
         void Init()
         {
             if (_s != null) return;
-            _s = ShaderLibrary.Create(_gl, _e.Assets, "studio", "shaders/studio.vert", "shaders/studio.frag");
+            _s = ShaderLibrary.Create(_gl, _e.Assets, "studio", "shaders/studio.vert", "shaders/studio.frag", Simple ? new[] { "PHONE" } : new string[0]);
             _depth = ShaderLibrary.Create(_gl, _e.Assets, "studio_depth", "shaders/studio.vert", "shaders/studio_depth.frag");
-            _final = ShaderLibrary.Create(_gl, _e.Assets, "studio_final", "shaders/post.vert", "shaders/studio_final.frag");
+            _final = ShaderLibrary.Create(_gl, _e.Assets, "studio_final", "shaders/post.vert", "shaders/studio_final.frag", Simple ? new[] { "PHONE" } : new string[0]);
             _s.Use(); _s.Set("uAlbedo", 0); _s.Set("uNormalMap", 1); _s.Set("uOrm", 2); _s.Set("uShadow", 3);
             _final.Use(); _final.Set("uTex", 0);
         }
@@ -106,7 +108,8 @@ namespace BirdGame.Content.Cases
         {
             Init();
             // phones: whole-screen pictures behind the menus at 720 lines at most, the interface on top stays sharp
-            if (BirdGame.Common.Platform.Mobile && scale == 1f && target.Height > 720) scale = 720f / target.Height;
+            int lines = _e.AutoResolution.TooSlow ? 360 : Simple ? 540 : 720;
+            if (BirdGame.Common.Platform.Mobile && scale == 1f && target.Height > lines) scale = (float)lines / target.Height;
             int w = Math.Max(8, (int)(target.Width * scale)), h = Math.Max(8, (int)(target.Height * scale));
             Resize(w, h);
             Matrix4x4 view = Matrix4x4.CreateLookAt(v.Eye, v.Target, Vector3.UnitY), proj = Matrix4x4.CreatePerspectiveFieldOfView(v.Fov * (float)Math.PI / 180f, (float)w / h, 0.05f, 60f), vp = view * proj;
@@ -179,7 +182,8 @@ namespace BirdGame.Content.Cases
         {
             if (_bird == null)
             {
-                _bird = ShaderLibrary.Create(_gl, _e.Assets, "studio_bird", "shaders/lit.vert", "shaders/lit.frag", "BIRD");
+                string file = Simple ? "shaders/mobile" : "shaders/lit";
+                _bird = ShaderLibrary.Create(_gl, _e.Assets, "studio_bird", file + ".vert", file + ".frag", "BIRD");
                 _bird.Use(); AssignSamplers(_bird);
             }
             var s = _bird; s.Use(); _e.Assets.White.Bind(4);

@@ -52,9 +52,11 @@ namespace BirdGame.Droid
 
             _files = FilesDir.AbsolutePath;
             Platform.Mobile = true; Platform.Gles = true;
+            Platform.CopyText = text => _ui.Post(() => ((ClipboardManager)GetSystemService(ClipboardService)).PrimaryClip = ClipData.NewPlainText("report", text));
             Platform.Keyboard = on => _ui.Post(() => ShowKeyboard(on));
             GamePaths.OverrideDataDirectory(System.IO.Path.Combine(_files, "data"));
             Log.Init();
+            BirdEngine.Core.FrameTimes.Device = GameInfo.ReleaseTitle + " " + GameInfo.VersionLabel + " build 2, " + Build.Manufacturer + " " + Build.Model + ", Android " + Build.VERSION.Release;
             Log.Info(GameInfo.ReleaseTitle + " " + GameInfo.VersionLabel + " on " + Build.Manufacturer + " " + Build.Model + ", Android " + Build.VERSION.Release + " (API " + (int)Build.VERSION.SdkInt + ")");
             AndroidEnvironment.UnhandledExceptionRaiser += (s, e) => { Log.Error("Unhandled", e.Exception); };
 

@@ -62,6 +62,7 @@ namespace BirdEngine.Core
 
         Scene _scene;
         Scene _pendingScene;
+        double _nextSpeedLog = 5; Scene _speedScene;
         bool _quitRequested;
         float _fpsAccum; int _fpsFrames;
         readonly Stopwatch _clock = new Stopwatch();
@@ -139,6 +140,7 @@ namespace BirdEngine.Core
             GLDevice.Init(GL);
             GpuRenderer = GL.GetStringS(StringName.Renderer);
             GlVersion = GL.GetStringS(StringName.Version);
+            FrameTimes.Gpu = GpuRenderer + ", " + GlVersion;
             Log.Info("OpenGL: " + GlVersion + " on " + GpuRenderer + " (" + GL.GetStringS(StringName.Vendor) + ")");
 
             Width = Math.Max(1, width); Height = Math.Max(1, height);
@@ -175,6 +177,7 @@ namespace BirdEngine.Core
             DeltaTime = dt;
             TotalTime += dt;
             FrameCount++;
+            FrameTimes.Mark(FrameTimes.Part.Wait); FrameTimes.EndFrame();
 
             _fpsAccum += (float)Math.Max(1e-4, Options.FixedTimestep > 0 ? dt : dt); _fpsFrames++;
             if (_fpsAccum >= 0.5f) { Fps = _fpsFrames / _fpsAccum; _fpsAccum = 0; _fpsFrames = 0; }
@@ -197,16 +200,20 @@ namespace BirdEngine.Core
                 Input.ScreenHeight = Height;
                 var g = Settings.Graphics;
                 if (Options.FixedTimestep <= 0) AutoResolution.Update(_realFrame, 1f / g.FpsLimit, Platform.Hot);
-                float k = Math.Max(0.4f, g.RenderScale * AutoResolution.Factor);
+                float k = Math.Max(0.3f, g.RenderScale * AutoResolution.Factor);
                 if (Math.Abs(k - _renderScale) > 0.01f) { _renderScale = k; Renderer.SetScale(k); }
             }
             if (_scene != null) _scene.Update(dt);
             Audio.Update(dt);
+            FrameTimes.Mark(FrameTimes.Part.Logic);
 
             GL.Viewport(0, 0, (uint)Width, (uint)Height);
             GL.ClearColor(0.05f, 0.07f, 0.1f, 1f);
             GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit | ClearBufferMask.StencilBufferBit);
             if (_scene != null) _scene.Render(dt);
+            FrameTimes.Mark(FrameTimes.Part.Interface);
+            if (_scene != _speedScene) { _speedScene = _scene; _nextSpeedLog = Math.Min(_nextSpeedLog, TotalTime + 5); }     // every screen gets a line
+            if (Platform.Mobile && TotalTime >= _nextSpeedLog) { _nextSpeedLog = TotalTime < 60 ? TotalTime + 10 : TotalTime + 120; FrameTimes.Report("Speed: " + (_scene != null ? _scene.GetType().Name.Replace("Scene", "") : "") + "  " + Fps.ToString("0.0") + " fps  " + Renderer.Width + "x" + Renderer.Height + "  draws " + Renderer.DrawCalls + "  tris " + Renderer.Triangles / 1000 + "k  " + FrameTimes.Text()); }
 
             if (PostFrame != null) PostFrame(dt);
             Input.EndFrame();

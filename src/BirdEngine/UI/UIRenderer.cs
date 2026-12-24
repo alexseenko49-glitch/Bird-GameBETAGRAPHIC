@@ -108,6 +108,7 @@ namespace BirdEngine.UI
         void Flush()
         {
             if (_quadCount == 0) return;
+            BirdEngine.Core.FrameTimes.CountUi(_quadCount);
             _shader.Use();
             _shader.Set("uScreen", new Vector2(Width, Height));
             if (Platform.Mobile) _shader.Set("uPan", Pan);

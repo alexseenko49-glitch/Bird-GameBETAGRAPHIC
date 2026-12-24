@@ -76,12 +76,17 @@ float shadow(vec3 P, vec3 N)
     vec4 s = uShadowMat * vec4(P + N * 0.012, 1.0); vec3 q = s.xyz * 0.5 + 0.5;
     if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0 || q.z > 1.0) return 1.0;
     float a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853, r = 0.0;
-    for (int i = 0; i < 16; i++)
+#ifdef PHONE
+    const int N_TAPS = 4;
+#else
+    const int N_TAPS = 16;
+#endif
+    for (int i = 0; i < N_TAPS; i++)
     {
-        float t = a + float(i) * 2.3999632, k = sqrt((float(i) + 0.5) / 16.0) * 7.0 / uShadowSize;
+        float t = a + float(i) * 2.3999632, k = sqrt((float(i) + 0.5) / float(N_TAPS)) * 7.0 / uShadowSize;
         r += step(q.z - 0.0022, texture(uShadow, q.xy + vec2(cos(t), sin(t)) * k).r);
     }
-    return r / 16.0;
+    return r / float(N_TAPS);
 }
 float hash(vec3 p);
 float vnoise(vec3 p)
@@ -106,9 +111,11 @@ void main()
         vec2 ux = p.zy, uy = p.xz, uz = p.xy;
         alb = lin(texture(uAlbedo, ux).rgb) * w.x + lin(texture(uAlbedo, uy).rgb) * w.y + lin(texture(uAlbedo, uz).rgb) * w.z;
         orm = texture(uOrm, ux).rgb * w.x + texture(uOrm, uy).rgb * w.y + texture(uOrm, uz).rgb * w.z;
+#ifndef PHONE
         vec3 a = texture(uNormalMap, ux).xyz * 2.0 - 1.0, b = texture(uNormalMap, uy).xyz * 2.0 - 1.0, c = texture(uNormalMap, uz).xyz * 2.0 - 1.0;
         a.xy *= uParams.w; b.xy *= uParams.w; c.xy *= uParams.w; a.y = -a.y; b.y = -b.y; c.y = -c.y;
         nd = normalize(vec3(0.0, a.y, a.x) * w.x + vec3(b.x, 0.0, b.y) * w.y + vec3(c.x, c.y, 0.0) * w.z + nl);
+#endif
     }
     vec3 N = normalize(mat3(uModel) * nd), Ng = normalize(mat3(uModel) * nl);
     if (dot(Ng, V) < 0.0) { N = -N; Ng = -Ng; }
@@ -141,7 +148,12 @@ void main()
     {
         // cut stone: light enters a facet, bounces off the facets behind it (seen as a pattern of wedges) and leaves split into colours
         vec3 acc = vec3(0.0); float an = atan(vL.x, vL.z) / 6.2831853 * 16.0, rr = length(vL.xz); vec3 fid = floor(nl * 40.0);
-        for (int i = 0; i < 3; i++)
+#ifdef PHONE
+        const int N_FACETS = 1;
+#else
+        const int N_FACETS = 3;
+#endif
+        for (int i = 0; i < N_FACETS; i++)
         {
             vec3 cell = vec3(floor(an + float(i) * 0.5 + dot(V, vec3(3.0, 1.0, 2.0)) * 0.6), floor(rr * (3.0 + float(i)) + V.y * 1.5), float(i) * 5.0) + fid * 0.37;
             vec3 k = normalize(vec3(hash(cell + 2.1), hash(cell + 7.7), hash(cell + 13.3)) - 0.5);

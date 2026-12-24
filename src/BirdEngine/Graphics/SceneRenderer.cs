@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Numerics;
 using BirdEngine.Assets;
+using BirdEngine.Core;
 using BirdGame.Common;
 using Silk.NET.OpenGL;
 
@@ -46,7 +47,7 @@ namespace BirdEngine.Graphics
         }
 
         // program ids (draw order of the opaque pass)
-        const int PLitInst = 0, PLit = 1, PUnlitInst = 2, PUnlit = 3, PTerrainInst = 4, PTerrain = 5, PWaterInst = 6, PWater = 7, PBirdInst = 8, PBird = 9, PLavaInst = 10, PLava = 11, PHazeInst = 12, PHaze = 13, PSmoke = 14, ProgCount = 15;
+        const int PLitInst = 0, PLit = 1, PUnlitInst = 2, PUnlit = 3, PTerrainInst = 4, PTerrain = 5, PWaterInst = 6, PWater = 7, PBirdInst = 8, PBird = 9, PLavaInst = 10, PLava = 11, PHazeInst = 12, PHaze = 13, PSmoke = 14, PCutInst = 15, PCut = 16, ProgCount = 17;
         const int UnitAlbedo = 0, UnitNormal = 1, UnitOrm = 2, UnitTrans = 3, UnitSkyVis0 = 4, UnitSkyVis1 = 5, UnitTerrainA = 6, UnitTerrainB = 7, UnitSkyLut = 8, UnitShadow = 10, UnitSceneColor = 11, UnitSceneDepth = 12, UnitClouds = 13, UnitWaterNormal = 14, UnitShadowRaw = 15;
         uint _rawShadowSampler;
         bool _softDepthThisFrame;
@@ -140,6 +141,10 @@ namespace BirdEngine.Graphics
         void CompileShaders()
         {
             const string V = "shaders/lit.vert", F = "shaders/lit.frag";
+            _simple = Platform.Mobile && ShaderLibrary.FixedDetail <= 1;
+            if (_simple) CompileSimple();
+            else
+            {
             Make(PLit, "lit", V, F);
             Make(PLitInst, "lit_instanced", V, F, "INSTANCED");
             Make(PTerrain, "terrain", V, F, "TERRAIN");
@@ -150,6 +155,7 @@ namespace BirdEngine.Graphics
             Make(PUnlitInst, "unlit_instanced", V, F, "UNLIT", "INSTANCED");
             Make(PBird, "bird", V, F, "BIRD");
             Make(PBirdInst, "bird_instanced", V, F, "BIRD", "INSTANCED");
+            }
             Make(PLava, "lava", V, F, "LAVA");
             Make(PLavaInst, "lava_instanced", V, F, "LAVA", "INSTANCED");
             Make(PHaze, "haze", V, F, "HAZE");
@@ -176,6 +182,20 @@ namespace BirdEngine.Graphics
                 for (int i = 0; i < 4; i++) _cover[i] = MakeShadow("cover" + i, (i & 1) != 0, (i & 2) != 0, false, true);
             }
             catch (Exception ex) { Log.Error("Sky visibility / air shaders failed - Super extras reduced", ex); _airShader = null; _visShader = null; _cloudShader = null; }
+        }
+
+        /// <summary>Phones, Low and Medium: light per vertex and hardly any work per pixel (mobile.vert / mobile.frag). Only leaves and what may dissolve
+        /// in front of the camera use a program with "discard": a phone chip skips hidden pixels of everything else.</summary>
+        bool _simple;
+        void CompileSimple()
+        {
+            const string V = "shaders/mobile.vert", F = "shaders/mobile.frag";
+            Make(PLit, "m_lit", V, F); Make(PLitInst, "m_lit_i", V, F, "INSTANCED");
+            Make(PCut, "m_cut", V, F, "CUTOUT"); Make(PCutInst, "m_cut_i", V, F, "CUTOUT", "INSTANCED");
+            Make(PTerrain, "m_terrain", V, F, "TERRAIN"); Make(PTerrainInst, "m_terrain_i", V, F, "TERRAIN", "INSTANCED");
+            Make(PWater, "m_water", V, F, "WATER"); Make(PWaterInst, "m_water_i", V, F, "WATER", "INSTANCED");
+            Make(PUnlit, "m_unlit", V, F, "UNLIT"); Make(PUnlitInst, "m_unlit_i", V, F, "UNLIT", "INSTANCED");
+            Make(PBird, "m_bird", V, F, "BIRD"); Make(PBirdInst, "m_bird_i", V, F, "BIRD", "INSTANCED");
         }
 
         void Make(int id, string name, string v, string f, params string[] defines)
@@ -231,6 +251,13 @@ namespace BirdEngine.Graphics
         {
             if (settings == null) return;
             Settings = settings;
+            if (Platform.Mobile && ShaderLibrary.FixedDetail != DetailLevel(settings))
+            {
+                // the programs of a phone are made for one level: exchange them at once, not at the next start
+                ShaderLibrary.FixedDetail = DetailLevel(settings);
+                DisposeShaders(); CompileShaders();
+                _lastProg = -1; _lastMat = null;
+            }
             _assets.TextureQuality = settings.TextureQuality;
             _shadow.Configure(settings.ShadowQuality);
             Particles.Configure(settings.EffectsQuality);
@@ -249,6 +276,8 @@ namespace BirdEngine.Graphics
         /// <summary>Size of the finished picture (Width / Height = size the scene is drawn at).</summary>
         public int OutWidth { get; private set; }
         public int OutHeight { get; private set; }
+        /// <summary>Water shows what lies below it. Phones: only on High, copying the picture in the middle of a frame is slow on their chips.</summary>
+        bool SceneCopy { get { return Settings.EffectsQuality >= (Platform.Mobile ? 2 : 1) || !Platform.Mobile; } }
         static float Phone(float k) { return Platform.Mobile ? k : 1f; }
 
         /// <summary>The bird a third-person camera follows: plants between it and the camera dissolve. Set after Begin, every frame; 0 = off.</summary>
@@ -354,7 +383,7 @@ namespace BirdEngine.Graphics
         void UpdateClouds()
         {
             _domeThisFrame = false;
-            if (_cloudShader == null || !_postThisFrame || Settings.EffectsQuality < 1) return;
+            if (_cloudShader == null || !_postThisFrame || Settings.EffectsQuality < (Platform.Mobile ? 2 : 1)) return;
             if (_clouds3D == null) _clouds3D = new CloudDome(_gl);
             if (_atmo != null) { _gl.ActiveTexture(TextureUnit.Texture0 + UnitSkyLut); _gl.BindTexture(TextureTarget.Texture2D, _atmo.Texture); }
             int q = Settings.EffectsQuality;
@@ -602,7 +631,7 @@ namespace BirdEngine.Graphics
             float maxD = (backdrop ? Camera.DrawFar : Camera.Far) + r;
             if (d2 > maxD * maxD) return;
             bool visible = !mat.ShadowOnly && Camera.SphereVisible(c, r + 0.25f);
-            if (mat.Kind == MaterialKind.HeatHaze && !(PostProcessingActive && Settings.EffectsQuality >= 1)) return;
+            if (mat.Kind == MaterialKind.HeatHaze && !(PostProcessingActive && Settings.EffectsQuality >= 1 && SceneCopy)) return;
             bool transparent = mat.Kind == MaterialKind.Water || mat.Kind == MaterialKind.HeatHaze || mat.Kind == MaterialKind.Smoke || mat.Opacity < 0.999f;
             if (!visible)
             {
@@ -611,15 +640,16 @@ namespace BirdEngine.Graphics
                 if (d2 > sd * sd) return;
             }
             var cmd = new DrawCmd { Mesh = mesh, Mat = mat, World = world, PrevWorld = inst == null && _post != null && _post.Temporal ? mesh.PreviousWorld(ref world) : world, Instances = inst, InstanceCount = count, Center = c, Radius = r, ItemRadius = itemRadius, DistSq = d2, Visible = visible, Backdrop = backdrop };
-            int prog = ProgramFor(mat, inst != null);
+            int prog = ProgramFor(mat, mesh, inst != null);
             float dist = (float)Math.Sqrt(d2);
             long bucket = Math.Min(255, (long)(Math.Log(1.0 + dist) * 24.0));
             cmd.Key = ((long)prog << 56) | (bucket << 40) | (uint)mat.GetRenderId();
             if (transparent) _transparent.Add(cmd); else _opaque.Add(cmd);
         }
 
-        static int ProgramFor(Material m, bool inst)
+        int ProgramFor(Material m, Mesh mesh, bool inst)
         {
+            if (_simple && (m.Kind == MaterialKind.Lit || m.Kind == MaterialKind.Foliage) && (m.AlphaCutoff > 0f || m.Kind == MaterialKind.Foliage || mesh.FadeCore >= 0f)) return inst ? PCutInst : PCut;
             switch (m.Kind)
             {
                 case MaterialKind.Terrain: return inst ? PTerrainInst : PTerrain;
@@ -634,10 +664,23 @@ namespace BirdEngine.Graphics
         }
 
         // ------------------------------------------------------------------ End
+        /// <summary>Phones: shows the last 3D picture once more without drawing the scene. False when there is none of this size.</summary>
+        public bool ShowAgain()
+        {
+            if (Camera == null || !_postThisFrame || !_post.Active || !_post.Has(Width, Height)) return false;
+            _post.Finish(Lighting, OutWidth, OutHeight, Camera, false, Matrix4x4.Identity, _jitter, _frame, 0f);
+            _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
+            _gl.Viewport(0, 0, (uint)OutWidth, (uint)OutHeight);
+            _gl.DepthMask(true); _gl.Disable(EnableCap.Blend); _gl.Enable(EnableCap.CullFace); _gl.CullFace(TriangleFace.Back);
+            _gl.ActiveTexture(TextureUnit.Texture0); _gl.BindVertexArray(0);
+            return true;
+        }
+
         public void End()
         {
             if (Camera == null) return;
             _endWatch.Restart();
+            FrameTimes.Mark(FrameTimes.Part.World);
             _lastMat = null; _lastProg = -1; _cullState = -1;
             Particles.UpdateInternal(_dt, Camera, Lighting);
             UpdateFrameLight();
@@ -659,6 +702,7 @@ namespace BirdEngine.Graphics
             if (_visThisFrame) _vis.Bind(UnitSkyVis0, UnitSkyVis1);
             if (_atmo != null) { _gl.ActiveTexture(TextureUnit.Texture0 + UnitSkyLut); _gl.BindTexture(TextureTarget.Texture2D, _atmo.Texture); }
 
+            FrameTimes.Mark(FrameTimes.Part.Shadows);
             if (_postThisFrame) _post.BeginScene(true);
             else { _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0); _gl.Viewport(0, 0, (uint)OutWidth, (uint)OutHeight); }
             _gl.DepthMask(true);
@@ -674,14 +718,16 @@ namespace BirdEngine.Graphics
 
             SetAlphaToCoverage(false);
             if (_temporal) _post.BeginScene();
+            FrameTimes.Mark(FrameTimes.Part.Opaque);
 
             DrawSky();
+            FrameTimes.Mark(FrameTimes.Part.Sky);
 
             if (_transparent.Count > 0)
             {
                 bool hasWater = false;
                 for (int i = 0; i < _transparent.Count; i++) if (_transparent[i].Mat.Kind == MaterialKind.Water || _transparent[i].Mat.Kind == MaterialKind.HeatHaze || _transparent[i].Mat.Kind == MaterialKind.Smoke) { hasWater = true; break; }
-                if (hasWater && _postThisFrame)
+                if (hasWater && _postThisFrame && SceneCopy)
                 {
                     RenderTarget copy;
                     if (_post.CopySceneForRefraction(out copy))
@@ -717,6 +763,7 @@ namespace BirdEngine.Graphics
             }
 
             SetAlphaToCoverage(false);
+            FrameTimes.Mark(FrameTimes.Part.Water);
 
             // Extreme: soft particles need the opaque depth as a texture (copy it unless the water pass already did)
             _softDepthThisFrame = false;
@@ -731,6 +778,7 @@ namespace BirdEngine.Graphics
             }
             int pdc = Particles.RenderInternal(_gl, _particleShader, this);
             DrawCalls += pdc;
+            FrameTimes.Mark(FrameTimes.Part.Effects);
 
             if (_postThisFrame)
             {
@@ -764,6 +812,7 @@ namespace BirdEngine.Graphics
             _gl.ActiveTexture(TextureUnit.Texture0);
             _gl.BindVertexArray(0);
             _endWatch.Stop();
+            FrameTimes.Mark(FrameTimes.Part.Final);
             LastEndMs = (float)_endWatch.Elapsed.TotalMilliseconds;
         }
 
@@ -963,7 +1012,7 @@ namespace BirdEngine.Graphics
         void Execute(DrawCmd cmd)
         {
             var m = cmd.Mat;
-            int pid = ProgramFor(m, cmd.Instances != null);
+            int pid = ProgramFor(m, cmd.Mesh, cmd.Instances != null);
             var p = _progs[pid];
             var s = p.S;
             if (pid != _lastProg)
@@ -1095,21 +1144,24 @@ namespace BirdEngine.Graphics
                 + (ShadowsEnabled ? "  shadows " + _shadow.Cascades + "x" + _shadow.Size : "");
         }
 
-        public void Dispose()
+        void DisposeShaders()
         {
             foreach (var p in _progs) if (p != null) p.S.Dispose();
             foreach (var p in _shadowProgs) if (p != null) p.S.Dispose();
-            if (_sky != null) _sky.Dispose();
-            if (_packShader != null) _packShader.Dispose();
-            if (_airShader != null) _airShader.Dispose();
-            if (_visShader != null) _visShader.Dispose();
             foreach (var p in _cover) if (p != null) p.S.Dispose();
+            foreach (var s in new[] { _sky, _airShader, _visShader, _cloudShader, _particleShader }) if (s != null) s.Dispose();
+            Array.Clear(_progs, 0, _progs.Length);
+            _sky = _airShader = _visShader = _cloudShader = _particleShader = null;
+        }
+
+        public void Dispose()
+        {
+            DisposeShaders();
+            if (_packShader != null) _packShader.Dispose();
             if (_atmo != null) _atmo.Dispose();
             if (_vis != null) _vis.Dispose();
             if (_clouds3D != null) _clouds3D.Dispose();
-            if (_cloudShader != null) _cloudShader.Dispose();
             foreach (var p in _packed) p.Dispose();
-            if (_particleShader != null) _particleShader.Dispose();
             if (_shadow != null) _shadow.Dispose();
             if (_post != null) _post.Dispose();
             Particles.DisposeInternal();

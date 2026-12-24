@@ -198,6 +198,7 @@ namespace BirdGame.UI
             }
         }
 
+        bool _reportCopied;
         /// <summary>Phones: three presets, frame rate and sharpness; no window, no presets that only a PC can draw.</summary>
         void DrawPhoneGraphics(RectF c, float s)
         {
@@ -229,6 +230,12 @@ namespace BirdGame.UI
             if (Math.Abs(fov - g.FieldOfView) > 0.4f) { g.FieldOfView = (float)Math.Round(fov); _engine.Renderer.ApplySettings(g); }
             y += rowH + 6 * s;
             UiKit.Paragraph(_engine.UI, L("set.phone_note") + "  (" + (int)Math.Round(_engine.Fps) + " FPS)", new Vector2(x0, y), 14 * s, c.W, Gui.TextDim);
+            y += 44 * s;
+            if (_gui.Button(new RectF(x0, y, 330 * s, 40 * s), L(_reportCopied ? "set.speed_copied" : "set.speed_report"), ButtonStyle.Grey, !CapturingKey, 15) && Platform.CopyText != null)
+            {
+                Platform.CopyText(FrameTimes.FullReport() + "\n" + g.Preset + " " + g.RenderScale.ToString("0.00") + " " + (int)g.ViewDistance + " m, " + g.FpsLimit + " fps");
+                _reportCopied = true;
+            }
             if (fxBefore != g.EffectsQuality || txBefore != g.TextureQuality) _needsRestart = true; // shaders and textures are made for one level
             if (changed) { g.Preset = GraphicsPreset.Custom; g.Clamp(); _engine.Renderer.ApplySettings(g); }
         }

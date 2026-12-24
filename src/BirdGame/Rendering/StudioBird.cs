@@ -27,7 +27,7 @@ namespace BirdGame.Rendering
         public void Set(string species, BirdAppearance appearance)
         {
             var app = appearance ?? new BirdAppearance();
-            _loading = Task.Run(() => BirdModels.Build(species, app, -1));
+            _loading = Task.Run(() => BirdModels.Build(species, app, BirdGame.Common.Platform.Mobile ? 0 : -1));
         }
 
         /// <summary>Scale that brings any species to the same visible size.</summary>

@@ -19,7 +19,11 @@ void main()
     for (int i = 2; i <= 6; i++)
     {
         vec2 o = 1.0 / vec2(textureSize(uTex, i));
+#ifdef PHONE
+        vec3 s = textureLod(uTex, uv, float(i)).rgb * 4.0;
+#else
         vec3 s = textureLod(uTex, uv + o * vec2(0.5, 0.5), float(i)).rgb + textureLod(uTex, uv + o * vec2(-0.5, 0.5), float(i)).rgb + textureLod(uTex, uv + o * vec2(0.5, -0.5), float(i)).rgb + textureLod(uTex, uv - o * 0.5, float(i)).rgb;
+#endif
         g += max(s * 0.25 - 0.55, 0.0) * (i < 4 ? 0.7 : 1.0);
     }
     g *= uGlow * 0.055;

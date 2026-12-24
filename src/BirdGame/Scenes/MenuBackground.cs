@@ -262,9 +262,13 @@ namespace BirdGame.Scenes
             }
         }
 
+        int _drawn;
         public void Render(float time)
         {
             var r = _engine.Renderer;
+            // a phone that cannot keep up gets a still picture behind the menu
+            if (Platform.Mobile && _engine.AutoResolution.TooSlow && _drawn > 20 && r.ShowAgain()) return;
+            _drawn++;
             // slow camera drift (a gentle dolly + sway), wind-like breathing
             float t = time;
             Vector3 view = Vector3.Normalize(_lookBase - _camBase);
